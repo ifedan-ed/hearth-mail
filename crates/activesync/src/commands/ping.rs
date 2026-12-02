@@ -98,7 +98,13 @@ pub async fn ping(ctx: &Ctx<'_>, body: Body) -> Result<Reply> {
 
     let mut watch = ctx.watch().await?;
     let deadline = Instant::now() + Duration::from_secs(heartbeat);
+    let ticket = ctx.begin_wait();
+    ctx.release_request_slot();
     loop {
+        // The device dropped this Ping and sent another: end this one.
+        if ticket.superseded() {
+            return Ok(answer(status::EXPIRED));
+        }
         let changed = changed_folders(ctx, &device, &folders).await?;
         if !changed.is_empty() {
             let mut list = Element::new(ping::FOLDERS);

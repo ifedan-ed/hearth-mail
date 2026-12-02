@@ -562,8 +562,8 @@ impl ParseHttp for Server {
             }
             // Hearth Mail: Exchange ActiveSync (docs/activesync.md)
             name if name.eq_ignore_ascii_case("Microsoft-Server-ActiveSync") => {
-                let (_in_flight, access_token) = self.authenticate_headers(&req, &session).await?;
-                return activesync::handle(self, &mut req, &session, &access_token).await;
+                let (in_flight, access_token) = self.authenticate_headers(&req, &session).await?;
+                return activesync::handle(self, &mut req, &session, &access_token, in_flight).await;
             }
             "robots.txt" => {
                 // Limit anonymous requests
