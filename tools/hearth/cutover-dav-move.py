@@ -12,9 +12,9 @@ and first calendar over Hearth's own DAV. A card or event already in
 Hearth under the same name is left as it is (If-None-Match: *), so a
 second run adds nothing twice. Without --import it only lists and saves.
 
-    tools/hearth/cutover-dav-move.py --account daniel@example.org \\
+    tools/hearth/cutover-dav-move.py --account person@example.org \\
         --password-file FILE --out DIR [--from-saved] \\
-        [--import --hearth https://hearth.example.org --hearth-user daniel \\
+        [--import --hearth https://hearth.example.org --hearth-user person \\
          --hearth-password-file FILE]
 
 --password-file holds the mail account's password (or an app password of
