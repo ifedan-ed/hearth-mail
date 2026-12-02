@@ -154,6 +154,9 @@ pub async fn sync(ctx: &Ctx<'_>, body: Body) -> Result<Reply> {
         None => None,
     };
     let deadline = wait.map(|wait| Instant::now() + wait);
+    if wait.is_some() {
+        ctx.release_request_slot();
+    }
     loop {
         let mut answers = Vec::with_capacity(requests.len());
         for request in &requests {

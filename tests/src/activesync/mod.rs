@@ -15,6 +15,7 @@
 //! until someone runs them (docs/progress.md).
 
 pub mod replay;
+pub mod slots;
 
 use crate::utils::server::TestServerBuilder;
 use registry::schema::enums::Permission;
@@ -81,13 +82,22 @@ pub async fn activesync_tests() {
         println!("INBUXA_DAV_URL not set: the DAV bridge replay is skipped");
     }
 
+    // An account with the default request limit (the replays' have none):
+    // waits must not use up its concurrent-request slots.
+    let cat = admin
+        .create_user_account("cat@example.com", "cat secret + extra safety", "Cat Carter", &[], vec![])
+        .await;
+    test.insert_account(cat);
+    println!("Six waits on an account with four request slots...");
+    slots::waits_hold_no_request_slot(test.account("cat@example.com")).await;
+
     // The devices' state goes with its prefix; mail with the mailboxes.
     test.server
         .in_memory_store()
         .key_delete_prefix(&[common::KV_ACTIVESYNC])
         .await
         .expect("state removed");
-    for user in ["ann@example.com", "bob@example.com"] {
+    for user in ["ann@example.com", "bob@example.com", "cat@example.com"] {
         test.destroy_all_mailboxes(test.account(user)).await;
     }
     if test.is_reset() {

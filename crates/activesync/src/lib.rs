@@ -28,7 +28,9 @@ use activesync_proto::{
     request::{RequestLine, Version},
     wbxml::{self, Element},
 };
-use common::{Server, auth::AccessToken};
+use common::{Server, auth::AccessToken, network::limiter::InFlight};
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
 use error::{Error, Result};
 use http_proto::{HttpRequest, HttpResponse, HttpSessionData, request::fetch_body};
 use hyper::{Method, StatusCode, header};
@@ -61,12 +63,57 @@ pub struct Ctx<'a> {
     /// The Basic credentials the device signed in with, for the DAV
     /// bridge's `passthrough` sign-in; `None` for a token.
     pub basic: Option<(String, String)>,
+    /// The account's concurrent-request slot this request holds (JMAP's
+    /// maxConcurrentRequests, 4 by default), given back by
+    /// [`Ctx::release_request_slot`] before a long wait.
+    slot: Mutex<Option<InFlight>>,
 }
 
 impl Ctx<'_> {
     /// The signed-in account's id.
     pub fn account_id(&self) -> u32 {
         self.token.account_id()
+    }
+
+    /// Gives back the account's concurrent-request slot. Called before a
+    /// long wait (Ping, a Sync that waits): a phone keeps one or more of
+    /// these open all the time, and iPhone Mail drops and reissues them
+    /// while the server still waits on the old ones, so held slots ran out
+    /// within a minute and every later request of the account was refused
+    /// with 400 maxConcurrentRequests (a real iPhone, 2026-12-02). The
+    /// wait itself only listens; each look it takes is short.
+    pub fn release_request_slot(&self) {
+        if let Ok(mut slot) = self.slot.lock() {
+            slot.take();
+        }
+    }
+
+    /// Starts this device's wait (a Ping) and ends its earlier one: a
+    /// device has one Ping at a time ([MS-ASCMD] 2.2.1.13), and one it
+    /// dropped would otherwise wait out its heartbeat for nobody.
+    pub fn begin_wait(&self) -> WaitTicket {
+        let key = (self.account_id(), self.line.device_id.clone());
+        let mut waits = WAITS.lock().unwrap_or_else(|e| e.into_inner());
+        let generation = waits.entry(key.clone()).or_default();
+        *generation += 1;
+        WaitTicket { key, generation: *generation }
+    }
+}
+
+/// Each device's newest wait, by account and device id.
+static WAITS: LazyLock<Mutex<HashMap<(u32, String), u64>>> = LazyLock::new(Default::default);
+
+/// One wait of a device; superseded once the device starts another.
+pub struct WaitTicket {
+    key: (u32, String),
+    generation: u64,
+}
+
+impl WaitTicket {
+    /// Whether the device has started a newer wait since this one.
+    pub fn superseded(&self) -> bool {
+        let waits = WAITS.lock().unwrap_or_else(|e| e.into_inner());
+        waits.get(&self.key).is_some_and(|newest| *newest != self.generation)
     }
 }
 
@@ -86,6 +133,7 @@ pub async fn handle(
     req: &mut HttpRequest,
     session: &HttpSessionData,
     token: &AccessToken,
+    slot: Option<InFlight>,
 ) -> trc::Result<HttpResponse> {
     if req.method() == Method::OPTIONS {
         return Ok(base_response(StatusCode::OK)
@@ -154,6 +202,7 @@ pub async fn handle(
         user_agent,
         policy_key,
         basic,
+        slot: Mutex::new(slot),
     };
     let reply = commands::dispatch(&ctx, body).await;
     Ok(match reply {
