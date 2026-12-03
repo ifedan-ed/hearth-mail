@@ -125,27 +125,31 @@ from here.
   name in any case, and refused if one is left); assistant trailers
   dropped from commit messages; public-mailmap.txt maps the author identity
   to the public noreply one.
-- The script rewrites the branches (main; `BRANCHES` to change) on a
-  scratch clone with git filter-repo. Upstream inbuxa's commits come out
-  as before; only this project's own commits are rewritten.
-- Then it checks, and stops at any finding or any check that fails to run:
-  public-scan.py with public-deny.txt (private words) over every commit
-  published, upstream's included (identities, messages, file and folder
-  paths, every diff line, binary files, files marked -diff and the root
-  commit included, whatever the user's git settings); with public-deny-ours.txt (assistant and model
-  names, co-author trailers) over this project's own commits only, since
+- The script filters the branches (main; `BRANCHES` to change) on a
+  scratch clone with git filter-repo, then reads GitHub's branch and lays
+  the filtered copies of the commits made since on it
+  (tools/export/public-graft.py finds the commits it was made from by id,
+  by today's filtered copy, or by author and committer times and parents).
+  What is published is never rewritten, filtered or checked again: a
+  change of the rules applies from the next new commit on.
+- Then it checks the new commits, and stops at any finding or any check
+  that fails to run: public-scan.py with public-deny.txt (private words)
+  over every new commit (identities, messages, file and folder paths it
+  touches, every line it adds, binary files, files marked -diff and a root
+  commit included, whatever the user's git settings; on a first publish,
+  upstream's too); with public-deny-ours.txt (assistant and model
+  names, co-author trailers) over this project's own new commits only, since
   upstream's are third-party and keep their own wording; public-allow.txt
   holds the exact, narrow exceptions (names and test addresses in
   upstream's code that merely look private), each limited to its files.
-  Our commits must all carry the public identity; no private path may be
-  left; gitleaks scans the result (upstream's known test keys are accepted in
+  Our new commits must all carry the public identity; no private path may
+  be in a new commit or the new tip; gitleaks scans the new commits
+  (upstream's known test keys are accepted in
   gitleaks-upstream-fixtures.txt, each with its file and line).
-- The public copy only fast-forwards: the script reads GitHub's branch and
-  refuses (exit 3) when it is not an ancestor of the new history, which is
-  what a change of the rules that rewrites published commits causes. Such
-  a rewrite is pushed by hand after an explicit approval; the script never
-  forces. With `--push` it pushes; the GitHub commits differ from Forgejo's
-  because the history is rewritten.
+- The public copy only fast-forwards; the script never forces. A public
+  branch it cannot read, or one this history did not make, stops it
+  (exit 2). With `--push` it pushes; the GitHub commits differ from
+  Forgejo's because they are filtered.
 
     tools/export/public-mirror.sh           # check only
     tools/export/public-mirror.sh --push    # check, then mirror
