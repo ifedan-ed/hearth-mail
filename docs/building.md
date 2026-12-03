@@ -121,7 +121,8 @@ from here.
   builders' working rules, the Forgejo runner workflow, the export tools).
 - tools/export/public-replace.txt and public-messages.txt: names, hosts,
   addresses and local paths of the live installation, and the private CI
-  runner's details in this file, replaced in every file; assistant trailers
+  runner's details in this file, replaced in every file (the owner's first
+  name in any case, and refused if one is left); assistant trailers
   dropped from commit messages; public-mailmap.txt maps the author identity
   to the public noreply one.
 - The script rewrites the branches (main; `BRANCHES` to change) on a
@@ -130,7 +131,8 @@ from here.
 - Then it checks, and stops at any finding or any check that fails to run:
   public-scan.py with public-deny.txt (private words) over every commit
   published, upstream's included (identities, messages, file and folder
-  paths, every diff line); with public-deny-ours.txt (assistant and model
+  paths, every diff line, binary files, files marked -diff and the root
+  commit included, whatever the user's git settings); with public-deny-ours.txt (assistant and model
   names, co-author trailers) over this project's own commits only, since
   upstream's are third-party and keep their own wording; public-allow.txt
   holds the exact, narrow exceptions (names and test addresses in
