@@ -120,18 +120,34 @@ from here.
   cutover plan and its pre-check results, progress and decision notes, the
   builders' working rules, the Forgejo runner workflow, the export tools).
 - tools/export/public-replace.txt and public-messages.txt: names, hosts,
-  addresses and local paths of the live installation, replaced in every
-  file and commit message; public-mailmap.txt maps the author identity.
-- The script rewrites the branches (main; `BRANCHES` to
-  change) on a scratch clone with git filter-repo, searches the result for
-  anything forbidden, scans it with gitleaks (upstream's known test keys
-  are accepted in gitleaks-upstream-fixtures.txt, each with its file and
-  line), and only with `--push` force-pushes to GitHub. Run it again after
-  each merge to mirror; the GitHub commits differ from Forgejo's because the
-  history is rewritten.
+  addresses and local paths of the live installation, and the private CI
+  runner's details in this file, replaced in every file; assistant trailers
+  dropped from commit messages; public-mailmap.txt maps the author identity
+  to the public noreply one.
+- The script rewrites the branches (main; `BRANCHES` to change) on a
+  scratch clone with git filter-repo. Upstream inbuxa's commits come out
+  as before; only this project's own commits are rewritten.
+- Then it checks, and stops at any finding or any check that fails to run:
+  public-scan.py with public-deny.txt (private words) over every commit
+  published, upstream's included (identities, messages, file and folder
+  paths, every diff line); with public-deny-ours.txt (assistant and model
+  names, co-author trailers) over this project's own commits only, since
+  upstream's are third-party and keep their own wording; public-allow.txt
+  holds the exact, narrow exceptions (names and test addresses in
+  upstream's code that merely look private), each limited to its files.
+  Our commits must all carry the public identity; no private path may be
+  left; gitleaks scans the result (upstream's known test keys are accepted in
+  gitleaks-upstream-fixtures.txt, each with its file and line).
+- The public copy only fast-forwards: the script reads GitHub's branch and
+  refuses (exit 3) when it is not an ancestor of the new history, which is
+  what a change of the rules that rewrites published commits causes. Such
+  a rewrite is pushed by hand after an explicit approval; the script never
+  forces. With `--push` it pushes; the GitHub commits differ from Forgejo's
+  because the history is rewritten.
 
     tools/export/public-mirror.sh           # check only
     tools/export/public-mirror.sh --push    # check, then mirror
+    tools/export/test-public-mirror.sh      # the script's own tests
 
 GitHub Actions (.github/workflows/ci.yml):
 
