@@ -95,8 +95,7 @@ job, no Docker socket in jobs).
   helper's tests.
 - build-unit: the server build and the library tests.
 - integration: the integration suites that need nothing but a store on
-  disk (all but automation, directory, cluster and, until its upstream
-  failure is understood, imap).
+  disk (all but automation, directory and cluster).
 
 The jobs run in hearth-mail-builder:3, which dind can't build. Load it after
 every change of the builder (and after dind's images are wiped):
