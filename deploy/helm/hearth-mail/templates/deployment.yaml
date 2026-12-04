@@ -90,6 +90,11 @@ spec:
             {{- with .Values.adminUrl }}
             - {name: INBUXA_ADMIN_URL, value: {{ . | quote }}}
             {{- end }}
+            - {name: INBUXA_CONSOLE_SIGNIN, value: {{ .Values.console.signIn | quote }}}
+            {{- if eq .Values.console.signIn "hearth" }}
+            - {name: INBUXA_CONSOLE_HEARTH_URL, value: {{ .Values.console.hearth.url | quote }}}
+            - {name: INBUXA_CONSOLE_HEARTH_KEY_FILE, value: /run/secrets/hearth-console/{{ .Values.console.hearth.publicKeySecret.key }}}
+            {{- end }}
             {{- with .Values.httpBasicAuth }}
             - {name: INBUXA_HTTP_BASIC_AUTH, value: {{ . | quote }}}
             {{- end }}
@@ -134,6 +139,9 @@ spec:
             {{- if .Values.recovery.enabled }}
             - {name: recovery, mountPath: /run/secrets/recovery, readOnly: true}
             {{- end }}
+            {{- if eq .Values.console.signIn "hearth" }}
+            - {name: hearth-console, mountPath: /run/secrets/hearth-console, readOnly: true}
+            {{- end }}
             {{- if .Values.hearth.url }}
             - {name: hearth, mountPath: /run/secrets/hearth, readOnly: true}
             {{- end }}
@@ -150,6 +158,10 @@ spec:
         {{- if .Values.recovery.enabled }}
         - name: recovery
           secret: {secretName: {{ required "recovery.adminSecret.name" .Values.recovery.adminSecret.name }}}
+        {{- end }}
+        {{- if eq .Values.console.signIn "hearth" }}
+        - name: hearth-console
+          secret: {secretName: {{ required "console.hearth.publicKeySecret.name" .Values.console.hearth.publicKeySecret.name }}}
         {{- end }}
         {{- if .Values.hearth.url }}
         - name: hearth

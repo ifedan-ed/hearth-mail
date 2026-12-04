@@ -6,6 +6,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
+use super::hearth_console::ConsoleSignIn;
 use crate::{
     config::{EcKeyCurve, build_ecdsa_pem, build_rsa_keypair},
     manager::application::Resource,
@@ -47,6 +48,10 @@ pub struct OAuthConfig {
     pub oidc_signing_secret: EncodingKey,
     pub oidc_signature_algorithm: Algorithm,
     pub oidc_jwks: Resource<Vec<u8>>,
+
+    /// Hearth Mail: who signs the admin console in, this server or Hearth
+    /// (INBUXA_CONSOLE_SIGNIN; hearth_console.rs).
+    pub console_sign_in: ConsoleSignIn,
 }
 
 impl OAuthConfig {
@@ -183,6 +188,17 @@ impl OAuthConfig {
             oidc_signing_secret,
             oidc_signature_algorithm,
             oidc_jwks,
+            // The start already refused a mistake (manager/boot.rs). One
+            // at a later settings build (the key file gone) closes the
+            // console's sign-in; it never falls back to the password page.
+            console_sign_in: ConsoleSignIn::from_env().unwrap_or_else(|reason| {
+                trc::event!(
+                    Server(trc::ServerEvent::StartupError),
+                    Details = "The admin console's sign-in is closed",
+                    Reason = reason,
+                );
+                ConsoleSignIn::Closed
+            }),
         }
     }
 }
