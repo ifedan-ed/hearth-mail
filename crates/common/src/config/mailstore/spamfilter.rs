@@ -51,12 +51,10 @@ pub struct SpamFilterConfig {
     pub enabled: bool,
     pub trusted_reply: bool,
     /// Hearth Mail: a sender found in the recipient's contacts isn't spam
-    /// (`x:SpamSettings.trustContacts`), asked of `contacts_lookup`.
+    /// (`x:SpamSettings.trustContacts`). The contacts are Hearth's, asked
+    /// over the channel (`Core::hearth`); without the channel nothing is
+    /// asked and this switch does nothing.
     pub card_is_ham: bool,
-    /// Where the contacts live (Nextcloud through Tidings, or Hearth): set
-    /// by `INBUXA_CONTACTS_LOOKUP_URL` and the secret
-    /// `INBUXA_CONTACTS_LOOKUP_SECRET` (or `_FILE`). None: no lookup.
-    pub contacts_lookup: Option<std::sync::Arc<crate::contacts_lookup::ContactsLookup>>,
     pub grey_list_expiry: Option<u64>,
 
     pub dnsbl: DnsBlConfig,
@@ -241,46 +239,6 @@ pub struct DnsBlServer {
     pub tags: IfBlock,
 }
 
-/// The contacts lookup from its two settings: both set, or neither (with a
-/// warning when only one is, since half a setting is a mistake).
-fn contacts_lookup(
-    bp: &mut Bootstrap,
-) -> Option<std::sync::Arc<crate::contacts_lookup::ContactsLookup>> {
-    let url = types::branding::env_var("CONTACTS_LOOKUP_URL")
-        .ok()
-        .map(|url| url.trim().to_string())
-        .filter(|url| !url.is_empty());
-    let secret = match types::branding::secret_env_var("CONTACTS_LOOKUP_SECRET") {
-        Ok(secret) => secret
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty()),
-        Err(err) => {
-            bp.build_warning(ObjectType::SpamSettings.singleton(), err);
-            None
-        }
-    };
-    match (url, secret) {
-        (Some(url), Some(secret)) => {
-            match crate::contacts_lookup::ContactsLookup::new(url, secret) {
-                Ok(lookup) => Some(std::sync::Arc::new(lookup)),
-                Err(err) => {
-                    bp.build_warning(ObjectType::SpamSettings.singleton(), err);
-                    None
-                }
-            }
-        }
-        (None, None) => None,
-        _ => {
-            bp.build_warning(
-                ObjectType::SpamSettings.singleton(),
-                "INBUXA_CONTACTS_LOOKUP_URL and INBUXA_CONTACTS_LOOKUP_SECRET (or _FILE) go \
-                 together; with one of them only, the contacts lookup is off.",
-            );
-            None
-        }
-    }
-}
-
 impl SpamFilterConfig {
     pub async fn parse(bp: &mut Bootstrap) -> Self {
         let spam = bp.setting_infallible::<SpamSettings>().await;
@@ -289,7 +247,6 @@ impl SpamFilterConfig {
             enabled: spam.enable,
             trusted_reply: spam.trust_replies,
             card_is_ham: spam.trust_contacts,
-            contacts_lookup: contacts_lookup(bp),
             dnsbl: DnsBlConfig::parse(bp).await,
             rules: SpamFilterRules::parse(bp).await,
             lists: SpamFilterLists::parse(bp).await,

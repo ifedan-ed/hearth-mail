@@ -17,9 +17,9 @@ taken out. It is maintained on its own from that point.
 - DKIM, SPF, DMARC and ARC checks and signing; DMARC and TLS reports, sent
   and received.
 - Sieve filters and vacation replies, managed over ManageSieve or JMAP.
-- A spam filter with rules, DNS blocklists and a learned model. Mail from
-  a sender in the recipient's contacts (in Nextcloud or Hearth) can skip
-  the spam folder.
+- A spam filter with rules, DNS blocklists and a learned model. With
+  Hearth, mail from a sender in the recipient's contacts skips the spam
+  folder.
 - Meeting invitations are tagged with the `$itip` keyword, so any client
   can list them (IMAP `SEARCH KEYWORD $itip`, JMAP `hasKeyword`).
 - Its own validating DNS resolver in the Compose and Helm examples, for
@@ -85,12 +85,23 @@ setup page on port 8080.
 
 Environment settings added by Hearth Mail:
 
-- `INBUXA_CONTACTS_LOOKUP_URL` and `INBUXA_CONTACTS_LOOKUP_SECRET` (or
-  `INBUXA_CONTACTS_LOOKUP_SECRET_FILE`): where the spam filter asks whether
-  a sender is in the recipient's contacts. Both or neither. With Nextcloud
-  this is the Tidings app's `/apps/tidings/api/contacts/known`
-  (docs/integration.md, section 1b). The spam settings' "Trust contacts"
-  switch turns the check off.
+- `INBUXA_HEARTH_URL` and `INBUXA_HEARTH_KEY_FILE`: the channel to Hearth,
+  for a server that belongs to a Hearth installation. The URL is Hearth's
+  internal listener, the base only (`http://hearth:8081`); the file holds
+  the key both sides share (Hearth's `MAIL_SERVICE_KEY_FILE`), at least 32
+  characters. Both or neither: with one alone, a URL with a path, or a
+  short or unreadable key, the server stops as it starts and says why.
+  Without them the server runs on its own and asks Hearth nothing.
+  - The spam filter asks over it whether a sender is in the recipient's
+    contacts (Hearth's address books, "Other contacts" and directory), and
+    mail from a known sender skips the spam folder. Answers are kept five
+    minutes; a lookup waits at most 300 ms, and one that fails counts as
+    "not known" and is logged (`spam.contacts-lookup-error`). The spam
+    settings' "Trust contacts" switch turns the check off; "Learn ham from
+    contacts" trains the filter on such mail.
+  - `INBUXA_CONTACTS_LOOKUP_URL`, `INBUXA_CONTACTS_LOOKUP_SECRET` and
+    `INBUXA_CONTACTS_LOOKUP_SECRET_FILE` are gone: the channel replaced
+    them. A server that still has one set stops as it starts and names it.
 
 - `INBUXA_DAV_URL` and `INBUXA_DAV_AUTH` (`passthrough` or
   `app-password`): the cloud's CalDAV/CardDAV root

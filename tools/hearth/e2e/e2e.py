@@ -20,6 +20,12 @@ What it checks, one line each:
   with dmarc=fail, never refused: the shipped settings check senders
   "relaxed" and the spam filter has no reject score (the maintainer, 2026-11-25:
   "please don't reject, don't want to lose mails").
+- Contacts from Hearth: the server is started with the channel to a
+  stand-in for Hearth's internal listener (hearth.py). Spam-scored mail
+  from a DMARC-verified sender Hearth says is in the recipient's contacts
+  lands in the Inbox with reason=card-exists; the same from a sender it
+  doesn't know goes to Junk; when the stand-in refuses the server's key
+  (401) the sender counts as not known and the server logs the failure.
 - Big messages: a 30 MB attachment survives submission, IMAP and JMAP
   byte for byte; a message over the 100 MB SMTP limit is refused.
 - Quotas: JMAP Quota/get and IMAP GETQUOTAROOT report the limit and the
@@ -44,6 +50,7 @@ import os
 import secrets
 import smtplib
 import ssl
+import subprocess
 import sys
 import time
 import urllib.error
@@ -414,6 +421,98 @@ def inbound_checks(users):
           'inbound: a message changed after signing does not pass DKIM', head[:400])
 
 
+# ------------------------------------------------- contacts from Hearth ----
+
+# The spam filter's test pattern: any message carrying it scores as spam.
+GTUBE = 'XJS*C4JDBQADN1.NSBN3*2IDNEN*GTUBE-STANDARD-ANTI-UBE-TEST-EMAIL*C.34X'
+
+
+def hearth_state(state):
+    """What the stand-in for Hearth answers from now on (hearth.py)."""
+    with open(f'{DIR}/hearth/state.json', 'w') as f:
+        json.dump(state, f)
+
+
+def hearth_requests():
+    """Every request the stand-in got so far."""
+    try:
+        with open(f'{DIR}/hearth/requests.jsonl') as f:
+            return [json.loads(line) for line in f if line.strip()]
+    except OSError:
+        return []
+
+
+def server_logs():
+    out = subprocess.run(['docker', 'logs', 'hmproof-server'], capture_output=True, text=True)
+    return out.stdout + out.stderr
+
+
+def contacts_checks(users):
+    erin = users['erin']
+    if not check(os.path.exists(f'{DIR}/hearth/key'),
+                 "contacts: the bed has the stand-in for Hearth (run.sh up)"):
+        return
+    # Hearth knows pat and sam as erin's contacts, and nobody else.
+    hearth_state({'known': {erin[0]: ['pat@example.net', 'sam@example.net']}})
+
+    def spam_from(sender, label):
+        """Sends a signed (DMARC pass) message that scores as spam; returns
+        (refusal, the copy in the Inbox, the copy in Junk)."""
+        tag = f'{label} {secrets.token_hex(4)}'
+        msg = signed(message(sender, erin[0], f'{tag} {GTUBE}'))
+        err = deliver_25(sender, erin[0], msg)
+        found = wait_for(lambda: imap_find(erin[:2], tag) or imap_find(erin[:2], tag, 'Junk Mail'), 30)
+        return err, imap_find(erin[:2], tag), imap_find(erin[:2], tag, 'Junk Mail') if found else None
+
+    def asked_about(sender):
+        return [r for r in hearth_requests()
+                if r['path'] == '/internal/mail/contacts/known' and r['query'].get('emails') == sender]
+
+    err, inbox, junk = spam_from('pat@example.net', 'Known sender')
+    check(err is None and inbox and not junk and b'X-Spam-Status: No, reason=card-exists' in inbox,
+          'contacts: spam-scored mail from a sender Hearth knows lands in the Inbox (reason=card-exists)',
+          f'refused: {err}' if err else f'inbox={bool(inbox)} junk={bool(junk)}')
+    asked = asked_about('pat@example.net')
+    check(len(asked) == 1 and asked[0]['method'] == 'GET' and asked[0]['authorized']
+          and asked[0]['query'].get('account') == erin[0] and asked[0]['status'] == 200,
+          "contacts: Hearth was asked once, with the key, for the mailbox's own address", asked)
+
+    err, inbox, junk = spam_from('pat@example.net', 'Known sender again')
+    check(inbox and len(asked_about('pat@example.net')) == 1,
+          'contacts: a second message from that sender is answered from the cache (no second request)',
+          f'inbox={bool(inbox)} requests={len(asked_about("pat@example.net"))}')
+
+    err, inbox, junk = spam_from('mallory@example.net', 'Unknown sender')
+    check(err is None and junk and not inbox and b'X-Spam-Status: Yes' in junk,
+          "contacts: the same from a sender Hearth doesn't know goes to Junk",
+          f'refused: {err}' if err else f'inbox={bool(inbox)} junk={bool(junk)}')
+    check(len(asked_about('mallory@example.net')) == 1, 'contacts: Hearth was asked about that sender too',
+          asked_about('mallory@example.net'))
+
+    # The stand-in now expects another key, so the server's is refused with
+    # 401. sam is a contact, but the answer can't be had: not known.
+    key = open(f'{DIR}/hearth/key').read()
+    with open(f'{DIR}/hearth/key', 'w') as f:
+        f.write(secrets.token_urlsafe(36))
+    try:
+        err, inbox, junk = spam_from('sam@example.net', 'Refused key')
+    finally:
+        with open(f'{DIR}/hearth/key', 'w') as f:
+            f.write(key)
+    asked = asked_about('sam@example.net')
+    check(err is None and junk and not inbox and len(asked) == 1 and asked[0]['status'] == 401,
+          'contacts: with the key refused (401) the sender counts as not known: Junk',
+          f'refused: {err}' if err else f'inbox={bool(inbox)} junk={bool(junk)} asked={asked}')
+    logs = server_logs()
+    line = next((l for l in logs.splitlines() if 'Contacts lookup failed' in l and '401' in l), '')
+    check(line, 'contacts: the server logs the refused lookup (spam.contacts-lookup-error, status 401)')
+    check(key.strip() not in logs, "contacts: the channel's key is nowhere in the server's log")
+    times = sorted(r['ms'] for r in hearth_requests() if r['status'] == 200)
+    if times:
+        note(f"stand-in's own time per answered request: median {times[len(times) // 2]} ms "
+             f'of {len(times)}')
+
+
 # -------------------------------------------------------- big messages ----
 
 def big_checks(users):
@@ -640,6 +739,7 @@ def main():
     sections = [
         ('outbound', lambda: outbound_checks(admin, users)),
         ('inbound', lambda: inbound_checks(users)),
+        ('contacts', lambda: contacts_checks(users)),
         ('vacation', lambda: vacation_checks(users)),
         ('app passwords', lambda: app_password_checks(admin, users)),
         ('discovery', lambda: discovery_checks(users)),

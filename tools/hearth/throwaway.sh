@@ -56,7 +56,7 @@ up)
   echo "up: $image (state in $dir)"
   ;;
 down)
-  docker rm -f hmproof-admin hmproof-server hmproof-pg hmproof-dns hmproof-sink >/dev/null 2>&1 || true
+  docker rm -f hmproof-admin hmproof-server hmproof-pg hmproof-dns hmproof-sink hmproof-hearth >/dev/null 2>&1 || true
   docker network rm "$net" >/dev/null 2>&1 || true
   rm -rf "$dir"
   echo "down: containers, network and $dir removed"

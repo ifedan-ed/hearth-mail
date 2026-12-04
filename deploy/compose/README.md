@@ -57,16 +57,28 @@ for example posteo.de) shows "DANE verified".
 If 172.30.53.0/24 is taken on the host, set `HEARTH_MAIL_DNS_SUBNET` and
 `HEARTH_MAIL_DNS_IP` in `.env`.
 
-## Contacts for the spam filter (optional)
+## The channel to Hearth (optional)
 
-To let mail from people in the recipient's contacts skip the spam folder
-(docs/integration.md, 1b): put the shared secret in
-`secrets/contacts-lookup-secret`, and in `docker-compose.yml` uncomment
-`INBUXA_CONTACTS_LOOKUP_URL`, `INBUXA_CONTACTS_LOOKUP_SECRET_FILE` and the
-secret's volume line. With Nextcloud the URL is
-`https://<cloud>/apps/tidings/api/contacts/known`, and the same secret is
-set in Tidings with `occ config:app:set tidings contacts_lookup_secret
---value=<secret> --sensitive --lazy`.
+A server that belongs to a Hearth installation asks Hearth a few things
+over a private channel; the first is whether a sender is in the
+recipient's contacts, so that their mail skips the spam folder. A server
+on its own leaves this out.
+
+- Make a key of at least 32 characters and put the same one in
+  `secrets/hearth-key` here and in the file Hearth's
+  `MAIL_SERVICE_KEY_FILE` names:
+
+      head -c 36 /dev/urandom | base64 | tr -d '/+=' > secrets/hearth-key
+
+- In `docker-compose.yml` uncomment `INBUXA_HEARTH_URL`,
+  `INBUXA_HEARTH_KEY_FILE` and the key's volume line. The URL is Hearth's
+  internal listener (its `INTERNAL_LISTEN`, for example
+  `http://hearth:8081`) on a Docker network the two share. It is never
+  published through the reverse proxy.
+- Both settings or neither: with one alone the server stops as it starts
+  and says why in `docker compose logs server`. The settings this
+  replaced (`INBUXA_CONTACTS_LOOKUP_URL` and its secret) stop it the same
+  way.
 
 ## Tested
 

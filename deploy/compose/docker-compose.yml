@@ -77,14 +77,18 @@ services:
       # "all" lets JMAP and the API take passwords too (webmail and tools
       # that can't use OAuth); unset, they take tokens only.
       INBUXA_HTTP_BASIC_AUTH: ${HEARTH_MAIL_HTTP_BASIC_AUTH:-}
-      # Optional: the spam filter's contacts lookup (README, "Contacts").
-      # INBUXA_CONTACTS_LOOKUP_URL: https://cloud.example.org/apps/tidings/api/contacts/known
-      # INBUXA_CONTACTS_LOOKUP_SECRET_FILE: /run/secrets/contacts-lookup-secret
+      # Optional: the channel to Hearth, for a server that belongs to a
+      # Hearth installation (README, "The channel to Hearth"). Both lines
+      # or neither; the URL is Hearth's internal listener on a network the
+      # two share, never a public address.
+      # INBUXA_HEARTH_URL: http://hearth:8081
+      # INBUXA_HEARTH_KEY_FILE: /run/secrets/hearth-key
     volumes:
       - ./etc:/etc/inbuxa
       - ./data:/var/lib/inbuxa
-      # The contacts lookup's secret, with the two settings above:
-      # - ./secrets/contacts-lookup-secret:/run/secrets/contacts-lookup-secret:ro
+      # The channel's key, with the two settings above (the same key as
+      # Hearth's MAIL_SERVICE_KEY_FILE):
+      # - ./secrets/hearth-key:/run/secrets/hearth-key:ro
     ports:
       - "${HEARTH_MAIL_BIND:-0.0.0.0}:${HEARTH_MAIL_PORT_SMTP:-25}:25"
       - "${HEARTH_MAIL_BIND:-0.0.0.0}:${HEARTH_MAIL_PORT_SUBMISSIONS:-465}:465"

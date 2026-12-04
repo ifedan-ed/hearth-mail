@@ -291,17 +291,19 @@ impl EmailIngest for Server {
                 if self.core.spam.enabled {
                     let mut overridden = None;
                     // Hearth Mail: a sender in the recipient's contacts isn't
-                    // spam. The contacts live in Nextcloud or Hearth and are
-                    // asked over HTTP (common::contacts_lookup): cached, a
+                    // spam. The contacts are Hearth's and are asked over
+                    // the channel (common::hearth::contacts): cached, a
                     // 300 ms limit, and anything but a clear yes leaves the
                     // score as it was.
                     if is_spam
                         && self.core.spam.card_is_ham
-                        && let Some(lookup) = &self.core.spam.contacts_lookup
+                        && let Some(hearth) = &self.core.hearth
                         && let Some(sender) = &sender
                         && sender != deliver_to
                         && let Some(mailbox) = primary_address(self, account_id).await
-                        && lookup.is_known(account_id, &mailbox, sender).await
+                        && hearth
+                            .is_known_contact(account_id, &mailbox, sender)
+                            .await
                     {
                         is_spam = false;
                         if self

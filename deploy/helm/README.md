@@ -31,9 +31,11 @@ the domain and the first real administrator, then upgrade with
 - One replica. More need inbuxa's clustering (a coordinator and shared
   blob storage), which this chart doesn't set up.
 
-`values.yaml` lists every setting. The contacts lookup for the spam filter
-(docs/integration.md, 1b) is `contactsLookup.url` plus a Secret holding
-the shared secret.
+`values.yaml` lists every setting. For a server that belongs to a Hearth
+installation, the channel to Hearth (the repository's README,
+`INBUXA_HEARTH_URL`) is `hearth.url`, Hearth's internal listener, plus a
+Secret holding the shared key (`hearth.keySecret.name`); the chart
+refuses one without the other.
 
 ## DNS
 
