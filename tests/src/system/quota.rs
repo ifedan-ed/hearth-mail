@@ -501,6 +501,26 @@ pub async fn test(test: &mut TestServer) {
         1,
     );
 
+    // Hearth Mail: the second message was taken (the mailbox had room when
+    // its recipient was named) and waits in the queue. Once the mailbox is
+    // full, the recipient is refused at RCPT with a temporary code, and
+    // LMTP gets that answer for this recipient alone.
+    admin
+        .registry_update_object(
+            ObjectType::Account,
+            account_id,
+            json!({ Property::Quotas: VecMap::from_iter([(StorageQuota::MaxDiskQuota, quota as u64)]) }),
+        )
+        .await;
+    lmtp.mail_from("jane@example.org", 2).await;
+    let refused = lmtp.rcpt_to("user1@example.org", 4).await;
+    assert!(
+        refused[0].starts_with("452 4.2.2"),
+        "a full mailbox's recipient: {refused:?}"
+    );
+    lmtp.rcpt_to("user2@example.org", 2).await;
+    lmtp.rset().await;
+
     DISABLE_UPLOAD_QUOTA.store(true, std::sync::atomic::Ordering::Relaxed);
 
     // Remove test data
