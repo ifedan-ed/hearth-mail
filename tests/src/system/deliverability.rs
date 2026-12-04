@@ -13,7 +13,7 @@ use crate::utils::{
     dns::DnsCache,
     server::{TestServer, TestServerBuilder},
 };
-use inbuxa_features::deliverability::{AddressSource, DkimState, ListingState};
+use inbuxa_features::deliverability::{self as model, AddressSource, DkimState, ListingState};
 use mail_auth::{
     DnssecStatus, MX, common::parse::TxtRecordParser, dmarc::Dmarc, mta_sts::MtaSts,
     mta_sts::TlsRpt, spf::Spf,
@@ -435,6 +435,105 @@ pub async fn test(test: &mut TestServer) {
         name, "error",
         "a tenant administrator changed the lists: {response}"
     );
+
+    // --- A stopped node's report (our faults list, item 2) -----------------
+    // A container that was replaced leaves its node's last report behind.
+    // Node 77 holds no lease here, as after the day a silent node is kept.
+    let this_node = server.core.network.node_id;
+    let uncovered = |node_id: u64, name: &str| model::Report {
+        node_id,
+        hostname: name.to_string(),
+        checked_at: 1_795_000_000,
+        certificates: vec![model::Certificate {
+            name: name.to_string(),
+            covered: false,
+        }],
+        ..Default::default()
+    };
+    let store = server.store();
+    model::put_report(store, &uncovered(77, "old-node.example.org"))
+        .await
+        .unwrap();
+    model::put_report(store, &uncovered(this_node, "this-node.example.org"))
+        .await
+        .unwrap();
+    // The console still lists both
+    let (_, response) = call(
+        &admin,
+        "inbuxa:DeliverabilityReport/get",
+        json!({"ids": null}),
+    )
+    .await;
+    assert_eq!(
+        response["list"].as_array().map(|l| l.len()),
+        Some(2),
+        "{response}"
+    );
+    // A scheduled report states the running node's faults only
+    let section = inbuxa_features::scheduled_reports::Report {
+        name: "Deliverability".to_string(),
+        sections: vec![inbuxa_features::scheduled_reports::Section::Deliverability],
+        ..Default::default()
+    };
+    let to = store::write::now();
+    let summary = |server: common::Server| {
+        let section = section.clone();
+        async move {
+            let files =
+                services::inbuxa_scheduled_reports::export_files(&server, &section, to - 3600, to)
+                    .await
+                    .expect("the report builds");
+            String::from_utf8(files[0].1.clone()).unwrap()
+        }
+    };
+    let text = summary(server.clone()).await;
+    assert!(
+        text.contains("No certificate covers this-node.example.org"),
+        "the running node's fault is missing: {text}"
+    );
+    assert!(
+        !text.contains("old-node.example.org"),
+        "a stopped node's report was read: {text}"
+    );
+    // The running node's report can't be deleted, the stopped node's can
+    let (_, response) = call(
+        &admin,
+        "inbuxa:DeliverabilityReport/set",
+        json!({"destroy": [Id::from(this_node).to_string(), Id::from(77u64).to_string(),
+            Id::from(78u64).to_string()]}),
+    )
+    .await;
+    assert_eq!(
+        response["destroyed"],
+        json!([Id::from(77u64).to_string()]),
+        "{response}"
+    );
+    assert_eq!(
+        response["notDestroyed"][Id::from(this_node).to_string()]["type"],
+        "forbidden",
+        "{response}"
+    );
+    assert_eq!(
+        response["notDestroyed"][Id::from(78u64).to_string()]["type"],
+        "notFound",
+        "{response}"
+    );
+    assert!(model::report(store, 77).await.unwrap().is_none());
+    // And without anyone deleting it, it goes with its node at the next check
+    model::put_report(store, &uncovered(77, "old-node.example.org"))
+        .await
+        .unwrap();
+    services::inbuxa_deliverability::run(
+        &server,
+        services::inbuxa_deliverability::CheckMode::Scheduled,
+    )
+    .await
+    .expect("the check runs");
+    assert!(
+        model::report(store, 77).await.unwrap().is_none(),
+        "a gone node's report outlived it"
+    );
+    assert!(model::report(store, this_node).await.unwrap().is_some());
 
     // Cleared for the tests that follow
     call(
