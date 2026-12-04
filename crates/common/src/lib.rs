@@ -152,6 +152,9 @@ pub const KV_OAUTH_DEVICE: u8 = 201;
 pub const KV_OAUTH_REVOKED: u8 = 202;
 // inbuxa: passkeys: a registration or sign-in between its two steps
 pub const KV_PASSKEY_CEREMONY: u8 = 203;
+// Hearth Mail: the one-use ids of Hearth's console assertions, kept until
+// they expire (crates/http, auth/oauth/hearth_console.rs)
+pub const KV_HEARTH_CONSOLE: u8 = 204;
 // Hearth Mail: ActiveSync device and folder state (crates/activesync)
 pub const KV_ACTIVESYNC: u8 = 210;
 

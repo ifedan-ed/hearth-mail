@@ -3,6 +3,8 @@
 {{- if not .Values.publicUrl }}{{ fail "publicUrl is required" }}{{ end }}
 {{- if not .Values.postgres.host }}{{ fail "postgres.host is required" }}{{ end }}
 {{- if not .Values.postgres.passwordSecret.name }}{{ fail "postgres.passwordSecret.name is required" }}{{ end }}
+{{- if not (has .Values.console.signIn (list "own" "hearth")) }}{{ fail "console.signIn is own or hearth" }}{{ end }}
+{{- if and (eq .Values.console.signIn "hearth") (or (not .Values.adminUrl) (not .Values.console.hearth.url)) }}{{ fail "console.signIn hearth needs adminUrl and console.hearth.url" }}{{ end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
