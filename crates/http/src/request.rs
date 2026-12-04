@@ -563,7 +563,8 @@ impl ParseHttp for Server {
             // Hearth Mail: Exchange ActiveSync (docs/activesync.md)
             name if name.eq_ignore_ascii_case("Microsoft-Server-ActiveSync") => {
                 let (in_flight, access_token) = self.authenticate_headers(&req, &session).await?;
-                return activesync::handle(self, &mut req, &session, &access_token, in_flight).await;
+                return activesync::handle(self, &mut req, &session, &access_token, in_flight)
+                    .await;
             }
             "robots.txt" => {
                 // Limit anonymous requests
@@ -691,7 +692,15 @@ impl ParseHttp for Server {
                     .with_header(CONTENT_ENCODING, "gzip")
                     .with_binary_body(PASSKEY_PAGE));
             }
-            "login" | "device" => {
+            page @ ("login" | "device") => {
+                // Hearth Mail: the admin console's sign-in through Hearth
+                if page == "login"
+                    && req.method() == Method::GET
+                    && let Some(response) =
+                        crate::auth::oauth::hearth_console::authorize(self, &req, &session).await?
+                {
+                    return Ok(response);
+                }
                 return Ok(HttpResponse::new(StatusCode::OK)
                     .with_content_type("text/html; charset=utf-8")
                     .with_header(CONTENT_ENCODING, "gzip")
