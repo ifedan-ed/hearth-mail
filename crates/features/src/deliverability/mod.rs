@@ -304,6 +304,43 @@ pub async fn reports(data: &Store) -> trc::Result<Vec<Report>> {
     Ok(out)
 }
 
+/// The reports of the nodes that are running, out of all that are stored.
+///
+/// A report outlives its node: a container that was replaced leaves its
+/// last check behind, taken perhaps before the DNS records or the
+/// certificate existed, and nothing rewrites it because that node never
+/// checks again. Read as current it reports faults that are long fixed
+/// (our faults list, 2026-11-23, item 2). So whoever states what is wrong
+/// now (the scheduled reports) asks for the running nodes' reports only.
+pub fn of_running_nodes(reports: Vec<Report>, running: &[u64]) -> Vec<Report> {
+    reports
+        .into_iter()
+        .filter(|report| running.contains(&report.node_id))
+        .collect()
+}
+
+/// The stored reports whose node is gone for good: `known` are the nodes
+/// that still hold a lease and have not been silent past the day after
+/// which a lease is given up. These reports go with their node.
+pub fn of_gone_nodes(reports: &[Report], known: &[u64]) -> Vec<u64> {
+    reports
+        .iter()
+        .map(|report| report.node_id)
+        .filter(|node_id| !known.contains(node_id))
+        .collect()
+}
+
+/// Removes a node's report: the node is gone, or an administrator deletes
+/// what a stopped node left.
+pub async fn delete_report(data: &Store, node_id: u64) -> trc::Result<()> {
+    let mut batch = BatchBuilder::new();
+    batch.clear(class(KIND_REPORT, Some(node_id)));
+    data.write(batch.build_all())
+        .await
+        .caused_by(trc::location!())?;
+    Ok(())
+}
+
 /// Replaces the node's report.
 pub async fn put_report(data: &Store, report: &Report) -> trc::Result<()> {
     let mut batch = BatchBuilder::new();
@@ -355,6 +392,33 @@ mod tests {
             disabled_lists: vec!["URIBL".into(), "URIBL".into()],
         };
         assert!(twice.validate().is_err());
+    }
+
+    fn report_of(node_id: u64) -> Report {
+        Report {
+            node_id,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn only_running_nodes_reports_are_current() {
+        // Node 1's container was replaced; node 0 runs
+        let current = of_running_nodes(vec![report_of(0), report_of(1)], &[0]);
+        assert_eq!(
+            current.iter().map(|r| r.node_id).collect::<Vec<_>>(),
+            [0]
+        );
+        // Nothing running that has a report: nothing current
+        assert!(of_running_nodes(vec![report_of(1)], &[0, 2]).is_empty());
+    }
+
+    #[test]
+    fn a_report_goes_with_its_node() {
+        let stored = [report_of(0), report_of(1), report_of(4)];
+        // Node 1 is silent but still holds its lease: its report is kept
+        assert_eq!(of_gone_nodes(&stored, &[0, 1]), [4]);
+        assert!(of_gone_nodes(&stored, &[0, 1, 4]).is_empty());
     }
 
     #[test]
