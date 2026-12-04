@@ -14,6 +14,18 @@ hostname: ""       # required
 publicUrl: ""      # required, e.g. https://mail.example.org
 # The admin console's address (allowed to call the API), if any.
 adminUrl: ""
+# Who signs the admin console in. "own": the server's own sign-in page (a
+# server on its own). "hearth": Hearth's administrators, through Hearth;
+# then adminUrl is required, with Hearth's address and a Secret holding
+# Hearth's Ed25519 public key (PEM). The repository's README, "The admin
+# console's sign-in".
+console:
+  signIn: own
+  hearth:
+    url: ""        # e.g. https://hearth.example.org
+    publicKeySecret:
+      name: ""
+      key: hearth-console.pub
 # "all": JMAP and the API accept passwords as well as tokens.
 httpBasicAuth: ""
 
