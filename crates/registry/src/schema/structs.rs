@@ -2643,6 +2643,11 @@ pub struct Domain {
     pub report_address_uri: Option<String>,
     #[serde(rename = "allowScimProvisioning")]
     pub allow_scim_provisioning: bool,
+    // Hearth Mail: mail programs sign in to this domain's accounts with a
+    // Hearth app password only; the passwords stored here are refused
+    // (docs/integration.md, section 6)
+    #[serde(rename = "hearthAuthOnly")]
+    pub hearth_auth_only: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

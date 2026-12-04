@@ -10,6 +10,12 @@ see what the mail server asked and decide what it is told:
 - `GET /internal/mail/contacts/known?account=<address>&emails=<a>,<b>`
   answers `{"known": [...]}`: the addresses asked about that the state
   file lists for that account.
+- `POST /internal/mail/auth` with `{"login", "secret", "protocol",
+  "remoteIp"}` answers a mail program's sign-in with a Hearth app
+  password: 200 `{"account": "<address>", "scopes": ["mail"]}` when the
+  state file lists that secret for that login, 401 `{"error":"invalid"}`
+  when it doesn't, and 429 `{"error":"locked"}` with `Retry-After: 120`
+  for a login the state file lists as locked.
 
 Every request must carry `Authorization: Bearer <key>`; a missing or wrong
 one gets 401 `{"error":"unauthorized"}`, as Hearth answers. Unknown paths
@@ -19,11 +25,13 @@ Files, all in /state (the run's `$HM_PROOF_DIR/hearth`):
 
 - `key`: the key this accepts. Read on every request, so the run can
   change it to see what the mail server does when its key is refused.
-- `state.json`: `{"known": {"<account>": ["<address>", ...]}}`. Read on
-  every request.
+- `state.json`: `{"known": {"<account>": ["<address>", ...]},
+  "passwords": {"<login>": {"<secret>": "<account>"}},
+  "locked": ["<login>", ...]}`. Read on every request.
 - `requests.jsonl`: one line per request: the method, path, query, whether
   the key was right, the status answered and the time taken in
-  milliseconds. Never the key.
+  milliseconds; for a sign-in also the login, protocol and client address
+  asked about. Never the key, never a secret.
 
 Standard library only, so it runs in the plain python image. It keeps
 connections open (HTTP/1.1), as Hearth does, so timings measured against
@@ -68,9 +76,24 @@ def known(state, query):
     return 200, {'known': [e for e in asked if e in listed]}
 
 
+def auth(state, body):
+    """Whether the secret is an app password of the login."""
+    body = body if isinstance(body, dict) else {}
+    login, secret = body.get('login') or '', body.get('secret') or ''
+    if not login or not secret or not body.get('protocol'):
+        return 400, {'error': 'bad_request'}
+    if login in state.get('locked', []):
+        return 429, {'error': 'locked'}, {'Retry-After': '120'}
+    account = state.get('passwords', {}).get(login, {}).get(secret)
+    if account is None:
+        return 401, {'error': 'invalid'}
+    return 200, {'account': account, 'scopes': ['mail']}
+
+
 # path -> (method, handler(state, query, body))
 ROUTES = {
     '/internal/mail/contacts/known': ('GET', lambda state, query, body: known(state, query)),
+    '/internal/mail/auth': ('POST', lambda state, query, body: auth(state, body)),
 }
 
 
@@ -90,6 +113,7 @@ class Handler(BaseHTTPRequestHandler):
         sent = self.headers.get('Authorization', '')
         authorized = bool(key) and hmac.compare_digest(sent.encode(), f'Bearer {key}'.encode())
         headers = {}
+        parsed = None
         if not authorized:
             status, body = 401, {'error': 'unauthorized'}
         elif url.path not in ROUTES:
@@ -112,11 +136,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header(name, value)
         self.end_headers()
         self.wfile.write(data)
-        line = json.dumps({
+        entry = {
             'method': method, 'path': url.path,
             'query': {k: v[0] for k, v in query.items()},
             'authorized': authorized, 'status': status,
-            'ms': round((time.perf_counter() - started) * 1000, 3)})
+            'ms': round((time.perf_counter() - started) * 1000, 3)}
+        if isinstance(parsed, dict):
+            # What a sign-in was asked about, without its secret
+            entry.update({k: parsed.get(k) for k in ('login', 'protocol', 'remoteIp')})
+        line = json.dumps(entry)
         with log_lock:
             with open(f'{STATE}/requests.jsonl', 'a') as f:
                 f.write(line + '\n')

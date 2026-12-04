@@ -1326,6 +1326,7 @@ impl EnumImpl for Property {
             b"value" => Property::Value,
             b"variableName" => Property::VariableName,
             b"verificationToken" => Property::VerificationToken,
+            b"hearthAuthOnly" => Property::HearthAuthOnly,
             b"verifyAfterWrite" => Property::VerifyAfterWrite,
             b"version" => Property::Version,
             b"viewName" => Property::ViewName,
@@ -2261,6 +2262,7 @@ impl EnumImpl for Property {
             Property::UnboundListeners => "unboundListeners",
             Property::UnverifiedNames => "unverifiedNames",
             Property::VerificationToken => "verificationToken",
+            Property::HearthAuthOnly => "hearthAuthOnly",
             Property::UpdateRecords => "updateRecords",
             Property::UploadQuota => "uploadQuota",
             Property::UploadTtl => "uploadTtl",
@@ -3046,6 +3048,7 @@ impl EnumImpl for Property {
             947 => Some(Property::UnboundListeners),
             948 => Some(Property::UnverifiedNames),
             949 => Some(Property::VerificationToken),
+            950 => Some(Property::HearthAuthOnly),
             615 => Some(Property::RequireClientRegistration),
             608 => Some(Property::RequireScopes),
             525 => Some(Property::RequireTls),
@@ -3256,7 +3259,7 @@ impl EnumImpl for Property {
         }
     }
 
-    const COUNT: usize = 950;
+    const COUNT: usize = 951;
 }
 
 impl serde::Serialize for Property {

@@ -7,7 +7,10 @@
  */
 
 use common::auth::AccessToken;
-use common::{HttpAuthCache, Server, auth::AuthRequest, network::limiter::InFlight};
+use common::{
+    HttpAuthCache, Server, auth::AuthRequest, hearth::auth::SignInProtocol,
+    network::limiter::InFlight,
+};
 use directory::Credentials;
 use http_proto::{HttpRequest, HttpSessionData};
 use hyper::header;
@@ -86,13 +89,21 @@ impl Authenticator for Server {
                     .caused_by(trc::location!()));
             };
 
-            // Authenticate
+            // Authenticate. Hearth Mail: a request with its credentials in
+            // the header is a mail program's (ActiveSync, a JMAP client);
+            // on a server with the channel to Hearth, a Basic password may
+            // be a Hearth app password (common::auth::hearth). Such a
+            // sign-in runs out with Hearth's answer (`expires_at` below),
+            // so the cache here never keeps a revoked app password alive
             let access_token = self
-                .authenticate(&AuthRequest::from_credentials(
-                    credentials,
-                    session.session_id,
-                    session.remote_ip,
-                ))
+                .authenticate_as(
+                    &AuthRequest::from_credentials(
+                        credentials,
+                        session.session_id,
+                        session.remote_ip,
+                    ),
+                    sign_in_protocol(req.uri().path()),
+                )
                 .await?;
 
             // Cache credentials
@@ -137,6 +148,21 @@ impl Authenticator for Server {
                 .details("Missing Authorization header.")
                 .caused_by(trc::location!()))
         }
+    }
+}
+
+/// Hearth Mail: which kind of mail program an HTTP request with
+/// credentials comes from, for Hearth's sign-in history: a phone over
+/// Exchange ActiveSync (and its Autodiscover), or a JMAP or API client.
+fn sign_in_protocol(path: &str) -> SignInProtocol {
+    let path = path.trim_start_matches('/');
+    let first = path.split('/').next().unwrap_or_default();
+    if first.eq_ignore_ascii_case("Microsoft-Server-ActiveSync")
+        || first.eq_ignore_ascii_case("autodiscover")
+    {
+        SignInProtocol::ActiveSync
+    } else {
+        SignInProtocol::Jmap
     }
 }
 

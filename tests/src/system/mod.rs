@@ -23,6 +23,7 @@ pub mod deliverability; // inbuxa: the deliverability check
 pub mod delivery;
 pub mod directory;
 pub mod front_ends; // inbuxa: C-4, where the front ends are
+pub mod hearth_auth; // Hearth Mail: sign-ins with a Hearth app password
 pub mod journal; // inbuxa: journaling
 pub mod legal_hold; // inbuxa: legal hold
 pub mod mail_rules; // inbuxa: DLP and mail flow rules

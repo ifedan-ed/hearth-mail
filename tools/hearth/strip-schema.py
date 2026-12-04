@@ -17,8 +17,9 @@ What goes:
     Their slots stay in the stored objects (pickled by position), only the
     console stops showing them.
 
-What is added: the events Hearth Mail's own code logs (EVENTS), and the
-descriptions that changed meaning (DESCRIPTIONS).
+What is added: the events Hearth Mail's own code logs (EVENTS), the
+settings it added to objects that stay (FIELDS), and the descriptions that
+changed meaning (DESCRIPTIONS).
 
 Usage: tools/hearth/strip-schema.py [--base REV] [--check]
   --base   the commit the features were removed from (default: the
@@ -85,6 +86,26 @@ EVENTS = [
         'explanation': "Hearth could not be asked whether a sender is in the recipient's "
                        'contacts (unreachable, too slow, or it refused the key); the message '
                        'was scored without it.'}),
+    ('auth.passkey-counter', {
+        'name': 'auth.hearth-unavailable',
+        'label': 'Sign-in could not be checked with Hearth',
+        'explanation': "A mail program signed in with a password this server doesn't hold, and "
+                       "Hearth could not be asked about it (unreachable, too slow, the channel's "
+                       "key refused) or its own lockout held the sign-in back. The program was "
+                       'told to try again; nobody was signed in.'}),
+]
+
+# Settings Hearth Mail added to objects that stay: the field as the console
+# reads it, its default (None for a switch that starts off, which the
+# schema leaves out), and where it goes on the object's form (after the
+# field named).
+FIELDS = [
+    ('x:Domain', 'hearthAuthOnly', {
+        'description': 'Whether mail programs sign in to this domain\'s accounts with a Hearth '
+                       'app password only. The passwords stored here are then refused for '
+                       'them',
+        'type': {'type': 'boolean'}, 'update': 'mutable'},
+     None, 'passkeysAllowed', 'Hearth App Passwords Only'),
 ]
 
 
@@ -166,6 +187,14 @@ def strip(schema, gone):
             form['sections'] = [s for s in form.get('sections', []) if s.get('fields')]
     for (obj, prop), text in DESCRIPTIONS.items():
         schema['fields'][obj]['properties'][prop]['description'] = text
+    for obj, prop, field, default, after, label in FIELDS:
+        schema['fields'][obj]['properties'][prop] = field
+        if default is not None:
+            schema['fields'][obj].setdefault('defaults', {})[prop] = default
+        for section in schema['forms'][obj]['sections']:
+            names = [f['name'] for f in section['fields']]
+            if after in names:
+                section['fields'].insert(names.index(after) + 1, {'name': prop, 'label': label})
     events = schema['enums']['EventType']
     for after, event in EVENTS:
         at = next(i for i, e in enumerate(events) if e['name'] == after)

@@ -99,6 +99,26 @@ Environment settings added by Hearth Mail:
     "not known" and is logged (`spam.contacts-lookup-error`). The spam
     settings' "Trust contacts" switch turns the check off; "Learn ham from
     contacts" trains the filter on such mail.
+  - Mail programs sign in with a Hearth app password. When a password
+    isn't one this server holds, IMAP, POP3, SMTP submission, ManageSieve,
+    ActiveSync and JMAP (with a password) ask Hearth whether it is an app
+    password with the Mail scope, and for which mailbox. The mailbox must
+    already exist here; a sign-in never makes an account. A yes is kept
+    five minutes (as a digest, never the password), so a revoked app
+    password stops working within that time; a no is never kept. The
+    account's own password is checked first and Hearth never hears of it.
+    Hearth's "no" counts toward the ban for repeated failed sign-ins like
+    any wrong password. When Hearth can't be reached within 2 seconds, or
+    its own lockout holds the sign-in back, the mail program is told to
+    try again later (IMAP `[UNAVAILABLE]`, SMTP 454, HTTP 503) and nobody
+    is signed in; this is logged as `auth.hearth-unavailable`.
+  - A domain's "Hearth App Passwords Only" switch (`hearthAuthOnly` on
+    `x:Domain`, off by default) refuses the passwords stored here for mail
+    programs in that domain, so only Hearth's answer counts. It applies
+    from the next sign-in. It is for the day everyone in the domain has an
+    app password; until then leave it off and both work. The server's own
+    sign-in page (the admin console) and app passwords made on this server
+    are not affected by it.
   - `INBUXA_CONTACTS_LOOKUP_URL`, `INBUXA_CONTACTS_LOOKUP_SECRET` and
     `INBUXA_CONTACTS_LOOKUP_SECRET_FILE` are gone: the channel replaced
     them. A server that still has one set stops as it starts and names it.

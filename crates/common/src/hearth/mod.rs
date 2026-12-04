@@ -16,6 +16,8 @@
 //!
 //! - [`contacts`]: "is this sender in the recipient's contacts?", for the
 //!   spam filter.
+//! - [`auth`]: "is this a valid Hearth app password for mail?", for mail
+//!   programs signing in with a password this server doesn't hold.
 //!
 //! The channel is optional. Without its two settings ([`settings`]) the
 //! server runs as a plain mail server and nothing here is used.
@@ -23,10 +25,11 @@
 //! The key is never logged: it is not in `Debug`, and errors from the
 //! HTTP client are reported without the request they belong to.
 
+pub mod auth;
 pub mod contacts;
 pub mod settings;
 
-use reqwest::Url;
+use reqwest::{Url, header::RETRY_AFTER};
 use settings::HearthSettings;
 use std::{
     sync::{Arc, OnceLock},
@@ -60,6 +63,8 @@ pub fn installed() -> Option<Arc<HearthChannel>> {
 /// read as its endpoint defines.
 pub(crate) struct Answer {
     pub status: u16,
+    /// `Retry-After` in seconds, when Hearth sent one.
+    pub retry_after: Option<u64>,
     pub body: Vec<u8>,
 }
 
@@ -75,6 +80,7 @@ pub struct HearthChannel {
     key: String,
     client: reqwest::Client,
     contacts: contacts::KnownCache,
+    auth: auth::AuthCache,
 }
 
 impl std::fmt::Debug for HearthChannel {
@@ -105,7 +111,17 @@ impl HearthChannel {
             key: settings.key,
             client,
             contacts: contacts::KnownCache::new(),
+            auth: auth::AuthCache::new(auth::SUCCESS_TTL),
         })
+    }
+
+    /// The same channel remembering a sign-in Hearth accepted for `ttl`
+    /// rather than [`auth::SUCCESS_TTL`]. For tests of what happens when
+    /// an entry runs out, which can't wait five minutes; the server
+    /// itself never calls it.
+    pub fn with_auth_cache_ttl(mut self, ttl: Duration) -> Self {
+        self.auth = auth::AuthCache::new(ttl);
+        self
     }
 
     /// The Hearth this talks to, for logs.
@@ -126,6 +142,26 @@ impl HearthChannel {
         self.send(self.client.get(url), timeout).await
     }
 
+    /// `POST {base}/internal/mail/{endpoint}` with `body` as JSON, given
+    /// up after `timeout` (connecting included).
+    pub(crate) async fn post(
+        &self,
+        endpoint: &str,
+        body: &serde_json::Value,
+        timeout: Duration,
+    ) -> Result<Answer, String> {
+        let url = self.endpoint(endpoint)?;
+        let body = serde_json::to_vec(body).map_err(|err| err.to_string())?;
+        self.send(
+            self.client
+                .post(url)
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body(body),
+            timeout,
+        )
+        .await
+    }
+
     fn endpoint(&self, endpoint: &str) -> Result<Url, String> {
         self.base
             .join(&format!("internal/mail/{endpoint}"))
@@ -144,8 +180,17 @@ impl HearthChannel {
             .await
             .map_err(describe)?;
         let status = response.status().as_u16();
+        let retry_after = response
+            .headers()
+            .get(RETRY_AFTER)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.trim().parse().ok());
         let body = response.bytes().await.map_err(describe)?.to_vec();
-        Ok(Answer { status, body })
+        Ok(Answer {
+            status,
+            retry_after,
+            body,
+        })
     }
 }
 
@@ -186,6 +231,8 @@ pub(crate) mod testing {
     #[derive(Clone)]
     pub struct Reply {
         pub status: &'static str,
+        /// More header lines, each ending in CRLF.
+        pub headers: &'static str,
         pub body: String,
         pub delay: Duration,
     }
@@ -198,9 +245,15 @@ pub(crate) mod testing {
         pub fn status(status: &'static str, body: impl Into<String>) -> Self {
             Reply {
                 status,
+                headers: "",
                 body: body.into(),
                 delay: Duration::ZERO,
             }
+        }
+
+        pub fn with_headers(mut self, headers: &'static str) -> Self {
+            self.headers = headers;
+            self
         }
 
         pub fn after(mut self, delay: Duration) -> Self {
@@ -248,8 +301,9 @@ pub(crate) mod testing {
                             };
                             tokio::time::sleep(answer.delay).await;
                             let text = format!(
-                                "HTTP/1.1 {}\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{}",
+                                "HTTP/1.1 {}\r\ncontent-type: application/json\r\n{}content-length: {}\r\n\r\n{}",
                                 answer.status,
+                                answer.headers,
                                 answer.body.len(),
                                 answer.body
                             );

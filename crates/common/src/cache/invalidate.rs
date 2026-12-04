@@ -123,6 +123,9 @@ impl CacheInvalidationBuilder {
                     || (current.allow_scim_provisioning != new.allow_scim_provisioning)
                     // inbuxa: MT-24, a name proven or put back to unproven
                     || (current.unverified_names != new.unverified_names)
+                    // Hearth Mail: cached as DOMAIN_FLAG_HEARTH_AUTH_ONLY; the
+                    // switch must apply to the next sign-in, not the next start
+                    || (current.hearth_auth_only != new.hearth_auth_only)
                 {
                     self.invalidate(CacheInvalidation::Domain(id));
                 }
