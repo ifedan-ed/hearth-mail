@@ -308,7 +308,12 @@ fn logos_saved_before_dark_mode_read_back_without_a_dark_logo() {
             ObjectType::Domain,
             &without_tail(
                 &domain,
-                &[unset.as_slice(), &verification_tail(), &hearth_auth_only_tail()].concat(),
+                &[
+                    unset.as_slice(),
+                    &verification_tail(),
+                    &hearth_auth_only_tail()
+                ]
+                .concat(),
                 1
             )
         ),
@@ -482,7 +487,12 @@ fn passkey_settings_saved_before_read_back_allowed() {
             ObjectType::Domain,
             &without_tail(
                 &domain,
-                &[unset.as_slice(), &verification_tail(), &hearth_auth_only_tail()].concat(),
+                &[
+                    unset.as_slice(),
+                    &verification_tail(),
+                    &hearth_auth_only_tail()
+                ]
+                .concat(),
                 2
             )
         ),

@@ -9,8 +9,8 @@
 use crate::core::Session;
 use common::{
     auth::AuthRequest,
-    hearth::auth::SignInProtocol,
     config::smtp::session::Mechanism,
+    hearth::auth::SignInProtocol,
     network::{SessionStream, legacy::LegacyProtocol},
 };
 use directory::Credentials;

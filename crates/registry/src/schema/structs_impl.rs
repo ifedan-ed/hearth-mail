@@ -19197,10 +19197,7 @@ impl IntoValue for Domain {
             Property::VerificationToken,
             self.verification_token.into_value(),
         );
-        map.insert_unchecked(
-            Property::HearthAuthOnly,
-            self.hearth_auth_only.into_value(),
-        );
+        map.insert_unchecked(Property::HearthAuthOnly, self.hearth_auth_only.into_value());
         JmapValue::Object(map)
     }
 }
