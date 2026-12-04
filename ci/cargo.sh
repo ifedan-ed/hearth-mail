@@ -12,12 +12,17 @@
 #     (hearth-mail-cargo, and hearth-mail-target or HM_TARGET), so repeat builds are incremental
 #     and nothing is written into the checkout as root;
 #   - turns core dumps off: a crashed test once left a 220 MB core file in
-#     the checkout (tests/core.7), which then got committed.
+#     the checkout (tests/core.7), which then got committed;
+#   - with HM_PG=1, starts a throwaway PostgreSQL 16 for the integration
+#     suites (STORE=PostgreSql) and runs cargo in its network namespace, so
+#     the suites find it on 127.0.0.1:5432 (TEST_POSTGRES_HOST); its data
+#     is in memory and it is removed, by its exact name, when cargo ends.
 #
 # Examples:
 #   ci/cargo.sh build -p inbuxa --locked
 #   HM_TARGET=hearth-mail-target-wt ci/cargo.sh check   (a second checkout)
 #   ci/cargo.sh test --workspace --exclude tests --locked
+#   HM_PG=1 STORE=PostgreSql ci/cargo.sh test -p tests --locked -- --test-threads=1
 #   HM_MEM=24g ci/cargo.sh build -p inbuxa --release --locked
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -25,8 +30,29 @@ image="${HM_IMAGE:-hearth-mail-builder:3}"
 docker image inspect "$image" >/dev/null 2>&1 ||
   docker build -q -t "$image" -f "$root/ci/builder.Dockerfile" "$root/ci" >/dev/null
 
+# The suites' PostgreSQL, when asked for. Its data lives in memory (shm):
+# nothing to clean but the container, and a suite's many small commits
+# don't wait for a disk.
+pg=()
+if [ "${HM_PG:-}" = 1 ]; then
+  pg_name="hearth-mail-pg-$$"
+  docker run -d --rm --name "$pg_name" --shm-size 2g \
+    -e POSTGRES_USER=stalwart -e POSTGRES_PASSWORD=stalwart -e POSTGRES_DB=stalwart \
+    -e PGDATA=/dev/shm/pgdata \
+    docker.io/library/postgres:16-alpine >/dev/null
+  trap 'docker rm -f "$pg_name" >/dev/null 2>&1' EXIT
+  for _ in $(seq 60); do
+    docker exec "$pg_name" pg_isready -q -h 127.0.0.1 -U stalwart -d stalwart && break
+    sleep 1
+  done
+  docker exec "$pg_name" pg_isready -q -h 127.0.0.1 -U stalwart -d stalwart ||
+    { echo "ci/cargo.sh: PostgreSQL did not start" >&2; exit 1; }
+  pg=(--network "container:$pg_name" -e TEST_POSTGRES_HOST=127.0.0.1)
+fi
+
 run=(docker run --rm --init
   --name "hearth-mail-cargo-$$"
+  "${pg[@]}"
   --memory "${HM_MEM:-16g}" --memory-swap "${HM_MEM:-16g}"
   --cpus "${HM_CPUS:-8}"
   --ulimit core=0
@@ -44,5 +70,9 @@ for v in STORE COORDINATOR LOG SPAM_RULES_URL RUST_LOG RUST_BACKTRACE INBUXA_REV
 done
 run+=("$image" bash -c 'mkdir -p /target/tmp && exec cargo "$@"' cargo "$@")
 
-if [ "${NO_LOADWAIT:-}" = 1 ]; then exec "${run[@]}"; fi
-exec /usr/local/bin/loadwait "${run[@]}"
+# Not exec: the EXIT trap above has PostgreSQL to remove.
+if [ "${NO_LOADWAIT:-}" = 1 ]; then
+  "${run[@]}"
+else
+  /usr/local/bin/loadwait "${run[@]}"
+fi
