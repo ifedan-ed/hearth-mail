@@ -9,6 +9,8 @@
 pub mod client_id;
 pub mod config;
 pub mod crypto;
+// Hearth Mail: the admin console signed in through Hearth
+pub mod hearth_console;
 pub mod introspect;
 pub mod oidc;
 pub mod registration;

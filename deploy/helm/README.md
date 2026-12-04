@@ -31,6 +31,14 @@ the domain and the first real administrator, then upgrade with
 - One replica. More need inbuxa's clustering (a coordinator and shared
   blob storage), which this chart doesn't set up.
 
+The admin console signs administrators in with the server's own sign-in
+page (`console.signIn=own`, the default). For a server that belongs to a
+Hearth installation, `console.signIn=hearth` with `adminUrl`,
+`console.hearth.url` and a Secret holding Hearth's public key
+(`console.hearth.publicKeySecret.name`) lets Hearth's administrators in
+with no second sign-in; the repository's README, "The admin console's
+sign-in", and Hearth's README have the rest.
+
 `values.yaml` lists every setting. The contacts lookup for the spam filter
 (docs/integration.md, 1b) is `contactsLookup.url` plus a Secret holding
 the shared secret.
