@@ -8,12 +8,12 @@
 
 use crate::{
     Server,
-    hearth::auth::SignInProtocol,
     auth::{
         AccessToken, AuthRequest, DomainCache,
         credential::{ApiKey, AppPassword},
         oauth::{GrantType, token::TOKEN_HEADER},
     },
+    hearth::auth::SignInProtocol,
 };
 use base64::{Engine, engine::general_purpose};
 use directory::{
@@ -473,14 +473,12 @@ impl Server {
                         .ctx(trc::Key::AccountId, account_id)
                         .ctx(trc::Key::SpanId, req.session_id)
                         .reason("Authentication failed")),
-                    SecretVerificationResult::MissingMfaToken => {
-                        Err(trc::AuthEvent::MfaRequired
-                            .into_err()
-                            .ctx(trc::Key::AccountName, auth_as_address.to_string())
-                            .ctx(trc::Key::AccountId, account_id)
-                            .ctx(trc::Key::SpanId, req.session_id)
-                            .reason("MFA token required"))
-                    }
+                    SecretVerificationResult::MissingMfaToken => Err(trc::AuthEvent::MfaRequired
+                        .into_err()
+                        .ctx(trc::Key::AccountName, auth_as_address.to_string())
+                        .ctx(trc::Key::AccountId, account_id)
+                        .ctx(trc::Key::SpanId, req.session_id)
+                        .reason("MFA token required")),
                 }
             } else {
                 Err(trc::AuthEvent::Error
@@ -509,15 +507,10 @@ impl Server {
         // Validate master user access
         if username.is_master() {
             let master_id = token.account_id(); // inbuxa: AU-5
-            token.assert_has_permissions(&[
-                Permission::Impersonate,
-                Permission::Authenticate,
-            ])?;
+            token.assert_has_permissions(&[Permission::Impersonate, Permission::Authenticate])?;
             let address = username.account().address();
             let master_address = auth_as_address;
-            if let Some(account_id) =
-                self.impersonated_account_id(username.account()).await?
-            {
+            if let Some(account_id) = self.impersonated_account_id(username.account()).await? {
                 trc::event!(
                     Auth(trc::AuthEvent::Success),
                     AccountName = address.to_string(),

@@ -49,9 +49,7 @@
 
 use crate::{
     Server,
-    auth::{
-        AccessToken, AuthRequest, authentication::UsernameParts, credential::AppPassword,
-    },
+    auth::{AccessToken, AuthRequest, authentication::UsernameParts, credential::AppPassword},
     hearth::{
         HearthChannel,
         auth::{SignInProtocol, Verdict},
@@ -84,8 +82,8 @@ impl Server {
         }
 
         // Step 1, unless the domain takes Hearth's word only
-        let hearth_only = self.is_hearth_auth_only(username).await?
-            && AppPassword::parse(secret).is_none();
+        let hearth_only =
+            self.is_hearth_auth_only(username).await? && AppPassword::parse(secret).is_none();
         let mut stored_refusal = None;
         if !hearth_only {
             match self
@@ -165,7 +163,11 @@ impl Server {
         self.access_token(account_id)
             .await
             .and_then(|token| AccessToken::new(token, req.remote_ip))
-            .map(|token| token.with_origin(Via::Password).with_expires_at(Some(until)))
+            .map(|token| {
+                token
+                    .with_origin(Via::Password)
+                    .with_expires_at(Some(until))
+            })
     }
 
     /// Whether the sign-in is to a domain that takes Hearth app passwords

@@ -442,10 +442,7 @@ pub async fn hearth_auth_tests() {
         .unwrap();
     assert_eq!(via_hearth.account_id(), ann.id().document_id());
     assert_eq!(via_hearth.account_id(), via_stored.account_id());
-    assert_eq!(
-        via_hearth.permissions(),
-        via_stored.permissions()
-    );
+    assert_eq!(via_hearth.permissions(), via_stored.permissions());
     assert!(via_hearth.expires_at().is_some() && via_stored.expires_at().is_none());
 
     // ActiveSync: a phone's first request
@@ -469,7 +466,9 @@ pub async fn hearth_auth_tests() {
         assert_eq!(hearth.asked(), asked + n);
     }
     let mut session = submission(&test).await;
-    session.auth_plain(ANN, "nobody knows this one", "535 5.7.8").await;
+    session
+        .auth_plain(ANN, "nobody knows this one", "535 5.7.8")
+        .await;
     assert_eq!(jmap(ANN, "nobody knows this one").await.status, 401);
 
     // 5. Revoked: good while its entry lasts, refused once it is gone, on
@@ -632,7 +631,9 @@ pub async fn hearth_auth_tests() {
     let mut stored = Vec::with_capacity(100);
     for _ in 0..100 {
         let started = Instant::now();
-        sign_in(&server, ANN, ANN_STORED, "127.0.0.1").await.unwrap();
+        sign_in(&server, ANN, ANN_STORED, "127.0.0.1")
+            .await
+            .unwrap();
         stored.push(started.elapsed());
     }
     println!("hearth sign-in, asked:  {}", summary(cold));
