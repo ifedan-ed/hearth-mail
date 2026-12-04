@@ -9,6 +9,7 @@
 use crate::core::{Session, SessionData, State};
 use common::{
     auth::AuthRequest,
+    hearth::auth::SignInProtocol,
     network::{SessionStream, legacy::LegacyProtocol, limiter::LimiterResult},
 };
 use directory::Credentials;
@@ -88,11 +89,12 @@ impl<T: SessionStream> Session<T> {
         // Authenticate
         let access_token = self
             .server
-            .authenticate(&AuthRequest::from_credentials(
-                credentials,
-                self.session_id,
-                self.remote_addr,
-            ))
+            // Hearth Mail: a mail program; on a server with the channel to
+            // Hearth this may be a Hearth app password (common::auth::hearth)
+            .authenticate_as(
+                &AuthRequest::from_credentials(credentials, self.session_id, self.remote_addr),
+                SignInProtocol::Imap,
+            )
             .await
             .map_err(|err| {
                 if err.matches(trc::EventType::Auth(trc::AuthEvent::Failed)) {

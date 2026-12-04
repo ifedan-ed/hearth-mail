@@ -18963,7 +18963,10 @@ impl ObjectImpl for Domain {
     const FLAGS: u64 = OBJ_FILTER_TENANT | OBJ_SEQ_ID;
     // inbuxa: 2: logoDark (branding BT-27); 3: passkeysAllowed (passkeys);
     // 4: unverifiedNames, verificationToken (MT-24)
-    const VERSION: u8 = 4;
+    // Hearth Mail: 5: hearthAuthOnly. A build that knows only version 4
+    // (inbuxa 27.1-rc.39, the way back) reads such a domain as far as it
+    // knows and leaves the rest
+    const VERSION: u8 = 5;
     const OBJECT: ObjectType = ObjectType::Domain;
 
     fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
@@ -19077,6 +19080,7 @@ impl Pickle for Domain {
         self.passkeys_allowed.pickle(out);
         self.unverified_names.pickle(out);
         self.verification_token.pickle(out);
+        self.hearth_auth_only.pickle(out);
     }
 
     fn unpickle(stream: &mut crate::pickle::PickledStream<'_>) -> Option<Self> {
@@ -19112,6 +19116,11 @@ impl Pickle for Domain {
             this.unverified_names = Pickle::unpickle(stream)?;
             this.verification_token = Pickle::unpickle(stream)?;
         }
+        // Hearth Mail: stored from version 5; a domain saved before keeps
+        // accepting its stored passwords
+        if stream.version() >= 5 {
+            this.hearth_auth_only = Pickle::unpickle(stream)?;
+        }
         Some(this)
     }
 }
@@ -19129,6 +19138,7 @@ impl Default for Domain {
             passkeys_allowed: true,
             unverified_names: Default::default(),
             verification_token: None,
+            hearth_auth_only: false,
             certificate_management: Default::default(),
             dkim_management: Default::default(),
             dns_management: Default::default(),
@@ -19145,7 +19155,7 @@ impl Default for Domain {
 
 impl IntoValue for Domain {
     fn into_value(self) -> JmapValue<'static> {
-        let mut map = jmap_tools::Map::with_capacity(20);
+        let mut map = jmap_tools::Map::with_capacity(21);
         map.insert_unchecked(Property::Name, self.name.into_value());
         map.insert_unchecked(Property::Aliases, self.aliases.into_value());
         map.insert_unchecked(Property::IsEnabled, self.is_enabled.into_value());
@@ -19186,6 +19196,10 @@ impl IntoValue for Domain {
         map.insert_unchecked(
             Property::VerificationToken,
             self.verification_token.into_value(),
+        );
+        map.insert_unchecked(
+            Property::HearthAuthOnly,
+            self.hearth_auth_only.into_value(),
         );
         JmapValue::Object(map)
     }
@@ -19236,6 +19250,7 @@ impl RegistryJsonPropertyPatch for Domain {
                 .unverified_names
                 .patch(pointer.with_validators(&[StringValidator::Domain]), value),
             Some(Property::VerificationToken) => pointer.assert_server_set(),
+            Some(Property::HearthAuthOnly) => self.hearth_auth_only.patch(pointer, value),
             Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
                 property: Property::Type,
                 value,

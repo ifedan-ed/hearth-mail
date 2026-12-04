@@ -278,6 +278,10 @@ impl SerializeResponse for trc::Error {
                 trc::EventType::Store(_) => Some(ResponseCode::TryLater.as_str()),
                 trc::EventType::Limit(trc::LimitEvent::Quota) => Some(ResponseCode::Quota.as_str()),
                 trc::EventType::Limit(_) => Some(ResponseCode::TryLater.as_str()),
+                // Hearth Mail: Hearth could not be asked about the sign-in
+                trc::EventType::Auth(trc::AuthEvent::HearthUnavailable) => {
+                    Some(ResponseCode::TryLater.as_str())
+                }
                 _ => None,
             })
         {

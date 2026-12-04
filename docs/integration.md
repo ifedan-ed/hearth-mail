@@ -1,7 +1,8 @@
 # Integration with Nextcloud and Hearth
 
 Status: sections 1b (the channel to Hearth and the contacts lookup on
-it) and 2 (the $itip keyword) are built; the rest is a plan. Since
+it), 2 (the $itip keyword) and 6 (mail programs sign in with a Hearth app
+password) are built; the rest is a plan. Since
 2026-11-25 the plan for Hearth is native integration, with
 Hearth as the one place for calendars, contacts, files, sign-in and
 search: Hearth's docs/mail-integration.md (invitations into Hearth
@@ -209,6 +210,68 @@ So that clients set up with only an email address find all three:
   point at the cloud's host, written by the automatic DNS the same way.
 
 ## 6. Sign-in and push
+
+### Mail programs sign in with a Hearth app password
+
+Built (2026-12-04), on the channel of section 1b. A person makes an app
+password in Hearth with the Mail scope and gives it to Thunderbird, Apple
+Mail or a phone. Hearth Mail doesn't hold it, so it asks:
+
+    POST {INBUXA_HEARTH_URL}/internal/mail/auth
+    Authorization: Bearer <key>
+    {"login": "<as typed>", "secret": "<as typed>",
+     "protocol": "imap|smtp|pop3|sieve|activesync|jmap", "remoteIp": "<client>"}
+
+    200 {"account": "<mailbox address>", "scopes": ["mail"]}
+    401 {"error": "invalid"}
+    429 {"error": "locked"}        with Retry-After
+
+How a sign-in with a user name and password is decided (IMAP, POP3, SMTP
+submission, ManageSieve, and HTTP Basic for ActiveSync and JMAP):
+
+1. A yes Hearth gave for the same login and password in the last five
+   minutes is used as it stands.
+2. Otherwise the password is checked here as on a server without Hearth:
+   the account's stored password with its second factor, the domain's
+   directory, an app password made on this server. If it is right, Hearth
+   is not asked.
+3. Only if that refuses is Hearth asked. On 200 the account named must be
+   an existing person's account here (no account is ever made by a
+   sign-in; a name this server doesn't have is a failed sign-in and is
+   logged), and the answer must carry the `mail` scope. The session is
+   exactly the one that account's own password gives: the same
+   permissions, tenant and limits.
+4. With `hearthAuthOnly` on the account's domain, step 2 is skipped for
+   stored passwords and directories: only Hearth's answer counts.
+
+What each answer does:
+
+| Hearth says | The mail program gets | Counted toward the failed sign-in ban |
+|---|---|---|
+| 200 | signed in | no |
+| 401 `invalid` | wrong password (IMAP `[AUTHENTICATIONFAILED]`, SMTP 535, HTTP 401) | yes, like a wrong password |
+| 429 `locked` | try again later (IMAP `[UNAVAILABLE]`, POP3 `[SYS/TEMP]`, ManageSieve `TRYLATER`, SMTP 454, HTTP 503 with Hearth's Retry-After) | no: Hearth counted it |
+| no answer in 2 s, any other status, 401 for the channel's key | the same temporary failure, logged as `auth.hearth-unavailable` | no |
+
+A wrong stored password that was refused in step 2 is still counted when
+Hearth then can't be asked, so guessing the passwords held here is never
+free. Nothing is a fallback: Hearth being away never signs anyone in, and
+never makes a stored password work on a `hearthAuthOnly` domain.
+
+The cache holds SHA-256(login, NUL, secret) and the account, never the
+secret; only a yes is kept, for five minutes, in at most 4 MiB. A revoked
+app password therefore stops within five minutes on every protocol: the
+HTTP sign-in cache and a JMAP WebSocket end with the cache entry too.
+Connections already open on IMAP stay open until they close, as with any
+password change.
+
+Not touched: passkeys, OAuth tokens, API keys, app passwords made on this
+server, the recovery administrator, signing in as someone else with a
+master password, and the server's own sign-in page (which the admin
+console uses). `hearthAuthOnly` does not apply to that page either, so an
+administrator is not locked out of the console by it.
+
+### Web clients and push
 
 - Tidings signs in with OAuth (client `tidings-cloud-example-org`) and keeps
   the refresh token; nothing changes.

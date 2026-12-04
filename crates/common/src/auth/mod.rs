@@ -30,6 +30,7 @@ use utils::{cache::CacheItemWeight, map::bitmap::Bitmap};
 pub mod access_token;
 pub mod authentication;
 pub mod credential;
+pub mod hearth; // Hearth Mail: sign-ins with a Hearth app password
 pub mod oauth;
 pub mod permissions;
 pub mod rate_limit;
@@ -75,6 +76,9 @@ pub const DOMAIN_FLAG_SUB_ADDRESSING: u8 = 1 << 1;
 pub const DOMAIN_FLAG_SCIM: u8 = 1 << 2;
 // inbuxa: MT-24: a tenant added the domain and hasn't proven it owns its name
 pub const DOMAIN_FLAG_UNVERIFIED: u8 = 1 << 3;
+// Hearth Mail: mail programs sign in to the domain's accounts with a Hearth
+// app password only (x:Domain.hearthAuthOnly)
+pub const DOMAIN_FLAG_HEARTH_AUTH_ONLY: u8 = 1 << 4;
 
 #[derive(Debug, Clone, Default)]
 pub struct AccountCache {
@@ -371,6 +375,12 @@ impl DomainCache {
     // and signs nothing; its unproven aliases are left out of `names`.
     pub fn is_verified(&self) -> bool {
         self.flags & DOMAIN_FLAG_UNVERIFIED == 0
+    }
+
+    // Hearth Mail: whether the passwords stored here are refused for mail
+    // programs, so that only Hearth's answer signs them in
+    pub fn is_hearth_auth_only(&self) -> bool {
+        self.flags & DOMAIN_FLAG_HEARTH_AUTH_ONLY != 0
     }
 
     // inbuxa: MT-24: whether mail for `name` is this domain's: a proven

@@ -26,6 +26,13 @@ What it checks, one line each:
   lands in the Inbox with reason=card-exists; the same from a sender it
   doesn't know goes to Junk; when the stand-in refuses the server's key
   (401) the sender counts as not known and the server logs the failure.
+- Hearth app passwords: a password only the stand-in for Hearth knows
+  signs a person in to IMAP, SMTP submission (the message arrives) and
+  ActiveSync, and Hearth is told which protocol; the account's stored
+  password still works and Hearth isn't asked about it; a password neither
+  knows is refused; under Hearth's lockout the mail program is told to
+  try again later; neither the app password nor the key is in the
+  server's log.
 - Big messages: a 30 MB attachment survives submission, IMAP and JMAP
   byte for byte; a message over the 100 MB SMTP limit is refused.
 - Quotas: JMAP Quota/get and IMAP GETQUOTAROOT report the limit and the
@@ -513,6 +520,119 @@ def contacts_checks(users):
              f'of {len(times)}')
 
 
+# ----------------------------------------------- Hearth app passwords ----
+
+def imap_error(user):
+    """What an IMAP sign-in is refused with, or None when it works."""
+    try:
+        with imap(user) as m:
+            return None if m.select('INBOX', readonly=True)[0] == 'OK' else 'no INBOX'
+    except imaplib.IMAP4.error as err:
+        return str(err)
+
+
+def hearth_password_checks(users):
+    gina, erin = users['gina'], users['erin']
+    if not check(os.path.exists(f'{DIR}/hearth/key'),
+                 'hearth passwords: the bed has the stand-in for Hearth (run.sh up)'):
+        return
+    app = (gina[0], 'hearth-' + secrets.token_urlsafe(24))
+    hearth_state({'passwords': {gina[0]: {app[1]: gina[0]}}})
+
+    def asked(protocol=None):
+        return [r for r in hearth_requests() if r['path'] == '/internal/mail/auth'
+                and r.get('login') == gina[0] and protocol in (None, r.get('protocol'))]
+
+    err = imap_error(app)
+    check(err is None, 'hearth passwords: IMAP sign-in with a password only Hearth knows', err)
+    first = asked('imap')
+    check(len(first) == 1 and first[0]['authorized'] and first[0]['status'] == 200
+          and first[0].get('remoteIp'),
+          "hearth passwords: Hearth was asked once, with the key, the protocol and the client's address",
+          first)
+
+    subject = f'Sent with a Hearth app password {secrets.token_hex(4)}'
+    try:
+        submit(app, message(gina[0], erin[0], subject))
+        sent = True
+    except smtplib.SMTPException as err:
+        sent = err
+    check(sent is True and wait_for(lambda: imap_find(erin[:2], subject), 30),
+          'hearth passwords: SMTP submission sign-in, and the message arrives', sent)
+    status, _ = http('OPTIONS', '/Microsoft-Server-ActiveSync', auth=app)
+    check(status == 200, 'hearth passwords: ActiveSync sign-in (OPTIONS)', status)
+    status, body = http('GET', '/jmap/session', auth=app)
+    check(status == 200 and json.loads(body).get('username') == gina[0],
+          'hearth passwords: JMAP (Basic) sign-in is the same account', status)
+    total = len(asked())
+    check(total == 1, 'hearth passwords: the other sign-ins were answered from the cache '
+          '(one request for one password)', asked())
+
+    # A second app password for the phone, so each protocol's own name
+    # reaches Hearth (the cache is per login and password).
+    phone = (gina[0], 'hearth-' + secrets.token_urlsafe(24))
+    hearth_state({'passwords': {gina[0]: {app[1]: gina[0], phone[1]: gina[0]}}})
+    status, _ = http('OPTIONS', '/Microsoft-Server-ActiveSync', auth=phone)
+    check(status == 200 and len(asked('activesync')) == 1,
+          'hearth passwords: a phone is announced to Hearth as activesync', asked('activesync'))
+    desk = (gina[0], 'hearth-' + secrets.token_urlsafe(24))
+    hearth_state({'passwords': {gina[0]: {app[1]: gina[0], phone[1]: gina[0], desk[1]: gina[0]}}})
+    try:
+        submit(desk, message(gina[0], erin[0], 'Sent with another Hearth app password'))
+    except smtplib.SMTPException as err:
+        check(False, 'hearth passwords: SMTP submission with its own app password', err)
+    check(len(asked('smtp')) == 1, 'hearth passwords: submission is announced to Hearth as smtp',
+          asked('smtp'))
+
+    before = len(asked())
+    err = imap_error(gina[:2])
+    check(err is None and len(asked()) == before,
+          "hearth passwords: the account's stored password still works and Hearth isn't asked", err)
+    err = imap_error((gina[0], 'neither-knows-' + secrets.token_urlsafe(12)))
+    check(err and 'AUTHENTICATIONFAILED' in err and len(asked()) == before + 1
+          and asked()[-1]['status'] == 401,
+          'hearth passwords: a password neither knows is refused, after asking Hearth', err)
+
+    # Hearth's own lockout: try again later, not a wrong password, and
+    # not a way in for a password Hearth would otherwise accept.
+    fresh = (gina[0], 'hearth-' + secrets.token_urlsafe(24))
+    hearth_state({'passwords': {gina[0]: {fresh[1]: gina[0]}}, 'locked': [gina[0]]})
+    err = imap_error(fresh)
+    check(err and 'UNAVAILABLE' in err, "hearth passwords: under Hearth's lockout IMAP says try later "
+          '([UNAVAILABLE])', err)
+    try:
+        with smtplib.SMTP(HOST, PORTS['submission'], timeout=60) as s:
+            s.starttls(context=tls())
+            s.login(*fresh)
+        code = 235
+    except smtplib.SMTPAuthenticationError as err:
+        code = err.smtp_code
+    except smtplib.SMTPException as err:
+        code = repr(err)
+    check(code == 454, "hearth passwords: under Hearth's lockout submission answers 454", code)
+    status, _ = http('GET', '/jmap/session', auth=fresh)
+    check(status == 503, "hearth passwords: under Hearth's lockout HTTP answers 503", status)
+    hearth_state({'passwords': {gina[0]: {fresh[1]: gina[0]}}})
+    err = imap_error(fresh)
+    check(err is None, 'hearth passwords: the lockout over, the same password signs in', err)
+
+    logs = server_logs()
+    check('Authenticated with a Hearth app password' in logs,
+          'hearth passwords: the server logs such a sign-in as one (auth.success)')
+    check('auth.hearth-unavailable' in logs or 'Sign-in could not be checked with Hearth' in logs,
+          'hearth passwords: the server logs the held-back sign-in (auth.hearth-unavailable)')
+    leaked = [p[1] for p in (app, phone, desk, fresh) if p[1] in logs]
+    key = open(f'{DIR}/hearth/key').read().strip()
+    check(not leaked and key not in logs,
+          "hearth passwords: no app password and no key in the server's log")
+    recorded = open(f'{DIR}/hearth/requests.jsonl').read()
+    check(not any(p[1] in recorded for p in (app, phone, desk, fresh)),
+          "hearth passwords: the stand-in's record holds no secret")
+    times = sorted(r['ms'] for r in asked() if r['status'] == 200)
+    if times:
+        note(f"stand-in's own time per answered sign-in: median {times[len(times) // 2]} ms of {len(times)}")
+
+
 # -------------------------------------------------------- big messages ----
 
 def big_checks(users):
@@ -742,6 +862,7 @@ def main():
         ('contacts', lambda: contacts_checks(users)),
         ('vacation', lambda: vacation_checks(users)),
         ('app passwords', lambda: app_password_checks(admin, users)),
+        ('hearth passwords', lambda: hearth_password_checks(users)),
         ('discovery', lambda: discovery_checks(users)),
         ('push', lambda: websocket_checks(users)),
         ('search', lambda: search_checks(users)),

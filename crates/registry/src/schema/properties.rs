@@ -1185,6 +1185,9 @@ pub enum Property {
     Value = 492,
     VariableName = 675,
     VerificationToken = 949,
+    // Hearth Mail: x:Domain, mail programs sign in with Hearth app
+    // passwords only
+    HearthAuthOnly = 950,
     VerifyAfterWrite = 874,
     Version = 80,
     ViewName = 884,

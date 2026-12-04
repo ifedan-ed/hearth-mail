@@ -168,6 +168,10 @@ impl Server {
                 if domain.allow_scim_provisioning {
                     flags |= crate::auth::DOMAIN_FLAG_SCIM;
                 }
+                // Hearth Mail: stored passwords are refused for mail programs
+                if domain.hearth_auth_only {
+                    flags |= crate::auth::DOMAIN_FLAG_HEARTH_AUTH_ONLY;
+                }
                 // inbuxa: MT-24: names a tenant hasn't proven it owns
                 if domain.unverified_names.contains(&domain.name) {
                     flags |= crate::auth::DOMAIN_FLAG_UNVERIFIED;

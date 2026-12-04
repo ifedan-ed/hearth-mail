@@ -170,6 +170,15 @@ impl ToRequestError for trc::Error {
                     }
                     err
                 }
+                // Hearth Mail: Hearth could not be asked about the sign-in,
+                // or holds it back: 503, with the wait Hearth asked for
+                trc::AuthEvent::HearthUnavailable => {
+                    let mut err = RequestError::unavailable();
+                    if let Some(wait) = self.value(trc::Key::Expires).and_then(|v| v.to_uint()) {
+                        err = err.with_retry_after(wait);
+                    }
+                    err
+                }
                 _ => RequestError::unauthorized(),
             },
             trc::EventType::Security(cause) => match cause {
