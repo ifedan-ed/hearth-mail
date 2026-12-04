@@ -16,13 +16,14 @@ use common::{
     config::smtp::session::Stage,
     network::{RcptResolution, SessionStream},
     scripts::ScriptModification,
+    storage::quota::MailboxFull,
 };
 use smtp_proto::{
     RCPT_NOTIFY_DELAY, RCPT_NOTIFY_FAILURE, RCPT_NOTIFY_NEVER, RCPT_NOTIFY_SUCCESS, RcptTo,
 };
 use std::borrow::Cow;
 use store::dispatch::lookup::KeyValue;
-use trc::{SecurityEvent, SmtpEvent};
+use trc::{LimitEvent, SecurityEvent, SmtpEvent};
 use utils::DomainPart;
 
 impl<T: SessionStream> Session<T> {
@@ -208,13 +209,20 @@ impl<T: SessionStream> Session<T> {
         // Verify address
         let rcpt = self.data.rcpt_to.last().unwrap();
         let mut rcpt_members = None;
+        // Set when the address is one mailbox of ours (as it is, or as an
+        // alias, sub-address or masked address rewritten to it): the only
+        // case in which a full mailbox is refused below. A list is taken
+        // whatever its members' mailboxes hold.
+        let mut is_mailbox = false;
 
         match self
             .server
             .rcpt_resolve(&rcpt.address_lcase, true, self.data.session_id)
             .await
         {
-            Ok(RcptResolution::Accept) => {}
+            Ok(RcptResolution::Accept) => {
+                is_mailbox = true;
+            }
             Ok(RcptResolution::Rewrite(address)) => {
                 let orig_addr = self.data.rcpt_to.pop().unwrap();
                 let mut new_addr = SessionAddress::new(address);
@@ -223,6 +231,7 @@ impl<T: SessionStream> Session<T> {
                     new_addr.flags = orig_addr.flags;
                     new_addr.dsn_info = orig_addr.address_lcase.into();
                     self.data.rcpt_to.push(new_addr);
+                    is_mailbox = true;
                 } else {
                     trc::event!(
                         Smtp(SmtpEvent::RcptToDuplicate),
@@ -296,6 +305,36 @@ impl<T: SessionStream> Session<T> {
                     .write(b"451 4.4.3 Unable to verify address at this time.\r\n")
                     .await;
             }
+        }
+
+        // A mailbox that is already full is refused now, with a temporary
+        // code: the sending server learns at once and retries, and nothing
+        // is lost. Before this the message was taken and held in our queue
+        // until the mailbox had room or the message expired.
+        if is_mailbox && let Some(full) = self.full_mailbox().await {
+            let rcpt = self.data.rcpt_to.pop().unwrap();
+            return match full {
+                MailboxFull::Account => {
+                    trc::event!(
+                        Limit(LimitEvent::Quota),
+                        SpanId = self.data.session_id,
+                        To = rcpt.address_lcase,
+                        Details = "Recipient refused: mailbox full",
+                    );
+                    self.write(b"452 4.2.2 Mailbox full, try again later.\r\n")
+                        .await
+                }
+                MailboxFull::Tenant => {
+                    trc::event!(
+                        Limit(LimitEvent::TenantQuota),
+                        SpanId = self.data.session_id,
+                        To = rcpt.address_lcase,
+                        Details = "Recipient refused: organization over quota",
+                    );
+                    self.write(b"452 4.3.1 Organization over quota, try again later.\r\n")
+                        .await
+                }
+            };
         }
 
         if self.is_allowed().await {
@@ -442,6 +481,44 @@ impl<T: SessionStream> Session<T> {
 
         self.data.rcpt_oks += 1;
         self.write(b"250 2.1.5 OK\r\n").await
+    }
+
+    /// Whether the mailbox of the recipient just named is full, for a
+    /// sender to whom that is told at RCPT. None: take the recipient.
+    ///
+    /// Only for senders that have not signed in: other mail servers on the
+    /// MX port and LMTP clients, which queue and retry by themselves (LMTP
+    /// gets the answer per recipient here, at RCPT). A person's mail
+    /// program on the submission ports cannot retry, so mail our own people
+    /// send to a full mailbox is still taken and held in our queue. A
+    /// mailbox with room left is taken whatever the message's size turns
+    /// out to be; delivery decides that, as before. If the quota cannot be
+    /// read, the recipient is taken too and delivery decides.
+    async fn full_mailbox(&self) -> Option<MailboxFull> {
+        if self.is_authenticated() {
+            return None;
+        }
+        let address = &self.data.rcpt_to.last()?.address_lcase;
+        let full = async {
+            let Some(account_id) = self.server.account_id_from_email(address, true).await? else {
+                // Not one account's address (a list): delivery decides
+                return Ok(None);
+            };
+            let account = self.server.account(account_id).await?;
+            self.server.mailbox_full(&account).await
+        };
+        match full.await {
+            Ok(full) => full,
+            Err(err) => {
+                let err: trc::Error = err;
+                trc::error!(
+                    err.span_id(self.data.session_id)
+                        .caused_by(trc::location!())
+                        .details("Failed to read the recipient's quota.")
+                );
+                None
+            }
+        }
     }
 
     async fn rcpt_error(&mut self, response: &[u8], rcpt: String) -> Result<(), ()> {

@@ -40,7 +40,68 @@ impl QuotaBudget {
     }
 }
 
+/// Why a mailbox can take no more mail: see [`Server::mailbox_full`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MailboxFull {
+    /// The account's own disk quota is used up.
+    Account,
+    /// The disk quota of the account's tenant is used up.
+    Tenant,
+}
+
+/// The pure rule behind [`Server::mailbox_full`], from the limits (0 for
+/// none) and what is used. Full means not one more byte fits: the use has
+/// reached the limit. A mailbox with room left is not full however little
+/// the room, because the size of the message is not known when the
+/// recipient is named; whether that message fits is decided at delivery.
+pub fn full_for(
+    account_quota: u64,
+    account_used: u64,
+    tenant: Option<(u64, u64)>,
+) -> Option<MailboxFull> {
+    if account_quota != 0 && account_used >= account_quota {
+        Some(MailboxFull::Account)
+    } else if let Some((tenant_quota, tenant_used)) = tenant
+        && tenant_quota != 0
+        && tenant_used >= tenant_quota
+    {
+        Some(MailboxFull::Tenant)
+    } else {
+        None
+    }
+}
+
 impl Server {
+    /// Whether `account` is already at or over its disk quota (or its
+    /// tenant's), so that no message can be stored in it now. For the SMTP
+    /// recipient check, which answers 452 at once instead of taking mail
+    /// that would only wait in the queue.
+    ///
+    /// Cheap by design: the account comes from the cache, and the use is
+    /// the counter the store already keeps per account (one point read, no
+    /// scan); an account without a quota, in no tenant, costs no read at
+    /// all, and a tenant's use is read only when the tenant has a quota.
+    pub async fn mailbox_full(&self, account: &AccountCache) -> trc::Result<Option<MailboxFull>> {
+        let account_used = if account.quota_disk != 0 {
+            self.get_used_quota_account(account.id).await?.max(0) as u64
+        } else {
+            0
+        };
+        // The account's own answer first: it saves the tenant's read
+        if let Some(full) = full_for(account.quota_disk, account_used, None) {
+            return Ok(Some(full));
+        }
+        let Some(tenant_id) = account.id_tenant else {
+            return Ok(None);
+        };
+        let tenant = self.tenant(tenant_id).await?;
+        if tenant.quota_disk == 0 {
+            return Ok(None);
+        }
+        let tenant_used = self.get_used_quota_tenant(tenant_id).await?.max(0) as u64;
+        Ok(full_for(0, 0, Some((tenant.quota_disk, tenant_used))))
+    }
+
     pub async fn get_used_quota_account(&self, account_id: u32) -> trc::Result<i64> {
         self.core
             .storage
@@ -231,7 +292,36 @@ pub fn effective_limit(used: u64, account_quota: u64, tenant: Option<(u64, u64)>
 
 #[cfg(test)]
 mod tests {
-    use super::effective_limit;
+    use super::{MailboxFull, effective_limit, full_for};
+
+    #[test]
+    fn a_mailbox_is_full_when_nothing_more_fits() {
+        // No quota: never full
+        assert_eq!(full_for(0, 1 << 40, None), None);
+        // Under the quota, by however little: not full (the message's size
+        // isn't known at RCPT)
+        assert_eq!(full_for(40, 39, None), None);
+        // At or over it
+        assert_eq!(full_for(40, 40, None), Some(MailboxFull::Account));
+        assert_eq!(full_for(40, 43, None), Some(MailboxFull::Account));
+    }
+
+    #[test]
+    fn a_full_tenant_fills_its_mailboxes() {
+        assert_eq!(full_for(40, 10, Some((100, 99))), None);
+        assert_eq!(
+            full_for(40, 10, Some((100, 100))),
+            Some(MailboxFull::Tenant)
+        );
+        assert_eq!(full_for(0, 10, Some((100, 120))), Some(MailboxFull::Tenant));
+        // A tenant without a quota
+        assert_eq!(full_for(0, 10, Some((0, 120))), None);
+        // The account's own quota is named first
+        assert_eq!(
+            full_for(40, 40, Some((100, 100))),
+            Some(MailboxFull::Account)
+        );
+    }
 
     #[test]
     fn no_limit() {
