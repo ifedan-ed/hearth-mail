@@ -74,6 +74,10 @@ services:
       INBUXA_HOSTNAME: ${HEARTH_MAIL_HOSTNAME:?set HEARTH_MAIL_HOSTNAME in .env}
       INBUXA_PUBLIC_URL: ${HEARTH_MAIL_PUBLIC_URL:?set HEARTH_MAIL_PUBLIC_URL in .env}
       INBUXA_ADMIN_URL: ${HEARTH_MAIL_ADMIN_URL:-}
+      # Who signs the admin console in: "own" (this server's sign-in page)
+      # or "hearth" (with docker-compose.hearth.yml; README, "The admin
+      # console's sign-in").
+      INBUXA_CONSOLE_SIGNIN: ${HEARTH_MAIL_CONSOLE_SIGNIN:?set HEARTH_MAIL_CONSOLE_SIGNIN in .env (own or hearth)}
       # "all" lets JMAP and the API take passwords too (webmail and tools
       # that can't use OAuth); unset, they take tokens only.
       INBUXA_HTTP_BASIC_AUTH: ${HEARTH_MAIL_HTTP_BASIC_AUTH:-}
@@ -107,6 +111,7 @@ services:
 
   # The admin console: static pages that call the server's API from the
   # browser. Put it behind the same reverse proxy, on its own host name.
+  # Its port is on 127.0.0.1 only: nothing reaches it but that proxy.
   admin:
     image: registry.coffeylabs.org/inbuxa/inbuxa-admin:27.1-rc.24@sha256:7c03ef137f5f0d599d5735f72e5c28ae90851f7906afd206df240a3a86b95afe
     restart: unless-stopped

@@ -29,11 +29,11 @@ use activesync_proto::{
     wbxml::{self, Element},
 };
 use common::{Server, auth::AccessToken, network::limiter::InFlight};
-use std::collections::HashMap;
-use std::sync::{LazyLock, Mutex};
 use error::{Error, Result};
 use http_proto::{HttpRequest, HttpResponse, HttpSessionData, request::fetch_body};
 use hyper::{Method, StatusCode, header};
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
 
 /// The commands offered in `MS-ASProtocolCommands`. ValidateCert is left
 /// out (devices check certificates themselves), as are GetAttachment and
@@ -96,7 +96,10 @@ impl Ctx<'_> {
         let mut waits = WAITS.lock().unwrap_or_else(|e| e.into_inner());
         let generation = waits.entry(key.clone()).or_default();
         *generation += 1;
-        WaitTicket { key, generation: *generation }
+        WaitTicket {
+            key,
+            generation: *generation,
+        }
     }
 }
 
@@ -113,7 +116,9 @@ impl WaitTicket {
     /// Whether the device has started a newer wait since this one.
     pub fn superseded(&self) -> bool {
         let waits = WAITS.lock().unwrap_or_else(|e| e.into_inner());
-        waits.get(&self.key).is_some_and(|newest| *newest != self.generation)
+        waits
+            .get(&self.key)
+            .is_some_and(|newest| *newest != self.generation)
     }
 }
 

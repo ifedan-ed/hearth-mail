@@ -130,14 +130,21 @@ impl TokenHandler for Server {
                                     ))
                                     .await?;
 
-                                // Issue token
+                                // Issue token. Hearth Mail: no refresh
+                                // token for the console when Hearth signs
+                                // it in, so its session ends with the
+                                // access token unless Hearth vouches again
                                 self.issue_token(
                                     oauth.account_id.into(),
                                     &oauth.client_id,
                                     issuer,
                                     oauth.nonce.as_ref().map(|s| s.as_str().into()),
                                     oauth.scope.as_ref().map(|s| s.as_str().into()),
-                                    true,
+                                    !super::hearth_console::own_sign_in_refused(
+                                        self,
+                                        client_id,
+                                        redirect_uri,
+                                    ),
                                     true,
                                 )
                                 .await
@@ -266,6 +273,16 @@ impl TokenHandler for Server {
                             (Some(client_id), _) | (None, Some(client_id)) => client_id,
                             (None, None) => "",
                         };
+                        // Hearth Mail: a refresh token the console got
+                        // before Hearth took over its sign-in renews
+                        // nothing (hearth_console.rs)
+                        if super::hearth_console::own_sign_in_refused(self, client_id, "") {
+                            return Ok(JsonResponse::with_status(
+                                StatusCode::BAD_REQUEST,
+                                TokenResponse::error(ErrorType::InvalidGrant),
+                            )
+                            .into_http_response());
+                        }
                         if !client_id.is_empty()
                             && let Some(error) = self
                                 .verify_client_secret(client_id, client_secret_cred.as_deref())

@@ -24,7 +24,13 @@ struct Login {
 use std::time::Duration;
 
 /// One ActiveSync request as an iPhone sends it (plain query, 16.1).
-async fn post(http: &reqwest::Client, login: Login, device: &str, command: &str, xml: &str) -> reqwest::Response {
+async fn post(
+    http: &reqwest::Client,
+    login: Login,
+    device: &str,
+    command: &str,
+    xml: &str,
+) -> reqwest::Response {
     let url = format!(
         "https://127.0.0.1:{}/Microsoft-Server-ActiveSync?Cmd={command}&User={}&DeviceId={device}&DeviceType=iPhone",
         login.port, login.name
@@ -45,7 +51,12 @@ async fn post(http: &reqwest::Client, login: Login, device: &str, command: &str,
 fn inbox_id(element: &Element) -> Option<String> {
     if element.tag.name() == "Add" {
         let field = |name: &str| {
-            element.children().iter().find(|c| c.tag.name() == name).and_then(|c| c.as_str()).map(str::to_string)
+            element
+                .children()
+                .iter()
+                .find(|c| c.tag.name() == name)
+                .and_then(|c| c.as_str())
+                .map(str::to_string)
         };
         if field("Type").as_deref() == Some("2") {
             return field("ServerId");
@@ -55,7 +66,11 @@ fn inbox_id(element: &Element) -> Option<String> {
 }
 
 pub async fn waits_hold_no_request_slot(account: &Account) {
-    let login = Login { port: account.http_listener_port, name: account.name(), secret: account.secret() };
+    let login = Login {
+        port: account.http_listener_port,
+        name: account.name(),
+        secret: account.secret(),
+    };
     let http = reqwest::Client::builder()
         .danger_accept_invalid_certs(true)
         .timeout(Duration::from_secs(120))
@@ -65,7 +80,14 @@ pub async fn waits_hold_no_request_slot(account: &Account) {
     // Each device learns its folders first (a Ping names them).
     let mut inbox = String::new();
     for n in 0..6 {
-        let res = post(&http, login, &format!("ApplSLOTS{n}"), "FolderSync", folder_sync).await;
+        let res = post(
+            &http,
+            login,
+            &format!("ApplSLOTS{n}"),
+            "FolderSync",
+            folder_sync,
+        )
+        .await;
         assert_eq!(res.status(), 200, "FolderSync of device {n}");
         let answer = wbxml::decode(&res.bytes().await.expect("body")).expect("FolderSync answer");
         inbox = inbox_id(&answer).expect("the Inbox in FolderSync");
@@ -79,12 +101,20 @@ pub async fn waits_hold_no_request_slot(account: &Account) {
     for n in 0..6 {
         let (http, ping) = (http.clone(), ping.clone());
         waits.push(tokio::spawn(async move {
-            post(&http, login, &format!("ApplSLOTS{n}"), "Ping", &ping).await.status()
+            post(&http, login, &format!("ApplSLOTS{n}"), "Ping", &ping)
+                .await
+                .status()
         }));
     }
     tokio::time::sleep(Duration::from_secs(3)).await;
-    for (n, wait) in waits.iter().enumerate() {
-        assert!(!wait.is_finished(), "Ping {n} answered at once instead of waiting");
+    for (n, wait) in waits.iter_mut().enumerate() {
+        if wait.is_finished() {
+            // Say what it answered: a refusal (400, no slot) and an early
+            // Ping answer (200) are different faults. This check has
+            // failed in whole-suite runs on a busy machine and never alone.
+            let status = wait.await;
+            panic!("Ping {n} answered at once ({status:?}) instead of waiting");
+        }
     }
     // While they wait, the account's other requests still get through.
     let res = post(&http, login, "ApplSLOTS0", "FolderSync", folder_sync).await;
