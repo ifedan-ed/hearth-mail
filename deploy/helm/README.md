@@ -31,6 +31,14 @@ the domain and the first real administrator, then upgrade with
 - One replica. More need inbuxa's clustering (a coordinator and shared
   blob storage), which this chart doesn't set up.
 
+The admin console signs administrators in with the server's own sign-in
+page (`console.signIn=own`, the default). For a server that belongs to a
+Hearth installation, `console.signIn=hearth` with `adminUrl`,
+`console.hearth.url` and a Secret holding Hearth's public key
+(`console.hearth.publicKeySecret.name`) lets Hearth's administrators in
+with no second sign-in; the repository's README, "The admin console's
+sign-in", and Hearth's README have the rest.
+
 `values.yaml` lists every setting. For a server that belongs to a Hearth
 installation, the channel to Hearth (the repository's README,
 `INBUXA_HEARTH_URL`) is `hearth.url`, Hearth's internal listener, plus a

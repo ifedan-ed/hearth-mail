@@ -1,8 +1,9 @@
 # Hearth Mail
 
-The mail server of the Hearth suite. It runs on its own, for any standard
-mail client, and works with Nextcloud and Hearth for contacts, calendars and
-files.
+A mail server. It runs on its own, for any standard mail client, with its
+own admin console and nothing else needed; it is also the mail server of
+the Hearth suite, and works with Nextcloud or Hearth for contacts,
+calendars and files.
 
 Hearth Mail is a fork of [inbuxa](https://git.coffeylabs.org/inbuxa/inbuxa-server)
 27.1-rc.39, itself a fork of Stalwart, with calendars, contacts and files
@@ -32,6 +33,8 @@ taken out. It is maintained on its own from that point.
   delegates, mail rules and data loss prevention, an audit log.
 - Automatic certificates (ACME) and DNS records for its domains.
 - A management API, used by the admin console and by scripts.
+- An admin console with its own sign-in, or signed in through Hearth
+  for a server that is part of a Hearth installation.
 
 What it does not do: calendars (CalDAV, JMAP Calendars), contacts (CardDAV,
 JMAP Contacts) and files (WebDAV, JMAP FileNode). Use Nextcloud or Hearth
@@ -65,10 +68,12 @@ throwaway Nextcloud 35. Not yet tried with real devices.
 
 ## Running
 
-Two ready examples, each with PostgreSQL, the admin console and Unbound as
-the server's DNS resolver:
+Hearth Mail needs no other product: a server, PostgreSQL and (advised) a
+DNS resolver of its own. Two ready examples, each with PostgreSQL, the
+admin console and Unbound as the server's DNS resolver:
 
-- Docker Compose: deploy/compose (start with its README).
+- Docker Compose: deploy/compose. Its README takes a new machine from
+  nothing to a running server with its first domain and mailboxes.
 - Kubernetes: the Helm chart in deploy/helm/hearth-mail (deploy/helm/README.md).
 
 The container image runs as user 2000 and works with a read-only root:
@@ -110,6 +115,55 @@ Environment settings added by Hearth Mail:
   with the device's own password, or with an app password each person links
   on `/setup`. Both or neither; without them ActiveSync serves mail only.
 
+- `INBUXA_CONSOLE_SIGNIN` (`own` or `hearth`, default `own`): who signs
+  the admin console in (below). With `hearth`:
+  `INBUXA_CONSOLE_HEARTH_URL`, Hearth's address, and
+  `INBUXA_CONSOLE_HEARTH_KEY_FILE`, a file with Hearth's Ed25519 public
+  key (PEM); and `INBUXA_ADMIN_URL`, the console's address, is required.
+  Both addresses are `https://host` with no path.
+
+### The admin console's sign-in
+
+One setting, `INBUXA_CONSOLE_SIGNIN`, chooses who signs administrators in
+to the console. The two ways are never open together, and a setting that
+does not fit the chosen one stops the server at its start with the
+reason.
+
+- `own` (the default): the server's own sign-in page, with the
+  administrator's password or passkey. Nothing of Hearth is needed or
+  read. This is a server on its own.
+- `hearth`: Hearth's administrators open the console from Hearth's
+  Administration and are signed in with no second sign-in.
+  - The console's sign-in request is sent to Hearth
+    (`<INBUXA_CONSOLE_HEARTH_URL>/api/v1/admin/mail-console/sign-in`).
+    Hearth answers with a statement signed with its Ed25519 key, naming
+    the mail server administrator account to sign in as, which reaches
+    `/login` in `hearth_assertion` through a path on the console's host
+    that the reverse proxy passes here.
+  - It is taken only when its signature checks against the key, it names
+    Hearth and the console's address, it is within its lifetime (at most
+    60 seconds, 5 seconds' clock skew allowed), it was made for this
+    request (its PKCE challenge), its one-use id has not been seen, and
+    the account exists, may sign in and is an administrator. Then the
+    ordinary code is issued for that account. Anything else is a plain
+    refusal, never the password page.
+  - The console's own password and passkey sign-in is refused, and the
+    console gets no refresh token: its session lasts one access token
+    (an hour unless changed), then it signs in through Hearth again.
+    So a console session cannot outlast the administrator's Hearth
+    session by more than that.
+  - Each sign-in is logged and written to the audit log (a sign-in to
+    the account, naming the Hearth administrator and the statement's
+    id); each refusal is logged with its reason.
+  - Mail programs, other clients, API keys and the device flow are
+    unaffected. The administrator account's own password still signs in
+    to those, so give it a long random one.
+
+Hearth's side (its settings, the key pair and the reverse proxy's site
+that lets only Hearth's administrators reach the console's pages) is in
+Hearth's README, "Hearth Mail's admin console". deploy/compose/README.md
+has the mail server's part for both ways.
+
 The admin console is a separate program,
 [inbuxa Admin](https://git.coffeylabs.org/inbuxa/inbuxa-admin). It builds its
 pages from the server's schema, so it shows only what Hearth Mail does.
@@ -119,7 +173,10 @@ pages from the server's schema, so it shows only what Hearth Mail does.
 Builds run in a pinned toolchain container, with memory and CPU capped:
 
     ci/cargo.sh build -p inbuxa --locked        # a dev build
-    ci/build-image.sh                           # the release image
+    ci/build-image.sh                           # the release image, hearth-mail:<commit>
+
+Outside a git checkout (a source archive), `HM_REVISION=<commit>` names
+the commit for the image.
 
 Tests: while working, run only the tests of what changed, the crate's own
 and the integration suites that touch it, for example:
