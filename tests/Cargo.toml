@@ -9,7 +9,10 @@ edition = "2024"
 # 2026-09-19 (docs/spec/SPEC.md §2.2b).
 #default = ["sqlite", "postgres", "mysql", "rocks", "s3", "redis", "nats", "azure", "foundationdb"]
 #default = ["sqlite", "postgres", "mysql", "rocks", "s3", "redis", "foundationdb"]
-default = ["rocks", "sqlite"]
+# PostgreSQL is the store the suites are run on (STORE=PostgreSql;
+# docs/building.md). RocksDB and SQLite stay built: a few suites make their
+# own stores on disk whatever STORE says.
+default = ["postgres", "rocks", "sqlite"]
 sqlite = ["store/sqlite", "directory/sqlite"]
 foundationdb = ["store/foundation", "common/foundation"]
 postgres = ["store/postgres", "directory/postgres"]
