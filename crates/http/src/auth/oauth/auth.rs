@@ -206,118 +206,34 @@ impl OAuthApiHandler for Server {
                 passkey,
                 ..
             } => {
-                // Validate clientId
-                if client_id.len() > CLIENT_ID_MAX_LEN {
-                    return Err(trc::AuthEvent::Error
-                        .into_err()
-                        .details("Client ID is too long."));
-                } else if redirect_uri
-                    .as_ref()
-                    .is_some_and(|uri| uri.starts_with("http://"))
-                {
-                    #[cfg(not(feature = "dev_mode"))]
-                    if !self.registry().is_recovery_mode() && code_challenge.is_none() {
-                        return Err(trc::AuthEvent::Error
-                            .into_err()
-                            .details("Redirect URI must be HTTPS."));
-                    }
+                let request = check_code_request(
+                    self,
+                    client_id,
+                    redirect_uri,
+                    scope,
+                    code_challenge,
+                    code_challenge_method,
+                    resource,
+                )
+                .await?;
+
+                // Hearth Mail: the console's own sign-in is refused when
+                // Hearth signs it in (hearth_console.rs)
+                if super::hearth_console::own_sign_in_refused(
+                    self,
+                    &request.client_id,
+                    &request.redirect_uri,
+                ) {
+                    trc::event!(
+                        Auth(trc::AuthEvent::Failed),
+                        SpanId = session.session_id,
+                        RemoteIp = session.remote_ip,
+                        Details = "The admin console signs in through Hearth only",
+                    );
+                    return Ok(JsonResponse::new(LoginResponse::Failure)
+                        .no_cache()
+                        .into_http_response());
                 }
-
-                // Resolve the client and validate the redirect URI against the registration.
-                // Stateless client ids are self-describing; otherwise fall back to the registry.
-                let redirect_uri = redirect_uri.ok_or_else(|| {
-                    trc::AuthEvent::Error
-                        .into_err()
-                        .details("A redirect URI is required.")
-                })?;
-                let stateless_client =
-                    decode_client_id(self.core.oauth.oauth_key.as_bytes(), &client_id);
-                let granted_scope = match &stateless_client {
-                    Some(meta) => {
-                        if !meta
-                            .redirect_uris
-                            .iter()
-                            .any(|uri| redirect_uri_matches(uri, &redirect_uri))
-                        {
-                            return Err(trc::AuthEvent::Error
-                                .into_err()
-                                .details("Redirect URI does not match the client registration."));
-                        }
-                        grant_scope(scope.as_deref(), meta.scope_mask)
-                    }
-                    None => scope,
-                };
-
-                // inbuxa: with registration not required, a client nobody
-                // registered may only redirect where a web site can't listen:
-                // a loopback address or a private-use scheme (RFC 8252). A
-                // web application registers, so its redirect is checked.
-                let unregistered = stateless_client.is_none()
-                    && !self.core.oauth.require_client_authentication
-                    && !self.is_registered_client(&client_id).await?;
-                if unregistered
-                    && (redirect_uri.starts_with("https://")
-                        || validate_redirect_uri(&redirect_uri).is_err())
-                {
-                    return Err(trc::AuthEvent::Error.into_err().details(
-                        "An unregistered client may only redirect to a loopback address or a private-use scheme.",
-                    ));
-                }
-
-                // Validate Resource Indicators (RFC 8707)
-                for resource in &resource {
-                    if !is_known_resource(
-                        [self.core.network.server_name.as_str()]
-                            .into_iter()
-                            .chain(
-                                self.core
-                                    .network
-                                    .info
-                                    .services
-                                    .values()
-                                    .filter_map(|v| v.hostname.as_deref()),
-                            )
-                            .chain(
-                                self.core
-                                    .network
-                                    .info
-                                    .mxs
-                                    .iter()
-                                    .filter_map(|mx| mx.hostname.as_deref()),
-                            ),
-                        resource,
-                    ) {
-                        return Err(trc::AuthEvent::Error
-                            .into_err()
-                            .details(format!("Unknown resource indicator: {}", resource)));
-                    }
-                }
-
-                // Parse and validate PKCE challenge (RFC 7636).
-                // inbuxa: S256 only, as the metadata says. With `plain` (also
-                // RFC 7636's default when no method is named) the challenge is
-                // the verifier, so it protects nothing.
-                let pkce_challenge = match code_challenge {
-                    Some(challenge) => match code_challenge_method.as_deref() {
-                        Some("S256") => PkceCodeChallenge::S256(challenge),
-                        _ => {
-                            return Err(trc::AuthEvent::Error
-                                .into_err()
-                                .details("Unsupported PKCE code_challenge_method: use S256."));
-                        }
-                    },
-                    None => {
-                        // inbuxa: a client nobody registered, accepted only
-                        // because registration isn't required, proves itself
-                        // with PKCE too
-                        if stateless_client.is_some() || unregistered {
-                            return Err(trc::AuthEvent::Error.into_err().details(
-                                "A PKCE code_challenge with the S256 method is required.",
-                            ));
-                        }
-                        PkceCodeChallenge::None
-                    }
-                };
 
                 // Authenticate (inbuxa: or a passkey, PK-11)
                 let authenticated = match &passkey {
@@ -338,58 +254,11 @@ impl OAuthApiHandler for Server {
                     }
                 };
                 match authenticated {
-                    Ok(access_token) => {
-                        // Registry-backed clients are validated once the account is known
-                        if stateless_client.is_none()
-                            && self
-                                .validate_client_registration(
-                                    &client_id,
-                                    Some(redirect_uri.as_str()),
-                                    access_token.account_id(),
-                                )
-                                .await?
-                                .is_some()
-                        {
-                            return Err(trc::AuthEvent::Error
-                                .into_err()
-                                .details("Invalid client registration."));
-                        }
-
-                        // Generate client code
-                        let client_code = rng()
-                            .sample_iter(Alphanumeric)
-                            .take(DEVICE_CODE_LEN)
-                            .map(char::from)
-                            .collect::<String>();
-
-                        // Serialize OAuth code
-                        let value = Archiver::new(OAuthCode {
-                            status: OAuthStatus::Authorized,
-                            account_id: access_token.account_id(),
-                            client_id,
-                            nonce,
-                            params: redirect_uri,
-                            code_challenge: pkce_challenge,
-                            scope: granted_scope,
-                            resources: resource,
-                        })
-                        .untrusted()
-                        .serialize()
-                        .caused_by(trc::location!())?;
-
-                        // Insert client code
-                        self.in_memory_store()
-                            .key_set(
-                                KeyValue::with_prefix(KV_OAUTH, client_code.as_bytes(), value)
-                                    .expires(self.core.oauth.oauth_expiry_auth_code),
-                            )
-                            .await?;
-
-                        LoginResponse::Authenticated {
-                            client_code,
-                            iss: self.core.network.http.url_https.clone(),
-                        }
-                    }
+                    Ok(access_token) => LoginResponse::Authenticated {
+                        client_code: issue_code(self, request, access_token.account_id(), nonce)
+                            .await?,
+                        iss: self.core.network.http.url_https.clone(),
+                    },
                     Err(err) => match *err.as_ref() {
                         trc::EventType::Auth(trc::AuthEvent::MfaRequired) => {
                             trc::error!(err.span_id(session.session_id));
@@ -651,6 +520,214 @@ impl OAuthApiHandler for Server {
         .into_http_response()
         .with_cors_unrestricted())
     }
+}
+
+/// An authorization-code request that passed every check that needs no
+/// account: the client and its redirect URI, the scopes, the resource
+/// indicators and PKCE. The login page's sign-in and the console's
+/// sign-in through Hearth (hearth_console.rs) both make one, so both
+/// issue codes under the same rules.
+pub(crate) struct CodeRequest {
+    pub client_id: String,
+    pub redirect_uri: String,
+    /// A self-describing client id (checked here); otherwise a registered
+    /// client, checked in `issue_code` once the account is known.
+    stateless: bool,
+    scope: Option<String>,
+    code_challenge: PkceCodeChallenge,
+    resources: Vec<String>,
+}
+
+/// Checks an authorization-code request (see `CodeRequest`).
+pub(crate) async fn check_code_request(
+    server: &Server,
+    client_id: String,
+    redirect_uri: Option<String>,
+    scope: Option<String>,
+    code_challenge: Option<String>,
+    code_challenge_method: Option<String>,
+    resource: Vec<String>,
+) -> trc::Result<CodeRequest> {
+    // Validate clientId
+    if client_id.len() > CLIENT_ID_MAX_LEN {
+        return Err(trc::AuthEvent::Error
+            .into_err()
+            .details("Client ID is too long."));
+    } else if redirect_uri
+        .as_ref()
+        .is_some_and(|uri| uri.starts_with("http://"))
+    {
+        #[cfg(not(feature = "dev_mode"))]
+        if !server.registry().is_recovery_mode() && code_challenge.is_none() {
+            return Err(trc::AuthEvent::Error
+                .into_err()
+                .details("Redirect URI must be HTTPS."));
+        }
+    }
+
+    // Resolve the client and validate the redirect URI against the registration.
+    // Stateless client ids are self-describing; otherwise fall back to the registry.
+    let redirect_uri = redirect_uri.ok_or_else(|| {
+        trc::AuthEvent::Error
+            .into_err()
+            .details("A redirect URI is required.")
+    })?;
+    let stateless_client = decode_client_id(server.core.oauth.oauth_key.as_bytes(), &client_id);
+    let granted_scope = match &stateless_client {
+        Some(meta) => {
+            if !meta
+                .redirect_uris
+                .iter()
+                .any(|uri| redirect_uri_matches(uri, &redirect_uri))
+            {
+                return Err(trc::AuthEvent::Error
+                    .into_err()
+                    .details("Redirect URI does not match the client registration."));
+            }
+            grant_scope(scope.as_deref(), meta.scope_mask)
+        }
+        None => scope,
+    };
+
+    // inbuxa: with registration not required, a client nobody
+    // registered may only redirect where a web site can't listen:
+    // a loopback address or a private-use scheme (RFC 8252). A
+    // web application registers, so its redirect is checked.
+    let unregistered = stateless_client.is_none()
+        && !server.core.oauth.require_client_authentication
+        && !server.is_registered_client(&client_id).await?;
+    if unregistered
+        && (redirect_uri.starts_with("https://") || validate_redirect_uri(&redirect_uri).is_err())
+    {
+        return Err(trc::AuthEvent::Error.into_err().details(
+            "An unregistered client may only redirect to a loopback address or a private-use scheme.",
+        ));
+    }
+
+    // Validate Resource Indicators (RFC 8707)
+    for resource in &resource {
+        if !is_known_resource(
+            [server.core.network.server_name.as_str()]
+                .into_iter()
+                .chain(
+                    server
+                        .core
+                        .network
+                        .info
+                        .services
+                        .values()
+                        .filter_map(|v| v.hostname.as_deref()),
+                )
+                .chain(
+                    server
+                        .core
+                        .network
+                        .info
+                        .mxs
+                        .iter()
+                        .filter_map(|mx| mx.hostname.as_deref()),
+                ),
+            resource,
+        ) {
+            return Err(trc::AuthEvent::Error
+                .into_err()
+                .details(format!("Unknown resource indicator: {}", resource)));
+        }
+    }
+
+    // Parse and validate PKCE challenge (RFC 7636).
+    // inbuxa: S256 only, as the metadata says. With `plain` (also
+    // RFC 7636's default when no method is named) the challenge is
+    // the verifier, so it protects nothing.
+    let code_challenge = match code_challenge {
+        Some(challenge) => match code_challenge_method.as_deref() {
+            Some("S256") => PkceCodeChallenge::S256(challenge),
+            _ => {
+                return Err(trc::AuthEvent::Error
+                    .into_err()
+                    .details("Unsupported PKCE code_challenge_method: use S256."));
+            }
+        },
+        None => {
+            // inbuxa: a client nobody registered, accepted only
+            // because registration isn't required, proves itself
+            // with PKCE too
+            if stateless_client.is_some() || unregistered {
+                return Err(trc::AuthEvent::Error
+                    .into_err()
+                    .details("A PKCE code_challenge with the S256 method is required."));
+            }
+            PkceCodeChallenge::None
+        }
+    };
+
+    Ok(CodeRequest {
+        client_id,
+        redirect_uri,
+        stateless: stateless_client.is_some(),
+        scope: granted_scope,
+        code_challenge,
+        resources: resource,
+    })
+}
+
+/// Issues the authorization code for a checked request and the account
+/// that signed in, after checking a registered client against that
+/// account.
+pub(crate) async fn issue_code(
+    server: &Server,
+    request: CodeRequest,
+    account_id: u32,
+    nonce: Option<String>,
+) -> trc::Result<String> {
+    // Registry-backed clients are validated once the account is known
+    if !request.stateless
+        && server
+            .validate_client_registration(
+                &request.client_id,
+                Some(request.redirect_uri.as_str()),
+                account_id,
+            )
+            .await?
+            .is_some()
+    {
+        return Err(trc::AuthEvent::Error
+            .into_err()
+            .details("Invalid client registration."));
+    }
+
+    // Generate client code
+    let client_code = rng()
+        .sample_iter(Alphanumeric)
+        .take(DEVICE_CODE_LEN)
+        .map(char::from)
+        .collect::<String>();
+
+    // Serialize OAuth code
+    let value = Archiver::new(OAuthCode {
+        status: OAuthStatus::Authorized,
+        account_id,
+        client_id: request.client_id,
+        nonce,
+        params: request.redirect_uri,
+        code_challenge: request.code_challenge,
+        scope: request.scope,
+        resources: request.resources,
+    })
+    .untrusted()
+    .serialize()
+    .caused_by(trc::location!())?;
+
+    // Insert client code
+    server
+        .in_memory_store()
+        .key_set(
+            KeyValue::with_prefix(KV_OAUTH, client_code.as_bytes(), value)
+                .expires(server.core.oauth.oauth_expiry_auth_code),
+        )
+        .await?;
+
+    Ok(client_code)
 }
 
 fn grant_scope(requested: Option<&str>, registered_mask: u64) -> Option<String> {

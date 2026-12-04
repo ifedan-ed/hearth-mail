@@ -53,7 +53,8 @@ ci/image.Dockerfile: Debian trixie-slim pinned by digest, user 2000,
 and inbuxa-migrate (the pinned upstream release, checksum-checked) as the
 inbuxa image. The commit goes into the binary (`INBUXA_REVISION`, shown by
 `/.well-known/source`) and into the image label. Tag:
-`hearth-mail:<12-character commit>`.
+`hearth-mail:<12-character commit>`. Outside a git checkout,
+`HM_REVISION=<commit>` names the commit.
 
 ## The end-to-end test bed
 
