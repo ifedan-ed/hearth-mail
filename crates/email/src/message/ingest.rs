@@ -301,9 +301,7 @@ impl EmailIngest for Server {
                         && let Some(sender) = &sender
                         && sender != deliver_to
                         && let Some(mailbox) = primary_address(self, account_id).await
-                        && hearth
-                            .is_known_contact(account_id, &mailbox, sender)
-                            .await
+                        && hearth.is_known_contact(account_id, &mailbox, sender).await
                     {
                         is_spam = false;
                         if self
