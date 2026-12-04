@@ -863,8 +863,16 @@ impl EmailIngest for Server {
         is_spam: bool,
         span_id: u64,
     ) -> trc::Result<()> {
-        add_stored_message_sample(self, batch, account_id, document_id, is_spam, false, span_id)
-            .await
+        add_stored_message_sample(
+            self,
+            batch,
+            account_id,
+            document_id,
+            is_spam,
+            false,
+            span_id,
+        )
+        .await
     }
 
     fn add_spam_sample(
