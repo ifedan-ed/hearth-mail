@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 use utils::map::vec_map::VecMap;
 
 pub mod auth;
+// Hearth Mail: the admin console signed in through Hearth
+pub mod hearth_console;
 pub mod openid;
 pub mod registration;
 pub mod token;

@@ -85,7 +85,13 @@ pub async fn activesync_tests() {
     // An account with the default request limit (the replays' have none):
     // waits must not use up its concurrent-request slots.
     let cat = admin
-        .create_user_account("cat@example.com", "cat secret + extra safety", "Cat Carter", &[], vec![])
+        .create_user_account(
+            "cat@example.com",
+            "cat secret + extra safety",
+            "Cat Carter",
+            &[],
+            vec![],
+        )
         .await;
     test.insert_account(cat);
     println!("Six waits on an account with four request slots...");

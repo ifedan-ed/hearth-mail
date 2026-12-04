@@ -1,0 +1,18 @@
+# Added to docker-compose.yml when Hearth signs the admin console in
+# (HEARTH_MAIL_CONSOLE_SIGNIN=hearth in .env; README, "The admin console's
+# sign-in"):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.hearth.yml up -d
+#
+# The server stops at its start, with the reason, when this file is used
+# with HEARTH_MAIL_CONSOLE_SIGNIN=own or left out with "hearth": the two
+# ways of signing in are never open together.
+services:
+  server:
+    environment:
+      # Hearth's address, e.g. https://hearth.example.org
+      INBUXA_CONSOLE_HEARTH_URL: ${HEARTH_MAIL_HEARTH_URL:?set HEARTH_MAIL_HEARTH_URL in .env}
+      # Hearth's Ed25519 public key (PEM), mounted below.
+      INBUXA_CONSOLE_HEARTH_KEY_FILE: /run/secrets/hearth-console.pub
+    volumes:
+      - ./secrets/hearth-console.pub:/run/secrets/hearth-console.pub:ro

@@ -18,6 +18,7 @@ pub mod auto_reload; // inbuxa: registry writes apply at once
 pub mod blob_store_change; // inbuxa: a change of blob store
 pub mod branding;
 pub mod compliance; // inbuxa: the compliance roles
+pub mod console_signin; // Hearth Mail: the admin console through Hearth
 pub mod crypto;
 pub mod deliverability; // inbuxa: the deliverability check
 pub mod delivery;
