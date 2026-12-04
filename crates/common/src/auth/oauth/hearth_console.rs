@@ -205,11 +205,9 @@ impl ConsoleSignIn {
                 let (Some(admin_url), Some(hearth_url), Some(pem)) =
                     (admin_url, hearth_url, key_pem)
                 else {
-                    return Err(
-                        "INBUXA_CONSOLE_SIGNIN=hearth needs INBUXA_ADMIN_URL, \
+                    return Err("INBUXA_CONSOLE_SIGNIN=hearth needs INBUXA_ADMIN_URL, \
                          INBUXA_CONSOLE_HEARTH_URL and INBUXA_CONSOLE_HEARTH_KEY_FILE"
-                            .into(),
-                    );
+                        .into());
                 };
                 let key = DecodingKey::from_ed_pem(pem).map_err(|err| {
                     format!("INBUXA_CONSOLE_HEARTH_KEY_FILE: not an Ed25519 public key: {err}")
@@ -424,14 +422,24 @@ mod tests {
         let c = console_of(&hearth);
         let change = |name: &str, value: serde_json::Value| sign(&hearth, with(&[(name, value)]));
         let cases: Vec<(&str, String, u64, Refusal)> = vec![
-            ("expired", sign(&hearth, claims()), NOW + 66, Refusal::Expired),
+            (
+                "expired",
+                sign(&hearth, claims()),
+                NOW + 66,
+                Refusal::Expired,
+            ),
             (
                 "from the future",
                 sign(&hearth, claims()),
                 NOW - 6,
                 Refusal::IssuedInFuture,
             ),
-            ("another key", sign(&other, claims()), NOW, Refusal::Signature),
+            (
+                "another key",
+                sign(&other, claims()),
+                NOW,
+                Refusal::Signature,
+            ),
             (
                 "wrong issuer",
                 change("iss", json!("https://evil.example")),
@@ -444,17 +452,42 @@ mod tests {
                 NOW,
                 Refusal::Audience,
             ),
-            ("no audience", change("aud", json!(null)), NOW, Refusal::Malformed),
-            ("long life", change("exp", json!(NOW + 3600)), NOW, Refusal::Lifetime),
+            (
+                "no audience",
+                change("aud", json!(null)),
+                NOW,
+                Refusal::Malformed,
+            ),
+            (
+                "long life",
+                change("exp", json!(NOW + 3600)),
+                NOW,
+                Refusal::Lifetime,
+            ),
             (
                 "another request",
                 change("pkce", json!("x".repeat(43))),
                 NOW,
                 Refusal::Request,
             ),
-            ("no one-use id", change("jti", json!(null)), NOW, Refusal::Malformed),
-            ("no account", change("acct", json!(null)), NOW, Refusal::Malformed),
-            ("garbage", "not.a.token".to_string(), NOW, Refusal::Malformed),
+            (
+                "no one-use id",
+                change("jti", json!(null)),
+                NOW,
+                Refusal::Malformed,
+            ),
+            (
+                "no account",
+                change("acct", json!(null)),
+                NOW,
+                Refusal::Malformed,
+            ),
+            (
+                "garbage",
+                "not.a.token".to_string(),
+                NOW,
+                Refusal::Malformed,
+            ),
         ];
         for (name, token, now, want) in cases {
             assert_eq!(c.verify(&token, CHALLENGE, now), Err(want), "{name}");
@@ -525,8 +558,13 @@ mod tests {
             );
         }
         assert!(
-            ConsoleSignIn::parse(Some("hearth"), Some(admin), Some("http://localhost:8080"), Some(pem))
-                .is_ok()
+            ConsoleSignIn::parse(
+                Some("hearth"),
+                Some(admin),
+                Some("http://localhost:8080"),
+                Some(pem)
+            )
+            .is_ok()
         );
         // Anything else is no mode
         for bad in ["both", "Hearth", "true", "password"] {

@@ -348,7 +348,10 @@ pub async fn console_signin_tests() {
         302
     );
     let (status, answer) = refresh(console, &own_refresh).await;
-    assert_eq!((status, answer["error"].as_str()), (400, Some("invalid_grant")));
+    assert_eq!(
+        (status, answer["error"].as_str()),
+        (400, Some("invalid_grant"))
+    );
     // Other clients are not the console's business
     assert_eq!(authorize(&app, APP_REDIRECT, &[]).await.status, 200);
     let response = password_sign_in(&app, APP_REDIRECT).await;
@@ -374,11 +377,18 @@ pub async fn console_signin_tests() {
     assert!(pairs.contains_key("iss"), "{}", answer.location);
     let token = exchange(console, &pairs["code"]).await;
     assert_eq!(account_of(&token).await, ADMIN);
-    assert!(token.get("refresh_token").is_none_or(Value::is_null), "{token}");
+    assert!(
+        token.get("refresh_token").is_none_or(Value::is_null),
+        "{token}"
+    );
 
     // Once only
     let answer = authorize(console, CALLBACK, &[("hearth_assertion", &good)]).await;
-    assert_eq!((answer.status, answer.location.as_str()), (403, ""), "replayed");
+    assert_eq!(
+        (answer.status, answer.location.as_str()),
+        (403, ""),
+        "replayed"
+    );
 
     // Everything else is refused, plainly: never the login page
     let other = Signer::new();
@@ -432,7 +442,11 @@ pub async fn console_signin_tests() {
     assert_eq!(authorize(&app, APP_REDIRECT, &[]).await.status, 200);
 
     // Back to own for whatever runs next in this process
-    settings(&test, &[MODE, ADMIN_URL, HEARTH_URL, KEY_FILE].map(|name| (name, None))).await;
+    settings(
+        &test,
+        &[MODE, ADMIN_URL, HEARTH_URL, KEY_FILE].map(|name| (name, None)),
+    )
+    .await;
     let response = password_sign_in(console, CALLBACK).await;
     assert_eq!(response["type"], "authenticated", "{response}");
 

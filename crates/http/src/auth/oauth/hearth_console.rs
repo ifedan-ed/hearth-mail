@@ -63,7 +63,9 @@ pub(crate) fn own_sign_in_refused(server: &Server, client_id: &str, redirect_uri
 fn refused() -> HttpResponse {
     HttpResponse::new(StatusCode::FORBIDDEN)
         .with_content_type("text/plain; charset=utf-8")
-        .with_text_body("The sign-in through Hearth was refused. Open the console from Hearth again.")
+        .with_text_body(
+            "The sign-in through Hearth was refused. Open the console from Hearth again.",
+        )
         .with_no_cache()
 }
 
