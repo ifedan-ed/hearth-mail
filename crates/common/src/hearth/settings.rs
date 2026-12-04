@@ -151,8 +151,7 @@ fn parse_base(url: &str) -> Result<Url, String> {
     if !matches!(parsed.path(), "" | "/") || parsed.query().is_some() || parsed.fragment().is_some()
     {
         return Err(
-            "INBUXA_HEARTH_URL is the base only, such as http://hearth:8081, without a path"
-                .into(),
+            "INBUXA_HEARTH_URL is the base only, such as http://hearth:8081, without a path".into(),
         );
     }
     Ok(parsed)
@@ -250,12 +249,8 @@ mod tests {
 
     #[test]
     fn a_bad_url_or_key_refuses_the_start_without_showing_the_key() {
-        let with_url = |url: &'static str| {
-            read(
-                &[("HEARTH_URL", url), ("HEARTH_KEY_FILE", "/k")],
-                KEY,
-            )
-        };
+        let with_url =
+            |url: &'static str| read(&[("HEARTH_URL", url), ("HEARTH_KEY_FILE", "/k")], KEY);
         for url in [
             "hearth:8081",
             "ftp://hearth",
@@ -277,7 +272,10 @@ mod tests {
             "https://hearth.example.org/"
         );
 
-        let vars = [("HEARTH_URL", "http://hearth:8081"), ("HEARTH_KEY_FILE", "/k")];
+        let vars = [
+            ("HEARTH_URL", "http://hearth:8081"),
+            ("HEARTH_KEY_FILE", "/k"),
+        ];
         let short = "short-key-of-31-characters-----";
         let err = read(&vars, short).unwrap_err();
         assert!(err.contains("shorter than 32 characters"), "{err}");
