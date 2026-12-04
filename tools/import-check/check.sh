@@ -33,7 +33,9 @@ docker run --rm -v "$WORK/etc:/etc/inbuxa" -v "$WORK/data:/var/lib/inbuxa" -v "$
 # Basic auth on JMAP is refused by default (contract C-23); the check signs in
 # with the fixture's passwords. GitHub stays unreachable, so an image from
 # before the 0.16 web interface was switched off on import never fetches it.
-docker run -d --name $NAME -e INBUXA_HTTP_BASIC_AUTH=all --add-host github.com:127.0.0.1 \
+# The fixture is imported into a RocksDB store; a server on one starts only
+# with ActiveSync off (README, "Stores").
+docker run -d --name $NAME -e INBUXA_HTTP_BASIC_AUTH=all -e INBUXA_ACTIVESYNC=off --add-host github.com:127.0.0.1 \
   -p 127.0.0.1:18091:8080 -p 127.0.0.1:18025:25 \
   -v "$WORK/etc:/etc/inbuxa" -v "$WORK/data:/var/lib/inbuxa" $IMAGE >/dev/null
 for _ in $(seq 1 60); do curl -sf -o /dev/null $URL/healthz/live && break; sleep 1; done

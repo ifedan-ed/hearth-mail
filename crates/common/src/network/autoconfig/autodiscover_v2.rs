@@ -43,7 +43,11 @@ impl Server {
         }
 
         if protocol.eq_ignore_ascii_case("activesync") {
-            if self.domain(domain).await?.is_none() {
+            // With ActiveSync turned off (INBUXA_ACTIVESYNC=off) no address
+            // is served by it
+            if !crate::manager::store_support::activesync_enabled()
+                || self.domain(domain).await?.is_none()
+            {
                 return Ok(Err("{\"ErrorCode\":\"MailboxNotFound\",\
                      \"ErrorMessage\":\"This address isn't served here.\"}"
                     .to_string()));

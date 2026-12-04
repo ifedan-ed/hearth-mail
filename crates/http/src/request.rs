@@ -560,8 +560,12 @@ impl ParseHttp for Server {
                 )
                 .await;
             }
-            // Hearth Mail: Exchange ActiveSync (docs/activesync.md)
-            name if name.eq_ignore_ascii_case("Microsoft-Server-ActiveSync") => {
+            // Hearth Mail: Exchange ActiveSync (docs/activesync.md). Turned
+            // off with INBUXA_ACTIVESYNC=off, the path is not found, as any
+            // path nothing serves.
+            name if name.eq_ignore_ascii_case("Microsoft-Server-ActiveSync")
+                && common::manager::store_support::activesync_enabled() =>
+            {
                 let (in_flight, access_token) = self.authenticate_headers(&req, &session).await?;
                 return activesync::handle(self, &mut req, &session, &access_token, in_flight).await;
             }

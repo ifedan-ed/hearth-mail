@@ -83,7 +83,36 @@ Settings are read from `INBUXA_*` environment variables and from the store
 named in `/etc/inbuxa/config.json`. The first start without a store opens a
 setup page on port 8080.
 
+### Stores
+
+Hearth Mail is built, tested and run on PostgreSQL, with the data, the
+search index, the message bodies and the short-lived keys all in it. That
+is what the two examples set up and what every test runs on.
+
+| Store | Standing |
+|---|---|
+| PostgreSQL, for everything | Supported and tested |
+| MySQL or MariaDB, SQLite | Supported, not tested: the server says so at start |
+| RocksDB, FoundationDB | Not tested: a warning at start |
+| Search in Elasticsearch or Meilisearch | Not tested: a warning at start |
+| Message bodies on the file system, S3 or Azure, or sharded | Not tested: a warning at start |
+| Short-lived keys in Redis, or sharded | Not tested: a warning at start |
+| Read replicas, a cluster coordinator (NATS, Redis, Kafka, Zenoh) | Not tested: a warning at start |
+
+The release image has PostgreSQL, MySQL, SQLite, RocksDB, S3, Azure, Redis
+and NATS built in; FoundationDB, Kafka and Zenoh need a build of their own.
+
+One combination does not start: ActiveSync with a search store other than
+PostgreSQL or MySQL (so SQLite, RocksDB, FoundationDB, Elasticsearch or
+Meilisearch). There a message delivered just before a device's first sync
+of a folder can be missing from that sync. The server says so and exits.
+To run on such a store, turn ActiveSync off with `INBUXA_ACTIVESYNC=off`.
+
 Environment settings added by Hearth Mail:
+
+- `INBUXA_ACTIVESYNC` (`on` or `off`; on when unset): whether ActiveSync is
+  served. Off, its address is not found and Autodiscover does not offer
+  it.
 
 - `INBUXA_CONTACTS_LOOKUP_URL` and `INBUXA_CONTACTS_LOOKUP_SECRET` (or
   `INBUXA_CONTACTS_LOOKUP_SECRET_FILE`): where the spam filter asks whether
@@ -114,7 +143,7 @@ Tests: while working, run only the tests of what changed, the crate's own
 and the integration suites that touch it, for example:
 
     ci/cargo.sh test -p activesync-proto -p activesync -p dav-client
-    STORE=RocksDb ci/cargo.sh test -p tests activesync -- --test-threads=1
+    HM_PG=1 STORE=PostgreSql ci/cargo.sh test -p tests activesync -- --test-threads=1
     tools/activesync/test-bridge-nextcloud.sh   # ActiveSync with a throwaway Nextcloud
 
 A release image is tested end to end on a throwaway test bed with its own

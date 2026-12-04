@@ -27,7 +27,7 @@ Every build is `--locked`.
 
     ci/cargo.sh build -p inbuxa --locked                   # dev build
     ci/cargo.sh test --workspace --exclude tests --locked --features smtp/test_mode
-    STORE=RocksDb ci/cargo.sh test -p tests --locked -- --test-threads=1
+    HM_PG=1 STORE=PostgreSql ci/cargo.sh test -p tests --locked -- --test-threads=1
     ci/build-image.sh                                      # release image
     python3 tools/hearth/strip-schema.py --check           # console schema
     python3 tools/fork/expr-schema.py --check
@@ -94,9 +94,11 @@ job, no Docker socket in jobs).
 - checks: formatting, the console schema and privacy catalog, the release
   helper's tests.
 - build-unit: the server build and the library tests.
-- integration: the integration suites that need nothing but a store on
-  disk (all but automation, directory, cluster and, until its upstream
-  failure is understood, imap).
+- integration: the integration suites that need nothing but the store,
+  on PostgreSQL (a `postgres` service of the job; all but automation,
+  directory, cluster and, until its upstream failure is understood,
+  imap). Changed from RocksDB on 2026-12-04 and not yet run on the
+  runner.
 
 The jobs run in hearth-mail-builder:3, which dind can't build. Load it after
 every change of the builder (and after dind's images are wiped):

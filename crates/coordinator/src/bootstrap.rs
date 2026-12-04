@@ -87,6 +87,23 @@ impl Coordinator {
     pub fn is_enabled(&self) -> bool {
         !matches!(self, Coordinator::None)
     }
+
+    /// Hearth Mail: the coordinator's name, for the start-up note on what
+    /// this build's tests do not cover; `None` without a coordinator.
+    #[allow(unreachable_patterns)]
+    pub fn name(&self) -> Option<&'static str> {
+        match self {
+            #[cfg(feature = "redis")]
+            Coordinator::Redis(_) => Some("Redis"),
+            #[cfg(feature = "nats")]
+            Coordinator::Nats(_) => Some("NATS"),
+            #[cfg(feature = "zenoh")]
+            Coordinator::Zenoh(_) => Some("Zenoh"),
+            #[cfg(feature = "kafka")]
+            Coordinator::Kafka(_) => Some("Kafka"),
+            Coordinator::None => None,
+        }
+    }
 }
 
 #[cfg(feature = "redis")]
