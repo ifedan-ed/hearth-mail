@@ -79,6 +79,15 @@ jobs:
     timeout-minutes: 240
     container:
       image: docker.io/library/rust:1.100.0-trixie@sha256:223cc32ddca8f3ee90c436dbc94b6b5f052ea7f9653c5201e9612f08ad7d21b8
+    # The suites run on PostgreSQL, the store Hearth Mail supports and
+    # tests (README, "Stores"); the tests reach it as TEST_POSTGRES_HOST.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: stalwart
+          POSTGRES_PASSWORD: stalwart
+          POSTGRES_DB: stalwart
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain
@@ -91,7 +100,8 @@ jobs:
       # left out.
       - name: Integration suites
         env:
-          STORE: RocksDb
+          STORE: PostgreSql
+          TEST_POSTGRES_HOST: postgres
         run: |
           cargo test -p tests --locked -- --test-threads=1 \
             --skip automation::automation_tests \

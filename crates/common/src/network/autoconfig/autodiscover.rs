@@ -44,7 +44,12 @@ impl Server {
         let response = match request.response_schema {
             // Hearth Mail: ActiveSync devices (docs/activesync.md)
             ResponseSchema::MobileSync => match request.email.rsplit_once('@') {
-                Some((_, domain)) if self.domain(domain).await?.is_some() => {
+                // With ActiveSync turned off (INBUXA_ACTIVESYNC=off) no
+                // address is served by it
+                Some((_, domain))
+                    if crate::manager::store_support::activesync_enabled()
+                        && self.domain(domain).await?.is_some() =>
+                {
                     build_mobilesync_response(&request.email, &self.core.network.server_name)
                 }
                 _ => build_mobilesync_error(&request.email),
