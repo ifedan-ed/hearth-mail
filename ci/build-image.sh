@@ -16,8 +16,8 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
-rev="$(git rev-parse HEAD)"
-tag="${1:-hearth-mail:$(git rev-parse --short=12 HEAD)}"
+rev="${HM_REVISION:-$(git rev-parse HEAD)}"
+tag="${1:-hearth-mail:${rev:0:12}}"
 features="sqlite postgres mysql rocks s3 redis azure nats"
 
 HM_MEM="${HM_MEM:-24g}" INBUXA_REVISION="$rev" ci/cargo.sh build --release --locked \

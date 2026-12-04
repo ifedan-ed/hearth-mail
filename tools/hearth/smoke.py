@@ -11,13 +11,16 @@ the way mail clients do and prints one line per check:
   ManageSieve and a Sieve rule filing mail, the spam filter sending GTUBE to
   Junk, JMAP mail (session, query, get, set, EmailSubmission) and JMAP push
   (an EventSource reporting a delivery), the management API the console
-  uses, the console itself, and that calendars, contacts and files are gone.
+  uses, the console itself and its own sign-in (the server signing its
+  administrator in with a password, as a server without Hearth does), and
+  that calendars, contacts and files are gone.
 
 Exit status 0 when every check passed. Throwaway passwords are made here
 and printed nowhere.
 """
 import base64
 import gzip
+import hashlib
 import imaplib
 import json
 import os
@@ -31,6 +34,7 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from email.message import EmailMessage
 
@@ -589,6 +593,43 @@ def admin_checks(admin, users):
     check(status == 200 and b'<html' in body.lower(), 'the admin console is served')
 
 
+def console_signin_checks(admin):
+    """The console's own sign-in (INBUXA_CONSOLE_SIGNIN=own, the default):
+    what the server's sign-in page does when the console sends an
+    administrator there. The password becomes a code for the console's
+    client, the code a token with a refresh token, and the token signs in
+    to the management API; a wrong password gets nothing."""
+    verifier = secrets.token_urlsafe(48)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b'=').decode()
+    redirect = CONSOLE + '/oauth/callback'
+
+    def sign_in(secret):
+        status, body = http('POST', '/api/auth', {
+            'type': 'authCode', 'accountName': admin[0], 'accountSecret': secret,
+            'clientId': 'inbuxa-admin', 'redirectUri': redirect,
+            'codeChallenge': challenge, 'codeChallengeMethod': 'S256'})
+        return json.loads(body) if status == 200 else {'status': status}
+
+    refused = sign_in(secrets.token_urlsafe(12))
+    check(refused.get('type') == 'failure', "the console's own sign-in refuses a wrong password", str(refused))
+    answer = sign_in(admin[1])
+    check(answer.get('type') == 'authenticated', "the console's own sign-in takes the administrator's password",
+          str(answer.get('type') or answer))
+    form = urllib.parse.urlencode({
+        'grant_type': 'authorization_code', 'code': answer.get('client_code', ''), 'client_id': 'inbuxa-admin',
+        'redirect_uri': redirect, 'code_verifier': verifier}).encode()
+    try:
+        with urllib.request.urlopen(urllib.request.Request(HTTP + '/auth/token', data=form), timeout=30) as resp:
+            token = json.loads(resp.read())
+    except urllib.error.HTTPError as err:
+        token = {'error': err.read()[:200].decode(errors='replace')}
+    check(token.get('access_token') and token.get('refresh_token'),
+          "the console's own sign-in: a token and a refresh token", str(token.get('error')))
+    status, body = http('GET', '/jmap/session', headers={'Authorization': f"Bearer {token.get('access_token')}"})
+    name = json.loads(body).get('username') if status == 200 else status
+    check(name == admin[0], "the console's token is the administrator's", str(name))
+
+
 def main():
     admin, users = setup()
     smtp_checks(users)
@@ -600,6 +641,7 @@ def main():
     itip_checks(users)
     removed_checks(users)
     admin_checks(admin, users)
+    console_signin_checks(admin)
     if CHECK_DNS:
         dns_checks(admin)
     # For the console screenshot (tools/hearth/console-shot.mjs), kept in the
