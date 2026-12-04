@@ -17,6 +17,9 @@ What goes:
     Their slots stay in the stored objects (pickled by position), only the
     console stops showing them.
 
+What is added: the events Hearth Mail's own code logs (EVENTS), and the
+descriptions that changed meaning (DESCRIPTIONS).
+
 Usage: tools/hearth/strip-schema.py [--base REV] [--check]
   --base   the commit the features were removed from (default: the
            recorded upstream base, v27.1-rc.39); the schema is built from
@@ -61,16 +64,28 @@ HIDDEN_FIELDS = {
 
 
 # Descriptions that change meaning in Hearth Mail: the contacts are asked of
-# Nextcloud or Hearth rather than read from address books kept here.
+# Hearth over the channel rather than read from address books kept here.
 DESCRIPTIONS = {
     ('x:SpamSettings', 'trustContacts'):
         "Never classify messages as spam if the sender is in the recipient's contacts. "
-        'The contacts are asked of Nextcloud or Hearth (INBUXA_CONTACTS_LOOKUP_URL and '
-        'INBUXA_CONTACTS_LOOKUP_SECRET); without those set, nothing is asked.',
+        'The contacts are asked of Hearth (INBUXA_HEARTH_URL and INBUXA_HEARTH_KEY_FILE); '
+        'without those set, nothing is asked.',
     ('x:SpamClassifier', 'learnHamFromCard'):
         "Learn as ham the messages let through because the sender is in the recipient's "
         'contacts (see trustContacts).',
 }
+
+# Events Hearth Mail added to the trc parsers: the console lists them (the
+# tracers' and alerts' event pickers) from the EventType enum. Each goes
+# after the event named first.
+EVENTS = [
+    ('spam.dnsbl-error', {
+        'name': 'spam.contacts-lookup-error',
+        'label': 'Contacts lookup failed',
+        'explanation': "Hearth could not be asked whether a sender is in the recipient's "
+                       'contacts (unreachable, too slow, or it refused the key); the message '
+                       'was scored without it.'}),
+]
 
 
 def literals(text):
@@ -151,6 +166,10 @@ def strip(schema, gone):
             form['sections'] = [s for s in form.get('sections', []) if s.get('fields')]
     for (obj, prop), text in DESCRIPTIONS.items():
         schema['fields'][obj]['properties'][prop]['description'] = text
+    events = schema['enums']['EventType']
+    for after, event in EVENTS:
+        at = next(i for i, e in enumerate(events) if e['name'] == after)
+        events.insert(at + 1, event)
     # Defaults keyed by a removed enum value (the CalDAV, CardDAV and WebDAV
     # service entries of x:SystemSettings)
     for fields in schema['fields'].values():

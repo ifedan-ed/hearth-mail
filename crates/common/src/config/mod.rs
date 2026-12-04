@@ -52,6 +52,7 @@ impl Core {
             spam: SpamFilterConfig::parse(bp).await,
             email: EmailConfig::parse(bp).await,
             sharing: SharingConfig::parse(bp).await,
+            hearth: crate::hearth::installed(),
             storage,
         }
     }
