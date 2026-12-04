@@ -1,9 +1,15 @@
 # Hearth Mail with Docker Compose
 
 Four services: the mail server, PostgreSQL for its store, Unbound as its
-DNS resolver, and the admin console.
+DNS resolver, and the admin console. Nothing else is needed: this is a
+whole mail server on its own. A server that belongs to a Hearth
+installation adds one file and two settings ("The admin console's
+sign-in", below).
 
 ## Start
+
+Build the image in a checkout of this repository (`ci/build-image.sh`
+prints its name, `hearth-mail:<commit>`), then, in this folder:
 
     cp .env.example .env              # then fill it in
     mkdir -p secrets etc data
@@ -20,8 +26,37 @@ user `inbuxa` and the password in `secrets/pg-password`, and set up the
 first domain and administrator. The server restarts on its own.
 
 Point a reverse proxy at port 8080 for `HEARTH_MAIL_PUBLIC_URL`, and at
-8081 for the admin console. The mail ports (25, 465, 587, 143, 993, 995,
-4190) are published directly.
+8081 for the admin console (`HEARTH_MAIL_ADMIN_URL`). The mail ports (25,
+465, 587, 143, 993, 995, 4190) are published directly. Then, in the
+console: sign in as the administrator you made, add domains and
+mailboxes, and publish each domain's DNS records as the console lists
+them.
+
+## The admin console's sign-in
+
+`HEARTH_MAIL_CONSOLE_SIGNIN` in `.env` chooses who signs administrators
+in to the console; the server does not start without it.
+
+- `own`: the server's own sign-in page, with the administrator's password
+  or passkey. This is the setting for a server on its own, and what
+  `.env.example` has.
+- `hearth`: Hearth's administrators open the console from Hearth's
+  Administration with no second sign-in, and the console's own password
+  sign-in is refused. Set `HEARTH_MAIL_ADMIN_URL` (the console's address)
+  and `HEARTH_MAIL_HEARTH_URL` (Hearth's), put Hearth's public key in
+  `secrets/hearth-console.pub`, and start with both files:
+
+      docker compose -f docker-compose.yml -f docker-compose.hearth.yml up -d
+
+  The console's pages must then be reachable only through the reverse
+  proxy's site that asks Hearth first; Hearth's README ("Hearth Mail's
+  admin console") has that site, the key pair and Hearth's settings.
+
+The two are never open together: `own` with Hearth's file, or `hearth`
+without it, stops the server at its start with the reason in
+`docker compose logs server`. To go back to the password page (Hearth is
+away, say), set `own`, start without the second file, and sign in with
+the administrator's password.
 
 ## Why Unbound
 
@@ -70,6 +105,15 @@ set in Tidings with `occ config:app:set tidings contacts_lookup_secret
 
 ## Tested
 
-`tools/hearth/smoke.py` runs against this example (the IMAP, SMTP, POP3,
-JMAP, Sieve and admin checks, and with `HM_PROOF_DNS=1` the DNSSEC and
-DANE checks through Unbound); docs/progress.md has the latest run.
+`tools/hearth/smoke.py` runs against this example, started as above and
+set up through the same API the setup page uses: mail between mailboxes
+of two domains over SMTP and submission, IMAP, POP3, JMAP, Sieve, the
+console's own sign-in (`own`) and the admin checks, and with
+`HM_PROOF_DNS=1` the DNSSEC and DANE checks through Unbound. It needs the
+ports in its first lines (set them in `.env`) and:
+
+    HM_PROOF_DIR=$PWD HM_PROOF_SERVER=hearth-mail-server-1 HM_PROOF_PG_HOST=postgres \
+      HM_PROOF_PG_SECRET=$PWD/secrets/pg-password python3 ../../tools/hearth/smoke.py
+
+For a throwaway only: it makes test domains and mailboxes and leaves its
+test administrator's sign-in in `./admin`.

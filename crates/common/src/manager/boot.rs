@@ -150,6 +150,12 @@ impl BootManager {
             eprintln!("Error: {message}");
             std::process::exit(1);
         }
+        // Hearth Mail: who signs the admin console in is settled before
+        // anything listens, so a mistake never leaves the wrong sign-in open
+        if let Err(message) = crate::auth::oauth::hearth_console::ConsoleSignIn::from_env() {
+            eprintln!("Error: {message}");
+            std::process::exit(1);
+        }
         let mut config_path = std::env::var("CONFIG_PATH").ok();
         let mut import_export = StoreOp::None;
 
