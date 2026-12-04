@@ -136,7 +136,25 @@ async fn fdbcli(container: &ContainerAsync<GenericImage>, command: &str) -> Stri
     )
 }
 
+/// The setting that names a PostgreSQL server that is already running
+/// (user, password and database `stalwart`, port 5432), for where the
+/// suites cannot start containers: in ci/cargo.sh's build container
+/// (`HM_PG=1` starts the server beside it) and in CI jobs (a service).
+pub const TEST_POSTGRES_HOST: &str = "TEST_POSTGRES_HOST";
+
+/// The host of the PostgreSQL server the suites use: the one named by
+/// `TEST_POSTGRES_HOST`, or localhost, where [`ensure_postgres`] starts a
+/// container.
+pub fn postgres_host() -> String {
+    std::env::var(TEST_POSTGRES_HOST).unwrap_or_else(|_| "localhost".to_string())
+}
+
 pub async fn ensure_postgres() {
+    // A server that is already there: wait for it, start nothing
+    if let Ok(host) = std::env::var(TEST_POSTGRES_HOST) {
+        wait_for_tcp_at(&host, 5432).await;
+        return;
+    }
     POSTGRES
         .get_or_init(|| async {
             GenericImage::new("postgres", "16-alpine")
@@ -536,13 +554,17 @@ async fn create_minio_bucket() {
 }
 
 async fn wait_for_tcp(port: u16) {
+    wait_for_tcp_at("127.0.0.1", port).await
+}
+
+async fn wait_for_tcp_at(host: &str, port: u16) {
     let start = Instant::now();
     loop {
-        if TcpStream::connect(("127.0.0.1", port)).await.is_ok() {
+        if TcpStream::connect((host, port)).await.is_ok() {
             return;
         }
         if start.elapsed() > READY_TIMEOUT {
-            panic!("Timed out waiting for TCP port {port}");
+            panic!("Timed out waiting for {host}:{port}");
         }
         tokio::time::sleep(Duration::from_millis(250)).await;
     }
