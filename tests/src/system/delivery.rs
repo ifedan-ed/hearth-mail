@@ -888,7 +888,8 @@ async fn hearth_contacts_stub(account: &'static str, known_sender: &'static str)
                     "get /internal/mail/contacts/known?account={}&emails={} ",
                     account.replace('@', "%40"),
                     known_sender.replace('@', "%40")
-                )) && request.contains(&format!("authorization: bearer {HEARTH_STUB_KEY}"));
+                )) && request
+                    .contains(&format!("authorization: bearer {HEARTH_STUB_KEY}"));
                 let body = if known {
                     format!("{{\"known\":[\"{known_sender}\"]}}")
                 } else {

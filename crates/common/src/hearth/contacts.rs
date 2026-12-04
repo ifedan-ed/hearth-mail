@@ -154,11 +154,7 @@ mod tests {
         let hearth = StandIn::start(|_| Reply::ok(r#"{"known":["bob@example.org"]}"#)).await;
         let channel = hearth.channel();
         for sender in ["bob@example.org", "BOB@example.org", "bob@example.org"] {
-            assert!(
-                channel
-                    .is_known_contact(1, "ann@example.com", sender)
-                    .await
-            );
+            assert!(channel.is_known_contact(1, "ann@example.com", sender).await);
         }
         assert_eq!(hearth.hits(), 1);
         // Another account asks again
