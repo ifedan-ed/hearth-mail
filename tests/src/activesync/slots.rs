@@ -107,11 +107,14 @@ pub async fn waits_hold_no_request_slot(account: &Account) {
         }));
     }
     tokio::time::sleep(Duration::from_secs(3)).await;
-    for (n, wait) in waits.iter().enumerate() {
-        assert!(
-            !wait.is_finished(),
-            "Ping {n} answered at once instead of waiting"
-        );
+    for (n, wait) in waits.iter_mut().enumerate() {
+        if wait.is_finished() {
+            // Say what it answered: a refusal (400, no slot) and an early
+            // Ping answer (200) are different faults. This check has
+            // failed in whole-suite runs on a busy machine and never alone.
+            let status = wait.await;
+            panic!("Ping {n} answered at once ({status:?}) instead of waiting");
+        }
     }
     // While they wait, the account's other requests still get through.
     let res = post(&http, login, "ApplSLOTS0", "FolderSync", folder_sync).await;
