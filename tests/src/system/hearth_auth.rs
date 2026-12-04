@@ -44,12 +44,9 @@ use common::{
     hearth::{HearthChannel, auth::SignInProtocol, settings::HearthSettings},
 };
 use directory::Credentials;
-use registry::{
-    schema::{
-        prelude::{ObjectType, Property},
-        structs::{self, Expression, MtaStageAuth},
-    },
-    types::id::Id,
+use registry::schema::{
+    prelude::{ObjectType, Property},
+    structs::{self, Expression, Imap, MtaStageAuth},
 };
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -59,12 +56,13 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use types::id::Id;
 
 const KEY: &str = "a-key-for-the-stand-in-of-forty-characters";
 const ADMIN: &str = "admin@example.com";
 const ANN: &str = "ann@example.com";
 const ANN_STORED: &str = "ann stored + extra safety";
-const BOB: &str = "bob@only.example";
+const BOB: &str = "bob@only.example.org";
 const BOB_STORED: &str = "bob stored + extra safety";
 /// How long the stand-in's yes is remembered in this test.
 const TTL: Duration = Duration::from_secs(2);
@@ -341,6 +339,26 @@ pub async fn hearth_auth_tests() {
         .await
         .with_default_listeners()
         .await
+        // The test's IMAP client speaks without TLS
+        .with_object(Imap {
+            allow_plain_text_auth: true,
+            ..Default::default()
+        })
+        .await
+        // Submission offers PLAIN and holds a sender to their own
+        // addresses, as a real submission port does
+        .with_object(MtaStageAuth {
+            sasl_mechanisms: Expression {
+                else_: "[plain, login]".into(),
+                ..Default::default()
+            },
+            must_match_sender: Expression {
+                else_: "true".into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        })
+        .await
         .build()
         .await;
     let admin = test.create_admin_account(ADMIN).await;
@@ -352,25 +370,7 @@ pub async fn hearth_auth_tests() {
     let bob = admin
         .create_user_account(BOB, BOB_STORED, "Bob Baker", &[], vec![])
         .await;
-    let only_example: Id = admin.find_or_create_domain("only.example").await;
-
-    // Submission offers PLAIN over TLS and holds a sender to its own
-    // addresses, as a real submission port does
-    admin
-        .registry_create_object(MtaStageAuth {
-            sasl_mechanisms: Expression {
-                else_: "[plain, login]".into(),
-                ..Default::default()
-            },
-            must_match_sender: Expression {
-                else_: "true".into(),
-                ..Default::default()
-            },
-            ..Default::default()
-        })
-        .await;
-    admin.reload_settings().await;
-    test.reload_core();
+    let only_domain: Id = admin.find_or_create_domain("only.example.org").await;
 
     let hearth = Hearth::start().await;
     for (secret, account) in [
@@ -526,7 +526,7 @@ pub async fn hearth_auth_tests() {
     // 9. hearthAuthOnly on Bob's domain: his stored password is refused
     // from the next sign-in, Hearth's word alone counts, and Ann's domain
     // is untouched
-    set_hearth_only(&mut test, &channel, only_example, true).await;
+    set_hearth_only(&mut test, &channel, only_domain, true).await;
     let line = imap(BOB, BOB_STORED).await;
     assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "{line}");
     assert_eq!(hearth.last()["login"], BOB, "Hearth was asked instead");
@@ -541,7 +541,7 @@ pub async fn hearth_auth_tests() {
     assert!(line.contains("NO [UNAVAILABLE]"), "{line}");
     hearth.set(Mode::Up);
     // Switched off, his stored password is good again
-    set_hearth_only(&mut test, &channel, only_example, false).await;
+    set_hearth_only(&mut test, &channel, only_domain, false).await;
     assert!(imap(BOB, BOB_STORED).await.contains(" OK "));
     let _ = bob;
     let admin = test.account(ADMIN);
@@ -562,7 +562,7 @@ pub async fn hearth_auth_tests() {
         .await;
     admin.reload_settings().await;
     let channel = hearth.channel(TTL);
-    set_hearth_only(&mut test, &channel, only_example, true).await;
+    set_hearth_only(&mut test, &channel, only_domain, true).await;
     let server = test.server.clone();
     // Hearth's lockout and an outage don't: nothing was checked here
     for mode in [Mode::Locked, Mode::Down] {
