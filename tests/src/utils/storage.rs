@@ -162,7 +162,7 @@ pub async fn build_data_store(typ: &str, path: &str) -> DataStore {
         DataStoreType::PostgreSql => {
             crate::utils::containers::ensure_postgres().await;
             DataStore::PostgreSql(PostgreSqlStore {
-                host: "localhost".into(),
+                host: crate::utils::containers::postgres_host(),
                 port: 5432,
                 auth_username: "stalwart".to_string().into(),
                 auth_secret: SecretKeyOptional::Value(SecretKeyValue {
