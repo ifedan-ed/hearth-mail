@@ -4030,6 +4030,7 @@ dependencies = [
 name = "inbuxa"
 version = "27.1.0-rc.39"
 dependencies = [
+ "activesync",
  "common",
  "coordinator",
  "directory",
@@ -9020,6 +9021,7 @@ dependencies = [
  "common",
  "coordinator",
  "csv",
+ "dav-client",
  "directory",
  "dns-update",
  "ece",

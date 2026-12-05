@@ -20,9 +20,11 @@ says which are done.
   (calendar `Instance`/`ClientUid` handling, `Find`, drafts sync) noted
   where they apply.
 - Mail lives in Hearth Mail. Calendars, contacts, tasks and notes live in
-  Nextcloud now (Hearth later) and are reached through a bridge over
-  CalDAV and CardDAV, so the same events and cards appear in Nextcloud's
-  web pages, in Tidings and in any DAV client.
+  the cloud (Hearth, or Nextcloud) and are reached through a bridge over
+  CalDAV and CardDAV, so the same events and cards appear in the cloud's
+  web pages and in any DAV client. With Hearth, the phone's one password
+  (a Hearth app password) opens all of it, and notes made on the phone are
+  pages in Hearth Notes.
 - An iPhone or Mac can instead be set up in one tap: after signing in on
   Hearth Mail's setup page, a `.mobileconfig` profile installs the mail
   account (IMAP and SMTP) and CalDAV and CardDAV accounts for the cloud.
@@ -76,40 +78,112 @@ RocksDB wait for the index after each delivery.
 
 ### Calendars, contacts, tasks, notes: the DAV bridge
 
-- Settings (environment, as the contacts lookup): `INBUXA_DAV_URL`, the
-  cloud's DAV root (`https://cloud.example.org/remote.php/dav` for
-  Nextcloud), and `INBUXA_DAV_AUTH`, how Hearth Mail signs in there:
-  - `passthrough`: with the credentials the device signed in with. For a
-    cloud that accepts the same passwords (Hearth, a Nextcloud on the same
-    directory). A device signed in with a token gets mail only.
-  - `app-password`: with an app password the person links once on the
-    setup page, through Nextcloud's Login Flow v2 (the person approves
-    Hearth Mail in Nextcloud; Nextcloud hands over an app password that
-    the person can revoke there at any time). Kept in the store, per
-    account.
-  Without `INBUXA_DAV_URL` the bridge is off and devices get mail only.
+- Settings (environment). Without `INBUXA_DAV_URL` the bridge is off and
+  devices get mail only. With it, `INBUXA_DAV_AUTH`,
+  `INBUXA_DAV_SCHEDULING` and `INBUXA_DAV_MISSING_FOLDERS` are required:
+  none has a default, and the server stops at its start, naming the
+  setting, when one is missing or has another value than those below (a
+  bridge that is quietly off, or on with a value nobody chose, is worse
+  than a server that says what it needs).
+  - `INBUXA_DAV_URL`: the cloud's DAV root
+    (`https://<cloud>/remote.php/dav` for Hearth and Nextcloud).
+  - `INBUXA_DAV_AUTH`, how Hearth Mail signs in there:
+    - `passthrough`: with the credentials the device signed in with. For
+      a cloud that accepts the same passwords: Hearth (the phone's
+      password is a Hearth app password of the Mail scope, which Hearth
+      Mail checks with Hearth and Hearth's DAV accepts), or a Nextcloud on
+      the same directory. A device signed in with a token gets mail only.
+    - `app-password`: with an app password the person links once on the
+      setup page, through Nextcloud's Login Flow v2 (the person approves
+      Hearth Mail in Nextcloud; Nextcloud hands over an app password that
+      the person can revoke there at any time). Kept in the store, per
+      account.
+  - `INBUXA_DAV_SCHEDULING`, who sends the mail a meeting needs
+    ("Meetings" below): `server` or `client`.
+  - `INBUXA_DAV_MISSING_FOLDERS`, what happens when the cloud lists no
+    calendar for tasks, or none for notes: `create` or `leave`
+    ("Discovery" below).
+  - `INBUXA_DAV_PRIVATE_NETWORK` (`true` or `false`; unset is `false`).
+    The cloud's address must be `https`. Plain `http` is taken only with
+    `true`, which says the cloud is on a private network with the mail
+    server (`http://hearth:8080/remote.php/dav` between two containers).
+    Saying so is not trusted alone, since in `passthrough` the bridge
+    sends people's own passwords: with `true` the bridge connects to
+    private addresses only (loopback, 10/8, 172.16/12, 192.168/16,
+    169.254/16, 100.64/10, fc00::/7, fe80::/10). A name that resolves to
+    a public address is not connected to, an address written as a public
+    IP stops the start, and redirects are not followed. The Apple
+    profile then carries no CalDAV and CardDAV accounts: the address is
+    one phones cannot use.
+  - What each cloud takes. Hearth: `passthrough`, `server`, `leave`.
+    Nextcloud: `app-password` (or `passthrough`), `server`, `create`.
 - Discovery: `current-user-principal`, then `calendar-home-set` and
   `addressbook-home-set` (RFC 4791, 6352). Each calendar becomes a
   calendar folder when it holds VEVENT, a task folder when it holds VTODO
   (a Nextcloud calendar holding both is both), a notes folder when it
   holds VJOURNAL; each address book a contacts folder. Notes are VJOURNAL
-  entries (RFC 5545), the standard form Hearth's CalDAV keeps too. When no
-  calendar holds VTODO or VJOURNAL, a "Tasks" or "Notes" calendar is made
-  (MKCALENDAR) the first time a device asks for folders: Nextcloud 35's
-  own calendars hold events only. Read-only collections (the birthday
-  calendar) are left out.
+  entries (RFC 5545). The first collection of each class, in the order
+  the cloud lists them, is the device's default folder; the bridge never
+  sorts them (Hearth lists its defaults first: its to-do list "Inbox",
+  then "Personal", then Notes). Read-only collections (the birthday
+  calendar) are left out. When no calendar holds VTODO or VJOURNAL,
+  `INBUXA_DAV_MISSING_FOLDERS` decides: with `create` a "Tasks" or "Notes"
+  calendar is made (MKCALENDAR) the first time a device asks for folders
+  (Nextcloud 35's own calendars hold events only); with `leave` nothing is
+  made and the device has no folder of that class. Hearth takes `leave`:
+  it lists a to-do list itself, and its Notes are a view of Hearth Notes
+  that it shows only to a sign-in with an app password of the Mail scope,
+  so a calendar made for notes would be a second, wrong place for them.
+- Notes in Hearth are pages of Hearth Notes ("Phone notes"), seen as
+  VJOURNAL. Two things follow, and the bridge handles both for any cloud:
+  Hearth answers a note's PUT without an ETag (what it keeps is not what
+  was sent), so the bridge reads it with one PROPFIND and the note does
+  not come back down as a change; and Hearth refuses a phone's edit of a
+  page that holds more than text (412) without changing the page, so the
+  device is told "conflict" and is sent Hearth's copy again though no
+  change report names it. Hearth keeps the phone's words as a new page
+  "<title> (phone)", which reaches the phone as a note of its own.
 - Changes: `sync-collection` (RFC 6578) with the token kept per device and
   folder; Nextcloud and Hearth both support it. Writes are `PUT` with
-  `If-Match` (no lost updates), deletes are `DELETE` with `If-Match`.
+  `If-Match` (no lost updates), deletes are `DELETE` with `If-Match`. A
+  device's change the cloud refuses (412) is answered "conflict" and the
+  cloud's copy is sent to the device again. Changes that do not fit a
+  window wait for the next one.
+- Cost: a Sync of a folder is one change report and, when items come
+  down, one multiget for the whole window: never a request an item. The
+  folder list is two requests to find the homes and one to list each. All
+  devices share one connection pool to the cloud.
 - Conversion: MS-ASCAL <-> VEVENT (recurrences, exceptions, attendees,
   reminders, time zones as the ActiveSync `TimeZone` blob), MS-ASCNTC <->
   vCard 3/4, MS-ASTASK <-> VTODO, MS-ASNOTE <-> VJOURNAL. What has no
   counterpart is kept: the original iCalendar or vCard is read before a
   change is written, and only the properties ActiveSync carries are
   replaced, so a field set in Nextcloud survives an edit on the phone.
-- Hearth later: the bridge speaks plain CalDAV and CardDAV behind one
-  trait (`DavSource`), so moving to Hearth is a change of `INBUXA_DAV_URL`
-  (and `passthrough`, as Hearth shares the sign-in).
+- Meetings (`INBUXA_DAV_SCHEDULING`). Exactly one side must send a
+  meeting's mail, or the organizer gets two answers or none.
+  - `server`: the cloud is the scheduling agent (RFC 6638). MeetingResponse
+    writes the attendee's answer (PARTSTAT) into the calendar and the cloud
+    sends the REPLY; a meeting made on a device is written with its
+    attendees and the cloud sends the REQUESTs. The bridge sends nothing
+    and never marks an event SCHEDULE-AGENT=CLIENT. For Hearth, and for
+    Nextcloud too: Nextcloud schedules on every write whether or not
+    anything else sends, so with `client` its organizers would get the
+    answer twice. (A Nextcloud's answers to people outside it go out
+    through the mail account set in Nextcloud's own settings.)
+  - `client`: the cloud only stores (a plain CalDAV server). For a 16.x
+    device that asks (`SendResponse`), Hearth Mail sends the REPLY itself,
+    from the account, with a copy in Sent.
+  - Not solved by either value: a 14.1 device mails its own answers and
+    invitations (SendMail), as the specification has it. With `server`
+    the organizer can then get the device's mail and the cloud's.
+- An invitation from someone in the same cloud is already in the
+  attendee's calendar when its mail arrives: the cloud files it itself,
+  under a name of its own. MeetingResponse answers that copy, never a
+  second one: Hearth's refusal of the duplicate names the copy (403
+  `no-uid-conflict` with its address); Nextcloud's names nothing (400),
+  and the copy is found by its UID with one calendar-query.
+- The bridge speaks plain CalDAV and CardDAV; what differs between clouds
+  is in the settings above, not in code paths chosen by the cloud's name.
 
 ### Device state
 
@@ -145,7 +219,7 @@ accepted (the specification's limits; Exchange allows up to 59 minutes).
 | ItemOperations | Fetch of a message, a body or an attachment; EmptyFolderContents |
 | MoveItems | `Email/set` mailboxIds |
 | SendMail, SmartReply, SmartForward | `Email/import` into Sent and `EmailSubmission/set`; SmartReply and SmartForward add the original (quoted, or as attachments when the device sends no `ReplaceMime`) |
-| MeetingResponse | from an invitation in the mail or an event in a calendar: the event is written to the calendar with the attendee's answer (PARTSTAT), and the iTIP REPLY (RFC 5546) is sent to the organizer; the invitation's mail is moved to Deleted Items, as Exchange does |
+| MeetingResponse | from an invitation in the mail or an event in a calendar: the event is written to the calendar with the attendee's answer (PARTSTAT), or the cloud's own copy of it is answered; the iTIP REPLY (RFC 5546) to the organizer is the cloud's with `INBUXA_DAV_SCHEDULING=server` and Hearth Mail's with `client`; the invitation's mail is moved to Deleted Items, as Exchange does |
 | Search | Mailbox (JMAP text search in a folder or everywhere) and GAL (the people in the directory the account can see) |
 | Settings | Oof (JMAP VacationResponse, with the message and the dates), DeviceInformation (kept with the device), UserInformation (the account's addresses) |
 | Ping | above |
@@ -182,9 +256,11 @@ Alongside the Thunderbird autoconfig that is there now:
 signs in with address and password; the page offers "Download for iPhone
 and Mac" and, with `INBUXA_DAV_AUTH=app-password`, "Connect Nextcloud".
 The profile holds a `com.apple.mail.managed` payload (IMAP on 993, SMTP on
-465, the address as user name) and `com.apple.caldav.account` and
-`com.apple.carddav.account` payloads for `INBUXA_DAV_URL` with the cloud
-user name; no password is put in it (the device asks once). It is served
+465, the address as user name) and, when `INBUXA_DAV_URL` is a public
+`https` address, `com.apple.caldav.account` and `com.apple.carddav.account`
+payloads for it with the cloud user name (a cloud on a private network
+has an address phones cannot use, so the profile then has mail only); no
+password is put in it (the device asks once). It is served
 as `application/x-apple-aspen-config` and is unsigned at first (iOS shows
 it as "Unverified"); signing it with the server's certificate is a
 follow-up.
@@ -203,9 +279,14 @@ follow-up.
   (headers, user agents, the order of commands at setup); each file names
   its source. They are not captures from real devices: none were
   available.
-- Integration: the replays run against a test server (the `tests` crate)
-  with a stand-in DAV server for the bridge, and against a throwaway
-  instance with a throwaway Nextcloud, end to end.
+- Integration: the replays run against a test server (the `tests` crate),
+  and with the bridge on against a throwaway Hearth (hearth.txt) and a
+  throwaway Nextcloud (nextcloud.txt), end to end: folders, items of each
+  class both ways, Ping, invitations from outside and from the same cloud,
+  who sends the answer, and for Hearth the notes that are pages. Both
+  sessions count the bridge's requests to the cloud step by step, and the
+  Hearth one can time a first sync of a large account
+  (`ACTIVESYNC_SPEED=<events>,<contacts>`).
 - Unproven until the maintainer tries them: real iPhones, Outlook mobile and
   Android devices. docs/progress.md lists each as unproven until then.
 
@@ -214,7 +295,10 @@ follow-up.
     ci/cargo.sh test -p activesync-proto -p activesync -p dav-client
     STORE=RocksDb ci/cargo.sh test -p tests activesync -- --test-threads=1
     tools/activesync/test-dav-nextcloud.sh      # the DAV client, throwaway Nextcloud
-    tools/activesync/test-bridge-nextcloud.sh   # the replays with the bridge on
+    # the replays with the bridge on, against a throwaway Hearth built
+    # from a Hearth checkout, and against a throwaway Nextcloud
+    HEARTH_SRC=<checkout> STORE=RocksDb tools/activesync/test-bridge-hearth.sh
+    tools/activesync/test-bridge-nextcloud.sh server
 
 ## Steps
 
