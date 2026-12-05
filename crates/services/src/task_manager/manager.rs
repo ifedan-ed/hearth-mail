@@ -193,7 +193,11 @@ pub fn spawn_task_manager(inner: Arc<Inner>) {
                         let run = {
                             let server = server.clone();
                             tokio::spawn(async move {
-                                let result = run_task(&server, &task).await;
+                                // hearth: a task may change what it carries
+                                // (a DNS removal drops the records it took
+                                // out); the task as it ended is what's saved
+                                let mut task = task;
+                                let result = run_task(&server, &mut task).await;
                                 (task, result)
                             })
                         };
@@ -511,12 +515,12 @@ pub fn task_enabled(roles: &ClusterRoles, task_type: TaskType) -> bool {
     }
 }
 
-async fn run_task(server: &Server, task: &Task) -> TaskResult {
+async fn run_task(server: &Server, task: &mut Task) -> TaskResult {
     // inbuxa: AU-1.10: registry writes a task makes are the server's own
     inbuxa_features::audit::scope::system(task.name(), run_task_unscoped(server, task)).await
 }
 
-async fn run_task_unscoped(server: &Server, task: &Task) -> TaskResult {
+async fn run_task_unscoped(server: &Server, task: &mut Task) -> TaskResult {
     match task {
         Task::MergeThreads(task) => server.merge_threads(task).await,
         Task::DmarcReport(task) => {

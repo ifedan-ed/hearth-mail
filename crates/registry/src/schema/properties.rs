@@ -1185,9 +1185,15 @@ pub enum Property {
     Value = 492,
     VariableName = 675,
     VerificationToken = 949,
+    // hearth: what the server published in DNS for a domain, and what a
+    // removal task still has to take out (docs/decisions.md, 2026-12-05)
+    PublishedRecords = 950,
+    RecordType = 951,
+    RemoveRecords = 952,
+    DomainName = 953,
     // Hearth Mail: x:Domain, mail programs sign in with Hearth app
     // passwords only
-    HearthAuthOnly = 950,
+    HearthAuthOnly = 954,
     VerifyAfterWrite = 874,
     Version = 80,
     ViewName = 884,

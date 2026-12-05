@@ -180,11 +180,14 @@ fn without_last_field<T: ObjectImpl>(object: &T, version: u8) -> Vec<u8> {
 
 /// `object` saved at `version`, before the fields pickled as `tail`.
 /// The MT-24 fields a domain saved before version 4 lacks, as they pickle
-/// when unset: no unverified names, no token.
+/// when unset: no unverified names, no token. The list of published DNS
+/// records, stored after them from version 5, is part of the tail too.
 fn verification_tail() -> Vec<u8> {
     let mut tail = Vec::new();
     Map::<String>::default().pickle(&mut tail);
     None::<String>.pickle(&mut tail);
+    crate::types::list::List::<crate::schema::structs::PublishedDnsRecord>::default()
+        .pickle(&mut tail);
     tail
 }
 
@@ -220,7 +223,7 @@ fn domains_saved_before_verification_trust_their_names() {
     );
 }
 
-/// Hearth Mail: the switch a domain saved before version 5 lacks, as it
+/// Hearth Mail: the switch a domain saved before version 6 lacks, as it
 /// pickles when off.
 fn hearth_auth_only_tail() -> Vec<u8> {
     let mut tail = Vec::new();
@@ -228,10 +231,9 @@ fn hearth_auth_only_tail() -> Vec<u8> {
     tail
 }
 
-// Hearth Mail: a domain saved before hearthAuthOnly existed (version 4, as
-// inbuxa 27.1-rc.39 and earlier builds of this server wrote it) reads back
-// with the switch off, so its stored passwords keep working; saved now,
-// with the switch as set
+// Hearth Mail: a domain saved before hearthAuthOnly existed (version 5, as
+// the builds before this one wrote it) reads back with the switch off, so
+// its stored passwords keep working; saved now, with the switch as set
 #[test]
 fn domains_saved_before_hearth_auth_only_keep_their_passwords() {
     let domain = Domain {
@@ -244,7 +246,7 @@ fn domains_saved_before_hearth_auth_only_keep_their_passwords() {
     assert_eq!(
         read(
             ObjectType::Domain,
-            &without_tail(&domain, &hearth_auth_only_tail(), 4)
+            &without_tail(&domain, &hearth_auth_only_tail(), 5)
         ),
         ObjectInner::Domain(domain.clone())
     );
@@ -253,18 +255,18 @@ fn domains_saved_before_hearth_auth_only_keep_their_passwords() {
         ..domain
     };
     let saved = domain.to_pickled_vec();
-    assert_eq!(saved[0], 5);
+    assert_eq!(saved[0], 6);
     assert_eq!(
         read(ObjectType::Domain, &saved),
         ObjectInner::Domain(domain.clone())
     );
-    // The way back: a build that knows version 4 reads the fields it
+    // The way back: a build that knows version 5 reads the fields it
     // knows and stops; what it reads is the domain without the switch.
     // (Its reader is the same code with the last step left out.)
-    let mut as_version_4 = saved.clone();
-    as_version_4[0] = 4;
+    let mut as_version_5 = saved.clone();
+    as_version_5[0] = 5;
     assert_eq!(
-        read(ObjectType::Domain, &as_version_4),
+        read(ObjectType::Domain, &as_version_5),
         ObjectInner::Domain(Domain {
             hearth_auth_only: false,
             ..domain

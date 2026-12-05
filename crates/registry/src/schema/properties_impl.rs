@@ -1326,6 +1326,10 @@ impl EnumImpl for Property {
             b"value" => Property::Value,
             b"variableName" => Property::VariableName,
             b"verificationToken" => Property::VerificationToken,
+            b"publishedRecords" => Property::PublishedRecords,
+            b"recordType" => Property::RecordType,
+            b"removeRecords" => Property::RemoveRecords,
+            b"domainName" => Property::DomainName,
             b"hearthAuthOnly" => Property::HearthAuthOnly,
             b"verifyAfterWrite" => Property::VerifyAfterWrite,
             b"version" => Property::Version,
@@ -2262,6 +2266,10 @@ impl EnumImpl for Property {
             Property::UnboundListeners => "unboundListeners",
             Property::UnverifiedNames => "unverifiedNames",
             Property::VerificationToken => "verificationToken",
+            Property::PublishedRecords => "publishedRecords",
+            Property::RecordType => "recordType",
+            Property::RemoveRecords => "removeRecords",
+            Property::DomainName => "domainName",
             Property::HearthAuthOnly => "hearthAuthOnly",
             Property::UpdateRecords => "updateRecords",
             Property::UploadQuota => "uploadQuota",
@@ -3048,7 +3056,11 @@ impl EnumImpl for Property {
             947 => Some(Property::UnboundListeners),
             948 => Some(Property::UnverifiedNames),
             949 => Some(Property::VerificationToken),
-            950 => Some(Property::HearthAuthOnly),
+            950 => Some(Property::PublishedRecords),
+            951 => Some(Property::RecordType),
+            952 => Some(Property::RemoveRecords),
+            953 => Some(Property::DomainName),
+            954 => Some(Property::HearthAuthOnly),
             615 => Some(Property::RequireClientRegistration),
             608 => Some(Property::RequireScopes),
             525 => Some(Property::RequireTls),
@@ -3259,7 +3271,7 @@ impl EnumImpl for Property {
         }
     }
 
-    const COUNT: usize = 951;
+    const COUNT: usize = 955;
 }
 
 impl serde::Serialize for Property {

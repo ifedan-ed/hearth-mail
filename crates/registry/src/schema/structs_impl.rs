@@ -18959,14 +18959,77 @@ impl RegistryJsonPropertyPatch for DnsServerYandexCloud {
     }
 }
 
+impl PublishedDnsRecord {
+    pub fn new(
+        name: impl Into<String>,
+        record_type: impl Into<String>,
+        value: impl Into<String>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            record_type: record_type.into(),
+            value: value.into(),
+        }
+    }
+}
+
+impl Pickle for PublishedDnsRecord {
+    fn pickle(&self, out: &mut Vec<u8>) {
+        self.name.pickle(out);
+        self.record_type.pickle(out);
+        self.value.pickle(out);
+    }
+
+    fn unpickle(stream: &mut crate::pickle::PickledStream<'_>) -> Option<Self> {
+        let mut this = Self::default();
+        this.name = Pickle::unpickle(stream)?;
+        this.record_type = Pickle::unpickle(stream)?;
+        this.value = Pickle::unpickle(stream)?;
+        Some(this)
+    }
+}
+
+impl Default for PublishedDnsRecord {
+    fn default() -> Self {
+        Self {
+            name: Default::default(),
+            record_type: Default::default(),
+            value: Default::default(),
+        }
+    }
+}
+
+impl IntoValue for PublishedDnsRecord {
+    fn into_value(self) -> JmapValue<'static> {
+        let mut map = jmap_tools::Map::with_capacity(3);
+        map.insert_unchecked(Property::Name, self.name.into_value());
+        map.insert_unchecked(Property::RecordType, self.record_type.into_value());
+        map.insert_unchecked(Property::Value, self.value.into_value());
+        JmapValue::Object(map)
+    }
+}
+
+// hearth: the lists that hold these are set by the server alone, so no
+// property of one can be patched from outside
+impl RegistryJsonPropertyPatch for PublishedDnsRecord {
+    fn patch_property<'x>(
+        &mut self,
+        pointer: JsonPointerPatch<'_>,
+        _value: JmapValue<'x>,
+    ) -> PatchResult<'x> {
+        pointer.assert_server_set()
+    }
+}
+
 impl ObjectImpl for Domain {
     const FLAGS: u64 = OBJ_FILTER_TENANT | OBJ_SEQ_ID;
     // inbuxa: 2: logoDark (branding BT-27); 3: passkeysAllowed (passkeys);
     // 4: unverifiedNames, verificationToken (MT-24)
-    // Hearth Mail: 5: hearthAuthOnly. A build that knows only version 4
-    // (inbuxa 27.1-rc.39, the way back) reads such a domain as far as it
-    // knows and leaves the rest
-    const VERSION: u8 = 5;
+    // hearth: 5: publishedRecords, after everything version 4 stores, so a
+    // version 4 reader (inbuxa, the rollback) reads its fields and stops
+    // Hearth Mail: 6: hearthAuthOnly, after publishedRecords, so a version
+    // 5 reader (the build before, the way back) reads its fields and stops
+    const VERSION: u8 = 6;
     const OBJECT: ObjectType = ObjectType::Domain;
 
     fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
@@ -19080,6 +19143,7 @@ impl Pickle for Domain {
         self.passkeys_allowed.pickle(out);
         self.unverified_names.pickle(out);
         self.verification_token.pickle(out);
+        self.published_records.pickle(out);
         self.hearth_auth_only.pickle(out);
     }
 
@@ -19116,9 +19180,14 @@ impl Pickle for Domain {
             this.unverified_names = Pickle::unpickle(stream)?;
             this.verification_token = Pickle::unpickle(stream)?;
         }
-        // Hearth Mail: stored from version 5; a domain saved before keeps
-        // accepting its stored passwords
+        // hearth: stored from version 5; a domain saved before has no list,
+        // so nothing published for it earlier is ever removed by the server
         if stream.version() >= 5 {
+            this.published_records = Pickle::unpickle(stream)?;
+        }
+        // Hearth Mail: stored from version 6; a domain saved before keeps
+        // accepting its stored passwords
+        if stream.version() >= 6 {
             this.hearth_auth_only = Pickle::unpickle(stream)?;
         }
         Some(this)
@@ -19138,6 +19207,7 @@ impl Default for Domain {
             passkeys_allowed: true,
             unverified_names: Default::default(),
             verification_token: None,
+            published_records: Default::default(),
             hearth_auth_only: false,
             certificate_management: Default::default(),
             dkim_management: Default::default(),
@@ -19197,6 +19267,10 @@ impl IntoValue for Domain {
             Property::VerificationToken,
             self.verification_token.into_value(),
         );
+        map.insert_unchecked(
+            Property::PublishedRecords,
+            self.published_records.into_value(),
+        );
         map.insert_unchecked(Property::HearthAuthOnly, self.hearth_auth_only.into_value());
         JmapValue::Object(map)
     }
@@ -19247,6 +19321,8 @@ impl RegistryJsonPropertyPatch for Domain {
                 .unverified_names
                 .patch(pointer.with_validators(&[StringValidator::Domain]), value),
             Some(Property::VerificationToken) => pointer.assert_server_set(),
+            // hearth: only the publishing task writes this list
+            Some(Property::PublishedRecords) => pointer.assert_server_set(),
             Some(Property::HearthAuthOnly) => self.hearth_auth_only.patch(pointer, value),
             Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
                 property: Property::Type,
@@ -41136,7 +41212,11 @@ impl RegistryJsonPropertyPatch for SystemSettings {
 
 impl ObjectImpl for Task {
     const FLAGS: u64 = 0;
-    const VERSION: u8 = 0;
+    // hearth: 1: a DnsManagement task ends with removeRecords, domainName,
+    // dnsServerId and origin. They follow everything version 0 stores and a
+    // task is never stored inside another object, so a version 0 reader
+    // (inbuxa, the rollback) reads its fields and stops.
+    const VERSION: u8 = 1;
     const OBJECT: ObjectType = ObjectType::Task;
 
     fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
@@ -41752,6 +41832,10 @@ impl Pickle for TaskDnsManagement {
         self.on_success_renew_certificate.pickle(out);
         self.domain_id.pickle(out);
         self.status.pickle(out);
+        self.remove_records.pickle(out);
+        self.domain_name.pickle(out);
+        self.dns_server_id.pickle(out);
+        self.origin.pickle(out);
     }
 
     fn unpickle(stream: &mut crate::pickle::PickledStream<'_>) -> Option<Self> {
@@ -41760,6 +41844,14 @@ impl Pickle for TaskDnsManagement {
         this.on_success_renew_certificate = Pickle::unpickle(stream)?;
         this.domain_id = Pickle::unpickle(stream)?;
         this.status = Pickle::unpickle(stream)?;
+        // hearth: stored from Task version 1; a task queued before only
+        // publishes
+        if stream.version() >= 1 {
+            this.remove_records = Pickle::unpickle(stream)?;
+            this.domain_name = Pickle::unpickle(stream)?;
+            this.dns_server_id = Pickle::unpickle(stream)?;
+            this.origin = Pickle::unpickle(stream)?;
+        }
         Some(this)
     }
 }
@@ -41771,6 +41863,10 @@ impl Default for TaskDnsManagement {
             on_success_renew_certificate: false,
             domain_id: Default::default(),
             status: Default::default(),
+            remove_records: Default::default(),
+            domain_name: None,
+            dns_server_id: None,
+            origin: None,
         }
     }
 }
@@ -41785,6 +41881,10 @@ impl IntoValue for TaskDnsManagement {
         );
         map.insert_unchecked(Property::DomainId, self.domain_id.into_value());
         map.insert_unchecked(Property::Status, self.status.into_value());
+        map.insert_unchecked(Property::RemoveRecords, self.remove_records.into_value());
+        map.insert_unchecked(Property::DomainName, self.domain_name.into_value());
+        map.insert_unchecked(Property::DnsServerId, self.dns_server_id.into_value());
+        map.insert_unchecked(Property::Origin, self.origin.into_value());
         JmapValue::Object(map)
     }
 }
@@ -41803,6 +41903,14 @@ impl RegistryJsonPropertyPatch for TaskDnsManagement {
             Some(Property::DomainId) => self.domain_id.patch(pointer.assert_read_only()?, value),
             Some(Property::Status) => self.status.patch(pointer, value),
             Some(Property::Due) => pointer.assert_server_set(),
+            // hearth: a removal is queued by the server when a domain goes,
+            // never made or changed through the API: it deletes DNS records
+            Some(
+                Property::RemoveRecords
+                | Property::DomainName
+                | Property::DnsServerId
+                | Property::Origin,
+            ) => pointer.assert_server_set(),
             Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
                 property: Property::Type,
                 value,
