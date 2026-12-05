@@ -2523,6 +2523,13 @@ pub async fn hearth_auth_tests_impersonation_never_reaches_a_switched_mailbox() 
             "the Hearth-checked list: {checked:?}"
         );
     }
+    // What the start reads to stop without the channel (boot.rs)
+    assert_eq!(
+        common::hearth::switched_domain_names(test.server.registry())
+            .await
+            .unwrap(),
+        vec!["only.example.org".to_string()]
+    );
     let console = oauth_tokens(CONSOLE_CLIENT, CALLBACK, BOSS, ADMIN_STORED).await;
     let console = console["access_token"]
         .as_str()
