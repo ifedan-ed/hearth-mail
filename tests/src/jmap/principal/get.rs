@@ -76,7 +76,7 @@ pub async fn test(test: &TestServer) {
               "maxMailboxesPerEmail": null,
               "maxMailboxDepth": 10,
               "maxSizeMailboxName": 255,
-              "maxSizeAttachmentsPerEmail": 50000000,
+              "maxSizeAttachmentsPerEmail": 20000000,
               "emailQuerySortOptions": [
                 "receivedAt",
                 "size",
