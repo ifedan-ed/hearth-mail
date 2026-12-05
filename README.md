@@ -271,6 +271,7 @@ concurrent clients:
 
     PYTHON=/path/to/venv/bin/python tools/hearth/e2e/all.sh hearth-mail:<commit>
     ci/e2e.sh hearth-mail:<commit>      # the same, where you are not root
+    ci/e2e.sh build                     # the same on an image built from the checkout
 
 The integration suites run on RocksDB and on PostgreSQL. The full suite
 (every crate's unit tests and the integration suites) runs
