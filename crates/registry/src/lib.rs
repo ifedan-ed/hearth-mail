@@ -15,4 +15,6 @@ pub mod types;
 pub mod utils;
 
 #[cfg(test)]
+mod hearth_tests;
+#[cfg(test)]
 mod inbuxa_tests;

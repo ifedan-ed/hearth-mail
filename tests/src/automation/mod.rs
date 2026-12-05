@@ -7,6 +7,7 @@
 pub mod acme;
 pub mod dkim;
 pub mod dns;
+pub mod published; // Hearth Mail
 pub mod rfc2136;
 
 use registry::{
