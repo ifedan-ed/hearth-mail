@@ -521,7 +521,7 @@ async fn left_group_gets_no_web_push(
                 "Mailbox/set",
                 {
                     "accountId": account.id_string(),
-                    "create": { "m": { "name": "Own after leaving" } }
+                    "create": { "i0": { "name": "Own after leaving" } }
                 },
                 "0"
             ]]),
