@@ -166,6 +166,10 @@ pub struct AccessTokenInner {
     pub(crate) delegations: Box<[Delegation]>,
     // inbuxa: K-S4: this account's revoked OAuth tokens, sorted (RFC 7009)
     pub(crate) revoked_tokens: Box<[u128]>,
+    // Hearth Mail: the server's live list of Hearth-checked accounts, which
+    // impersonation and fetch-any-blob never reach (auth::hearth); None for
+    // tokens not built from an account (the recovery administrator's)
+    pub(crate) hearth_checked: Option<hearth::HearthCheckedSet>,
 }
 
 /// inbuxa: a locked account this one may open, and how (AL-5, AL-6).

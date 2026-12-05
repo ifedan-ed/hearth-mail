@@ -444,6 +444,20 @@ impl BootManager {
                 });
 
                 if !bootstrap.registry.is_recovery_mode() && !one_shot {
+                    // Hearth Mail: the Hearth-checked accounts, which
+                    // impersonation never reaches (auth::hearth), read before
+                    // anything is served: an empty list would let an
+                    // administrator into those mailboxes
+                    if !bootstrap.registry.is_bootstrap_mode() {
+                        inner
+                            .build_server()
+                            .refresh_hearth_checked(true)
+                            .await
+                            .failed(
+                                "⚠️ Startup failed: the Hearth-checked accounts could not be read",
+                            );
+                    }
+
                     // Load spam model
                     if let Err(err) = inner.build_server().spam_model_reload().await {
                         trc::error!(

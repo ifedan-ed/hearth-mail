@@ -1397,11 +1397,18 @@ async fn get_bearer(token: &str, path: &str) -> (u16, String) {
 /// A message in Ann's inbox, put there with her stored password through
 /// JMAP: the blob id of the message.
 async fn message_of_ann(ann_id: &str) -> String {
+    message_in(ANN, ANN_STORED, ann_id).await
+}
+
+/// A message in the inbox of `account_id`, put there through JMAP by
+/// `user` with its stored password (its own account, or another one by
+/// impersonation): the blob id of the message.
+async fn message_in(user: &str, pass: &str, account_id: &str) -> String {
     let raw = "From: ann@example.com\r\nTo: ann@example.com\r\nSubject: Kept\r\n\r\nA line.\r\n";
-    let upload = HttpRequest::with_credentials(8899, ANN, ANN_STORED)
+    let upload = HttpRequest::with_credentials(8899, user, pass)
         .send_full(
             Method::POST,
-            &format!("/jmap/upload/{ann_id}/"),
+            &format!("/jmap/upload/{account_id}/"),
             Some(raw.as_bytes().to_vec()),
             Some("message/rfc822"),
         )
@@ -1413,11 +1420,11 @@ async fn message_of_ann(ann_id: &str) -> String {
     );
     let uploaded: Value = serde_json::from_str(&upload.body).unwrap();
     let (_, mailboxes) = jmap_call(
-        ANN,
-        ANN_STORED,
+        user,
+        pass,
         MAIL,
         "Mailbox/get",
-        json!({"accountId": ann_id}),
+        json!({"accountId": account_id}),
     )
     .await
     .unwrap();
@@ -1431,11 +1438,11 @@ async fn message_of_ann(ann_id: &str) -> String {
         .unwrap()
         .to_string();
     let (_, imported) = jmap_call(
-        ANN,
-        ANN_STORED,
+        user,
+        pass,
         MAIL,
         "Email/import",
-        json!({"accountId": ann_id, "emails": {"m": {
+        json!({"accountId": account_id, "emails": {"m": {
             "blobId": uploaded["blobId"], "mailboxIds": {inbox: true}
         }}}),
     )
@@ -2455,6 +2462,139 @@ pub async fn hearth_auth_tests_no_way_around_through_another_account() {
 
     assert!(failures.is_empty(), "{failures:#?}");
     println!("hearth_auth_tests_no_way_around_through_another_account: ok");
+
+    if test.is_reset() {
+        test.temp_dir.delete();
+    }
+}
+
+/// Impersonation never reaches a switched mailbox, whoever holds it, and
+/// the console can't hand it out by the side doors the re-read of
+/// 521b761a found. Each path is checked on its own (all are reported,
+/// then the test fails): JMAP Email/get by an administrator of another
+/// domain (1), downloads of a message there, by account and by hash
+/// (fetch-any-blob) (2), a role that later includes the administrators'
+/// role (3), the default roles (4).
+#[tokio::test(flavor = "multi_thread")]
+pub async fn hearth_auth_tests_impersonation_never_reaches_a_switched_mailbox() {
+    let (mut test, _hearth, channel) =
+        with_channel("hearth_auth_tests_impersonation_never_reaches_a_switched_mailbox").await;
+    let admin = test.account(ADMIN);
+    let bob = admin
+        .create_user_account(BOB, BOB_STORED, "Bob Baker", &[], vec![])
+        .await;
+    let only_domain: Id = admin.find_or_create_domain("only.example.org").await;
+    let boss = test.create_admin_account(BOSS).await;
+    test.insert_account(boss);
+    register_console(&test).await;
+    let bob_id = bob.id_string().to_string();
+    let system_role = *test
+        .account(ADMIN)
+        .registry_query_ids(
+            ObjectType::Role,
+            [(Property::Description, "system")],
+            Vec::<&str>::new(),
+        )
+        .await
+        .first()
+        .expect("the administrators' role");
+
+    // Before the switch: ADMIN (example.com, impersonation) puts a message
+    // in Bob's mailbox and reads it
+    let blob = message_in(ADMIN, ADMIN_STORED, &bob_id).await;
+    let read = jmap_call(
+        ADMIN,
+        ADMIN_STORED,
+        MAIL,
+        "Email/get",
+        json!({"accountId": bob_id, "ids": null}),
+    )
+    .await;
+    assert!(
+        matches!(&read, Ok((name, _)) if name == "Email/get"),
+        "{read:?}"
+    );
+
+    set_hearth_only(&mut test, &channel, only_domain, true).await;
+    let console = oauth_tokens(CONSOLE_CLIENT, CALLBACK, BOSS, ADMIN_STORED).await;
+    let console = console["access_token"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{console}"))
+        .to_string();
+    install(&mut test, Some(channel.clone()));
+    let mut failures = Vec::new();
+
+    // (1) JMAP by impersonation
+    let read = jmap_call(
+        ADMIN,
+        ADMIN_STORED,
+        MAIL,
+        "Email/get",
+        json!({"accountId": bob_id, "ids": null}),
+    )
+    .await;
+    if matches!(&read, Ok((name, _)) if name == "Email/get") {
+        failures.push(format!("(1) ADMIN read Bob's mail over JMAP: {read:?}"));
+    }
+
+    // (2) Downloads: by Bob's account, and by the hash alone
+    for blob in [blob.clone(), superuser_blob_id(&blob)] {
+        let download = HttpRequest::with_credentials(8899, ADMIN, ADMIN_STORED)
+            .send_full(
+                Method::GET,
+                &format!("/jmap/download/{bob_id}/{blob}/m.eml"),
+                None,
+                None,
+            )
+            .await;
+        if download.status == 200 {
+            failures.push(format!("(2) ADMIN downloaded Bob's message as {blob}"));
+        }
+    }
+
+    // (3) A harmless role, later made to include the administrators' role
+    let role = serde_json::to_value(structs::Role {
+        description: "plain".to_string(),
+        ..Default::default()
+    })
+    .unwrap();
+    let made = jmap_bearer_call(&console, REGISTRY, "x:Role/set", json!({"create": {"r": role}}))
+        .await;
+    let role_id = match &made {
+        Ok((_, set)) => set["created"]["r"]["id"].as_str().map(str::to_string),
+        Err(_) => None,
+    }
+    .unwrap_or_else(|| panic!("a plain role is made: {made:?}"));
+    let included = serde_json::to_value(registry::types::map::Map::new(vec![system_role])).unwrap();
+    let answer = jmap_bearer_call(
+        &console,
+        REGISTRY,
+        "x:Role/set",
+        json!({"update": {role_id.clone(): {"roleIds": included.clone()}}}),
+    )
+    .await;
+    if !matches!(&answer, Ok((_, set)) if set["notUpdated"][&role_id]["type"] == "forbidden") {
+        failures.push(format!(
+            "(3) the console made a role include the administrators': {answer:?}"
+        ));
+    }
+
+    // (4) The default roles
+    let answer = jmap_bearer_call(
+        &console,
+        REGISTRY,
+        "x:Authentication/set",
+        json!({"update": {"singleton": {"defaultUserRoleIds": included}}}),
+    )
+    .await;
+    if !matches!(&answer, Ok((_, set)) if set["notUpdated"]["singleton"]["type"] == "forbidden") {
+        failures.push(format!(
+            "(4) the console gave every user the administrators' role: {answer:?}"
+        ));
+    }
+
+    assert!(failures.is_empty(), "{failures:#?}");
+    println!("hearth_auth_tests_impersonation_never_reaches_a_switched_mailbox: ok");
 
     if test.is_reset() {
         test.temp_dir.delete();

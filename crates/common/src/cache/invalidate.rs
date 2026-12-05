@@ -36,11 +36,18 @@ pub struct CacheInvalidationBuilder {
     /// accounts a subscription covers (its own and its groups, never shares
     /// or delegations), so other token changes leave the streams open.
     push_ends: AHashSet<u32>,
+    /// Hearth Mail: an account was made, changed or removed: the
+    /// Hearth-checked accounts are read again when any domain has
+    /// hearthAuthOnly on (a new address there is a new one to protect)
+    hearth_recount: bool,
 }
 
 impl CacheInvalidationBuilder {
     pub fn process_update(&mut self, id: Id, current_object: &Object, new_object: &Object) {
         let id = id.document_id();
+        if matches!(&new_object.inner, ObjectInner::Account(_)) {
+            self.hearth_recount = true;
+        }
         match (&current_object.inner, &new_object.inner) {
             (
                 ObjectInner::Account(Account::User(current)),
@@ -216,6 +223,9 @@ impl CacheInvalidationBuilder {
     }
 
     pub fn process_delete(&mut self, id: Id, object: &Object) {
+        if matches!(&object.inner, ObjectInner::Account(_)) {
+            self.hearth_recount = true;
+        }
         let id = id.document_id();
         match &object.inner {
             ObjectInner::Account(account) => {
@@ -250,6 +260,9 @@ impl CacheInvalidationBuilder {
     }
 
     pub fn process_create(&mut self, object: &Object) {
+        if matches!(&object.inner, ObjectInner::Account(_)) {
+            self.hearth_recount = true;
+        }
         if matches!(&object.inner, ObjectInner::Domain(_)) {
             self.invalidate(CacheInvalidation::DomainNegative);
         }
@@ -296,9 +309,10 @@ impl Server {
             changes,
             push_ends,
             hearth_switched_domains,
+            hearth_recount,
         } = changes;
         let result = self
-            .invalidate_cached(changes, hearth_switched_domains)
+            .invalidate_cached(changes, hearth_switched_domains, hearth_recount)
             .await;
 
         // Hearth Mail: a failure above may leave an old token cached for
@@ -333,7 +347,16 @@ impl Server {
         &self,
         mut changes: AHashSet<CacheInvalidation>,
         hearth_switched_domains: AHashSet<u32>,
+        hearth_recount: bool,
     ) -> trc::Result<()> {
+        // Hearth Mail: an account changed while a domain has hearthAuthOnly
+        // on: every node reads the Hearth-checked accounts again
+        // (invalidate_local_caches). DomainNegative is how the other nodes
+        // are told, as the change carries no account id; it only empties
+        // the cache of unknown domain names
+        if hearth_recount && !self.inner.cache.hearth_checked.load().domains.is_empty() {
+            changes.insert(CacheInvalidation::DomainNegative);
+        }
         if changes.is_empty() && hearth_switched_domains.is_empty() {
             return Ok(());
         }
@@ -547,6 +570,29 @@ impl Server {
             cache.emails_negative.retain(|key| {
                 !negative_emails.contains(&(key.domain_id, hash_local_part(&key.local_part)))
             });
+        }
+
+        // Hearth Mail: the Hearth-checked accounts, which impersonation never
+        // reaches (auth::hearth), read again after a domain changed (its
+        // switch may have flipped) or an account did (it may have an
+        // address on a switched domain now). Here, so it runs on every node
+        // the change reaches. A failure keeps the last list and is logged
+        let domains = changes.iter().any(|change| {
+            matches!(
+                change,
+                CacheInvalidation::Domain(_) | CacheInvalidation::DomainNegative
+            )
+        });
+        let accounts = changes
+            .iter()
+            .any(|change| matches!(change, CacheInvalidation::Account(_)));
+        if (domains || accounts)
+            && let Err(err) = self.refresh_hearth_checked(domains).await
+        {
+            trc::error!(
+                err.details("The Hearth-checked accounts could not be read again")
+                    .caused_by(trc::location!())
+            );
         }
     }
 }

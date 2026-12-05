@@ -19,7 +19,7 @@ use crate::registry::{
         map_bootstrap_error,
         principal::{
             AccountUpdate, build_set_error, schedule_account_destruction, validate_account,
-            validate_role, validate_tenant_quota,
+            validate_default_roles, validate_role, validate_tenant_quota,
         },
         public_key::validate_public_key,
         queued_message::queued_message_set,
@@ -545,6 +545,18 @@ impl RegistrySet for Server {
                         }
                         ObjectInner::Role(role) => {
                             validate_role(self, access_token, role, modification.as_role()).await?
+                        }
+                        // Hearth Mail: the default roles are granted to
+                        // every account that takes them, so a change is
+                        // judged by the grant rule like a role's
+                        ObjectInner::Authentication(authentication) => {
+                            validate_default_roles(
+                                self,
+                                access_token,
+                                authentication,
+                                modification.as_authentication(),
+                            )
+                            .await?
                         }
                         ObjectInner::PublicKey(key) => {
                             validate_public_key(&set, key, modification.as_public_key()).await?
@@ -1314,6 +1326,16 @@ impl Modification {
             Modification::Update { object, .. } => match &object.inner {
                 ObjectInner::Account(account) => AccountUpdate::Update(account),
                 _ => unreachable!(),
+            },
+        }
+    }
+
+    fn as_authentication(&self) -> Option<&registry::schema::structs::Authentication> {
+        match self {
+            Modification::Create { .. } => None,
+            Modification::Update { object, .. } => match &object.inner {
+                ObjectInner::Authentication(authentication) => Some(authentication),
+                _ => None,
             },
         }
     }
