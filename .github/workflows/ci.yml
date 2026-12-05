@@ -89,8 +89,7 @@ jobs:
     timeout-minutes: 240
     container:
       image: docker.io/library/rust:1.100.0-trixie@sha256:223cc32ddca8f3ee90c436dbc94b6b5f052ea7f9653c5201e9612f08ad7d21b8
-    # The suites run on PostgreSQL, the store Hearth Mail supports and
-    # tests (README, "Stores"); the tests reach it as TEST_POSTGRES_HOST.
+    # For the PostgreSQL run of the suites, reached as TEST_POSTGRES_HOST
     services:
       postgres:
         image: postgres:16-alpine
@@ -108,6 +107,18 @@ jobs:
       # As .forgejo/workflows/ci.yml and docs/building.md: the suites that
       # need containers or a coordinator are left out.
       - name: Integration suites
+        env:
+          STORE: RocksDb
+        run: |
+          cargo test -p tests --locked -- --test-threads=1 \
+            --skip automation::automation_tests \
+            --skip cluster:: \
+            --skip directory::directory_tests \
+            --skip store::pool_timeout::postgres_query_timeout \
+            --skip store::search_gin::postgres_gin_fastupdate
+      # The same on PostgreSQL (README, "Stores"), with the two
+      # PostgreSQL-only store tests the run above skips
+      - name: Integration suites on PostgreSQL
         env:
           STORE: PostgreSql
           TEST_POSTGRES_HOST: postgres

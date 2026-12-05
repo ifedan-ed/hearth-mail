@@ -29,6 +29,10 @@ console:
 # "all": JMAP and the API accept passwords as well as tokens.
 httpBasicAuth: ""
 
+# ActiveSync for phones: "on" or "off" (INBUXA_ACTIVESYNC). Off, its
+# address is not found and Autodiscover does not offer it.
+activesync: "on"
+
 # Calendars, contacts, tasks and notes on phones (ActiveSync), kept in the
 # cloud and reached through the DAV bridge. Off while url is empty. With a
 # url every other value is required; the example is Hearth in the same
