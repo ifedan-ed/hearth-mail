@@ -101,6 +101,10 @@ pub enum Via {
     Recovery,
     /// A passkey (passkeys spec, PK-11).
     Passkey,
+    /// Hearth Mail: a mail program's sign-in with an app password Hearth
+    /// made and vouched for (docs/integration.md, section 6). Its session
+    /// reaches mail only.
+    HearthAppPassword,
     /// A migration's run, acting for the administrator who started it
     /// (migrations spec, MG-10).
     Migration {

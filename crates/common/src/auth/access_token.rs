@@ -302,6 +302,17 @@ impl Server {
                     }
                 }
 
+                // Hearth Mail: the mail-only scope a Hearth app password's
+                // session gets (auth::hearth)
+                credential_scopes.push(super::hearth::hearth_mail_scope(
+                    &credential_scopes[0].permissions,
+                ));
+                // and the console-only scope an administrator's console
+                // session gets on a hearthAuthOnly domain
+                credential_scopes.push(super::hearth::hearth_console_scope(
+                    &credential_scopes[0].permissions,
+                ));
+
                 // inbuxa: passkeys spec, PK-15: removing a passkey moves the
                 // credential version, as a password change does
                 let credential_version = inbuxa_features::passkey::credential_version(

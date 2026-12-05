@@ -14,16 +14,29 @@
 //!   and nobody is asked;
 //! - with it, IMAP, SMTP submission, JMAP and ActiveSync (HTTP Basic) sign
 //!   in with a password only Hearth knows, Hearth is told the protocol and
-//!   the client's address, and the session is the account's own;
+//!   the client's address, and the session is the account's, mail only;
+//! - an administrator's Hearth app password reads and sends mail on every
+//!   protocol and opens nothing else: no management API, no registry, no
+//!   API keys or app passwords, no password or settings change;
 //! - a stored password is checked here and Hearth never hears of it;
 //! - a password neither side knows is refused, and asked about each time;
 //! - a revoked app password works until its cache entry runs out and not
 //!   after (the time is injected, two seconds here);
-//! - Hearth naming an account this server doesn't have is a refusal;
+//! - Hearth naming an account this server doesn't have, a group, or
+//!   another account than the one signed in as is a refusal; a locked
+//!   account stays shut, cached or not; master-user sign-ins and the
+//!   recovery administrator never reach Hearth;
 //! - Hearth's lockout and a Hearth that is down are a temporary failure on
 //!   every protocol, never a sign-in, while stored passwords keep working;
+//! - Hearth's lockout is kept for its wait: a hundred guesses cost Hearth
+//!   one request;
 //! - `hearthAuthOnly` on a domain refuses its stored passwords, at once
-//!   and without a restart, and gives them back when switched off;
+//!   and without a restart (an alias login too), and gives them back when
+//!   switched off; it can't be turned on without the channel;
+//! - on such a domain OAuth gives mail to nobody: the sign-in page refuses
+//!   a stored password except an administrator's admin console, whose
+//!   token reaches no mail; a refresh token from before the switch brings
+//!   no mail back;
 //! - what counts toward the ban for repeated failures;
 //! - the time a sign-in takes: 1,000 not yet cached, 1,000 cached, and a
 //!   stored password for comparison (printed).
@@ -40,11 +53,13 @@ use ahash::AHashMap;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use common::{
     Server,
-    auth::AuthRequest,
+    auth::{AccessToken, AuthRequest},
     hearth::{HearthChannel, auth::SignInProtocol, settings::HearthSettings},
 };
 use directory::Credentials;
+use inbuxa_features::audit::Via;
 use registry::schema::{
+    enums::Permission,
     prelude::{ObjectType, Property},
     structs::{self, Expression, Imap, MtaStageAuth},
 };
@@ -64,6 +79,24 @@ const ANN: &str = "ann@example.com";
 const ANN_STORED: &str = "ann stored + extra safety";
 const BOB: &str = "bob@only.example.org";
 const BOB_STORED: &str = "bob stored + extra safety";
+/// Bob's address in Ann's domain
+const BOBBY: &str = "bobby@example.com";
+/// An administrator in Bob's domain (only.example.org)
+const BOSS: &str = "boss@only.example.org";
+/// What `create_admin_account` gives an administrator
+const ADMIN_STORED: &str = "these_pretzels_are_making_me_thirsty";
+/// An account the test locks
+const CLEO: &str = "cleo@example.com";
+const CLEO_STORED: &str = "cleo stored + extra safety";
+/// The admin console's built-in client and where it returns
+const CONSOLE_CLIENT: &str = "inbuxa-admin";
+const CONSOLE: &str = "https://console.example.org";
+const CALLBACK: &str = "https://console.example.org/oauth/callback";
+const APP_REDIRECT: &str = "com.example.app:/cb";
+const PKCE_VERIFIER: &str = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+const PKCE_CHALLENGE: &str = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+const REGISTRY: &[&str] = &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap:registry"];
+const MAIL: &[&str] = &["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"];
 /// How long the stand-in's yes is remembered in this test.
 const TTL: Duration = Duration::from_secs(2);
 
@@ -74,7 +107,7 @@ enum Mode {
     Up,
     /// Closes every connection without an answer.
     Down,
-    /// 429 `{"error":"locked"}` with `Retry-After: 120`.
+    /// 429 `{"error":"locked"}` with `Retry-After: 2`.
     Locked,
 }
 
@@ -202,7 +235,7 @@ async fn serve(mut socket: tokio::net::TcpStream, state: Arc<Mutex<State>>) {
                 let secret = asked["secret"].as_str().unwrap_or_default().to_string();
                 state.asked.push(asked);
                 if state.mode == Mode::Locked {
-                    (429, "retry-after: 120\r\n", json!({"error": "locked"}))
+                    (429, "retry-after: 2\r\n", json!({"error": "locked"}))
                 } else if let Some(account) = state.passwords.get(&(login.clone(), secret.clone()))
                 {
                     (200, "", json!({"account": account, "scopes": ["mail"]}))
@@ -243,6 +276,10 @@ async fn set_hearth_only(
     domain: Id,
     on: bool,
 ) {
+    // The switch is refused without the channel: give it first (a reload
+    // since may have dropped it), and again after the reload this write
+    // causes
+    install(test, Some(channel.clone()));
     let admin = test.account(ADMIN);
     admin
         .registry_update_object(ObjectType::Domain, domain, json!({"hearthAuthOnly": on}))
@@ -310,6 +347,165 @@ async fn sign_in(
         .await
 }
 
+/// One JMAP method call over HTTP Basic: the method's answer (its name
+/// and arguments), or the HTTP status and body when the request failed.
+async fn jmap_call(
+    user: &str,
+    pass: &str,
+    using: &[&str],
+    method: &str,
+    arguments: Value,
+) -> Result<(String, Value), (u16, String)> {
+    let body = json!({"using": using, "methodCalls": [[method, arguments, "0"]]});
+    let response = HttpRequest::with_credentials(8899, user, pass)
+        .send_full(
+            Method::POST,
+            "/jmap",
+            Some(body.to_string().into_bytes()),
+            Some("application/json"),
+        )
+        .await;
+    if response.status != 200 {
+        return Err((response.status.as_u16(), response.body));
+    }
+    let answer: Value = serde_json::from_str(&response.body).unwrap();
+    let call = answer["methodResponses"][0].clone();
+    Ok((
+        call[0].as_str().unwrap_or_default().to_string(),
+        call[1].clone(),
+    ))
+}
+
+/// Whether a JMAP call was refused for want of permission: a forbidden
+/// method error, a 403, or a create refused as forbidden.
+fn is_forbidden(answer: &Result<(String, Value), (u16, String)>) -> bool {
+    match answer {
+        Ok((name, arguments)) => {
+            (name == "error" && arguments["type"] == "forbidden")
+                || arguments["notCreated"]
+                    .as_object()
+                    .is_some_and(|refused| refused.values().all(|e| e["type"] == "forbidden"))
+        }
+        Err((status, _)) => *status == 403,
+    }
+}
+
+fn http() -> reqwest::Client {
+    reqwest::Client::builder()
+        .danger_accept_invalid_certs(true)
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .unwrap()
+}
+
+/// The OAuth sign-in page's password sign-in for `client`: the page's
+/// answer (`"type": "authenticated"` with a code, or a failure).
+/// A request the page refuses outright (an HTTP error) comes back as
+/// `{"type": "httpError", "status": ...}`.
+async fn oauth_sign_in(client: &str, redirect: &str, user: &str, pass: &str) -> Value {
+    let response = http()
+        .post("https://127.0.0.1:8899/api/auth")
+        .header("content-type", "application/json")
+        .body(
+            json!({
+                "type": "authCode", "accountName": user, "accountSecret": pass,
+                "clientId": client, "redirectUri": redirect,
+                "codeChallenge": PKCE_CHALLENGE, "codeChallengeMethod": "S256"
+            })
+            .to_string(),
+        )
+        .send()
+        .await
+        .unwrap();
+    let status = response.status().as_u16();
+    let body = response.text().await.unwrap_or_default();
+    match serde_json::from_str::<Value>(&body) {
+        Ok(answer) if status == 200 => answer,
+        _ => json!({"type": "httpError", "status": status, "body": body}),
+    }
+}
+
+/// The token endpoint's answer for a code or a refresh token.
+async fn oauth_token(form: &[(&str, &str)]) -> Value {
+    http()
+        .post("https://127.0.0.1:8899/auth/token")
+        .form(form)
+        .send()
+        .await
+        .unwrap()
+        .json::<Value>()
+        .await
+        .unwrap()
+}
+
+/// A code from the sign-in page exchanged for tokens.
+async fn oauth_tokens(client: &str, redirect: &str, user: &str, pass: &str) -> Value {
+    let page = oauth_sign_in(client, redirect, user, pass).await;
+    assert_eq!(page["type"], "authenticated", "{page}");
+    oauth_token(&[
+        ("grant_type", "authorization_code"),
+        ("code", page["client_code"].as_str().unwrap()),
+        ("client_id", client),
+        ("redirect_uri", redirect),
+        ("code_verifier", PKCE_VERIFIER),
+    ])
+    .await
+}
+
+/// A bearer token's sign-in as a mail program makes it (no HTTP cache).
+async fn bearer(server: &Server, token: &str) -> trc::Result<AccessToken> {
+    server
+        .authenticate_as(
+            &AuthRequest::from_credentials(
+                Credentials::Bearer {
+                    username: None,
+                    token: token.to_string(),
+                },
+                0,
+                "127.0.0.1".parse::<IpAddr>().unwrap(),
+            ),
+            SignInProtocol::Imap,
+        )
+        .await
+}
+
+/// A Basic sign-in as the OAuth page makes it, for the console or not.
+async fn page_sign_in(
+    server: &Server,
+    user: &str,
+    pass: &str,
+    console: bool,
+) -> trc::Result<AccessToken> {
+    server
+        .authenticate_for_client(
+            &AuthRequest::from_credentials(
+                Credentials::Basic {
+                    username: user.into(),
+                    secret: pass.into(),
+                    mfa_token: None,
+                },
+                0,
+                "127.0.0.1".parse::<IpAddr>().unwrap(),
+            ),
+            console,
+        )
+        .await
+}
+
+/// Reads no mail and sends none.
+fn has_no_mail(token: &AccessToken) -> bool {
+    [
+        Permission::ImapAuthenticate,
+        Permission::Pop3Authenticate,
+        Permission::SieveAuthenticate,
+        Permission::EmailSend,
+        Permission::JmapEmailGet,
+        Permission::JmapMailboxGet,
+    ]
+    .iter()
+    .all(|permission| !token.has_permission(*permission))
+}
+
 fn is_ban(err: &trc::Error) -> bool {
     err.matches(trc::EventType::Security(
         trc::SecurityEvent::AuthenticationBan,
@@ -368,9 +564,18 @@ pub async fn hearth_auth_tests() {
         .create_user_account(ANN, ANN_STORED, "Ann Archer", &[], vec![])
         .await;
     let bob = admin
-        .create_user_account(BOB, BOB_STORED, "Bob Baker", &[], vec![])
+        .create_user_account(BOB, BOB_STORED, "Bob Baker", &[BOBBY], vec![])
+        .await;
+    let cleo = admin
+        .create_user_account(CLEO, CLEO_STORED, "Cleo Clark", &[], vec![])
+        .await;
+    admin
+        .create_group_account("team@example.com", "Team", &[])
         .await;
     let only_domain: Id = admin.find_or_create_domain("only.example.org").await;
+    let boss = test.create_admin_account(BOSS).await;
+    test.insert_account(boss);
+    let admin = test.account(ADMIN);
 
     let hearth = Hearth::start().await;
     for (secret, account) in [
@@ -380,10 +585,38 @@ pub async fn hearth_auth_tests() {
         ("hearth-eas", ANN),
         ("hearth-revocable", ANN),
         ("hearth-ghost", "ghost@example.com"),
+        // Hearth naming a group, and another person than the one signing in
+        ("hearth-group", "team@example.com"),
+        ("hearth-other", BOB),
     ] {
         hearth.grant(ANN, secret, account);
     }
     hearth.grant(BOB, "hearth-bob", BOB);
+    hearth.grant(BOBBY, "hearth-bobby", BOB);
+    hearth.grant(ADMIN, "hearth-admin", ADMIN);
+    hearth.grant(CLEO, "hearth-cleo", CLEO);
+
+    // 0. hearthAuthOnly can't be turned on without the channel: it would
+    // be a switch that does nothing
+    let refused = admin
+        .registry_update_object_expect_err(
+            ObjectType::Domain,
+            only_domain,
+            json!({"hearthAuthOnly": true}),
+        )
+        .await;
+    assert_eq!(
+        refused.properties.as_deref(),
+        Some(&["hearthAuthOnly".to_string()][..]),
+        "{:?}",
+        refused.description
+    );
+    assert!(
+        !admin
+            .registry_get::<structs::Domain>(only_domain)
+            .await
+            .hearth_auth_only
+    );
 
     // 1. No channel: nothing changes and nobody is asked
     let line = imap(ANN, "hearth-imap").await;
@@ -417,7 +650,9 @@ pub async fn hearth_auth_tests() {
         json!({"login": ANN, "secret": "hearth-smtp", "protocol": "smtp", "remoteIp": "10.0.0.1"})
     );
 
-    // JMAP over HTTP Basic: the session a stored password gives
+    // JMAP over HTTP Basic: the same account and its mail, and no more
+    // than the stored password's session (masked addresses, which make
+    // new addresses, are not mail and are left out)
     let with_hearth = jmap(ANN, "hearth-jmap").await;
     assert_eq!(with_hearth.status, 200, "{}", with_hearth.body);
     assert_eq!(hearth.asked(), 3);
@@ -429,10 +664,44 @@ pub async fn hearth_auth_tests() {
         serde_json::from_str(&with_stored.body).unwrap(),
     );
     assert_eq!(a["username"], ANN);
-    assert_eq!(a["primaryAccounts"], b["primaryAccounts"]);
-    assert_eq!(a["accounts"], b["accounts"]);
-    assert_eq!(a["capabilities"], b["capabilities"]);
-    // The same permissions, read at the server
+    let (a_primary, b_primary) = (
+        a["primaryAccounts"].as_object().unwrap(),
+        b["primaryAccounts"].as_object().unwrap(),
+    );
+    for capability in [
+        "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:submission",
+        "urn:ietf:params:jmap:vacationresponse",
+        "urn:ietf:params:jmap:sieve",
+    ] {
+        assert_eq!(
+            a_primary.get(capability),
+            b_primary.get(capability),
+            "{capability}"
+        );
+        assert!(a_primary.contains_key(capability), "{capability}");
+    }
+    assert!(
+        a_primary
+            .keys()
+            .all(|capability| b_primary.contains_key(capability)),
+        "{a_primary:?}"
+    );
+    assert!(!a_primary.contains_key("https://www.fastmail.com/dev/maskedemail"));
+    assert_eq!(
+        a["accounts"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .collect::<Vec<_>>(),
+        b["accounts"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .collect::<Vec<_>>()
+    );
+    // The same account, read at the server, and mail only: the account's
+    // mail permissions and none of its others, with its own origin
     let server = test.server.clone();
     let via_hearth = sign_in(&server, ANN, "hearth-jmap", "127.0.0.1")
         .await
@@ -442,7 +711,26 @@ pub async fn hearth_auth_tests() {
         .unwrap();
     assert_eq!(via_hearth.account_id(), ann.id().document_id());
     assert_eq!(via_hearth.account_id(), via_stored.account_id());
-    assert_eq!(via_hearth.permissions(), via_stored.permissions());
+    for permission in [
+        Permission::ImapAuthenticate,
+        Permission::EmailSend,
+        Permission::JmapEmailGet,
+        Permission::JmapEmailSubmissionCreate,
+        Permission::SieveAuthenticate,
+        Permission::Pop3Authenticate,
+    ] {
+        assert!(via_hearth.has_permission(permission), "{permission:?}");
+    }
+    for permission in [
+        Permission::SysAppPasswordCreate,
+        Permission::SysApiKeyCreate,
+        Permission::SysAccountPasswordUpdate,
+        Permission::SysAccountSettingsUpdate,
+    ] {
+        assert!(via_stored.has_permission(permission), "{permission:?}");
+        assert!(!via_hearth.has_permission(permission), "{permission:?}");
+    }
+    assert_eq!(via_hearth.origin(), Some(&Via::HearthAppPassword));
     assert!(via_hearth.expires_at().is_some() && via_stored.expires_at().is_none());
 
     // ActiveSync: a phone's first request
@@ -452,6 +740,85 @@ pub async fn hearth_auth_tests() {
     assert_eq!(eas.status, 200, "{}", eas.body);
     assert_eq!(hearth.last()["protocol"], "activesync");
     assert_eq!(hearth.last()["secret"], "hearth-eas");
+
+    // 2b. An administrator's Hearth app password: mail on every protocol,
+    // and nothing else. Its powers are the mail ones, never the account's
+    // administration
+    let asked_before_admin = hearth.asked();
+    assert!(imap(ADMIN, "hearth-admin").await.contains(" OK "));
+    let mut session = submission(&test).await;
+    session.auth_plain(ADMIN, "hearth-admin", "235 2.7.0").await;
+    session.mail_from(ADMIN, "250").await;
+    let mailboxes = jmap_call(
+        ADMIN,
+        "hearth-admin",
+        MAIL,
+        "Mailbox/get",
+        json!({"accountId": test.account(ADMIN).id_string()}),
+    )
+    .await;
+    assert!(
+        matches!(&mailboxes, Ok((name, _)) if name == "Mailbox/get"),
+        "{mailboxes:?}"
+    );
+    let eas = HttpRequest::with_credentials(8899, ADMIN, "hearth-admin")
+        .send_full(Method::OPTIONS, "/Microsoft-Server-ActiveSync", None, None)
+        .await;
+    assert_eq!(eas.status, 200, "{}", eas.body);
+    // The registry through JMAP: no account list, no API key, no app
+    // password, no password or settings change
+    let account_id = test.account(ADMIN).id_string().to_string();
+    for (method, arguments) in [
+        ("x:Account/query", json!({})),
+        (
+            "x:ApiKey/set",
+            json!({"create": {"k": {"description": "from a phone"}}}),
+        ),
+        (
+            "x:AppPassword/set",
+            json!({"create": {"p": {"description": "from a phone"}}}),
+        ),
+        (
+            "x:Account/set",
+            json!({"update": {account_id.clone(): {"description": "changed"}}}),
+        ),
+    ] {
+        let answer = jmap_call(ADMIN, "hearth-admin", REGISTRY, method, arguments).await;
+        assert!(is_forbidden(&answer), "{method}: {answer:?}");
+    }
+    // And the stored password, for comparison, may
+    let answer = jmap_call(ADMIN, ADMIN_STORED, REGISTRY, "x:Account/query", json!({})).await;
+    assert!(
+        matches!(&answer, Ok((name, _)) if name == "x:Account/query"),
+        "{answer:?}"
+    );
+    // The management API's own paths never ask Hearth: refused unasked
+    let asked_before_api = hearth.asked();
+    let api = HttpRequest::with_credentials(8899, ADMIN, "hearth-admin")
+        .send_full(Method::GET, "/api/account", None, None)
+        .await;
+    assert_eq!(api.status, 401, "{}", api.body);
+    assert_eq!(hearth.asked(), asked_before_api);
+    // The session itself, read at the server
+    let admin_via_hearth = sign_in(&server, ADMIN, "hearth-admin", "127.0.0.1")
+        .await
+        .unwrap();
+    for permission in [
+        Permission::SysAccountGet,
+        Permission::SysAccountUpdate,
+        Permission::SysAccountPasswordUpdate,
+        Permission::SysAccountSettingsUpdate,
+        Permission::SysApiKeyCreate,
+        Permission::SysAppPasswordCreate,
+        Permission::SysDomainUpdate,
+        Permission::Impersonate,
+    ] {
+        assert!(
+            !admin_via_hearth.has_permission(permission),
+            "{permission:?}"
+        );
+    }
+    assert!(hearth.asked() > asked_before_admin);
     let asked = hearth.asked();
 
     // 3. A stored password is this server's business alone
@@ -497,6 +864,84 @@ pub async fn hearth_auth_tests() {
             .is_none()
     );
 
+    // 6b. Hearth names a group, or a person other than the one signing in:
+    // refused, whatever Hearth says
+    for secret in ["hearth-group", "hearth-other"] {
+        let line = imap(ANN, secret).await;
+        assert!(
+            line.contains("NO [AUTHENTICATIONFAILED]"),
+            "{secret}: {line}"
+        );
+    }
+    assert!(
+        sign_in(&server, ANN, "hearth-other", "127.0.0.1")
+            .await
+            .is_err()
+    );
+
+    // 6c. Master-user sign-ins and the recovery administrator are this
+    // server's own: Hearth never hears of them
+    let asked = hearth.asked();
+    let master = format!("{ANN}%{ADMIN}");
+    assert!(imap(&master, ADMIN_STORED).await.contains(" OK "));
+    let line = imap(&master, "hearth-admin").await;
+    assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "{line}");
+    assert!(
+        sign_in(&server, "admin", "popolna_zapora", "127.0.0.1")
+            .await
+            .is_ok()
+    );
+    assert!(
+        sign_in(&server, "admin", "a guess", "127.0.0.1")
+            .await
+            .is_err()
+    );
+    assert_eq!(hearth.asked(), asked);
+
+    // 6d. A locked account stays shut with a Hearth app password, whether
+    // Hearth's yes is fresh or remembered, and opens again when unlocked
+    assert!(imap(CLEO, "hearth-cleo").await.contains(" OK "));
+    let lock = test
+        .account(ADMIN)
+        .jmap_request(
+            &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
+            json!([["inbuxa:AccountLock/set", {
+                "accountId": test.account(ADMIN).id_string(),
+                "create": {"l": {"accountId": cleo.id_string(), "reason": "test"}}
+            }, "0"]]),
+        )
+        .await;
+    assert!(
+        lock.0.pointer("/methodResponses/0/1/created/l").is_some(),
+        "{}",
+        lock.0
+    );
+    let asked = hearth.asked();
+    let line = imap(CLEO, "hearth-cleo").await;
+    assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "cached: {line}");
+    assert_eq!(hearth.asked(), asked, "the yes was remembered");
+    tokio::time::sleep(TTL + Duration::from_millis(600)).await;
+    let line = imap(CLEO, "hearth-cleo").await;
+    assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "fresh: {line}");
+    assert_eq!(hearth.asked(), asked + 1, "asked again");
+    let unlock = test
+        .account(ADMIN)
+        .jmap_request(
+            &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
+            json!([["inbuxa:AccountLock/set", {
+                "accountId": test.account(ADMIN).id_string(),
+                "reason": "Back",
+                "destroy": [cleo.id_string()]
+            }, "0"]]),
+        )
+        .await;
+    assert!(
+        unlock.0.pointer("/methodResponses/0/1/destroyed/0").is_some(),
+        "{}",
+        unlock.0
+    );
+    assert!(imap(CLEO, "hearth-cleo").await.contains(" OK "));
+
     // 7. Hearth's lockout: try again later on every protocol, never a
     // sign-in, even for a password Hearth would accept
     hearth.set(Mode::Locked);
@@ -507,7 +952,11 @@ pub async fn hearth_auth_tests() {
     session.auth_plain(ANN, "hearth-fresh", "454 4.7.0").await;
     let locked = jmap(ANN, "hearth-fresh").await;
     assert_eq!(locked.status, 503, "{}", locked.body);
-    assert_eq!(locked.retry_after(), Some(120));
+    assert!(
+        matches!(locked.retry_after(), Some(1..=2)),
+        "{:?}",
+        locked.retry_after()
+    );
     assert!(imap(ANN, ANN_STORED).await.contains(" OK "));
 
     // 8. Hearth down: the same, and stored passwords still work
@@ -520,6 +969,8 @@ pub async fn hearth_auth_tests() {
     assert!(imap(ANN, ANN_STORED).await.contains(" OK "));
     assert_eq!(jmap(ANN, ANN_STORED).await.status, 200);
     hearth.set(Mode::Up);
+    // Up again; Ann's login is asked about once the lockout's wait is over
+    tokio::time::sleep(Duration::from_millis(2100)).await;
     assert!(imap(ANN, "hearth-fresh").await.contains(" OK "));
 
     // 9. hearthAuthOnly on Bob's domain: his stored password is refused
@@ -534,6 +985,27 @@ pub async fn hearth_auth_tests() {
     session.auth_plain(BOB, BOB_STORED, "535 5.7.8").await;
     assert!(imap(BOB, "hearth-bob").await.contains(" OK "));
     assert!(imap(ANN, ANN_STORED).await.contains(" OK "));
+    // Signing in with his address in Ann's domain changes nothing: the
+    // account's own domain decides, and Hearth's yes for that login opens
+    // his mailbox, as the login is his
+    let line = imap(BOBBY, BOB_STORED).await;
+    assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "{line}");
+    assert_eq!(hearth.last()["login"], BOBBY);
+    assert!(imap(BOBBY, "hearth-bobby").await.contains(" OK "));
+    // Hearth's lockout is kept here for its wait: on this domain, where no
+    // stored password is tried, a hundred guesses at Bob's login cost
+    // Hearth one request, and count once toward the ban
+    hearth.set(Mode::Locked);
+    let asked = hearth.asked();
+    for n in 0..100 {
+        let err = sign_in(&server, BOB, &format!("guess {n}"), "10.9.8.7")
+            .await
+            .unwrap_err();
+        assert!(is_unavailable(&err), "guess {n}: {err:?}");
+    }
+    assert_eq!(hearth.asked(), asked + 1);
+    hearth.set(Mode::Up);
+    tokio::time::sleep(Duration::from_millis(2100)).await;
     // With Hearth down his stored password is no way in either
     hearth.set(Mode::Down);
     let line = imap(BOB, BOB_STORED).await;
@@ -542,6 +1014,167 @@ pub async fn hearth_auth_tests() {
     // Switched off, his stored password is good again
     set_hearth_only(&mut test, &channel, only_domain, false).await;
     assert!(imap(BOB, BOB_STORED).await.contains(" OK "));
+
+    // 9b. OAuth on a hearthAuthOnly domain: no token reaches mail, from
+    // a stored password or from a token issued before the switch. The
+    // console's client is registered for its address (as INBUXA_ADMIN_URL
+    // does), and an app's, plus one claiming the console's redirect
+    let admin = test.account(ADMIN);
+    let set = admin
+        .jmap_request(
+            &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
+            json!([["inbuxa:FrontEnds/set", {
+                "accountId": admin.id_string(),
+                "update": {"singleton": {"adminUrl": CONSOLE}}
+            }, "0"]]),
+        )
+        .await;
+    assert!(
+        set.0.pointer("/methodResponses/0/1/updated").is_some(),
+        "{}",
+        set.0
+    );
+    let register = |redirect: &'static str| async move {
+        let client = HttpRequest::with_credentials(8899, ADMIN, ADMIN_STORED)
+            .post::<Value>("/auth/register", &json!({"redirect_uris": [redirect]}))
+            .await
+            .unwrap();
+        client["client_id"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{client}"))
+            .to_string()
+    };
+    let app = register(APP_REDIRECT).await;
+    let imitator = register(CALLBACK).await;
+    assert_ne!(imitator, CONSOLE_CLIENT);
+
+    // Before the switch: Bob's app gets a token that reads mail, and a
+    // refresh token
+    let before = oauth_tokens(&app, APP_REDIRECT, BOB, BOB_STORED).await;
+    let access = before["access_token"].as_str().unwrap().to_string();
+    let refresh = before["refresh_token"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no refresh token: {before}"))
+        .to_string();
+    let token = bearer(&server, &access).await.unwrap();
+    assert!(token.has_permission(Permission::ImapAuthenticate));
+
+    set_hearth_only(&mut test, &channel, only_domain, true).await;
+    let server = test.server.clone();
+    // The token from before, and a new one from its refresh token, open
+    // nothing
+    assert!(bearer(&server, &access).await.is_err());
+    let renewed = oauth_token(&[
+        ("grant_type", "refresh_token"),
+        ("refresh_token", &refresh),
+        ("client_id", &app),
+    ])
+    .await;
+    if let Some(renewed) = renewed["access_token"].as_str() {
+        assert!(bearer(&server, renewed).await.is_err(), "renewed token");
+    }
+    // The sign-in page: Bob's stored password for his app, or even for
+    // the console, is refused; so is the administrator's for an app, and
+    // for a client that only claims the console's redirect
+    for (client, redirect, user, pass) in [
+        (app.as_str(), APP_REDIRECT, BOB, BOB_STORED),
+        (CONSOLE_CLIENT, CALLBACK, BOB, BOB_STORED),
+        (app.as_str(), APP_REDIRECT, BOSS, ADMIN_STORED),
+        (imitator.as_str(), CALLBACK, BOSS, ADMIN_STORED),
+    ] {
+        let page = oauth_sign_in(client, redirect, user, pass).await;
+        assert_ne!(page["type"], "authenticated", "{client} {user}: {page}");
+    }
+    // The console's id with another client's redirect gets no code
+    let page = oauth_sign_in(CONSOLE_CLIENT, APP_REDIRECT, BOSS, ADMIN_STORED).await;
+    let code = page["client_code"].as_str().unwrap_or_default().to_string();
+    if page["type"] == "authenticated" {
+        let token = oauth_token(&[
+            ("grant_type", "authorization_code"),
+            ("code", &code),
+            ("client_id", CONSOLE_CLIENT),
+            ("redirect_uri", APP_REDIRECT),
+            ("code_verifier", PKCE_VERIFIER),
+        ])
+        .await;
+        assert!(token["access_token"].is_null(), "{token}");
+    }
+    // The administrator's console sign-in works, and its token administers
+    // but reaches no mail: not over IMAP or any mail permission, and the
+    // JMAP mail methods refuse it
+    let console = oauth_tokens(CONSOLE_CLIENT, CALLBACK, BOSS, ADMIN_STORED).await;
+    let console_access = console["access_token"].as_str().unwrap().to_string();
+    let token = bearer(&server, &console_access).await.unwrap();
+    assert!(has_no_mail(&token));
+    assert!(token.has_permission(Permission::SysAccountGet));
+    let boss_id = test.account(BOSS).id_string().to_string();
+    let call = |using: &'static [&'static str], method: &'static str, arguments: Value| {
+        let access = console_access.clone();
+        async move {
+            let body = json!({"using": using, "methodCalls": [[method, arguments, "0"]]});
+            http()
+                .post("https://127.0.0.1:8899/jmap")
+                .bearer_auth(access)
+                .header("content-type", "application/json")
+                .body(body.to_string())
+                .send()
+                .await
+                .unwrap()
+                .json::<Value>()
+                .await
+                .unwrap()
+        }
+    };
+    let mailboxes = call(MAIL, "Mailbox/get", json!({"accountId": boss_id})).await;
+    assert_eq!(
+        mailboxes["methodResponses"][0][1]["type"], "forbidden",
+        "{mailboxes}"
+    );
+    let accounts = call(REGISTRY, "x:Account/query", json!({})).await;
+    assert_eq!(
+        accounts["methodResponses"][0][0], "x:Account/query",
+        "{accounts}"
+    );
+    // The same rule at the server, for the device flow (never the console)
+    // and for a passkey's session (the page passes it through the same
+    // check)
+    assert!(
+        page_sign_in(&server, BOSS, ADMIN_STORED, false)
+            .await
+            .is_err()
+    );
+    assert!(page_sign_in(&server, BOB, BOB_STORED, true).await.is_err());
+    assert!(has_no_mail(
+        &page_sign_in(&server, BOSS, ADMIN_STORED, true)
+            .await
+            .unwrap()
+    ));
+    let boss_full = AccessToken::new(
+        server
+            .access_token(test.account(BOSS).id().document_id())
+            .await
+            .unwrap(),
+        "127.0.0.1".parse().unwrap(),
+    )
+    .unwrap();
+    assert!(
+        server
+            .hearth_auth_only_session(boss_full.clone(), false, "127.0.0.1".parse().unwrap())
+            .await
+            .is_err()
+    );
+    assert!(has_no_mail(
+        &server
+            .hearth_auth_only_session(boss_full, true, "127.0.0.1".parse().unwrap())
+            .await
+            .unwrap()
+    ));
+    // Accounts in other domains are untouched
+    assert_eq!(
+        oauth_sign_in(&app, APP_REDIRECT, ANN, ANN_STORED).await["type"],
+        "authenticated"
+    );
+    set_hearth_only(&mut test, &channel, only_domain, false).await;
     let _ = bob;
     let admin = test.account(ADMIN);
 
@@ -563,7 +1196,8 @@ pub async fn hearth_auth_tests() {
     let channel = hearth.channel(TTL);
     set_hearth_only(&mut test, &channel, only_domain, true).await;
     let server = test.server.clone();
-    // Hearth's lockout and an outage don't: nothing was checked here
+    // Hearth's lockout counts once when it is announced, and not again
+    // while it is answered here; an outage doesn't count at all
     for mode in [Mode::Locked, Mode::Down] {
         hearth.set(mode);
         for attempt in 0..8 {
@@ -572,6 +1206,8 @@ pub async fn hearth_auth_tests() {
                 .unwrap_err();
             assert!(is_unavailable(&err), "attempt {attempt}: {err:?}");
         }
+        // The lockout's wait over before the next mode
+        tokio::time::sleep(Duration::from_millis(2100)).await;
     }
     // Hearth's refusal does, like a wrong password
     hearth.set(Mode::Up);

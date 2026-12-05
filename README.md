@@ -127,22 +127,28 @@ Environment settings added by Hearth Mail:
     isn't one this server holds, IMAP, POP3, SMTP submission, ManageSieve,
     ActiveSync and JMAP (with a password) ask Hearth whether it is an app
     password with the Mail scope, and for which mailbox. The mailbox must
-    already exist here; a sign-in never makes an account. A yes is kept
-    five minutes (as a digest, never the password), so a revoked app
-    password stops working within that time; a no is never kept. The
-    account's own password is checked first and Hearth never hears of it.
-    Hearth's "no" counts toward the ban for repeated failed sign-ins like
-    any wrong password. When Hearth can't be reached within 2 seconds, or
-    its own lockout holds the sign-in back, the mail program is told to
-    try again later (IMAP `[UNAVAILABLE]`, SMTP 454, HTTP 503) and nobody
-    is signed in; this is logged as `auth.hearth-unavailable`.
+    already exist here, and be the one signed in as; a sign-in never makes
+    an account. Such a session reaches mail only, never the management
+    API, API keys, app passwords, the password or the account's settings,
+    even for an administrator. A yes is kept five minutes per protocol (as
+    a keyed digest, never the password), so a revoked app password stops
+    working within that time; a no is never kept. The account's own
+    password is checked first and Hearth never hears of it. Hearth's "no"
+    counts toward the ban for repeated failed sign-ins like any wrong
+    password. When Hearth can't be reached within 2 seconds, or its own
+    lockout holds the sign-in back, the mail program is told to try again
+    later (IMAP `[UNAVAILABLE]`, SMTP 454, HTTP 503) and nobody is signed
+    in; this is logged as `auth.hearth-unavailable`. A lockout is answered
+    here until its wait ends, without asking Hearth again.
   - A domain's "Hearth App Passwords Only" switch (`hearthAuthOnly` on
     `x:Domain`, off by default) refuses the passwords stored here for mail
     programs in that domain, so only Hearth's answer counts. It applies
     from the next sign-in. It is for the day everyone in the domain has an
-    app password; until then leave it off and both work. The server's own
-    sign-in page (the admin console) and app passwords made on this server
-    are not affected by it.
+    app password; until then leave it off and both work. On such a domain
+    OAuth reaches no mail either: the sign-in page takes a stored password
+    or passkey only for an administrator's admin console, whose session
+    there has no mail. App passwords made on this server are not affected.
+    The switch can't be turned on without the channel to Hearth.
   - `INBUXA_CONTACTS_LOOKUP_URL`, `INBUXA_CONTACTS_LOOKUP_SECRET` and
     `INBUXA_CONTACTS_LOOKUP_SECRET_FILE` are gone: the channel replaced
     them. A server that still has one set stops as it starts and names it.

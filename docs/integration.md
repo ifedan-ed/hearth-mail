@@ -254,20 +254,30 @@ Mail or a phone. Hearth Mail doesn't hold it, so it asks:
     429 {"error": "locked"}        with Retry-After
 
 How a sign-in with a user name and password is decided (IMAP, POP3, SMTP
-submission, ManageSieve, and HTTP Basic for ActiveSync and JMAP):
+submission, ManageSieve, and HTTP Basic on the paths mail programs use:
+ActiveSync and its Autodiscover, and JMAP's API, session, upload,
+download and push). Every other HTTP path (the management API, SCIM, the
+sign-in pages) never asks Hearth.
 
-1. A yes Hearth gave for the same login and password in the last five
-   minutes is used as it stands.
+1. A yes Hearth gave for the same login, password and protocol in the
+   last five minutes is used as it stands. The protocol is part of the
+   key: a yes for IMAP never opens an HTTP session, and each protocol asks
+   Hearth once.
 2. Otherwise the password is checked here as on a server without Hearth:
    the account's stored password with its second factor, the domain's
    directory, an app password made on this server. If it is right, Hearth
    is not asked.
 3. Only if that refuses is Hearth asked. On 200 the account named must be
    an existing person's account here (no account is ever made by a
-   sign-in; a name this server doesn't have is a failed sign-in and is
-   logged), and the answer must carry the `mail` scope. The session is
-   exactly the one that account's own password gives: the same
-   permissions, tenant and limits.
+   sign-in; a name this server doesn't have, or a group, is a failed
+   sign-in and is logged), the answer must carry the `mail` scope, and
+   when the typed login is an address of an account here (its own or an
+   alias), Hearth must have named that same account. The session reaches
+   mail only: reading, writing and sending mail over every mail protocol
+   and the mail parts of JMAP, cut down to what the account itself may
+   do. It never opens the management API, the registry, API keys, app
+   passwords, the account's password or settings, or impersonation, even
+   for an administrator. The audit log names it `hearthAppPassword`.
 4. With `hearthAuthOnly` on the account's domain, step 2 is skipped for
    stored passwords and directories: only Hearth's answer counts.
 
@@ -277,26 +287,52 @@ What each answer does:
 |---|---|---|
 | 200 | signed in | no |
 | 401 `invalid` | wrong password (IMAP `[AUTHENTICATIONFAILED]`, SMTP 535, HTTP 401) | yes, like a wrong password |
-| 429 `locked` | try again later (IMAP `[UNAVAILABLE]`, POP3 `[SYS/TEMP]`, ManageSieve `TRYLATER`, SMTP 454, HTTP 503 with Hearth's Retry-After) | no: Hearth counted it |
-| no answer in 2 s, any other status, 401 for the channel's key | the same temporary failure, logged as `auth.hearth-unavailable` | no |
+| 429 `locked` | try again later (IMAP `[UNAVAILABLE]`, POP3 `[SYS/TEMP]`, ManageSieve `TRYLATER`, SMTP 454, HTTP 503 with the remaining wait as Retry-After) | once, when Hearth announces it |
+| no answer in 2 s, any other status (a redirect too), 401 for the channel's key, 64 sign-ins already waiting for Hearth | the same temporary failure, logged as `auth.hearth-unavailable` | no |
 
-A wrong stored password that was refused in step 2 is still counted when
-Hearth then can't be asked, so guessing the passwords held here is never
-free. Nothing is a fallback: Hearth being away never signs anyone in, and
-never makes a stored password work on a `hearthAuthOnly` domain.
+A lockout is kept here for the Retry-After Hearth sent (60 seconds when it
+sent none): until it ends every sign-in with that login, whatever the
+password or protocol, is answered here without asking Hearth, so guesses
+against a locked login are not passed on. At most 64 sign-ins wait for
+Hearth at once. A wrong stored password that was refused in step 2 is
+still counted, and audited as a failed sign-in, when Hearth then can't be
+asked, so guessing the passwords held here is never free. Nothing is a
+fallback: Hearth being away never signs anyone in, and never makes a
+stored password work on a `hearthAuthOnly` domain.
 
-The cache holds SHA-256(login, NUL, secret) and the account, never the
-secret; only a yes is kept, for five minutes, in at most 4 MiB. A revoked
+The cache holds an HMAC (with a random key made at each start and never
+stored) of the protocol, login and secret, and the account; never the
+secret. Only a yes is kept, for five minutes, in at most 4 MiB. A revoked
 app password therefore stops within five minutes on every protocol: the
 HTTP sign-in cache and a JMAP WebSocket end with the cache entry too.
 Connections already open on IMAP stay open until they close, as with any
 password change.
 
-Not touched: passkeys, OAuth tokens, API keys, app passwords made on this
-server, the recovery administrator, signing in as someone else with a
-master password, and the server's own sign-in page (which the admin
-console uses). `hearthAuthOnly` does not apply to that page either, so an
-administrator is not locked out of the console by it.
+`hearthAuthOnly` also covers the server's own sign-ins, so a stored
+password or an OAuth token is no way to mail on such a domain:
+
+- The OAuth sign-in page refuses a stored password or a passkey for every
+  client except the admin console's built-in client (`inbuxa-admin`, whose
+  code goes only to its registered redirect), and for that one only an
+  administrator. The console's token there reaches no mail (its session
+  has the account's permissions without the mail ones). The device flow
+  signs nobody in on such a domain.
+- An OAuth token for an account on such a domain is checked when it is
+  used, whenever it was issued: the console's token of an administrator
+  gets the console session without mail, every other token is refused. A
+  refresh token from before the switch therefore brings no mail back.
+  (A session already in the HTTP sign-in cache lasts until its token's
+  own expiry.)
+- HTTP Basic with a stored password on a path that isn't a mail
+  program's is refused.
+- Not touched: app passwords made on this server, API keys, the recovery
+  administrator, and signing in as someone else with a master password.
+
+`hearthAuthOnly` can't be turned on while the channel to Hearth isn't set
+(the change is refused with the reason); turning it off always works. If
+the channel is removed later while a domain has it on, nobody in that
+domain signs in to mail (stored passwords stay refused and Hearth can't
+be asked) until the switch is turned off.
 
 ### Web clients and push
 

@@ -27,8 +27,9 @@ What it checks, one line each:
   doesn't know goes to Junk; when the stand-in refuses the server's key
   (401) the sender counts as not known and the server logs the failure.
 - Hearth app passwords: a password only the stand-in for Hearth knows
-  signs a person in to IMAP, SMTP submission (the message arrives) and
-  ActiveSync, and Hearth is told which protocol; the account's stored
+  signs a person in to IMAP, SMTP submission (the message arrives),
+  ActiveSync and JMAP, Hearth is told which protocol, and each protocol
+  asks once; the account's stored
   password still works and Hearth isn't asked about it; a password neither
   knows is refused; under Hearth's lockout the mail program is told to
   try again later; neither the app password nor the key is in the
@@ -577,9 +578,13 @@ def hearth_password_checks(users):
     status, body = http('GET', '/jmap/session', auth=app)
     check(status == 200 and json.loads(body).get('username') == gina[0],
           'hearth passwords: JMAP (Basic) sign-in is the same account', status)
-    total = len(asked())
-    check(total == 1, 'hearth passwords: the other sign-ins were answered from the cache '
-          '(one request for one password)', asked())
+    # A yes is remembered per protocol (an IMAP yes never opens HTTP): one
+    # request for each protocol, and a second IMAP sign-in asks nothing
+    err = imap_error(app)
+    check(err is None and len(asked()) == 4
+          and sorted(r.get('protocol') for r in asked()) == ['activesync', 'imap', 'jmap', 'smtp'],
+          'hearth passwords: one request per protocol, then answered from the cache',
+          [r.get('protocol') for r in asked()])
 
     # A second app password for the phone, so each protocol's own name
     # reaches Hearth (the cache is per login and password).
@@ -625,7 +630,9 @@ def hearth_password_checks(users):
     check(code == 454, "hearth passwords: under Hearth's lockout submission answers 454", code)
     status, _ = http('GET', '/jmap/session', auth=fresh)
     check(status == 503, "hearth passwords: under Hearth's lockout HTTP answers 503", status)
+    # The lockout is kept for the wait Hearth named (2 s from the stand-in)
     hearth_state({'passwords': {gina[0]: {fresh[1]: gina[0]}}})
+    time.sleep(2.5)
     err = imap_error(fresh)
     check(err is None, 'hearth passwords: the lockout over, the same password signs in', err)
 

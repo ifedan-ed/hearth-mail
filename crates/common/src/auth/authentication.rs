@@ -46,7 +46,20 @@ impl Server {
     /// pages or APIs does. A mail program signs in with
     /// [`Self::authenticate_as`].
     pub async fn authenticate(&self, req: &AuthRequest) -> trc::Result<AccessToken> {
-        self.authenticate_with(req, None).await
+        self.authenticate_with(req, None, false).await
+    }
+
+    /// Hearth Mail: as [`Self::authenticate`], for the OAuth sign-in page
+    /// and device flow, which know whether the token is for the admin
+    /// console (`console`): on a `hearthAuthOnly` domain only an
+    /// administrator's console sign-in is let through, without mail
+    /// (auth::hearth, `hearth_auth_only_session`).
+    pub async fn authenticate_for_client(
+        &self,
+        req: &AuthRequest,
+        console: bool,
+    ) -> trc::Result<AccessToken> {
+        self.authenticate_with(req, None, console).await
     }
 
     /// Hearth Mail: a mail program's sign-in over `protocol` (IMAP, POP3,
@@ -59,15 +72,16 @@ impl Server {
         req: &AuthRequest,
         protocol: SignInProtocol,
     ) -> trc::Result<AccessToken> {
-        self.authenticate_with(req, Some(protocol)).await
+        self.authenticate_with(req, Some(protocol), false).await
     }
 
     async fn authenticate_with(
         &self,
         req: &AuthRequest,
         protocol: Option<SignInProtocol>,
+        console: bool,
     ) -> trc::Result<AccessToken> {
-        match Box::pin(self.route_auth_request(req, protocol))
+        match Box::pin(self.route_auth_request(req, protocol, console))
             .await
             // inbuxa: AL-2: a locked account fails as a wrong password does,
             // so the right password learns nothing; master and recovery
@@ -128,6 +142,7 @@ impl Server {
         &self,
         req: &AuthRequest,
         protocol: Option<SignInProtocol>,
+        console: bool,
     ) -> trc::Result<AccessToken> {
         match &req.credentials {
             Credentials::Basic {
@@ -217,8 +232,19 @@ impl Server {
                         .await;
                 }
 
-                self.stored_password_sign_in(req, &username, secret, mfa_token.as_deref())
-                    .await
+                let token = self
+                    .stored_password_sign_in(req, &username, secret, mfa_token.as_deref())
+                    .await?;
+                // Hearth Mail: on a hearthAuthOnly domain the stored
+                // password opens no mail and only an administrator's admin
+                // console (auth::hearth). App passwords made here and
+                // master sign-ins are this server's own, as before
+                if username.is_master() || AppPassword::parse(secret).is_some() {
+                    Ok(token)
+                } else {
+                    self.hearth_auth_only_session(token, console, req.remote_ip)
+                        .await
+                }
             }
             Credentials::Bearer { username, token } => {
                 // inbuxa: migrations spec, MG-10: a migration's run token,
@@ -332,26 +358,37 @@ impl Server {
                     .validate_access_token(GrantType::AccessToken.into(), token)
                     .await
                 {
-                    Ok(token_info) => self
-                        .access_token(token_info.account_id)
-                        .await
-                        .and_then(|token| AccessToken::new(token, req.remote_ip))
-                        // inbuxa: AU-5
-                        .map(|token| {
-                            token
-                                .with_origin(Via::OAuth {
-                                    client: token_info
-                                        .claims
-                                        .as_deref()
-                                        .filter(|claims| !claims.is_empty())
-                                        .unwrap_or("unknown")
-                                        .chars()
-                                        .take(200)
-                                        .collect(),
-                                })
-                                // inbuxa: the sign-in lasts no longer than the token
-                                .with_expires_at(Some(token_info.expiry))
-                        }),
+                    Ok(token_info) => {
+                        // Hearth Mail: a token for an account on a
+                        // hearthAuthOnly domain is let through only when it
+                        // is the admin console's and the account an
+                        // administrator, and then without mail, whenever it
+                        // was issued (auth::hearth)
+                        let console = token_info.claims.as_deref()
+                            == Some(crate::manager::first_party::ADMIN_CLIENT_ID);
+                        let token = self
+                            .access_token(token_info.account_id)
+                            .await
+                            .and_then(|token| AccessToken::new(token, req.remote_ip))?;
+                        Box::pin(self.hearth_auth_only_session(token, console, req.remote_ip))
+                            .await
+                            // inbuxa: AU-5
+                            .map(|token| {
+                                token
+                                    .with_origin(Via::OAuth {
+                                        client: token_info
+                                            .claims
+                                            .as_deref()
+                                            .filter(|claims| !claims.is_empty())
+                                            .unwrap_or("unknown")
+                                            .chars()
+                                            .take(200)
+                                            .collect(),
+                                    })
+                                    // inbuxa: the sign-in lasts no longer than the token
+                                    .with_expires_at(Some(token_info.expiry))
+                            })
+                    }
                     Err(err) => {
                         if let Some(external_error) = external_error {
                             Err(external_error)
