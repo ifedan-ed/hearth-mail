@@ -475,13 +475,10 @@ impl Server {
             // program that signs in meanwhile, many behind one NAT. The
             // cost, said plainly in docs/integration.md: wrong stored
             // passwords tried during an outage aren't counted either
-            Verdict::Unavailable(reason) => {
-                drop(stored_refusal);
-                Err(self
-                    .hearth_unavailable(req, false, reason)
-                    .await?
-                    .ctx(trc::Key::Url, hearth.url().to_string()))
-            }
+            Verdict::Unavailable(reason) => Err(self
+                .hearth_unavailable(req, false, reason)
+                .await?
+                .ctx(trc::Key::Url, hearth.url().to_string())),
         }
     }
 
