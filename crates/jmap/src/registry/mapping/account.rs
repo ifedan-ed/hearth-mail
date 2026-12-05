@@ -358,7 +358,11 @@ pub(crate) async fn account_set(
                 // app password or API key, from any session: the switch
                 // honours this server's own credentials, so a new one would
                 // be a way to its mail without Hearth
-                if set.server.is_account_hearth_auth_only(set.account_id).await? {
+                if set
+                    .server
+                    .is_account_hearth_auth_only(set.account_id)
+                    .await?
+                {
                     let refused = SetError::forbidden().with_description(
                         "The account is on a domain that takes Hearth app passwords only \
                          (hearthAuthOnly): no app password or API key is made for it here",
