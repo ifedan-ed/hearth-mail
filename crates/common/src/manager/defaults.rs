@@ -135,7 +135,15 @@ async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
     // limits, even the incoming. Like Google and standards."; decisions.md,
     // 2026-12-05). An administrator can still make them. A store an earlier
     // version set up loses the ones it shipped, once, if still as shipped.
-    super::shipped_limits::remove_old_shipped_limits(bp).await?;
+    // A failure is reported and the start goes on: everything below (a new
+    // install's roles, grants, listeners, spam rules) must not wait on it.
+    // The step's note is then not written, so it is tried again next start.
+    if let Err(error) = super::shipped_limits::remove_old_shipped_limits(bp).await {
+        bp.errors.push(Error::Internal {
+            object_id: None,
+            error,
+        });
+    }
 
     if bp
         .registry
