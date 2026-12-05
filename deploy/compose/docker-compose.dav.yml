@@ -13,6 +13,9 @@
 # HEARTH_MAIL_DAV_URL to its address and INBUXA_DAV_PRIVATE_NETWORK to
 # "false" below; for Nextcloud also INBUXA_DAV_MISSING_FOLDERS to "create"
 # (its own calendars hold events only).
+#
+# Required, with the values below, while any domain has hearthAuthOnly on:
+# the server refuses the switch and stops at its start without them.
 services:
   server:
     environment:

@@ -158,6 +158,15 @@ impl BootManager {
             eprintln!("Error: {message}");
             std::process::exit(1);
         }
+        // Hearth Mail: the ActiveSync DAV bridge's settings are settled
+        // here too, before anything listens: a missing or unreadable one
+        // stops the start with the reason, so the bridge is never quietly
+        // off, or on with a value nobody chose. Here, and not later, because
+        // the hearthAuthOnly rule below reads them.
+        if let Err(message) = crate::dav_bridge::DavSettings::check_at_start() {
+            eprintln!("Error: {message}");
+            std::process::exit(1);
+        }
         // Hearth Mail: who signs the admin console in is settled before
         // anything listens, so a mistake never leaves the wrong sign-in open
         if let Err(message) = crate::auth::oauth::hearth_console::ConsoleSignIn::from_env() {
@@ -283,8 +292,9 @@ impl BootManager {
 
         // Hearth Mail: a domain with hearthAuthOnly on, on a server started
         // without the channel to Hearth, would refuse every mail program's
-        // sign-in there: stop with the reason instead
-        // (hearth::check_hearth_only_domains). This is the earliest point
+        // sign-in there, and without the DAV bridge set for Hearth its
+        // phones would get empty calendars and contacts: stop with the
+        // reason instead (hearth::check_hearth_only_domains). This is the earliest point
         // the domains can be read: the registry has just opened, and
         // nothing listens yet. Not checked in bootstrap mode (no domains
         // yet), in recovery mode (a person is there to fix things, and the
@@ -300,6 +310,7 @@ impl BootManager {
             if let Err(message) = crate::hearth::check_hearth_only_domains(
                 switched.iter().map(String::as_str),
                 crate::hearth::installed().is_some(),
+                crate::dav_bridge::DavSettings::get(),
             ) {
                 failed(&format!("Error: {message}"));
             }

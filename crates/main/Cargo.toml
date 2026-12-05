@@ -30,7 +30,6 @@ common = { path = "../common" }
 email = { path = "../email" }
 directory = { path = "../directory" }
 http = { path = "../http" }
-activesync = { path = "../activesync" }
 scim = { path = "../scim" }
 services = { path = "../services" }
 trc = { path = "../trc" }

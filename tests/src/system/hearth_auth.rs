@@ -32,7 +32,8 @@
 //!   one request;
 //! - `hearthAuthOnly` on a domain refuses its stored passwords, at once
 //!   and without a restart (an alias login too), and gives them back when
-//!   switched off; it can't be turned on without the channel;
+//!   switched off; it can't be turned on without the channel, nor without
+//!   the phone bridge (the ActiveSync DAV bridge) set for Hearth;
 //! - on such a domain OAuth gives mail to nobody: the sign-in page refuses
 //!   a stored password except an administrator's admin console, whose
 //!   token reaches no mail; a refresh token from before the switch brings
@@ -62,6 +63,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use common::{
     Server,
     auth::{AccessToken, AuthRequest},
+    dav_bridge::{DavSettings, RawSettings},
     hearth::{HearthChannel, auth::SignInProtocol, settings::HearthSettings},
 };
 use directory::Credentials;
@@ -285,6 +287,31 @@ fn install(test: &mut TestServer, channel: Option<Arc<HearthChannel>>) {
     test.reload_core();
 }
 
+/// Gives the server the phone bridge's settings, or takes them away (the
+/// test process has none: its environment sets no INBUXA_DAV_URL). Only
+/// the registry's write rule reads them here, so a reload that drops them
+/// again does no harm.
+fn install_bridge(test: &mut TestServer, bridge: Option<DavSettings>) {
+    let mut core = (*test.server.inner.shared_core.load_full()).clone();
+    core.dav_bridge = bridge;
+    test.server.inner.shared_core.store(Arc::new(core));
+    test.reload_core();
+}
+
+/// The phone bridge as a deployment beside Hearth sets it, but for how it
+/// signs in to the cloud (`passthrough` is Hearth's).
+fn bridge(auth: &str) -> DavSettings {
+    common::dav_bridge::parse(RawSettings {
+        url: Some("http://hearth:8080/remote.php/dav"),
+        auth: Some(auth),
+        scheduling: Some("server"),
+        missing_folders: Some("leave"),
+        private_network: Some("true"),
+    })
+    .expect("valid settings")
+    .expect("the bridge on")
+}
+
 /// Turns a domain's `hearthAuthOnly` on or off through the registry, as
 /// the console does, and checks it was saved.
 async fn set_hearth_only(
@@ -293,10 +320,11 @@ async fn set_hearth_only(
     domain: Id,
     on: bool,
 ) {
-    // The switch is refused without the channel: give it first (a reload
-    // since may have dropped it), and again after the reload this write
-    // causes
+    // The switch is refused without the channel and the phone bridge set
+    // for Hearth: give both first (a reload since may have dropped them),
+    // and the channel again after the reload this write causes
     install(test, Some(channel.clone()));
+    install_bridge(test, Some(bridge("passthrough")));
     let admin = test.account(ADMIN);
     admin
         .registry_update_object(ObjectType::Domain, domain, json!({"hearthAuthOnly": on}))
@@ -639,6 +667,50 @@ pub async fn hearth_auth_tests() {
             .await
             .hearth_auth_only
     );
+
+    // 0b. Nor with the channel but without the phone bridge set for
+    // Hearth: phones there would get an Exchange account whose calendars
+    // and contacts stay empty. No bridge, and a bridge that signs in to
+    // its cloud another way, are refused, each naming what is missing.
+    let channel = hearth.channel(TTL);
+    install(&mut test, Some(channel.clone()));
+    for (settings, named) in [
+        (None, "INBUXA_DAV_URL"),
+        (Some(bridge("app-password")), "INBUXA_DAV_AUTH=passthrough"),
+    ] {
+        install_bridge(&mut test, settings);
+        let admin = test.account(ADMIN);
+        let refused = admin
+            .registry_update_object_expect_err(
+                ObjectType::Domain,
+                only_domain,
+                json!({"hearthAuthOnly": true}),
+            )
+            .await;
+        assert_eq!(
+            refused.properties.as_deref(),
+            Some(&["hearthAuthOnly".to_string()][..]),
+            "{:?}",
+            refused.description
+        );
+        let description = refused.description.unwrap_or_default();
+        assert!(
+            description.contains("phone bridge") && description.contains(named),
+            "{description}"
+        );
+        assert!(
+            !admin
+                .registry_get::<structs::Domain>(only_domain)
+                .await
+                .hearth_auth_only
+        );
+    }
+    // With the bridge set for Hearth the switch is taken; off again, and
+    // the channel taken away, for what follows
+    set_hearth_only(&mut test, &channel, only_domain, true).await;
+    set_hearth_only(&mut test, &channel, only_domain, false).await;
+    install(&mut test, None);
+    install_bridge(&mut test, None);
 
     // 1. No channel: nothing changes and nobody is asked
     let line = imap(ANN, "hearth-imap").await;

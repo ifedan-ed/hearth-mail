@@ -32,8 +32,7 @@
 //! [`DavFolder::resend`], since no change report will name it.
 
 use crate::{
-    Ctx,
-    bridge::{self, MissingFolders},
+    Ctx, bridge,
     error::{Error, Result},
     folders::{Class, ROOT, kind},
     jmap::Call,
@@ -44,6 +43,7 @@ use activesync_proto::{
     items::{self, BodyPreference, BodyType, Context, Omitted},
     wbxml::{Element, Tag, codepages::airsync as sync},
 };
+use common::dav_bridge::MissingFolders;
 use dav_client::{Collection, CollectionKind, Components, Condition, DavClient, DavError, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -180,7 +180,7 @@ impl Ctx<'_> {
         let Some(client) = self.dav_client().await? else {
             return Ok(());
         };
-        let missing_folders = bridge::DavSettings::get()
+        let missing_folders = common::dav_bridge::DavSettings::get()
             .map_or(MissingFolders::Leave, |settings| settings.missing_folders);
         match list(&client, missing_folders).await {
             Ok(collections) => {
