@@ -98,6 +98,13 @@ spec:
             {{- with .Values.httpBasicAuth }}
             - {name: INBUXA_HTTP_BASIC_AUTH, value: {{ . | quote }}}
             {{- end }}
+            {{- if .Values.dav.url }}
+            - {name: INBUXA_DAV_URL, value: {{ .Values.dav.url | quote }}}
+            - {name: INBUXA_DAV_AUTH, value: {{ .Values.dav.auth | quote }}}
+            - {name: INBUXA_DAV_SCHEDULING, value: {{ .Values.dav.scheduling | quote }}}
+            - {name: INBUXA_DAV_MISSING_FOLDERS, value: {{ .Values.dav.missingFolders | quote }}}
+            - {name: INBUXA_DAV_PRIVATE_NETWORK, value: {{ .Values.dav.privateNetwork | quote }}}
+            {{- end }}
             {{- if .Values.recovery.enabled }}
             - {name: INBUXA_RECOVERY_MODE, value: "1"}
             - {name: INBUXA_RECOVERY_ADMIN_FILE, value: /run/secrets/recovery/{{ .Values.recovery.adminSecret.key }}}

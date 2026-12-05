@@ -12,8 +12,11 @@
 //! calendar holding events a calendar folder, one holding to-dos a task
 //! folder (a Nextcloud calendar holding both is both), one holding
 //! journals a notes folder, an address book a contacts folder. The first of
-//! each kind is the default one the device shows. When no calendar holds
-//! to-dos or journals, a "Tasks" or "Notes" calendar is made for them.
+//! each kind, in the order the cloud lists them, is the default one the
+//! device shows (Hearth lists its defaults first). When no calendar holds
+//! to-dos or journals, a "Tasks" or "Notes" calendar is made for them, or
+//! the class is left without a folder: `INBUXA_DAV_MISSING_FOLDERS` says
+//! which ([`MissingFolders`]).
 //!
 //! A folder's state on a device is a [`DavFolder`]: the collection's
 //! sync token (RFC 6578), the items the device holds (a short server id
@@ -23,10 +26,14 @@
 //! [`activesync_proto::items`]. Writes from the device are `PUT` with
 //! `If-Match` (or `If-None-Match: *` for new ones), so a change made in the
 //! cloud meanwhile is never overwritten blindly: the device's change is
-//! refused (status 7, conflict) and the cloud's version comes down.
+//! refused (status 7, conflict) and the cloud's version comes down, also
+//! when the cloud refused without changing its copy (Hearth does for a note
+//! that holds more than text): the item is queued in
+//! [`DavFolder::resend`], since no change report will name it.
 
 use crate::{
-    Ctx, bridge,
+    Ctx,
+    bridge::{self, MissingFolders},
     error::{Error, Result},
     folders::{Class, ROOT, kind},
     jmap::Call,
@@ -52,6 +59,12 @@ pub struct DavFolder {
     pub have: BTreeMap<String, (String, String)>,
     /// Items still to add, by href.
     pub pending: Vec<String>,
+    /// Items the device holds whose cloud copy must be sent to it again,
+    /// by server id: a change of the device's that the cloud refused, and
+    /// cloud changes that did not fit the last window. (`default`: state
+    /// written before this field reads as none.)
+    #[serde(default)]
+    pub resend: Vec<String>,
     /// The last server id handed out.
     pub next_id: u64,
     pub body: BodyOptions,
@@ -71,6 +84,51 @@ impl DavFolder {
     fn new_id(&mut self) -> String {
         self.next_id += 1;
         self.next_id.to_string()
+    }
+
+    /// Queues the cloud's copy of item `id` for the device: its own change
+    /// was refused, so what it shows is no longer what the cloud has.
+    fn queue_resend(&mut self, id: &str) {
+        if !self.resend.iter().any(|queued| queued == id) {
+            self.resend.push(id.to_string());
+        }
+    }
+
+    /// The items to send as changed in this window of at most `room`: the
+    /// cloud's `changed` ones and the queued ones the device still holds,
+    /// each once. What doesn't fit stays queued for the next window (it
+    /// used to be dropped: the sync token had moved on, so a change past
+    /// the window never reached the device).
+    fn take_changed(&mut self, changed: Vec<String>, room: usize) -> Vec<(String, String)> {
+        let mut ids = std::mem::take(&mut self.resend);
+        for id in changed {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        ids.retain(|id| self.have.contains_key(id));
+        self.resend = ids.split_off(room.min(ids.len()));
+        ids.into_iter()
+            .filter_map(|id| {
+                let href = self.have.get(&id)?.0.clone();
+                Some((id, href))
+            })
+            .collect()
+    }
+
+    /// Whether this Sync asks the cloud what changed. Not while items of
+    /// an earlier report still wait to be sent: a device's first sync of a
+    /// large folder comes in many windows, and a change report before
+    /// each of them doubled its requests to the cloud for nothing (2,000
+    /// events: 42 requests, now 22). What changed meanwhile is asked for
+    /// once the backlog is out.
+    fn needs_report(&self) -> bool {
+        !self.primed || self.pending.is_empty()
+    }
+
+    /// Whether anything waits to be sent without asking the cloud.
+    fn has_queued(&self) -> bool {
+        !self.pending.is_empty() || !self.resend.is_empty()
     }
 }
 
@@ -122,7 +180,9 @@ impl Ctx<'_> {
         let Some(client) = self.dav_client().await? else {
             return Ok(());
         };
-        match list(&client).await {
+        let missing_folders = bridge::DavSettings::get()
+            .map_or(MissingFolders::Leave, |settings| settings.missing_folders);
+        match list(&client, missing_folders).await {
             Ok(collections) => {
                 for (id, entry) in collections {
                     folders.insert(id, entry);
@@ -180,49 +240,63 @@ impl Ctx<'_> {
     }
 }
 
-/// The writable collections as folders, defaults first. A missing notes
-/// calendar is made.
-async fn list(client: &DavClient) -> std::result::Result<Vec<(String, FolderEntry)>, DavError> {
+/// The calendars the bridge would make: one for to-dos and one for
+/// journals, each only when no writable calendar listed holds that
+/// component. (Path, display name, components.)
+fn missing_calendars(collections: &[Collection]) -> Vec<(&'static str, &'static str, Components)> {
+    let holds = |wanted: fn(&Components) -> bool| {
+        collections.iter().any(|c| {
+            c.kind == CollectionKind::Calendar && c.writable != Some(false) && wanted(&c.components)
+        })
+    };
+    let mut missing = Vec::new();
+    if !holds(|components| components.todo) {
+        let todo = Components {
+            todo: true,
+            ..Components::NONE
+        };
+        missing.push(("tasks-activesync/", "Tasks", todo));
+    }
+    if !holds(|components| components.journal) {
+        missing.push(("notes-activesync/", "Notes", Components::JOURNAL));
+    }
+    missing
+}
+
+/// The writable collections as folders, in the cloud's order. With
+/// [`MissingFolders::Create`] a missing tasks or notes calendar is made
+/// first; with [`MissingFolders::Leave`] nothing is ever made.
+async fn list(
+    client: &DavClient,
+    missing_folders: MissingFolders,
+) -> std::result::Result<Vec<(String, FolderEntry)>, DavError> {
     let homes = client.discover().await?;
     let mut collections: Vec<Collection> = Vec::new();
     if let Some(home) = &homes.calendar_home {
         collections.extend(client.list_collections(home).await?);
-        // Tasks and notes need a calendar each; make the missing ones
-        // (Nextcloud's own calendars hold events only).
-        let mut made = false;
-        for (wanted, path, name) in [
-            (
-                Components {
-                    event: false,
-                    todo: true,
-                    journal: false,
-                },
-                "tasks-activesync/",
-                "Tasks",
-            ),
-            (Components::JOURNAL, "notes-activesync/", "Notes"),
-        ] {
-            let present = collections.iter().any(|c| {
-                c.kind == CollectionKind::Calendar
-                    && c.writable != Some(false)
-                    && ((wanted.todo && c.components.todo)
-                        || (wanted.journal && c.components.journal))
-            });
-            if !present {
+        if missing_folders == MissingFolders::Create {
+            let missing = missing_calendars(&collections);
+            for (path, name, components) in &missing {
                 let href = home
                     .join(path)
                     .map_err(|err| DavError::InvalidUrl(err.to_string()))?;
-                client.mkcalendar(&href, name, wanted).await?;
-                made = true;
+                client.mkcalendar(&href, name, *components).await?;
             }
-        }
-        if made {
-            collections = client.list_collections(home).await?;
+            if !missing.is_empty() {
+                collections = client.list_collections(home).await?;
+            }
         }
     }
     if let Some(home) = &homes.addressbook_home {
         collections.extend(client.list_collections(home).await?);
     }
+    Ok(folders_of(&collections))
+}
+
+/// The folders a device gets for `collections`: one per class a writable
+/// collection holds. The first of each class, in the order given (the
+/// cloud's own: never sorted here), is that class's default folder.
+fn folders_of(collections: &[Collection]) -> Vec<(String, FolderEntry)> {
     let mut out = Vec::new();
     let mut seen_default = [false; 4];
     for collection in collections.iter().filter(|c| c.writable != Some(false)) {
@@ -268,7 +342,7 @@ async fn list(client: &DavClient) -> std::result::Result<Vec<(String, FolderEntr
             }
         }
     }
-    Ok(out)
+    out
 }
 
 /// Whether a resource's text holds items of `class` (a calendar shared by
@@ -373,12 +447,16 @@ pub async fn sync_folder(
     if !get_changes {
         return Ok(result);
     }
-    let changes = match changes(client, &collection, folder).await {
-        Ok(changes) => changes,
-        Err(err) => {
-            ctx.dav_failed("Reading the cloud's changes failed", &err);
-            return Ok(result);
+    let changes = if folder.needs_report() {
+        match changes(client, &collection, folder).await {
+            Ok(changes) => changes,
+            Err(err) => {
+                ctx.dav_failed("Reading the cloud's changes failed", &err);
+                return Ok(result);
+            }
         }
+    } else {
+        DavChanges::default()
     };
     let mut room = window;
     for id in changes.deleted {
@@ -388,17 +466,7 @@ pub async fn sync_folder(
         room = room.saturating_sub(1);
     }
     // Changed and new items, read in one multiget.
-    let changed: Vec<(String, String)> = changes
-        .changed
-        .iter()
-        .filter_map(|id| {
-            folder
-                .have
-                .get(id)
-                .map(|(href, _)| (id.clone(), href.clone()))
-        })
-        .take(room)
-        .collect();
+    let changed = folder.take_changed(changes.changed, room);
     room = room.saturating_sub(changed.len());
     let take = room.min(folder.pending.len());
     let added: Vec<String> = folder.pending.drain(..take).collect();
@@ -445,7 +513,7 @@ pub async fn sync_folder(
             );
         }
     }
-    result.more = !folder.pending.is_empty();
+    result.more = folder.has_queued();
     Ok(result)
 }
 
@@ -499,6 +567,7 @@ pub(crate) async fn changes(
     for href in removed {
         if let Some(id) = folder.id_of(&href).cloned() {
             folder.have.remove(&id);
+            folder.resend.retain(|queued| *queued != id);
             result.deleted.push(id);
         }
         folder.pending.retain(|pending| *pending != href);
@@ -589,6 +658,7 @@ async fn apply(
                 .as_deref()
                 .is_some_and(|current| current != etag)
             {
+                folder.queue_resend(&server_id);
                 return Ok(Some(failed(sync::CHANGE, &server_id, status::CONFLICT)));
             }
             let omitted = match (class, ctx.version.is_16(), supported.is_empty()) {
@@ -610,7 +680,12 @@ async fn apply(
                     folder.have.insert(server_id, (href, new_etag));
                     Ok(None)
                 }
+                // Refused: the cloud's copy wins and goes to the device
+                // again. Queued here because the cloud may have refused
+                // without changing anything (Hearth, for a note that holds
+                // more than text: same ETag, so no change report names it).
                 Err(DavError::PreconditionFailed) => {
+                    folder.queue_resend(&server_id);
                     Ok(Some(failed(sync::CHANGE, &server_id, status::CONFLICT)))
                 }
                 Err(err) => Err(Error::Internal(err.to_string())),
@@ -620,6 +695,7 @@ async fn apply(
             let Some((href, etag)) = folder.have.remove(&server_id) else {
                 return Ok(Some(failed(sync::DELETE, &server_id, status::NOT_FOUND)));
             };
+            folder.resend.retain(|queued| *queued != server_id);
             let url = Url::parse(&href).map_err(|err| Error::Internal(err.to_string()))?;
             match client.delete(&url, Some(&etag)).await {
                 Ok(()) | Err(DavError::NotFound) => Ok(None),
@@ -661,7 +737,7 @@ fn failed(tag: Tag, id: &str, code: &str) -> Element {
 /// Whether the cloud collection changed since the folder's token (one
 /// small PROPFIND), for Ping and GetItemEstimate.
 pub async fn has_changes(client: &DavClient, href: &str, folder: &DavFolder) -> bool {
-    if !folder.pending.is_empty() {
+    if folder.has_queued() {
         return true;
     }
     let Ok(url) = Url::parse(href) else {
@@ -682,7 +758,8 @@ pub async fn estimate(client: &DavClient, href: &str, folder: &DavFolder) -> Opt
     let url = Url::parse(href).ok()?;
     let mut copy = folder.clone();
     let changes = changes(client, &url, &mut copy).await.ok()?;
-    Some(changes.deleted.len() + changes.changed.len() + copy.pending.len())
+    let queued = copy.take_changed(changes.changed, usize::MAX).len();
+    Some(changes.deleted.len() + queued + copy.pending.len())
 }
 
 #[cfg(test)]
@@ -712,6 +789,190 @@ mod tests {
             )
         );
         assert!(!is_dav_folder("mabc"));
+    }
+
+    fn collection(
+        path: &str,
+        name: &str,
+        kind: CollectionKind,
+        components: Components,
+    ) -> Collection {
+        Collection {
+            href: Url::parse(&format!("http://hearth:8080/remote.php/dav/{path}")).unwrap(),
+            kind,
+            display_name: Some(name.to_string()),
+            components,
+            ctag: None,
+            sync_token: None,
+            color: None,
+            writable: Some(true),
+        }
+    }
+
+    /// A new Hearth account, in the order Hearth lists it.
+    fn hearth_account() -> Vec<Collection> {
+        let todo = Components {
+            todo: true,
+            ..Components::NONE
+        };
+        let both = Components {
+            event: true,
+            todo: true,
+            journal: false,
+        };
+        vec![
+            collection(
+                "calendars/ann/tasks-inbox/",
+                "Inbox",
+                CollectionKind::Calendar,
+                todo,
+            ),
+            collection(
+                "calendars/ann/personal/",
+                "Personal",
+                CollectionKind::Calendar,
+                both,
+            ),
+            collection(
+                "calendars/ann/~notes/",
+                "Notes",
+                CollectionKind::Calendar,
+                Components::JOURNAL,
+            ),
+            collection(
+                "addressbooks/users/ann/contacts/",
+                "Contacts",
+                CollectionKind::AddressBook,
+                Components::NONE,
+            ),
+        ]
+    }
+
+    #[test]
+    fn the_first_listed_of_each_class_is_the_default() {
+        let folders: Vec<(String, u8)> = folders_of(&hearth_account())
+            .into_iter()
+            .map(|(_, entry)| (entry.name, entry.kind))
+            .collect();
+        assert_eq!(
+            folders,
+            [
+                ("Inbox".to_string(), kind::TASKS),
+                ("Personal".to_string(), kind::CALENDAR),
+                ("Personal".to_string(), kind::USER_TASKS),
+                ("Notes".to_string(), kind::NOTES),
+                ("Contacts".to_string(), kind::CONTACTS),
+            ]
+        );
+        // A read-only collection is no folder, and no default.
+        let mut shared = hearth_account();
+        shared[1].writable = Some(false);
+        assert!(
+            folders_of(&shared)
+                .iter()
+                .all(|(_, entry)| entry.kind != kind::CALENDAR)
+        );
+    }
+
+    #[test]
+    fn calendars_are_missing_only_for_classes_nothing_holds() {
+        // Hearth lists a to-do list and its Notes: nothing to make.
+        assert!(missing_calendars(&hearth_account()).is_empty());
+        // Without the Notes view (a sign-in Hearth doesn't show it to) the
+        // notes calendar is the one missing; whether it is made is the
+        // setting's choice, and for Hearth it is `leave`.
+        let mut no_notes = hearth_account();
+        no_notes.remove(2);
+        let missing = missing_calendars(&no_notes);
+        assert_eq!(missing.len(), 1);
+        assert_eq!(missing[0].0, "notes-activesync/");
+        assert_eq!(missing[0].2, Components::JOURNAL);
+        // Nextcloud's own calendar holds events only: both are missing.
+        let events = Components {
+            event: true,
+            ..Components::NONE
+        };
+        let nextcloud = [collection(
+            "calendars/ann/personal/",
+            "Personal",
+            CollectionKind::Calendar,
+            events,
+        )];
+        let paths: Vec<&str> = missing_calendars(&nextcloud).iter().map(|m| m.0).collect();
+        assert_eq!(paths, ["tasks-activesync/", "notes-activesync/"]);
+        // A read-only calendar with to-dos doesn't count.
+        let mut read_only = hearth_account();
+        read_only[0].writable = Some(false);
+        read_only[1].components.todo = false;
+        assert_eq!(missing_calendars(&read_only)[0].0, "tasks-activesync/");
+    }
+
+    fn folder_with(items: &[&str]) -> DavFolder {
+        let mut folder = DavFolder::default();
+        for id in items {
+            folder.have.insert(
+                id.to_string(),
+                (format!("http://c/{id}.ics"), "\"e\"".into()),
+            );
+        }
+        folder
+    }
+
+    #[test]
+    fn a_refused_change_is_sent_down_again_once() {
+        // The device changed item 2 and the cloud refused without changing
+        // its copy: no change report names it, so the queue must.
+        let mut folder = folder_with(&["1", "2"]);
+        assert!(!folder.has_queued());
+        folder.queue_resend("2");
+        folder.queue_resend("2");
+        assert!(folder.has_queued());
+        let sent = folder.take_changed(Vec::new(), 10);
+        assert_eq!(sent, [("2".to_string(), "http://c/2.ics".to_string())]);
+        assert!(!folder.has_queued());
+        // Named by the cloud's report as well: still once.
+        folder.queue_resend("2");
+        assert_eq!(
+            folder.take_changed(vec!["2".into(), "1".into()], 10).len(),
+            2
+        );
+        // An item deleted meanwhile is not sent.
+        folder.queue_resend("9");
+        assert!(folder.take_changed(Vec::new(), 10).is_empty());
+    }
+
+    #[test]
+    fn changes_past_the_window_wait_for_the_next() {
+        let mut folder = folder_with(&["1", "2", "3"]);
+        let first = folder.take_changed(vec!["1".into(), "2".into(), "3".into()], 2);
+        assert_eq!(first.len(), 2);
+        assert!(folder.has_queued());
+        let second = folder.take_changed(Vec::new(), 2);
+        assert_eq!(second, [("3".to_string(), "http://c/3.ics".to_string())]);
+        assert!(!folder.has_queued());
+    }
+
+    #[test]
+    fn no_change_report_while_a_backlog_waits() {
+        let mut folder = folder_with(&["1"]);
+        // Never listed: the first report is always asked for.
+        assert!(folder.needs_report());
+        folder.primed = true;
+        assert!(folder.needs_report());
+        folder.pending.push("http://c/2.ics".into());
+        assert!(!folder.needs_report());
+        // A refused change alone still asks: the cloud may have made
+        // something of it (Hearth's "(phone)" page) that should come too.
+        folder.pending.clear();
+        folder.queue_resend("1");
+        assert!(folder.needs_report());
+    }
+
+    #[test]
+    fn state_written_before_the_queue_still_reads() {
+        let old = r#"{"token":"t","primed":true,"have":{},"pending":[],"next_id":3,"body":{"preferences":[],"mime_support":0},"supported":null}"#;
+        let folder: DavFolder = serde_json::from_str(old).expect("the old state reads");
+        assert!(folder.resend.is_empty());
     }
 
     #[test]

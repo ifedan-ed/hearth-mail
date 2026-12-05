@@ -250,15 +250,30 @@ impl JmapEmailCopy for Server {
                         destroy_ids.push(MaybeInvalid::Value(from_message_id));
                     }
 
+                    // The sample is the account's the message is copied
+                    // from (docs/decisions.md, 2026-12-04). When the
+                    // original is destroyed afterwards, its sample is one
+                    // that doesn't end with that account's copy.
                     if train_spam {
-                        self.add_account_spam_sample(
-                            &mut train_batch,
-                            from_account_id,
-                            from_message_id.document_id(),
-                            true,
-                            session.session_id,
-                        )
-                        .await
+                        if on_success_delete {
+                            self.add_moved_message_spam_sample(
+                                &mut train_batch,
+                                from_account_id,
+                                from_message_id.document_id(),
+                                true,
+                                session.session_id,
+                            )
+                            .await
+                        } else {
+                            self.add_account_spam_sample(
+                                &mut train_batch,
+                                from_account_id,
+                                from_message_id.document_id(),
+                                true,
+                                session.session_id,
+                            )
+                            .await
+                        }
                         .caused_by(trc::location!())?;
                         train_batch.commit_point();
                         did_train = true;
