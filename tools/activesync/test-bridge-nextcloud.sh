@@ -8,8 +8,9 @@
 #   1. starts the official Nextcloud image on SQLite in its own Docker
 #      network, with a generated admin password and a memory cap;
 #   2. makes the test accounts there (ann@example.com and bob@example.com,
-#      with the passwords the suite gives them), so the bridge can sign in
-#      with the devices' own credentials (INBUXA_DAV_AUTH=passthrough);
+#      with the passwords the suite gives them and their addresses, which
+#      Nextcloud schedules meetings by), so the bridge can sign in with the
+#      devices' own credentials (INBUXA_DAV_AUTH=passthrough);
 #   3. builds the tests crate with ci/cargo.sh and runs the suite's binary
 #      in the toolchain image on the Nextcloud's network;
 #   4. removes the container, network, volume and temporary files, whatever
@@ -17,9 +18,28 @@
 #
 # Never pointed at a real Nextcloud.
 #
+# The one argument is INBUXA_DAV_SCHEDULING for the run: `server` (what a
+# Nextcloud is run with: it sends meeting answers itself) or `client` (the
+# bridge sends them; the replay then expects the server's own REPLY in
+# Sent). NO_LOADWAIT=1 runs without /usr/local/bin/loadwait, as ci/cargo.sh.
+#
 # Example:
-#   HM_JOBS=8 HM_CPUS=8 HM_MEM=16g tools/activesync/test-bridge-nextcloud.sh
+#   HM_JOBS=8 HM_CPUS=8 HM_MEM=16g tools/activesync/test-bridge-nextcloud.sh server
 set -euo pipefail
+
+scheduling="${1:-}"
+case "$scheduling" in
+  server | client) ;;
+  *)
+    echo "usage: $0 server|client   (INBUXA_DAV_SCHEDULING for the run)" >&2
+    exit 2
+    ;;
+esac
+# Heavy steps wait for room on a shared server; a machine that is the
+# limit itself (CI, a test machine) runs them at once.
+waiting() {
+  if [ "${NO_LOADWAIT:-}" = 1 ]; then "$@"; else /usr/local/bin/loadwait "$@"; fi
+}
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 image="${NEXTCLOUD_IMAGE:-nextcloud:35.0.3-apache}"
@@ -54,6 +74,10 @@ EOF
 cat >"$tmp/test.env" <<EOF
 INBUXA_DAV_URL=http://nextcloud/remote.php/dav
 INBUXA_DAV_AUTH=passthrough
+INBUXA_DAV_SCHEDULING=$scheduling
+INBUXA_DAV_MISSING_FOLDERS=create
+INBUXA_DAV_PRIVATE_NETWORK=true
+ACTIVESYNC_CLOUD=nextcloud
 STORE=RocksDb
 RUST_MIN_STACK=8388608
 EOF
@@ -61,7 +85,7 @@ EOF
 docker network create "$network" >/dev/null
 docker volume create "$volume" >/dev/null
 echo "Starting $image as $name"
-/usr/local/bin/loadwait docker run -d --name "$name" \
+waiting docker run -d --name "$name" \
   --network "$network" --network-alias nextcloud \
   --memory 2g --memory-swap 2g --cpus 2 \
   -p 127.0.0.1::80 \
@@ -97,6 +121,9 @@ for account in "ann@example.com:ann secret + extra safety" "bob@example.com:bob 
   user="${account%%:*}"
   docker exec -u www-data -e OC_PASS="${account#*:}" "$name" \
     php occ user:add --password-from-env "$user" >/dev/null
+  # The address Nextcloud knows the person by: an invitation from one of
+  # its people reaches another's calendar only through it.
+  docker exec -u www-data "$name" php occ user:setting "$user" settings email "$user" >/dev/null
 done
 
 # Build the suite and find its binary (a path inside the target volume).
@@ -118,7 +145,7 @@ for line in open(sys.argv[1]):
 }
 
 echo "Running $binary"
-/usr/local/bin/loadwait docker run --rm --init --name "$name-run" \
+waiting docker run --rm --init --name "$name-run" \
   --network "$network" \
   --memory 4g --cpus 4 \
   --env-file "$tmp/test.env" \

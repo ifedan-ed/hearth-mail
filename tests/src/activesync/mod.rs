@@ -13,9 +13,20 @@
 //! client's documented behaviour (every file names its sources), not
 //! captured from devices: none were available. Real devices are unproven
 //! until someone runs them (docs/progress.md).
+//!
+//! With a cloud given (`INBUXA_DAV_URL` and the bridge's other settings)
+//! the DAV bridge is replayed too. `ACTIVESYNC_CLOUD` says which cloud it
+//! is, `nextcloud` or `hearth`, and so which session is replayed
+//! (nextcloud.txt or hearth.txt: the two list different folders and name
+//! people differently). The suite's people must exist there with the mail
+//! account's password: a cloud that hands out the passwords itself (Hearth
+//! and its app passwords) gives them in `ACTIVESYNC_ANN_SECRET` and
+//! `ACTIVESYNC_BOB_SECRET`. tools/activesync/test-bridge-nextcloud.sh and
+//! test-bridge-hearth.sh set all of it up.
 
 pub mod replay;
 pub mod slots;
+pub mod speed;
 
 use crate::utils::server::TestServerBuilder;
 use registry::schema::enums::Permission;
@@ -30,8 +41,16 @@ pub async fn activesync_tests() {
         .await;
     let admin = test.create_admin_account("admin@example.com").await;
     for (name, secret, description) in [
-        ("ann@example.com", "ann secret + extra safety", "Ann Archer"),
-        ("bob@example.com", "bob secret + extra safety", "Bob Baker"),
+        (
+            "ann@example.com",
+            secret_of("ANN", "ann secret + extra safety"),
+            "Ann Archer",
+        ),
+        (
+            "bob@example.com",
+            secret_of("BOB", "bob secret + extra safety"),
+            "Bob Baker",
+        ),
     ] {
         let account = admin
             .create_user_account(
@@ -61,23 +80,38 @@ pub async fn activesync_tests() {
         println!("Replaying {file} as {user}...");
         replay::run(file, &script, &test, account).await;
     }
-    // The DAV bridge against a throwaway Nextcloud, when one is given
-    // (tools/activesync/test-bridge-nextcloud.sh sets INBUXA_DAV_URL and
-    // makes the same users there).
+    // The DAV bridge against a throwaway cloud, when one is given.
     if std::env::var("INBUXA_DAV_URL").is_ok() {
+        let cloud = std::env::var("ACTIVESYNC_CLOUD").unwrap_or_default();
+        let file = match cloud.as_str() {
+            "nextcloud" => "nextcloud.txt",
+            "hearth" => "hearth.txt",
+            other => panic!(
+                "INBUXA_DAV_URL is set, so ACTIVESYNC_CLOUD must say which cloud it is \
+                 (nextcloud or hearth); it is {other:?}"
+            ),
+        };
         let script = std::fs::read_to_string(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("resources/activesync/nextcloud.txt"),
+                .join("resources/activesync")
+                .join(file),
         )
-        .expect("nextcloud.txt");
-        println!("Replaying nextcloud.txt as ann@example.com...");
-        replay::run(
-            "nextcloud.txt",
-            &script,
-            &test,
-            test.account("ann@example.com"),
-        )
-        .await;
+        .unwrap_or_else(|err| panic!("{file}: {err}"));
+        println!("Replaying {file} as ann@example.com...");
+        replay::run(file, &script, &test, test.account("ann@example.com")).await;
+
+        // The first-sync measure, when asked for: "<events>,<contacts>".
+        if let Ok(sizes) = std::env::var("ACTIVESYNC_SPEED") {
+            assert_eq!(cloud, "hearth", "ACTIVESYNC_SPEED is for Hearth's layout");
+            let (events, contacts) = sizes.split_once(',').expect("<events>,<contacts>");
+            speed::first_sync(
+                test.account("bob@example.com"),
+                "bob",
+                events.trim().parse().expect("events"),
+                contacts.trim().parse().expect("contacts"),
+            )
+            .await;
+        }
     } else {
         println!("INBUXA_DAV_URL not set: the DAV bridge replay is skipped");
     }
@@ -108,5 +142,16 @@ pub async fn activesync_tests() {
     }
     if test.is_reset() {
         test.temp_dir.delete();
+    }
+}
+
+/// The password of one of the suite's people: the fixed one, or the one a
+/// cloud that makes passwords itself gave for the run
+/// (`ACTIVESYNC_<WHO>_SECRET`).
+fn secret_of(who: &str, fixed: &'static str) -> &'static str {
+    match std::env::var(format!("ACTIVESYNC_{who}_SECRET")) {
+        // Leaked on purpose: accounts keep their secret for the process.
+        Ok(given) if !given.is_empty() => Box::leak(given.into_boxed_str()),
+        _ => fixed,
     }
 }
