@@ -28,6 +28,7 @@ Every build is `--locked`.
     ci/cargo.sh build -p inbuxa --locked                   # dev build
     ci/cargo.sh test --workspace --exclude tests --locked --features smtp/test_mode
     STORE=RocksDb ci/cargo.sh test -p tests --locked -- --test-threads=1
+    HM_PG=1 STORE=PostgreSql ci/cargo.sh test -p tests --locked -- --test-threads=1
     ci/build-image.sh                                      # release image
     python3 tools/hearth/strip-schema.py --check           # console schema
     python3 tools/fork/expr-schema.py --check
@@ -43,6 +44,35 @@ a time (`--test-threads=1`), and are timing-sensitive: run nothing heavy
 beside them. Suites that need containers, a coordinator or other settings
 are in docs/spec/container-tests.md; in a build container they fail for
 want of a Docker socket.
+
+The suites run on RocksDB and on PostgreSQL, which is what a deployment
+runs. `HM_PG=1` makes ci/cargo.sh start a throwaway PostgreSQL 16 beside
+the build container (data in memory, removed with its volume when cargo
+ends) and name it to the suites with `TEST_POSTGRES_HOST`. Both commands
+above take the same list of suites as CI: add `--skip
+automation::automation_tests --skip cluster:: --skip
+directory::directory_tests` (containers, a coordinator).
+
+- Every test server has a data store of its own, named after the test:
+  a directory on RocksDB, a schema of the one database on PostgreSQL
+  (`t_<name>`; tests/src/utils/storage.rs, `postgres_schema`). The suites
+  with a sending and a receiving server need that. A cluster's nodes name
+  the store they share (`TestServerBuilder::new_cluster_node`).
+- The cluster suites that need only a shared store run on PostgreSQL
+  with no coordinator: `HM_PG=1 STORE=PostgreSql ci/cargo.sh test -p tests
+  --locked -- --test-threads=1 cluster::live_roles cluster::front_reports
+  cluster::task_roles`.
+- The tests of the PostgreSQL store alone (`postgres_query_timeout`,
+  `postgres_readiness`, `postgres_gin_fastupdate`) are built into every
+  run and do nothing, with a line saying so, unless `STORE=PostgreSql`.
+- `HM_PG_STATS=1` prints, when cargo ends, the 40 statements PostgreSQL
+  spent the most time on, with call counts (pg_stat_statements): the way
+  to see a query that runs once per row.
+- Text sorts by the database's collation. The postgres:16-alpine image
+  (the suites', the deployment examples') sorts by bytes, as RocksDB
+  does; a PostgreSQL built on glibc with a language collation orders
+  From, To and Subject differently (spaces and punctuation count little),
+  and store::search_tests expects whichever the database does.
 
 ## The release image
 
