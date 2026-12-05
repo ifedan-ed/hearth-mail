@@ -499,8 +499,7 @@ async fn adds_credentials_the_switch_honours(
             credential,
             Credential::AppPassword(_) | Credential::ApiKey(_)
         ) && old.is_none_or(|old| {
-            !old
-                .credentials
+            !old.credentials
                 .values()
                 .any(|known| same_secondary_credential(known, credential))
         })

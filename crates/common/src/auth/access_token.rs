@@ -653,8 +653,7 @@ impl AccessToken {
     pub fn is_member(&self, account_id: u32) -> bool {
         self.inner.account_id == account_id
             || self.inner.member_of.contains(&account_id)
-            || (self.has_permission(Permission::Impersonate)
-                && !self.is_hearth_barred(account_id))
+            || (self.has_permission(Permission::Impersonate) && !self.is_hearth_barred(account_id))
     }
 
     /// Hearth Mail: whether `account_id` is Hearth-checked (auth::hearth),
