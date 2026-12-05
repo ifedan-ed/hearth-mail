@@ -95,8 +95,18 @@ pub async fn waits_hold_no_request_slot(account: &Account) {
     let ping = format!(
         r#"<Ping xmlns="Ping:"><HeartbeatInterval>60</HeartbeatInterval><Folders><Folder><Id>{inbox}</Id><Class>Email</Class></Folder></Folders></Ping>"#
     );
-    // Six waits at once, more than the four slots: each must be accepted
-    // and wait, not be refused.
+    // Six waits open together, more than the four slots: each must be
+    // accepted and wait, not be refused.
+    //
+    // They start a moment apart. A Ping holds its slot until it begins to
+    // wait: while it reads the device's state, saves the Ping and
+    // subscribes to changes. Sent in the same instant, the fifth and sixth
+    // arrived while four were still in that part and got 400 (no slot),
+    // which is the limit doing its work, not a wait holding a slot. On
+    // RocksDB that part is over in microseconds and the check failed only
+    // on a busy machine; on PostgreSQL it is several round trips and it
+    // failed every time ("Ping 3 answered at once (Ok(400))", 2026-12-04).
+    // A phone does not open six Pings in one instant either.
     let mut waits = Vec::new();
     for n in 0..6 {
         let (http, ping) = (http.clone(), ping.clone());
@@ -105,13 +115,13 @@ pub async fn waits_hold_no_request_slot(account: &Account) {
                 .await
                 .status()
         }));
+        tokio::time::sleep(Duration::from_millis(300)).await;
     }
     tokio::time::sleep(Duration::from_secs(3)).await;
     for (n, wait) in waits.iter_mut().enumerate() {
         if wait.is_finished() {
             // Say what it answered: a refusal (400, no slot) and an early
-            // Ping answer (200) are different faults. This check has
-            // failed in whole-suite runs on a busy machine and never alone.
+            // Ping answer (200) are different faults.
             let status = wait.await;
             panic!("Ping {n} answered at once ({status:?}) instead of waiting");
         }

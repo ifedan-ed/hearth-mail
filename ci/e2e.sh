@@ -63,10 +63,10 @@ docker run --rm --init --name "hearth-mail-e2e-$$" --network host \
 status=$?
 
 # A failed run shows the server's own account of it before the bed goes:
-# its warnings, errors and bans (refusals, failed lookups), the last 150
+# its warnings, errors, bans and panics, the last 150
 if [ "$status" != 0 ] && docker inspect hmproof-server >/dev/null 2>&1; then
-  echo "=== server log (warnings, errors and bans, last 150)"
-  docker logs hmproof-server 2>&1 | grep -iE 'ban|block|warn|error' | tail -n 150
+  echo "=== server log (warnings, errors, bans, panics; last 150)"
+  docker logs hmproof-server 2>&1 | grep -iE 'ban|block|warn|error|panic' | tail -n 150
 fi
 
 # Whatever a stopped run left: the bed by its exact names, and what is in

@@ -257,6 +257,9 @@ async fn assert_queries_time_out(store: Store, proxy: &PausableProxy) {
 #[cfg(feature = "postgres")]
 #[tokio::test(flavor = "multi_thread")]
 pub async fn postgres_query_timeout() {
+    if !crate::utils::storage::run_is_on_postgres("postgres_query_timeout") {
+        return;
+    }
     println!("Running PostgreSQL query timeout test...");
     let DataStore::PostgreSql(mut config) =
         crate::utils::storage::build_data_store("PostgreSql", "").await
@@ -297,6 +300,9 @@ pub async fn mysql_query_timeout() {
 #[cfg(feature = "postgres")]
 #[tokio::test(flavor = "multi_thread")]
 pub async fn postgres_readiness() {
+    if !crate::utils::storage::run_is_on_postgres("postgres_readiness") {
+        return;
+    }
     use crate::utils::server::TestServerBuilder;
     use registry::schema::enums::NetworkListenerProtocol;
 
@@ -315,8 +321,9 @@ pub async fn postgres_readiness() {
         .await;
 
     // Point the running node's data store at the database through the proxy
+    // (the node's own store, by its directory: its schema has the tables)
     let DataStore::PostgreSql(mut config) =
-        crate::utils::storage::build_data_store("PostgreSql", "").await
+        crate::utils::storage::build_data_store("PostgreSql", test.tmp_dir()).await
     else {
         unreachable!()
     };
