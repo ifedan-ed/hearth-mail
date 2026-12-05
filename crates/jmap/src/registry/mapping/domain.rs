@@ -46,6 +46,21 @@ pub(crate) async fn validate_domain(
         ObjectResponse::default()
     };
 
+    // Hearth Mail: hearthAuthOnly hands every mail program's sign-in for
+    // the domain to Hearth; without the channel to Hearth that would be a
+    // switch that does nothing, so it can't be turned on (turning it off
+    // always works)
+    if domain.hearth_auth_only
+        && old_domain.is_none_or(|old| !old.hearth_auth_only)
+        && set.server.core.hearth.is_none()
+    {
+        return Ok(Err(SetError::invalid_properties()
+            .with_property(Property::HearthAuthOnly)
+            .with_description(
+                "Needs the channel to Hearth (INBUXA_HEARTH_URL and INBUXA_HEARTH_KEY_FILE)",
+            )));
+    }
+
     // Validate DKIM selector template
     if let DkimManagement::Automatic(DkimManagementProperties {
         selector_template, ..

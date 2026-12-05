@@ -22,6 +22,7 @@ use common::{
             registration::{redirect_uri_matches, validate_redirect_uri},
         },
     },
+    manager::first_party::ADMIN_CLIENT_ID,
 };
 use directory::Credentials;
 use http_proto::*;
@@ -235,21 +236,35 @@ impl OAuthApiHandler for Server {
                         .into_http_response());
                 }
 
-                // Authenticate (inbuxa: or a passkey, PK-11)
+                // Authenticate (inbuxa: or a passkey, PK-11). Hearth Mail:
+                // on a hearthAuthOnly domain only an administrator signing
+                // in to the admin console (its built-in client, whose
+                // redirect check_code_request has matched) gets a code,
+                // and its tokens reach no mail (auth::hearth)
+                let console = request.client_id == ADMIN_CLIENT_ID;
                 let authenticated = match &passkey {
                     Some(assertion) => {
-                        crate::auth::passkey::sign_in(self, session, assertion).await
+                        match crate::auth::passkey::sign_in(self, session, assertion).await {
+                            Ok(token) => {
+                                self.hearth_auth_only_session(token, console, session.remote_ip)
+                                    .await
+                            }
+                            Err(err) => Err(err),
+                        }
                     }
                     None => {
-                        self.authenticate(&AuthRequest {
-                            credentials: Credentials::Basic {
-                                username: account_name,
-                                secret: account_secret,
-                                mfa_token,
+                        self.authenticate_for_client(
+                            &AuthRequest {
+                                credentials: Credentials::Basic {
+                                    username: account_name,
+                                    secret: account_secret,
+                                    mfa_token,
+                                },
+                                session_id: session.session_id,
+                                remote_ip: session.remote_ip,
                             },
-                            session_id: session.session_id,
-                            remote_ip: session.remote_ip,
-                        })
+                            console,
+                        )
                         .await
                     }
                 };
@@ -299,21 +314,38 @@ impl OAuthApiHandler for Server {
                         .unarchive::<OAuthCode>()
                         .caused_by(trc::location!())?;
                     if oauth.status == OAuthStatus::Pending {
-                        // Authenticate (inbuxa: or a passkey, PK-9)
+                        // Authenticate (inbuxa: or a passkey, PK-9). Hearth
+                        // Mail: the admin console doesn't use the device
+                        // flow, so on a hearthAuthOnly domain it signs
+                        // nobody in (auth::hearth)
                         let authenticated = match &passkey {
                             Some(assertion) => {
-                                crate::auth::passkey::sign_in(self, session, assertion).await
+                                match crate::auth::passkey::sign_in(self, session, assertion).await
+                                {
+                                    Ok(token) => {
+                                        self.hearth_auth_only_session(
+                                            token,
+                                            false,
+                                            session.remote_ip,
+                                        )
+                                        .await
+                                    }
+                                    Err(err) => Err(err),
+                                }
                             }
                             None => {
-                                self.authenticate(&AuthRequest {
-                                    credentials: Credentials::Basic {
-                                        username: account_name,
-                                        secret: account_secret,
-                                        mfa_token,
+                                self.authenticate_for_client(
+                                    &AuthRequest {
+                                        credentials: Credentials::Basic {
+                                            username: account_name,
+                                            secret: account_secret,
+                                            mfa_token,
+                                        },
+                                        session_id: session.session_id,
+                                        remote_ip: session.remote_ip,
                                     },
-                                    session_id: session.session_id,
-                                    remote_ip: session.remote_ip,
-                                })
+                                    false,
+                                )
                                 .await
                             }
                         };

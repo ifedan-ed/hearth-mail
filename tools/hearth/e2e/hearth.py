@@ -14,7 +14,7 @@ see what the mail server asked and decide what it is told:
   "remoteIp"}` answers a mail program's sign-in with a Hearth app
   password: 200 `{"account": "<address>", "scopes": ["mail"]}` when the
   state file lists that secret for that login, 401 `{"error":"invalid"}`
-  when it doesn't, and 429 `{"error":"locked"}` with `Retry-After: 120`
+  when it doesn't, and 429 `{"error":"locked"}` with `Retry-After: 2`
   for a login the state file lists as locked.
 
 Every request must carry `Authorization: Bearer <key>`; a missing or wrong
@@ -83,7 +83,7 @@ def auth(state, body):
     if not login or not secret or not body.get('protocol'):
         return 400, {'error': 'bad_request'}
     if login in state.get('locked', []):
-        return 429, {'error': 'locked'}, {'Retry-After': '120'}
+        return 429, {'error': 'locked'}, {'Retry-After': '2'}
     account = state.get('passwords', {}).get(login, {}).get(secret)
     if account is None:
         return 401, {'error': 'invalid'}
