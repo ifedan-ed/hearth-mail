@@ -150,7 +150,9 @@ RocksDB wait for the index after each delivery.
   cloud's copy is sent to the device again. Changes that do not fit a
   window wait for the next one.
 - Cost: a Sync of a folder is one change report and, when items come
-  down, one multiget for the whole window: never a request an item. The
+  down, one multiget for the whole window: never a request an item, and
+  no change report while a backlog from an earlier one is still going
+  out (a first sync of 2,000 events in windows of 100 is 22 requests). The
   folder list is two requests to find the homes and one to list each. All
   devices share one connection pool to the cloud.
 - Conversion: MS-ASCAL <-> VEVENT (recurrences, exceptions, attendees,
@@ -299,6 +301,9 @@ follow-up.
     # from a Hearth checkout, and against a throwaway Nextcloud
     HEARTH_SRC=<checkout> STORE=RocksDb tools/activesync/test-bridge-hearth.sh
     tools/activesync/test-bridge-nextcloud.sh server
+    # the same two as ci scripts, for a test machine's runner
+    HEARTH_SRC=<checkout> STORE=RocksDb ci/bridge-test.sh hearth
+    ci/bridge-test.sh nextcloud server
 
 ## Steps
 

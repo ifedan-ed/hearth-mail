@@ -14,7 +14,7 @@
 //! both to the end, a window at a time, as a phone does. The numbers are
 //! printed (lines starting `SPEED`), and one thing is asserted: the
 //! requests to the cloud grow with the windows, never with the items (one
-//! change report and one multiget a window).
+//! multiget a window, and a change report at the start and the end).
 
 use super::replay::{Device, send};
 use crate::utils::account::Account;
@@ -176,10 +176,10 @@ pub async fn first_sync(account: &Account, cloud_user: &str, events: usize, cont
             items >= at_least,
             "{what}: {items} of {at_least} items came"
         );
-        // One change report and one multiget a window; a request an item
-        // would be thousands here.
+        // One multiget a window and one change report at each end; a
+        // request an item would be thousands here.
         assert!(
-            requests <= 2 * windows as u64 + 2,
+            requests <= windows as u64 + 3,
             "{what}: {requests} requests for {windows} windows"
         );
         total += elapsed;
