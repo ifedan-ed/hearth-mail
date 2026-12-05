@@ -936,7 +936,10 @@ pub async fn hearth_auth_tests() {
         )
         .await;
     assert!(
-        unlock.0.pointer("/methodResponses/0/1/destroyed/0").is_some(),
+        unlock
+            .0
+            .pointer("/methodResponses/0/1/destroyed/0")
+            .is_some(),
         "{}",
         unlock.0
     );
