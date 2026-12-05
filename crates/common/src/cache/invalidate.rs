@@ -524,6 +524,21 @@ mod push_end_tests {
     }
 
     #[test]
+    fn removing_a_person_ends_push() {
+        let mut builder = CacheInvalidationBuilder::default();
+        builder.process_delete(Id::new(7), &user(&[20], "a"));
+        assert_eq!(builder.push_ends.into_iter().collect::<Vec<_>>(), vec![7]);
+
+        // A group has no streams of its own to end
+        let mut builder = CacheInvalidationBuilder::default();
+        builder.process_delete(
+            Id::new(20),
+            &Account::Group(Default::default()).into(),
+        );
+        assert!(builder.push_ends.is_empty());
+    }
+
+    #[test]
     fn other_token_changes_keep_push_open() {
         // A new password changes the token but not the accounts a
         // subscription covers
