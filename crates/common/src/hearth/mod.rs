@@ -104,6 +104,12 @@ impl HearthChannel {
             .user_agent(concat!(types::brand!(), " hearth channel"))
             .redirect(reqwest::redirect::Policy::none())
             .pool_idle_timeout(Duration::from_secs(90))
+            // Straight to Hearth, never through a proxy: reqwest otherwise
+            // takes HTTP_PROXY, HTTPS_PROXY and ALL_PROXY from the
+            // environment (hyper-util's Matcher::from_system, read
+            // whatever the crate's features), and every request carries
+            // the key, and soon people's passwords
+            .no_proxy()
             .build()
             .map_err(|err| format!("Failed to build the Hearth channel's client: {err}"))?;
         Ok(Self {
@@ -173,7 +179,7 @@ impl HearthChannel {
         request: reqwest::RequestBuilder,
         timeout: Duration,
     ) -> Result<Answer, String> {
-        let response = request
+        let mut response = request
             .bearer_auth(&self.key)
             .timeout(timeout)
             .send()
@@ -185,13 +191,35 @@ impl HearthChannel {
             .get(RETRY_AFTER)
             .and_then(|value| value.to_str().ok())
             .and_then(|value| value.trim().parse().ok());
-        let body = response.bytes().await.map_err(describe)?.to_vec();
+        // Hearth's answers are a few hundred bytes; read at most
+        // MAX_ANSWER, so a wrong URL (a big page) or a broken peer can't
+        // make the server buffer whatever it sends
+        if response
+            .content_length()
+            .is_some_and(|len| len > MAX_ANSWER as u64)
+        {
+            return Err(too_large());
+        }
+        let mut body = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(describe)? {
+            if body.len() + chunk.len() > MAX_ANSWER {
+                return Err(too_large());
+            }
+            body.extend_from_slice(&chunk);
+        }
         Ok(Answer {
             status,
             retry_after,
             body,
         })
     }
+}
+
+/// The most of an answer's body that is read.
+const MAX_ANSWER: usize = 64 * 1024;
+
+fn too_large() -> String {
+    format!("answer larger than {} KiB", MAX_ANSWER / 1024)
 }
 
 /// An HTTP client error in words, without the URL: that names the
@@ -370,6 +398,57 @@ pub(crate) mod testing {
             key: key.to_string(),
         })
         .unwrap()
+    }
+
+    /// A body bigger than the cap, announced (content-length) or not
+    /// (read until the peer closes): refused, never buffered whole.
+    #[tokio::test]
+    async fn an_answer_over_the_cap_is_refused() {
+        // The contract's cap, written out: the test holds the code to it
+        const CAP: usize = 64 * 1024;
+        let big = "x".repeat(CAP + 1);
+        let announced = StandIn::start(move |_| Reply::ok(big.clone())).await;
+        let err = announced
+            .channel()
+            .get("contacts/known", &[], Duration::from_secs(2))
+            .await
+            .err()
+            .expect("refused");
+        assert!(err.contains("larger than 64 KiB"), "{err}");
+
+        // No length: the body runs until the connection closes
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 4096];
+            let _ = socket.read(&mut buf).await;
+            let _ = socket
+                .write_all(b"HTTP/1.1 200 OK\r\nconnection: close\r\n\r\n")
+                .await;
+            let chunk = vec![b'x'; 16 * 1024];
+            for _ in 0..8 {
+                if socket.write_all(&chunk).await.is_err() {
+                    return;
+                }
+            }
+        });
+        let err = channel(&base, KEY)
+            .get("contacts/known", &[], Duration::from_secs(2))
+            .await
+            .err()
+            .expect("refused");
+        assert!(err.contains("larger than 64 KiB"), "{err}");
+
+        // At the cap is fine
+        let fits = "x".repeat(CAP);
+        let at_cap = StandIn::start(move |_| Reply::ok(fits.clone())).await;
+        let answer = at_cap
+            .channel()
+            .get("contacts/known", &[], Duration::from_secs(2))
+            .await
+            .unwrap();
+        assert_eq!(answer.body.len(), CAP);
     }
 
     #[tokio::test]
