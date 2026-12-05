@@ -256,7 +256,8 @@ mod tests {
             StoreKind::Sqlite,
             StoreKind::FoundationDb,
         ] {
-            let refusal = judge(&all_in(kind), true).refusal.expect(kind.name());
+            // No refusal reads as an empty one, which names no store
+            let refusal = judge(&all_in(kind), true).refusal.unwrap_or_default();
             assert!(refusal.contains(kind.name()), "{refusal}");
             assert!(refusal.contains("INBUXA_ACTIVESYNC=off"), "{refusal}");
         }
