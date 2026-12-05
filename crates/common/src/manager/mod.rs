@@ -29,6 +29,7 @@ pub mod granted_permissions; // inbuxa: permissions added after roles were store
 pub mod listener_ports; // inbuxa: K-S1, default listener ports from the environment
 pub mod restore;
 pub mod spam_rules; // inbuxa: rules bundled with the server
+pub mod store_support; // Hearth Mail: which stores this build supports, checked at start
 #[cfg(target_os = "linux")]
 pub mod systemd;
 

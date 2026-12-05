@@ -68,7 +68,10 @@ class Server:
                 "-v", f"{RUN}-data:/var/lib/inbuxa",
                 "-v", f"{self.config}:/etc/inbuxa/config.json:ro",
                 "-p", f"127.0.0.1:{self.port}:8080",
-                "-e", f"INBUXA_PUBLIC_URL={self.base}"]
+                "-e", f"INBUXA_PUBLIC_URL={self.base}",
+                # The store here is RocksDB; a server on one starts only
+                # with ActiveSync off (README, "Stores")
+                "-e", "INBUXA_ACTIVESYNC=off"]
         for key, value in env.items():
             args += ["-e", f"{key}={value}"]
         docker(*args, self.image)

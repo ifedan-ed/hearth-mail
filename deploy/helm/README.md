@@ -43,6 +43,7 @@ ActiveSync's DAV bridge: set `dav.url` to the cloud's DAV root. The other
 `dav` values are set for a Hearth in the same cluster (the phone's own
 password, Hearth sends meeting mail, nothing is made in Hearth, private
 addresses only); `values.yaml` says what each is and what Nextcloud takes.
+`activesync: "off"` turns ActiveSync off (`INBUXA_ACTIVESYNC`).
 
 `values.yaml` lists every setting. For a server that belongs to a Hearth
 installation, the channel to Hearth (the repository's README,
