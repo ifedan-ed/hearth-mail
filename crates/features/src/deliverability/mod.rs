@@ -405,10 +405,7 @@ mod tests {
     fn only_running_nodes_reports_are_current() {
         // Node 1's container was replaced; node 0 runs
         let current = of_running_nodes(vec![report_of(0), report_of(1)], &[0]);
-        assert_eq!(
-            current.iter().map(|r| r.node_id).collect::<Vec<_>>(),
-            [0]
-        );
+        assert_eq!(current.iter().map(|r| r.node_id).collect::<Vec<_>>(), [0]);
         // Nothing running that has a report: nothing current
         assert!(of_running_nodes(vec![report_of(1)], &[0, 2]).is_empty());
     }
