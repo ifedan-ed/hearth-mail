@@ -65,7 +65,13 @@ pub async fn live_role_tests() {
     let seed = TestServerBuilder::new_in_store(STORE_NAME, "live_roles_seed").await;
     let busy_id = seed.insert_object(role(BUSY_ROLE, WITH)).await;
     let idle_id = seed.insert_object(role(IDLE_ROLE, WITHOUT)).await;
-    let seed = seed.disable_services().build().await;
+    // The seed only writes the roles; its queue is kept by the test
+    // (capture_queue), so it delivers nothing. It has no role, and a node
+    // without one is an outbound MTA: it shares the store with the nodes
+    // under test and took their queued messages, so "attempted without
+    // outboundMta" was the seed's doing (PostgreSQL, 2026-12-05, two runs
+    // of two).
+    let seed = seed.disable_services().capture_queue().build().await;
     let registry = seed.server.clone();
 
     // 1. The rehearsal case: a node started with outboundMta has it taken
@@ -79,7 +85,7 @@ pub async fn live_role_tests() {
 
     set_role(&registry, &server, busy_id, role(BUSY_ROLE, WITHOUT)).await;
     let (msg, task) = queue_work(&server, "busy-off").await;
-    assert_idle(&server, &msg, task).await;
+    assert_idle(&server, &msg, task, "busy node, role taken away").await;
 
     // Given back, it takes up the work left waiting
     set_role(&registry, &server, busy_id, role(BUSY_ROLE, WITH)).await;
@@ -95,7 +101,7 @@ pub async fn live_role_tests() {
     let server2 = node2.server.clone();
     assert!(!server2.core.network.roles.outbound_mta);
     let (msg, task) = queue_work(&server2, "idle-off").await;
-    assert_idle(&server2, &msg, task).await;
+    assert_idle(&server2, &msg, task, "idle node").await;
     set_role(&registry, &server2, idle_id, role(IDLE_ROLE, WITH)).await;
     assert_runs(&server2, &msg, task).await;
     set_role(&registry, &server2, idle_id, role(IDLE_ROLE, WITHOUT)).await;
@@ -121,17 +127,19 @@ async fn start_node(name: &str, role: &str) -> TestServer {
 }
 
 /// Neither the message nor the report task is touched.
-async fn assert_idle(server: &Server, msg: &str, task: u64) {
+/// `step` names the case in the failure message (an async fn cannot
+/// report its caller's line).
+async fn assert_idle(server: &Server, msg: &str, task: u64, step: &str) {
     tokio::time::sleep(Duration::from_secs(4)).await;
     server.notify_task_queue();
     tokio::time::sleep(Duration::from_secs(1)).await;
     assert!(
         !attempted(server, msg).await,
-        "delivery attempted without outboundMta"
+        "{step}: delivery attempted without outboundMta"
     );
     assert!(
         is_pending(server, task).await,
-        "report task claimed without outboundMta"
+        "{step}: report task claimed without outboundMta"
     );
 }
 
