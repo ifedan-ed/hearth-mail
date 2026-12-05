@@ -24,6 +24,14 @@ use types::id::Id;
 #[derive(Debug, Default)]
 pub struct CacheInvalidationBuilder {
     changes: AHashSet<CacheInvalidation>,
+    /// Hearth Mail: accounts whose groups changed. Their push subscriptions
+    /// (JMAP event streams and WebSockets, IMAP IDLE, ActiveSync Ping) were
+    /// opened for the groups they had then and are ended, so a person who
+    /// left a group stops hearing of its changes (docs/decisions.md,
+    /// 2026-12-05). Only a change of groups: nothing else alters the
+    /// accounts a subscription covers (its own and its groups, never shares
+    /// or delegations), so other token changes leave the streams open.
+    push_ends: AHashSet<u32>,
 }
 
 impl CacheInvalidationBuilder {
@@ -69,6 +77,10 @@ impl CacheInvalidationBuilder {
                     || permissions_changed
                 {
                     self.invalidate(CacheInvalidation::AccessToken(id));
+                }
+
+                if groups_changed {
+                    self.push_ends.insert(id);
                 }
 
                 if was_renamed {}
@@ -261,7 +273,10 @@ impl CacheInvalidationBuilder {
 
 impl Server {
     pub async fn invalidate_caches(&self, changes: CacheInvalidationBuilder) -> trc::Result<()> {
-        let mut changes = changes.changes;
+        let CacheInvalidationBuilder {
+            mut changes,
+            push_ends,
+        } = changes;
         if changes.is_empty() {
             return Ok(());
         }
@@ -332,6 +347,12 @@ impl Server {
         self.invalidate_local_caches(&changes).await;
         self.cluster_broadcast(BroadcastEvent::CacheInvalidate(changes))
             .await;
+
+        // After the tokens are gone everywhere, so a client that reconnects
+        // signs in with its current groups
+        for account_id in push_ends {
+            self.end_push_sessions(account_id).await;
+        }
         Ok(())
     }
 
@@ -456,5 +477,46 @@ impl From<CacheInvalidation> for CacheInvalidationBuilder {
         let mut builder = CacheInvalidationBuilder::default();
         builder.invalidate(invalidation);
         builder
+    }
+}
+
+/// Hearth Mail: which account changes end the account's push subscriptions.
+#[cfg(test)]
+mod push_end_tests {
+    use super::*;
+    use registry::{
+        schema::structs::{Credential, PasswordCredential, UserAccount},
+        types::{list::List, map::Map},
+    };
+
+    fn user(groups: &[u64], secret: &str) -> Object {
+        Account::User(UserAccount {
+            member_group_ids: Map::new(groups.iter().map(|id| Id::new(*id)).collect()),
+            credentials: List::from_iter([Credential::Password(PasswordCredential {
+                secret: secret.to_string(),
+                ..Default::default()
+            })]),
+            ..Default::default()
+        })
+        .into()
+    }
+
+    fn push_ends(current: &Object, new: &Object) -> Vec<u32> {
+        let mut builder = CacheInvalidationBuilder::default();
+        builder.process_update(Id::new(7), current, new);
+        builder.push_ends.into_iter().collect()
+    }
+
+    #[test]
+    fn leaving_or_joining_a_group_ends_push() {
+        assert_eq!(push_ends(&user(&[20], "a"), &user(&[], "a")), vec![7]);
+        assert_eq!(push_ends(&user(&[], "a"), &user(&[20], "a")), vec![7]);
+    }
+
+    #[test]
+    fn other_token_changes_keep_push_open() {
+        // A new password changes the token but not the accounts a
+        // subscription covers
+        assert!(push_ends(&user(&[20], "a"), &user(&[20], "b")).is_empty());
     }
 }

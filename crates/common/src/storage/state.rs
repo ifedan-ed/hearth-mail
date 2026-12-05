@@ -38,6 +38,30 @@ impl Server {
         Ok(rx)
     }
 
+    /// Ends every push subscription `account_id` holds itself (JMAP event
+    /// streams and WebSockets, IMAP IDLE, ActiveSync Ping), on this node and,
+    /// through `EndSessions`, on every other. Each was opened with the
+    /// accounts the person could reach then; ending it makes the client
+    /// reconnect and subscribe again with what it may reach now.
+    pub async fn end_push_sessions(&self, account_id: u32) {
+        if self
+            .inner
+            .ipc
+            .push_tx
+            .send(PushEvent::Revoke { account_id })
+            .await
+            .is_err()
+        {
+            trc::event!(
+                Server(trc::ServerEvent::ThreadError),
+                Details = "Error ending push subscriptions.",
+                CausedBy = trc::location!()
+            );
+        }
+        self.cluster_broadcast(BroadcastEvent::EndSessions(account_id))
+            .await;
+    }
+
     #[inline(always)]
     pub fn notify_task_queue(&self) {
         self.inner.ipc.task_tx.notify_one();

@@ -8,11 +8,7 @@
 //! account, handing it to delegates, and unlocking it. The grants
 //! themselves are `email::inbuxa_lock`'s.
 
-use common::{
-    Server,
-    auth::AccessToken,
-    ipc::{BroadcastEvent, PushEvent},
-};
+use common::{Server, auth::AccessToken};
 use email::inbuxa_lock::{apply_grants, invalidate};
 use inbuxa_features::lock::{self, Access, Delegate, Kind, Lock};
 use jmap_proto::{
@@ -191,15 +187,7 @@ async fn parse_delegates(
 
 /// Ends the account's open sessions, here and on every node (AL-3).
 async fn end_sessions(server: &Server, account_id: u32) {
-    let _ = server
-        .inner
-        .ipc
-        .push_tx
-        .send(PushEvent::Revoke { account_id })
-        .await;
-    server
-        .cluster_broadcast(BroadcastEvent::EndSessions(account_id))
-        .await;
+    server.end_push_sessions(account_id).await;
 }
 
 fn date(seconds: u64) -> LValue {
