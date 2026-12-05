@@ -44,12 +44,14 @@
 //!    itself, grants no permission that reads others' mail (counting
 //!    included and default roles) and adds no credential to its own
 //!    account (`hearth_console_scope`). Impersonation and fetch-any-blob,
-//!    whoever holds them, never reach such an account
-//!    (`AccessToken::is_hearth_barred`, `HearthChecked`). The console is
-//!    still a trusted administrator of the mail server: it can turn the
-//!    domain's switch off, move an account's domain, remove its alias, or
-//!    add members to a group there, each of which ends the switch for that
-//!    mailbox and is audited. Switching it either way drops the cached HTTP
+//!    whoever holds them, don't open such an account's mailbox, its
+//!    stored blobs or its queued messages (`AccessToken::is_hearth_barred`,
+//!    `HearthChecked`). That is not every way to the mail: the console is
+//!    a trusted administrator of the mail server, and its administrative
+//!    actions reach it by design, each recorded in the audit log: turning
+//!    the domain's switch off, moving an account's domain, removing its
+//!    alias, adding members to a group there, exporting a legal hold, and
+//!    locking an account with a delegate. Switching it either way drops the cached HTTP
 //!    sign-ins of every account the rule covers (`cache::invalidate`), and
 //!    a server started without the channel while a domain has it on stops
 //!    (`hearth::check_hearth_only_domains`).

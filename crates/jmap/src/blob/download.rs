@@ -150,21 +150,46 @@ impl BlobDownload for Server {
 /// superuser blob id (fetch-any-blob) doesn't open it: that mail is
 /// reached through Hearth only (auth::hearth, `is_hearth_barred`). A
 /// blob is refused when any such account holds it, even if another
-/// account holds it too.
+/// account holds it too, and when it is a queued message sent by such an
+/// account (signed in, the return path its address) or to one of them:
+/// the queue's hash-only blob ids (registry `x:QueuedMessage`) are that
+/// mail too, before or after delivery.
 async fn hearth_checked_holds_blob(
     server: &Server,
     blob_id: &BlobId,
     access_token: &AccessToken,
 ) -> trc::Result<bool> {
-    Ok(server
-        .store()
-        .blob_holders(&blob_id.hash)
-        .await?
-        .into_iter()
-        .any(|holder| {
-            matches!(holder, BlobHolder::Account(account_id)
-                if access_token.is_hearth_barred(account_id))
-        }))
+    for holder in server.store().blob_holders(&blob_id.hash).await? {
+        match holder {
+            BlobHolder::Account(account_id) => {
+                if access_token.is_hearth_barred(account_id) {
+                    return Ok(true);
+                }
+            }
+            BlobHolder::QueuedMessage(queue_id) => {
+                let Some(archive) = server.read_message_archive(queue_id).await? else {
+                    continue;
+                };
+                let message = archive.unarchive::<Message>()?;
+                let sender = (message.flags.to_native() & smtp::queue::FROM_AUTHENTICATED != 0)
+                    .then(|| message.return_path.to_string());
+                let addresses = sender.into_iter().chain(
+                    message
+                        .recipients
+                        .iter()
+                        .map(|recipient| recipient.address().to_string()),
+                );
+                for address in addresses.collect::<Vec<_>>() {
+                    if let Some(account_id) = server.account_id_from_email(&address, false).await?
+                        && access_token.is_hearth_barred(account_id)
+                    {
+                        return Ok(true);
+                    }
+                }
+            }
+        }
+    }
+    Ok(false)
 }
 
 impl TenantBlobAccess for Server {
