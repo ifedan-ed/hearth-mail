@@ -513,12 +513,6 @@ pub async fn hearth_password_tests() {
         "{records:#?}"
     );
     let exports = records.len();
-    // The HTTP trace saw the answers, without their bodies
-    assert!(
-        seen.iter()
-            .any(|event| event.contains("ResponseBody") && event.contains("[binary data]")),
-        "no answer in the HTTP trace"
-    );
     let mut secrets = vec![
         ann_hash.clone(),
         bcrypt.clone(),
@@ -542,6 +536,12 @@ pub async fn hearth_password_tests() {
         }
         assert_eq!(said(secret), 0, "a secret is in the audit log");
     }
+    // The HTTP trace saw the answers, without their bodies
+    assert!(
+        seen.iter()
+            .any(|event| event.contains("ResponseBody") && event.contains("[binary data]")),
+        "no answer in the HTTP trace"
+    );
     println!(
         "{} events captured, {exports} export records, no secret in any",
         seen.len()
