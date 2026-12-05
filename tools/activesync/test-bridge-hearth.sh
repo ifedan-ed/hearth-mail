@@ -11,11 +11,17 @@
 #      the web app is not built, the server gets a stand-in page, as
 #      Hearth's own API tests do) in the Go image, into a Docker volume;
 #   2. starts PostgreSQL, Valkey and that Hearth in a Docker network of
-#      their own, with generated passwords and memory caps;
+#      their own, with generated passwords and memory caps, and Hearth set
+#      up as a deployment beside Hearth Mail is: the channel to Hearth Mail
+#      on (INTERNAL_LISTEN on Hearth's own address on that network,
+#      MAIL_SERVICE_KEY_FILE), without which Hearth makes no Mail app
+#      passwords;
 #   3. makes the suite's people there (ann and bob, with the addresses
-#      ann@example.com and bob@example.com), an app password of the Mail
-#      scope for each, and for ann a page of Hearth Notes that holds more
-#      than text (tools/activesync/hearth-people.py);
+#      ann@example.com and bob@example.com), each with that address as
+#      their native Hearth Mail mailbox (the row `hearth mail native set`
+#      and provisioning leave; the mail server they would sign in to is
+#      the suite's own, which starts only in step 4) and an app password
+#      of the Mail scope (tools/activesync/hearth-people.py);
 #   4. builds the tests crate with ci/cargo.sh and runs the suite's binary
 #      in the toolchain image on that network, the mail accounts' passwords
 #      being Hearth's app passwords (INBUXA_DAV_AUTH=passthrough,
@@ -90,7 +96,19 @@ random() { head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9'; }
 umask 077
 db_password="$(random)"
 
-docker network create "$network" >/dev/null
+# A subnet of its own, so Hearth can have a fixed address on it: its
+# channel listens on a named address only (INTERNAL_LISTEN), never all
+# interfaces. A /24 in 10.213.0.0/16 not taken by another network.
+for _ in $(seq 1 20); do
+  subnet="10.213.$((RANDOM % 250 + 1)).0/24"
+  docker network create --subnet "$subnet" "$network" >/dev/null 2>&1 && break
+  subnet=""
+done
+[ -n "$subnet" ] || {
+  echo "no free subnet in 10.213.0.0/16 for the network $network" >&2
+  exit 1
+}
+hearth_ip="${subnet%.0/24}.10"
 docker volume create "$name-bin" >/dev/null
 docker volume create "$name-data" >/dev/null
 docker volume create hm-bridge-hearth-gocache >/dev/null
@@ -131,13 +149,16 @@ SYNC_LINEAGE_DIR=/data/lineage
 WEB_DIR=/data/web
 LOG_LEVEL=warn
 SIGNIN_FAILURES_PER_IP=10000
+INTERNAL_LISTEN=$hearth_ip:8081
+MAIL_SERVICE_KEY_FILE=/data/mail-service.key
 ENV
 hearth() {
   docker run --rm -i --name "$name-setup" --network "$network" --env-file "$tmp/hearth.env" \
     -v "$name-bin:/app:ro" -v "$name-data:/data" "$go_image" "$@"
 }
 hearth sh -c 'mkdir -p /data/web /data/files /data/lineage \
-  && head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n" > /data/master.key'
+  && head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n" > /data/master.key \
+  && head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n" > /data/mail-service.key'
 # The stand-in page has the three markers the server looks for.
 printf '%s' '<html data-theme="system"><head><link rel="icon" href="/favicon.svg" type="image/svg+xml" /><!--hearth:boot--></head><body></body></html>' |
   hearth sh -c 'cat > /data/web/index.html'
@@ -149,8 +170,17 @@ for person in "ann:Ann Archer" "bob:Bob Baker"; do
   echo "$user $password" >>"$tmp/people"
   printf '%s\n' "$password" | hearth /app/hearth user create \
     --username "$user" --email "$user@example.com" --display-name "${person#*:}" >/dev/null
+  # Their native Hearth Mail mailbox: the row `hearth mail native set` and
+  # provisioning leave (Hearth's own tests make it so too). That command
+  # signs in to the mailbox first, and this replay's mail server starts
+  # only later, inside the suite's binary.
+  docker exec -i "$name-pg" psql -q -v ON_ERROR_STOP=1 -U postgres -d hearth >/dev/null <<SQL
+INSERT INTO mail_accounts (user_id, kind, auth, server, username, secret, native)
+SELECT id, 'jmap', 'password', 'https://mail.example.com', '$user@example.com', '\x00', true
+FROM users WHERE username = '$user';
+SQL
 done
-docker run -d --name "$name-hearth" --network "$network" --network-alias hearth \
+docker run -d --name "$name-hearth" --network "$network" --network-alias hearth --ip "$hearth_ip" \
   --memory 2g --cpus 4 -p 127.0.0.1::8080 --env-file "$tmp/hearth.env" \
   -v "$name-bin:/app:ro" -v "$name-data:/data" "$go_image" /app/hearth serve >/dev/null
 port="$(docker port "$name-hearth" 8080/tcp | head -n1 | sed 's/.*://')"
