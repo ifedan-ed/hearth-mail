@@ -28,7 +28,11 @@ use mail_auth::{
     mta_sts::{MtaSts as MtaStsRecord, TlsRpt},
     spf::verify::SpfParameters,
 };
-use registry::schema::{prelude::ObjectType, structs::Domain};
+use registry::schema::{
+    enums::ClusterNodeStatus,
+    prelude::ObjectType,
+    structs::{ClusterNode, Domain},
+};
 use smtp::outbound::mta_sts::lookup::{MtaStsLookup, fetch_policy_uncached};
 use std::{
     collections::BTreeSet,
@@ -148,8 +152,75 @@ fn next_slot(last: u64, slot: u64) -> u64 {
     next
 }
 
+/// The nodes whose reports say what is true now: this one, and every other
+/// node that renewed its lease in the last three minutes (`Active`).
+///
+/// A node that stopped renewing is not checking itself any more, so its
+/// report is as old as its last run and may describe faults fixed since.
+/// This node is named outright rather than looked up: it is running by
+/// definition, and its report must not drop out because a renewal is late.
+fn running_nodes(nodes: &[ClusterNode], this_node: u64) -> Vec<u64> {
+    let mut running = vec![this_node];
+    running.extend(
+        nodes
+            .iter()
+            .filter(|n| n.status == ClusterNodeStatus::Active && n.node_id != this_node)
+            .map(|n| n.node_id),
+    );
+    running
+}
+
+/// The nodes that may still come back: this one, and every node that holds
+/// a lease and has not been silent for the day after which the lease is
+/// given up (`Inactive`). A report of any other node has no node left.
+fn known_nodes(nodes: &[ClusterNode], this_node: u64) -> Vec<u64> {
+    let mut known = vec![this_node];
+    known.extend(
+        nodes
+            .iter()
+            .filter(|n| n.status != ClusterNodeStatus::Inactive && n.node_id != this_node)
+            .map(|n| n.node_id),
+    );
+    known
+}
+
+/// The running nodes' reports: what a scheduled report states as current.
+/// The console's page still lists every stored report with its node and
+/// check time (`inbuxa:DeliverabilityReport/get`), which is how an
+/// administrator sees a stopped node's last one.
+pub async fn current_reports(server: &Server) -> trc::Result<Vec<Report>> {
+    let nodes = server.registry().cluster_node_list().await?;
+    Ok(model::of_running_nodes(
+        model::reports(server.store()).await?,
+        &running_nodes(&nodes, server.core.network.node_id),
+    ))
+}
+
+/// Whether `node_id` is running, for the one who wants to delete its report.
+pub async fn is_running(server: &Server, node_id: u64) -> trc::Result<bool> {
+    let nodes = server.registry().cluster_node_list().await?;
+    Ok(running_nodes(&nodes, server.core.network.node_id).contains(&node_id))
+}
+
+/// Removes the reports whose node is gone for good, so a report goes with
+/// its node. Run by each node before its own check: once a day is enough,
+/// because the scheduled reports already ignore a stopped node's report.
+async fn drop_reports_of_gone_nodes(server: &Server) -> trc::Result<()> {
+    let nodes = server.registry().cluster_node_list().await?;
+    let stored = model::reports(server.store()).await?;
+    for node_id in model::of_gone_nodes(&stored, &known_nodes(&nodes, server.core.network.node_id))
+    {
+        model::delete_report(server.store(), node_id).await?;
+    }
+    Ok(())
+}
+
 /// Runs the check on this node and keeps the report.
 pub async fn run(server: &Server, mode: CheckMode) -> trc::Result<Report> {
+    // Not worth failing the check over: the next run tries again
+    if let Err(err) = drop_reports_of_gone_nodes(server).await {
+        trc::error!(err.details("Failed to remove the deliverability reports of gone nodes"));
+    }
     let settings = model::settings(server.store()).await?;
     let addresses = addresses(server, &settings, mode).await;
     let mut domains = Vec::new();
@@ -662,6 +733,32 @@ mod tests {
         assert!(!manually_rate_limited(1_000, 1_600));
         assert!(!manually_rate_limited(1_000, 1_601));
         assert!(manually_rate_limited(1_000, 999));
+    }
+
+    fn node(node_id: u64, status: ClusterNodeStatus) -> ClusterNode {
+        ClusterNode {
+            node_id,
+            status,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_replaced_container_s_node_is_not_running_but_known_for_a_day() {
+        // The live case: the container came back as node 0; node 1, the one
+        // it replaced, stopped renewing ("stale"), and node 2 went a day ago.
+        let nodes = [
+            node(0, ClusterNodeStatus::Active),
+            node(1, ClusterNodeStatus::Stale),
+            node(2, ClusterNodeStatus::Inactive),
+            node(3, ClusterNodeStatus::Active),
+        ];
+        assert_eq!(running_nodes(&nodes, 0), [0, 3]);
+        assert_eq!(known_nodes(&nodes, 0), [0, 1, 3]);
+        // This node counts even when its own renewal is late or unlisted
+        assert_eq!(running_nodes(&[node(0, ClusterNodeStatus::Stale)], 0), [0]);
+        assert_eq!(running_nodes(&[], 5), [5]);
+        assert_eq!(known_nodes(&[node(0, ClusterNodeStatus::Inactive)], 0), [0]);
     }
 
     #[test]

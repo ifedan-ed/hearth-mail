@@ -29,6 +29,27 @@ console:
 # "all": JMAP and the API accept passwords as well as tokens.
 httpBasicAuth: ""
 
+# Calendars, contacts, tasks and notes on phones (ActiveSync), kept in the
+# cloud and reached through the DAV bridge. Off while url is empty. With a
+# url every other value is required; the example is Hearth in the same
+# cluster.
+dav:
+  # The cloud's DAV root, e.g.
+  # http://hearth.hearth.svc.cluster.local:8080/remote.php/dav
+  url: ""
+  # passthrough: the phone's own password (a Hearth app password of the
+  # Mail scope). app-password: one each person links on /setup (Nextcloud).
+  auth: passthrough
+  # Who sends meeting invitations and answers. server: the cloud (Hearth,
+  # Nextcloud). client: this server, for a cloud that only stores.
+  scheduling: server
+  # When the cloud lists no calendar for tasks or notes. leave: none is
+  # made (Hearth). create: a "Tasks" or "Notes" calendar is made (Nextcloud).
+  missingFolders: leave
+  # true: the cloud is in the cluster's private network. Only then may url
+  # be http, and the server then connects to private addresses only.
+  privateNetwork: true
+
 # The data store: PostgreSQL. The password comes from a Secret you create.
 postgres:
   # Its full name, e.g. postgres.db.svc.cluster.local
