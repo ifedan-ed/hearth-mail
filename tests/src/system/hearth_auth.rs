@@ -2477,8 +2477,7 @@ pub async fn hearth_auth_tests_no_way_around_through_another_account() {
 /// role (3), the default roles (4).
 #[tokio::test(flavor = "multi_thread")]
 pub async fn hearth_auth_tests_impersonation_never_reaches_a_switched_mailbox() {
-    let (mut test, _hearth, channel) =
-        with_channel("hearth_auth_tests_impersonation").await;
+    let (mut test, _hearth, channel) = with_channel("hearth_auth_tests_impersonation").await;
     let admin = test.account(ADMIN);
     let bob = admin
         .create_user_account(BOB, BOB_STORED, "Bob Baker", &[], vec![])
