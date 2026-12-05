@@ -154,7 +154,9 @@ async fn rewrite_credentials(test: &TestServer, id: Id, change: impl FnOnce(&mut
     let new: Object = Account::User(user).into();
     test.server
         .registry()
-        .write(store::registry::write::RegistryWrite::update(id, &new, &old))
+        .write(store::registry::write::RegistryWrite::update(
+            id, &new, &old,
+        ))
         .await
         .unwrap();
 }
@@ -190,7 +192,13 @@ pub async fn hearth_password_tests() {
     // Ann: a password saved through the API, hashed by this server's own
     // hash_secret with its default algorithm (Argon2id), and an alias
     let ann = admin
-        .create_user_account(ANN, ANN_PASSWORD, "Ann Archer", &["a.archer@example.com"], vec![])
+        .create_user_account(
+            ANN,
+            ANN_PASSWORD,
+            "Ann Archer",
+            &["a.archer@example.com"],
+            vec![],
+        )
         .await;
     // Bob: a bcrypt hash, also made by hash_secret, stored as given
     let bcrypt = hash_secret(PasswordHashAlgorithm::Bcrypt, BOB_PASSWORD.into())
@@ -198,7 +206,13 @@ pub async fn hearth_password_tests() {
         .unwrap();
     assert!(bcrypt.starts_with("$2"), "{bcrypt}");
     let bob = admin
-        .create_user_account(BOB, Box::leak(bcrypt.clone().into_boxed_str()), "Bob Baker", &[], vec![])
+        .create_user_account(
+            BOB,
+            Box::leak(bcrypt.clone().into_boxed_str()),
+            "Bob Baker",
+            &[],
+            vec![],
+        )
         .await;
     // Cleo: plain text after the rewrite below; Dora: Argon2id, no mark;
     // Eve: app passwords only after the rewrite below
@@ -214,7 +228,13 @@ pub async fn hearth_password_tests() {
     let team = admin.create_group_account(TEAM, "Team", &[]).await;
 
     // The marks Hearth's provisioning sets
-    for (id, person) in [(ann.id(), 1), (bob.id(), 2), (cleo.id(), 3), (eve.id(), 5), (team.id(), 9)] {
+    for (id, person) in [
+        (ann.id(), 1),
+        (bob.id(), 2),
+        (cleo.id(), 3),
+        (eve.id(), 5),
+        (team.id(), 9),
+    ] {
         admin
             .registry_update_object(ObjectType::Account, id, json!({"externalId": mark(person)}))
             .await;
@@ -277,7 +297,14 @@ pub async fn hearth_password_tests() {
         .to_string();
     let key = format!("Bearer {api_key}");
     let key = Some(key.as_str());
-    let ids = [ann.id(), bob.id(), cleo.id(), dora.id(), eve.id(), team.id()];
+    let ids = [
+        ann.id(),
+        bob.id(),
+        cleo.id(),
+        dora.id(),
+        eve.id(),
+        team.id(),
+    ];
     let mut before = Vec::new();
     for id in ids {
         before.push(stored(&test, id).await);
@@ -315,7 +342,10 @@ pub async fn hearth_password_tests() {
     // 1. Without the channel to Hearth the path is unknown, key or not
     install(&mut test, false);
     let (status, body) = ask(key, export(ANN, &mark(1)), None).await;
-    assert_eq!((status, &body), (StatusCode::NOT_FOUND, &json!({"error": "not_found"})));
+    assert_eq!(
+        (status, &body),
+        (StatusCode::NOT_FOUND, &json!({"error": "not_found"}))
+    );
 
     // 2. With it: no key, a person's own password, a wrong key
     install(&mut test, true);
@@ -326,7 +356,12 @@ pub async fn hearth_password_tests() {
             format!("{ANN}:{ANN_PASSWORD}")
         )
     );
-    for auth in [None, Some(basic_ann.as_str()), Some("Bearer api_not-a-key"), Some(KEY)] {
+    for auth in [
+        None,
+        Some(basic_ann.as_str()),
+        Some("Bearer api_not-a-key"),
+        Some(KEY),
+    ] {
         let (status, body) = ask(auth, export(ANN, &mark(1)), None).await;
         assert_eq!(
             (status, &body),
@@ -343,8 +378,16 @@ pub async fn hearth_password_tests() {
         body,
         json!({"account": ANN, "format": "argon2id", "hash": ann_hash})
     );
-    assert!(verify_secret_hash(&ann_hash, ANN_PASSWORD.as_bytes()).await.unwrap());
-    assert!(!verify_secret_hash(&ann_hash, b"another password").await.unwrap());
+    assert!(
+        verify_secret_hash(&ann_hash, ANN_PASSWORD.as_bytes())
+            .await
+            .unwrap()
+    );
+    assert!(
+        !verify_secret_hash(&ann_hash, b"another password")
+            .await
+            .unwrap()
+    );
     // The address in another case is the same account
     let (status, again) = ask(key, export("Ann@Example.com", &mark(1)), None).await;
     assert_eq!((status, &again), (StatusCode::OK, &body));
@@ -390,7 +433,11 @@ pub async fn hearth_password_tests() {
         );
     }
     // A request without a mark, or not JSON
-    for raw in [json!({"account": ANN}), json!("ann"), json!({"account": ANN, "externalId": ""})] {
+    for raw in [
+        json!({"account": ANN}),
+        json!("ann"),
+        json!({"account": ANN, "externalId": ""}),
+    ] {
         let (status, _) = ask(key, raw.clone(), None).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{raw}");
     }
@@ -413,7 +460,10 @@ pub async fn hearth_password_tests() {
         .await;
     install(&mut test, true);
     let (status, body) = ask(key, export(ANN, &mark(1)), Some("8.8.8.8")).await;
-    assert_eq!((status, &body), (StatusCode::NOT_FOUND, &json!({"error": "not_found"})));
+    assert_eq!(
+        (status, &body),
+        (StatusCode::NOT_FOUND, &json!({"error": "not_found"}))
+    );
     let (status, _) = ask(key, export(ANN, &mark(1)), Some("10.0.0.7")).await;
     assert_eq!(status, StatusCode::OK);
 
@@ -422,12 +472,47 @@ pub async fn hearth_password_tests() {
     Collector::remove_subscriber(subscriber_id);
     let seen = drain(&mut events);
     assert!(seen.len() > 100, "the capture caught {} events", seen.len());
-    let exports = seen
-        .iter()
-        .filter(|event| event.contains("AuditRecorded") && event.contains("export"))
-        .count();
-    // Ann three times, Bob, Cleo, Eve, eight refusals
-    assert!(exports >= 14, "{exports} export records");
+    // The audit log, read as an auditor reads it: every call that passed
+    // the key, with the mark and the format (never the hash)
+    let admin = test.account(ADMIN);
+    let response = admin
+        .jmap_request(
+            &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
+            json!([
+                ["inbuxa:AuditEvent/query", {
+                    "accountId": admin.id_string(), "filter": {"action": "export"}, "limit": 100
+                }, "q"],
+                ["inbuxa:AuditEvent/get", {
+                    "accountId": admin.id_string(),
+                    "#ids": {"resultOf": "q", "name": "inbuxa:AuditEvent/query", "path": "/ids"}
+                }, "g"]
+            ]),
+        )
+        .await;
+    let records = response
+        .0
+        .pointer("/methodResponses/1/1/list")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_else(|| panic!("audit query failed: {}", response.0));
+    let said = |text: &str| {
+        records
+            .iter()
+            .filter(|record| record.to_string().contains(text))
+            .count()
+    };
+    // Ann three times (twice here, once through 10.0.0.7), Bob and Cleo,
+    // Eve, eight refusals
+    assert_eq!(records.len(), 14, "{records:#?}");
+    assert_eq!(said(": argon2id"), 3, "{records:#?}");
+    assert_eq!(said(": unsupported"), 2, "{records:#?}");
+    assert_eq!(said(": none"), 1, "{records:#?}");
+    assert_eq!(
+        said("the account carries another Hearth mark"),
+        4,
+        "{records:#?}"
+    );
+    let exports = records.len();
     // The HTTP trace saw the answers, without their bodies
     assert!(
         seen.iter()
@@ -455,6 +540,7 @@ pub async fn hearth_password_tests() {
         if let Some(event) = seen.iter().find(|event| event.contains(secret.as_str())) {
             panic!("a secret is in the log: {event}");
         }
+        assert_eq!(said(secret), 0, "a secret is in the audit log");
     }
     println!(
         "{} events captured, {exports} export records, no secret in any",
