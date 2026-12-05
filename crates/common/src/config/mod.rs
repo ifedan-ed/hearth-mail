@@ -53,6 +53,7 @@ impl Core {
             email: EmailConfig::parse(bp).await,
             sharing: SharingConfig::parse(bp).await,
             hearth: crate::hearth::installed(),
+            dav_bridge: crate::dav_bridge::DavSettings::get().cloned(),
             storage,
         }
     }
