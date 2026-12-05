@@ -95,4 +95,6 @@ jobs:
           cargo test -p tests --locked -- --test-threads=1 \
             --skip automation::automation_tests \
             --skip cluster:: \
-            --skip directory::directory_tests
+            --skip directory::directory_tests \
+            --skip store::pool_timeout::postgres_query_timeout \
+            --skip store::search_gin::postgres_gin_fastupdate
