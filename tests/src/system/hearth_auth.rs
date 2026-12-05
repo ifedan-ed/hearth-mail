@@ -2453,9 +2453,9 @@ pub async fn hearth_auth_tests_no_way_around_through_another_account() {
         let created = matches!(&answer, Ok((_, set)) if set["created"]["n"].is_object());
         if made {
             assert!(created, "{method} for Ann: {answer:?}");
-        } else if created
-            || !matches!(&answer, Ok((_, set)) if set["notCreated"]["n"]["type"] == "forbidden")
-        {
+        } else if created || !is_forbidden(&answer) {
+            // (refused either as the account isn't the session's to reach,
+            // impersonation never reaching Bob, or by the credential rule)
             failures.push(format!("(3) {method} for Bob: {answer:?}"));
         }
     }
