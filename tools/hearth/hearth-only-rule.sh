@@ -18,10 +18,11 @@
 # "Started" is the store warning the server logs after its start-up rules,
 # with the container still running a few seconds later.
 # Prints PASS/FAIL lines; exit 0 only when all are as expected. The
-# container (hmonly-server) and the folders are removed at the end.
+# container (hmonly-<pid>, so two runs on one machine never meet) and the
+# folders are removed at the end.
 set -uo pipefail
 image="${1:?image}"
-name=hmonly-server
+name="hmonly-$$"
 dir="$(mktemp -d)"
 debian='debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2'
 status=0
@@ -94,7 +95,7 @@ starts() { # NAME [docker args]: 0 when the server gets past its start
 store standalone ''
 out="$(seed standalone)"
 rc=$?
-echo "$out" | tail -1
+echo "$out" | tail -2
 check "A: the standalone store is seeded (exit $rc)" $rc
 starts standalone
 check "A: a standalone server (no channel, no bridge, no switched domain) starts" $?
@@ -103,7 +104,7 @@ check "A: a standalone server (no channel, no bridge, no switched domain) starts
 store switched ', ["x:Domain/set", {"create": {"d": {"name": "only.example.org", "hearthAuthOnly": true}}}, "1"]'
 out="$(seed switched "${channel[@]}" "${bridge[@]}")"
 rc=$?
-echo "$out" | tail -1
+echo "$out" | tail -2
 [ $rc = 0 ] && echo "$out" | grep -q 'objects created or updated'
 check "B: the store is seeded with a hearthAuthOnly domain (exit $rc)" $?
 
