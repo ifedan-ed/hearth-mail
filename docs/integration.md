@@ -194,6 +194,30 @@ untouched. Nothing is written to any calendar by the mail server.
 - Sessions per person (list, sign out one device) need upstream's #435
   (OAuth grant registry), on our list in docs/decisions.md.
 
+## 4b. Calendars, contacts, tasks and notes on phones (built)
+
+ActiveSync's DAV bridge (docs/activesync.md) pointed at Hearth, as step 5
+of Hearth's docs/mail-integration.md has it:
+
+    INBUXA_DAV_URL=http://hearth:8080/remote.php/dav
+    INBUXA_DAV_AUTH=passthrough
+    INBUXA_DAV_SCHEDULING=server
+    INBUXA_DAV_MISSING_FOLDERS=leave
+    INBUXA_DAV_PRIVATE_NETWORK=true
+
+- The two servers share one private network (deploy/compose's
+  docker-compose.dav.yml, the Helm chart's `dav` values) and Hearth Mail
+  reaches Hearth there by name. Over the internet the address is `https`
+  and the last setting is left out.
+- The phone's password is a Hearth app password of the Mail scope: Hearth
+  Mail checks it with Hearth for mail and passes it on for the rest.
+- Hearth is the one scheduling agent: it sends meeting invitations and
+  answers, Hearth Mail's bridge sends none.
+- Hearth lists the folders, its defaults first; Hearth Mail makes nothing
+  there. Notes are pages of Hearth Notes.
+- Nextcloud stays supported with its own values (`app-password`, `server`,
+  `create`) until the plan's last step removes it.
+
 ## 5. Discovery
 
 So that clients set up with only an email address find all three:
