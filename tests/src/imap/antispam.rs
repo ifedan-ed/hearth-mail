@@ -167,6 +167,14 @@ pub async fn test(test: &TestServer) {
         }
     };
 
+    // A message filed across accounts trains the account it was in: the
+    // shared mailbox learns that its mail was spam when a member moves it
+    // into her own Junk, and she learns that hers wasn't when she moves it
+    // out of her Junk into the shared mailbox (docs/decisions.md,
+    // 2026-12-04). The move deletes the source account's copy; the tasks
+    // that follow the deletion are waited for, because they are what used
+    // to take the sample away again (a held sample ends with its
+    // account's copy) before any training run saw it.
     imap_jane
         .append("Shared Folders/support@example.com/Drafts", SPAM[1])
         .await;
@@ -176,13 +184,32 @@ pub async fn test(test: &TestServer) {
         .send_ok("SELECT \"Shared Folders/support@example.com/Drafts\"")
         .await;
     imap_jane.send_ok("MOVE * \"Junk Mail\"").await;
+    test.wait_for_tasks().await;
     assert_eq!(samples_for(support_id, true).await, 1);
+    // The mover's own model is not what learns
+    assert_eq!(samples_for(jane_id, true).await, 0);
 
     imap_jane.send_ok("SELECT \"Junk Mail\"").await;
     imap_jane
         .send_ok("MOVE * \"Shared Folders/support@example.com/Drafts\"")
         .await;
+    test.wait_for_tasks().await;
     assert_eq!(samples_for(jane_id, false).await, 1);
+
+    // The next training run learns both and removes them: they are not
+    // kept for replay once their account no longer has the message.
+    admin
+        .registry_create_object(Task::SpamFilterMaintenance(TaskSpamFilterMaintenance {
+            maintenance_type: TaskSpamFilterMaintenanceType::Train,
+            status: TaskStatus::now(),
+        }))
+        .await;
+    test.wait_for_tasks().await;
+    let model = spam_classifier_model(&test.server).await;
+    assert_eq!(model.reservoir.ham.total_seen, 12);
+    assert_eq!(model.reservoir.spam.total_seen, 12);
+    assert_eq!(samples_for(support_id, true).await, 0);
+    assert_eq!(samples_for(jane_id, false).await, 0);
 }
 
 pub async fn spam_classifier_model(server: &Server) -> SpamTrainer {
