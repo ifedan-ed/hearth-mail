@@ -29,7 +29,7 @@ use store::{
     Deserialize, IterateParams, ValueKey,
     write::{TaskQueueClass, ValueClass},
 };
-use store::{RegistryStore, registry::write::RegistryWrite};
+use store::{RegistryStore, Store, registry::write::RegistryWrite};
 
 pub trait RegistryEnvStores {
     fn insert_stores_from_env(&self) -> impl Future<Output = ()>;
@@ -161,18 +161,12 @@ pub async fn build_data_store(typ: &str, path: &str) -> DataStore {
         }
         DataStoreType::PostgreSql => {
             crate::utils::containers::ensure_postgres().await;
-            DataStore::PostgreSql(PostgreSqlStore {
-                host: crate::utils::containers::postgres_host(),
-                port: 5432,
-                auth_username: "stalwart".to_string().into(),
-                auth_secret: SecretKeyOptional::Value(SecretKeyValue {
-                    secret: "stalwart".into(),
-                }),
-                database: "stalwart".into(),
-                use_tls: false,
-                allow_invalid_certs: true,
-                ..Default::default()
-            })
+            let mut config = postgres_settings();
+            if let Some(schema) = postgres_schema(path) {
+                postgres_create_schema(&schema).await;
+                postgres_add_option(&mut config, &format!("-c search_path={schema}"));
+            }
+            DataStore::PostgreSql(config)
         }
         DataStoreType::MySql => {
             crate::utils::containers::ensure_mysql().await;
@@ -190,6 +184,94 @@ pub async fn build_data_store(typ: &str, path: &str) -> DataStore {
             })
         }
     }
+}
+
+/// Whether this run is on PostgreSQL (`STORE=PostgreSql`), and so has a
+/// PostgreSQL server. The tests of the PostgreSQL store alone (its
+/// timeouts, its search indexes) ask this first and do nothing on another
+/// store: they are built into every run since the suites build the
+/// PostgreSQL store by default, and in a RocksDB run there is no server
+/// for them, and none can be started from the build container.
+pub fn run_is_on_postgres(test: &str) -> bool {
+    let on_postgres = std::env::var("STORE").is_ok_and(|store| store == "PostgreSql");
+    if !on_postgres {
+        println!("{test}: not run, STORE is not PostgreSql");
+    }
+    on_postgres
+}
+
+/// The suites' PostgreSQL server (`ensure_postgres`), its `stalwart`
+/// database and the schema connections get by default (`public`).
+fn postgres_settings() -> PostgreSqlStore {
+    PostgreSqlStore {
+        host: crate::utils::containers::postgres_host(),
+        port: 5432,
+        auth_username: "stalwart".to_string().into(),
+        auth_secret: SecretKeyOptional::Value(SecretKeyValue {
+            secret: "stalwart".into(),
+        }),
+        database: "stalwart".into(),
+        use_tls: false,
+        allow_invalid_certs: true,
+        ..Default::default()
+    }
+}
+
+/// The PostgreSQL schema that stands for the store at `path`.
+///
+/// On RocksDB and SQLite every test server has a store of its own, in its
+/// own directory, and the suites count on it: the SMTP delivery suites run
+/// a sending and a receiving server side by side, each with its own queue
+/// and settings. One PostgreSQL database gave them the same tables, so the
+/// receiver delivered the sender's queue and read the sender's settings
+/// (the first PostgreSQL run, 2026-12-04: 11 of its 17 failures). So the
+/// directory's name becomes a schema: the same name is the same store,
+/// another name another store, as on disk.
+///
+/// An empty path is the database's default schema, for the tests that set
+/// their connection up themselves.
+pub fn postgres_schema(path: &str) -> Option<String> {
+    let name = std::path::Path::new(path).file_name()?.to_str()?;
+    // "t_" keeps a name that starts with a digit a plain identifier
+    let schema: String = "t_"
+        .chars()
+        .chain(name.chars().map(|ch| {
+            if ch.is_ascii_alphanumeric() {
+                ch.to_ascii_lowercase()
+            } else {
+                '_'
+            }
+        }))
+        .collect();
+    // PostgreSQL cuts an identifier at 63 bytes without a word: two long
+    // names could then be one schema
+    assert!(
+        schema.len() <= 63,
+        "store name {name:?} is too long for a PostgreSQL schema"
+    );
+    Some(schema)
+}
+
+/// Makes the schema if it is not there yet. The tables in it are made, and
+/// emptied, by whoever opens the store (`create_tables`, `store_destroy`).
+async fn postgres_create_schema(schema: &str) {
+    let admin = Store::build(DataStore::PostgreSql(postgres_settings()))
+        .await
+        .expect("Failed to connect to PostgreSQL");
+    admin
+        .sql_query::<usize>(&format!("CREATE SCHEMA IF NOT EXISTS {schema}"), vec![])
+        .await
+        .expect("Failed to create the store's schema");
+}
+
+/// Adds a start-up option to a PostgreSQL store's connections, keeping
+/// those already set: the schema is one, so a test that wants another
+/// (a statement timeout) must not replace the list.
+pub fn postgres_add_option(config: &mut PostgreSqlStore, option: &str) {
+    config.options = Some(match config.options.take() {
+        Some(options) => format!("{options} {option}"),
+        None => option.to_string(),
+    });
 }
 
 async fn build_blob_store(typ: BlobStoreType, path: &str) -> BlobStore {

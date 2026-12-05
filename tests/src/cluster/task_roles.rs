@@ -28,6 +28,8 @@ use store::{
 };
 use utils::snowflake::SnowflakeIdGenerator;
 
+/// The data store the seed and the nodes share (a schema on PostgreSQL).
+const STORE_NAME: &str = "task_roles";
 const QUEUE_ROLE: &str = "tasks_queue";
 const INDEX_MTA_ROLE: &str = "tasks_index_mta";
 
@@ -47,7 +49,7 @@ pub async fn task_role_tests() {
 
     // The roles, stored by a node that runs no services of its own (a node
     // looks its role up when it starts)
-    let seed = TestServerBuilder::new("task_roles_seed")
+    let seed = TestServerBuilder::new_in_store(STORE_NAME, "task_roles_seed")
         .await
         .with_object(role(QUEUE_ROLE, &[ClusterTaskType::TaskQueueProcessing]))
         .await
@@ -64,7 +66,8 @@ pub async fn task_role_tests() {
         .await;
 
     // Node A runs queue tasks (taskQueueProcessing) only
-    let node_a = TestServerBuilder::new_with_role(
+    let node_a = TestServerBuilder::new_cluster_node(
+        STORE_NAME,
         "task_roles_a",
         "node-a.example.com".into(),
         Some(QUEUE_ROLE.into()),
@@ -126,7 +129,8 @@ pub async fn task_role_tests() {
 
     // Node B (search indexing and outbound MTA) comes up and picks up what
     // node A left
-    let node_b = TestServerBuilder::new_with_role(
+    let node_b = TestServerBuilder::new_cluster_node(
+        STORE_NAME,
         "task_roles_b",
         "node-b.example.com".into(),
         Some(INDEX_MTA_ROLE.into()),
