@@ -17,8 +17,10 @@ What goes:
     Their slots stay in the stored objects (pickled by position), only the
     console stops showing them.
 
-What is added: the server-set properties Hearth Mail gave stored objects
-(ADDED_OBJECTS, ADDED_FIELDS), described but on no form.
+What is added: the events Hearth Mail's own code logs (EVENTS), the
+descriptions that changed meaning (DESCRIPTIONS), and the server-set
+properties Hearth Mail gave stored objects (ADDED_OBJECTS, ADDED_FIELDS),
+described but on no form.
 
 Usage: tools/hearth/strip-schema.py [--base REV] [--check]
   --base   the commit the features were removed from (default: the
@@ -64,16 +66,28 @@ HIDDEN_FIELDS = {
 
 
 # Descriptions that change meaning in Hearth Mail: the contacts are asked of
-# Nextcloud or Hearth rather than read from address books kept here.
+# Hearth over the channel rather than read from address books kept here.
 DESCRIPTIONS = {
     ('x:SpamSettings', 'trustContacts'):
         "Never classify messages as spam if the sender is in the recipient's contacts. "
-        'The contacts are asked of Nextcloud or Hearth (INBUXA_CONTACTS_LOOKUP_URL and '
-        'INBUXA_CONTACTS_LOOKUP_SECRET); without those set, nothing is asked.',
+        'The contacts are asked of Hearth (INBUXA_HEARTH_URL and INBUXA_HEARTH_KEY_FILE); '
+        'without those set, nothing is asked.',
     ('x:SpamClassifier', 'learnHamFromCard'):
         "Learn as ham the messages let through because the sender is in the recipient's "
         'contacts (see trustContacts).',
 }
+
+# Events Hearth Mail added to the trc parsers: the console lists them (the
+# tracers' and alerts' event pickers) from the EventType enum. Each goes
+# after the event named first.
+EVENTS = [
+    ('spam.dnsbl-error', {
+        'name': 'spam.contacts-lookup-error',
+        'label': 'Contacts lookup failed',
+        'explanation': "Hearth could not be asked whether a sender is in the recipient's "
+                       'contacts (unreachable, too slow, or it refused the key); the message '
+                       'was scored without it.'}),
+]
 
 # What Hearth Mail added to stored objects (docs/decisions.md, 2026-12-05,
 # "DNS records the server published"): set by the server and read through
@@ -194,6 +208,10 @@ def strip(schema, gone):
             form['sections'] = [s for s in form.get('sections', []) if s.get('fields')]
     for (obj, prop), text in DESCRIPTIONS.items():
         schema['fields'][obj]['properties'][prop]['description'] = text
+    events = schema['enums']['EventType']
+    for after, event in EVENTS:
+        at = next(i for i, e in enumerate(events) if e['name'] == after)
+        events.insert(at + 1, event)
     for name, properties in ADDED_OBJECTS.items():
         schema['schemas'][name] = {'type': 'single', 'schemaName': name}
         schema['fields'][name] = {'properties': properties}

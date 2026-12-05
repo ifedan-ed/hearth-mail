@@ -16,14 +16,15 @@
 // 650 to 659 are inbuxa Relay's (relay spec, RL-23, RL-T23); 660 is
 // store.blob-read-through; 661 is smtp.directory-no-answer (#364); 662 is
 // spam.result (#397); 663 is queue.message-subject (inbuxa-admin #228);
-// 664 is auth.passkey-counter (passkeys spec, PK-18). Metrics 369 to 371
+// 664 is auth.passkey-counter (passkeys spec, PK-18); 665 is Hearth Mail's
+// spam.contacts-lookup-error (the channel to Hearth). Metrics 369 to 371
 // are gauges for Kubernetes alerts (K-C10): queue.oldest-message,
 // cluster.lease-renewed, tls.earliest-expiry.
 // TOTAL_EVENT_COUNT sizes the collector's per-event tables, so it is one
 // more than the highest id. Ids are stored (tracer settings, metric history),
 // so the calendar and WebDAV events Hearth Mail removed leave their ids
 // unused; the tests below allow such gaps and nothing else
-pub const TOTAL_EVENT_COUNT: usize = 665;
+pub const TOTAL_EVENT_COUNT: usize = 666;
 pub const TOTAL_METRIC_COUNT: usize = 372;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -820,6 +821,8 @@ pub enum SpamEvent {
     PyzorError = 494,
     Dnsbl = 562,
     DnsblError = 563,
+    // Hearth Mail: the contacts lookup over the channel to Hearth failed
+    ContactsLookupError = 665,
     TrainStarted = 588,
     TrainCompleted = 495,
     TrainSampleAdded = 143,

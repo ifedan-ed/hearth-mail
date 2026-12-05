@@ -28,8 +28,7 @@ the domain and the first real administrator, then upgrade with
 - JMAP, the API and the web pages: Service `<release>-hearth-mail-http`,
   port 8080, for your ingress at `publicUrl`.
 - The admin console: Service `<release>-hearth-mail-admin`, port 8080.
-- One replica. More need inbuxa's clustering (a coordinator and shared
-  blob storage), which this chart doesn't set up.
+- One replica (below).
 
 The admin console signs administrators in with the server's own sign-in
 page (`console.signIn=own`, the default). For a server that belongs to a
@@ -45,9 +44,103 @@ ActiveSync's DAV bridge: set `dav.url` to the cloud's DAV root. The other
 password, Hearth sends meeting mail, nothing is made in Hearth, private
 addresses only); `values.yaml` says what each is and what Nextcloud takes.
 
-`values.yaml` lists every setting. The contacts lookup for the spam filter
-(docs/integration.md, 1b) is `contactsLookup.url` plus a Secret holding
-the shared secret.
+`values.yaml` lists every setting. For a server that belongs to a Hearth
+installation, the channel to Hearth (the repository's README,
+`INBUXA_HEARTH_URL`) is `hearth.url`, Hearth's internal listener, plus a
+Secret holding the shared key (`hearth.keySecret.name`); the chart
+refuses one without the other.
+
+## One replica
+
+The chart runs one server pod, with the `Recreate` strategy: at an upgrade
+the old pod stops before the new one starts, so clients reconnect and
+senders retry for the few seconds in between. It is one replica by design:
+
+- Nothing of the server's state is on the pod's disk. With PostgreSQL for
+  everything, the queue, certificates, DKIM keys, Sieve scripts and task
+  locks are in the database, so the pod can move to another node freely.
+  The 1Gi claim on /var/lib/inbuxa is for a mailbox migration's work
+  folder only.
+- Two servers need a cluster coordinator (NATS, Redis, Kafka or Zenoh) so
+  they share work and notifications. The chart sets none up and our tests
+  do not cover one. Blobs in PostgreSQL are already shared, so storage is
+  not what is missing.
+- Mail itself limits what more pods would give: inbound needs senders'
+  real addresses (the LoadBalancer keeps them with
+  `externalTrafficPolicy: Local`), outbound needs a stable address with
+  reverse DNS and a good reputation (pin the pod's egress address if your
+  cluster changes it with the node), and the Unbound sidecar must reach the
+  root servers.
+
+No PodDisruptionBudget is set: with one replica it could only block node
+drains. The store's layout upgrade runs at the server's start (stop,
+upgrade, serve); with one replica and `Recreate` there is no old pod to
+stay compatible with, so there is no separate upgrade Job.
+
+## Stores
+
+PostgreSQL holds everything: the data, the search index, the message
+bodies (blobs) and the short-lived keys. The chart's config.json names
+only the PostgreSQL data store, and the other stores default to it; keep
+it so. That is the configuration Hearth Mail is built and tested on, and
+one database is the whole server to back up and restore. Other stores
+(blobs on S3, search in another engine, keys in Redis) are not tested;
+the repository's README lists them.
+
+## Stopping
+
+`terminationGracePeriodSeconds` is 30. On SIGTERM the server hands back
+its task locks (a PostgreSQL delete each), stops its listeners and waits
+one second, so a stop takes a second or two; the rest is room for a slow
+database. Nothing is lost if the pod is killed at the end: a message is
+acknowledged only once stored, and a lock not handed back expires. There
+is no preStop hook: with one replica no other pod takes the traffic, so a
+wait before SIGTERM would only accept sessions to drop them.
+
+## Metrics
+
+Off by default. With `metrics.enabled=true` the server serves Prometheus
+metrics at `/metrics/prometheus` on its HTTP port, behind a user name and
+password from a Secret, and the chart adds a ClusterIP Service
+`<release>-hearth-mail-metrics` with the port `metrics` for scrapers:
+
+    kubectl -n mail create secret generic hearth-mail-scrape \
+      --from-literal=username=prometheus \
+      --from-literal=password="$(head -c 18 /dev/urandom | base64 | tr -d '/+=')"
+    helm upgrade mail deploy/helm/hearth-mail -n mail --reuse-values \
+      --set metrics.enabled=true,metrics.secret.name=hearth-mail-scrape
+
+The chart sets `INBUXA_METRICS_PROMETHEUS_USERNAME` (from the Secret) and
+`INBUXA_METRICS_PROMETHEUS_SECRET_FILE` (the mounted password); these
+take precedence over a metrics setting in the store. With the Prometheus
+Operator, `metrics.serviceMonitor.enabled=true` adds a ServiceMonitor that
+scrapes that Service with the same Secret; `metrics.serviceMonitor.labels`
+carries the labels your Prometheus selects ServiceMonitors by. OTLP
+metrics need no chart value: the standard `OTEL_EXPORTER_OTLP_*`
+variables turn them on (the repository's README).
+
+## NetworkPolicy
+
+Off by default: it needs a network plugin that enforces policies, and a
+wrong database peer would cut the server off from its store. With
+`networkPolicy.enabled=true`:
+
+- The server takes the mail ports (25, 465, 587, 143, 993, 995, 4190,
+  443) from anywhere, and port 8080 (JMAP, the API, the pages, the
+  metrics) from `networkPolicy.httpFrom` (your ingress controller and
+  Prometheus; empty means anyone).
+- The server reaches DNS on 53, UDP and TCP, anywhere (Unbound asks the
+  root and every authoritative server itself, and the cluster DNS for
+  in-cluster names), SMTP on 25, 465 and 587 anywhere, HTTPS on 443
+  anywhere (ACME, DNS provider APIs, MTA-STS policies), and PostgreSQL on
+  `postgres.port` at `networkPolicy.postgres` (required, NetworkPolicy
+  peers; policies see the database pod's own port).
+- `networkPolicy.extraEgress` adds egress rules: a Hearth in the cluster
+  on plain http (the channel to Hearth's internal listener, `hearth.url`;
+  the DAV bridge; the console sign-in), an OTLP collector, or a
+  migration's IMAP source.
+- The admin console takes port 8080 from `networkPolicy.adminFrom` (empty
+  means anyone); its egress is not limited.
 
 ## DNS
 
@@ -72,10 +165,18 @@ system and no capabilities.
 
 ## Tested
 
+    tools/hearth/test-helm-render.sh
+
+Without a cluster, on every CI run: lints the chart, renders it with the
+required values and with every optional part on, validates both renders
+against the Kubernetes 1.37 schemas (and the ServiceMonitor against its
+CRD's), checks the grace period, the metrics Service and ServiceMonitor
+and the NetworkPolicies' ports, and that missing values are refused.
+
     HM_IMAGE=hearth-mail:<commit> tools/hearth/test-helm.sh
 
-On a throwaway kind cluster it lints the chart, installs it with a test
-PostgreSQL, and checks: the server gets ready; Unbound sets the AD flag on
+After those render checks, on a throwaway kind cluster it installs the
+chart with a test PostgreSQL, and checks: the server gets ready; Unbound sets the AD flag on
 a signed name and refuses a broken one (dnssec-failed.org); the pod's only
 resolver is the sidecar; no DNSSEC warning in the server's log; the
 database's in-cluster name resolves; the recovery administrator signs in;

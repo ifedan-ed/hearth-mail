@@ -1,0 +1,61 @@
+{{- /*
+NetworkPolicies (values.yaml, networkPolicy says what each rule is for).
+A rule with ports and no peers means any address: mail and DNS reach the
+whole internet, so no address list could be right for them.
+*/ -}}
+{{- if .Values.networkPolicy.enabled }}
+{{- if not .Values.networkPolicy.postgres }}{{ fail "networkPolicy.postgres is required with networkPolicy.enabled: the peers where PostgreSQL is" }}{{ end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "hm.name" . }}
+  labels: {{- include "hm.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "hm.labels" . | nindent 6 }}
+      app.kubernetes.io/component: server
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # Mail from senders and clients anywhere
+    - ports:
+        {{- range list 25 465 587 143 993 995 4190 443 }}
+        - {protocol: TCP, port: {{ . }}}
+        {{- end }}
+    # JMAP, the API, the pages and the metrics
+    - ports: [{protocol: TCP, port: 8080}]
+      {{- with .Values.networkPolicy.httpFrom }}
+      from: {{- toYaml . | nindent 8 }}
+      {{- end }}
+  egress:
+    # Unbound resolves from the root, and forwards in-cluster names to the
+    # cluster's DNS
+    - ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    # Delivery to other mail servers
+    - ports: [{protocol: TCP, port: 25}, {protocol: TCP, port: 465}, {protocol: TCP, port: 587}]
+    # ACME, DNS provider APIs, MTA-STS policies, a cloud over https
+    - ports: [{protocol: TCP, port: 443}]
+    # The store
+    - ports: [{protocol: TCP, port: {{ .Values.postgres.port }}}]
+      to: {{- toYaml .Values.networkPolicy.postgres | nindent 8 }}
+    {{- with .Values.networkPolicy.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- if .Values.admin.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "hm.name" . }}-admin
+  labels: {{- include "hm.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "hm.labels" . | nindent 6 }}
+      app.kubernetes.io/component: admin
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{protocol: TCP, port: 8080}]
+      {{- with .Values.networkPolicy.adminFrom }}
+      from: {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
+{{- end }}
