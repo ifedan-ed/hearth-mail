@@ -383,11 +383,17 @@ account" below is one with its own address or an alias there:
 - Not touched: app passwords made on this server and API keys made before
   the switch, and the recovery administrator.
 
-`hearthAuthOnly` can't be turned on while the channel to Hearth isn't set
-(the change is refused with the reason); turning it off always works. A
-server started without the channel while a domain has it on stops at
-start, naming the domains, rather than refuse everyone there: start it
-with the channel, and turn the switch off first if the channel is to go.
+`hearthAuthOnly` can't be turned on while the channel to Hearth isn't set,
+nor while the DAV bridge isn't set for Hearth (`INBUXA_DAV_URL` with
+`INBUXA_DAV_AUTH=passthrough`, `INBUXA_DAV_SCHEDULING=server` and
+`INBUXA_DAV_MISSING_FOLDERS=leave`): the change is refused with the
+reason, naming what is missing. Without the bridge a phone there signs in
+with its app password and gets an Exchange account whose calendars and
+contacts stay empty. Turning the switch off always works. A server
+started without the channel or the bridge while a domain has it on stops
+at start, naming the domains and what is missing, rather than refuse
+everyone there or hand phones empty calendars: start it with both, and
+turn the switch off first if either is to go.
 
 ### Keeping account passwords: Hearth reads the stored hash
 
