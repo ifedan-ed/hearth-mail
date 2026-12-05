@@ -819,6 +819,13 @@ impl EmailSubmissionSet for Server {
                 let response = session.queue_message().await;
                 if let smtp::core::State::Accepted(queue_id) = session.state {
                     Ok((responses, Some(queue_id)))
+                } else if let Some(limit) = session.data.send_limit_refusal {
+                    // Hearth Mail: the daily sending limit. overQuota is the
+                    // SetError RFC 8620 gives for a create that would pass a
+                    // server limit; nothing was sent, to anyone
+                    Err(SetError::new(SetErrorType::OverQuota).with_description(
+                        smtp::inbound::send_limit::daily_limit_description(limit),
+                    ))
                 } else if let Some(refusal) = session.data.dlp_refusal.take() {
                     // inbuxa: DLP (§2.5): which rules, and what they say
                     let description = refusal

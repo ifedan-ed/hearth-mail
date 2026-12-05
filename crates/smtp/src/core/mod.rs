@@ -103,6 +103,9 @@ pub struct SessionData {
     // message, for the submission to report
     pub dlp_override: Option<String>,
     pub dlp_refusal: Option<DlpRefusal>,
+    // Hearth Mail: the daily sending limit (in recipients) that refused
+    // this message, for a JMAP submission to report as overQuota
+    pub send_limit_refusal: Option<u32>,
     // inbuxa: a mail flow rule's route for this message
     pub mailflow_queue: Option<String>,
     // inbuxa: journaling (JR-3, JR-10): journals rules sent this message
@@ -216,6 +219,7 @@ impl SessionData {
             dnsbl_error: None,
             dlp_override: None,
             dlp_refusal: None,
+            send_limit_refusal: None,
             mailflow_queue: None,
             journal_marks: Vec::new(),
             journal_added: Vec::new(),
@@ -347,6 +351,7 @@ impl SessionData {
             dnsbl_error: None,
             dlp_override: None,
             dlp_refusal: None,
+            send_limit_refusal: None,
             mailflow_queue: None,
             journal_marks: Vec::new(),
             journal_added: Vec::new(),

@@ -59,6 +59,9 @@ pub struct EmailConfig {
     pub index_fields: AHashMap<SearchIndex, AHashSet<SearchField>>,
 
     pub max_objects: ObjectQuota,
+    /// Hearth Mail: the server's daily sending limit, in recipients, for
+    /// accounts without their own (auth/send_limit.rs)
+    pub max_daily_recipients: u32,
     pub compression: CompressionAlgo,
 
     pub account_purge_frequency: SimpleCron,
@@ -232,6 +235,8 @@ impl EmailConfig {
             index_batch_size: search.index_batch_size as usize,
             index_fields,
             max_objects,
+            // The registry keeps it within DAILY_RECIPIENTS, far below u32
+            max_daily_recipients: email.max_daily_recipients.min(u32::MAX as u64) as u32,
             default_folders,
             shared_folder,
             account_purge_frequency: dr.expunge_schedule.into(),
