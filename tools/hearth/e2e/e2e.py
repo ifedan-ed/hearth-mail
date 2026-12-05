@@ -656,7 +656,12 @@ def hearth_password_checks(users):
                  'hearth passwords: the bed has the stand-in for Hearth (run.sh up)'):
         return
     app = (gina[0], 'hearth-' + secrets.token_urlsafe(24))
-    hearth_state({'passwords': {gina[0]: {app[1]: gina[0]}}})
+    # A second one for the JMAP client: HTTP's own sign-in cache is keyed
+    # on the Authorization header across the mail programs' paths, so with
+    # the same password the JMAP request would be answered from the
+    # ActiveSync sign-in and Hearth would never hear 'jmap'
+    web = (gina[0], 'hearth-' + secrets.token_urlsafe(24))
+    hearth_state({'passwords': {gina[0]: {app[1]: gina[0], web[1]: gina[0]}}})
 
     def asked(protocol=None):
         return [r for r in hearth_requests() if r['path'] == '/internal/mail/auth'
@@ -680,7 +685,7 @@ def hearth_password_checks(users):
           'hearth passwords: SMTP submission sign-in, and the message arrives', sent)
     status, _ = http('OPTIONS', '/Microsoft-Server-ActiveSync', auth=app)
     check(status == 200, 'hearth passwords: ActiveSync sign-in (OPTIONS)', status)
-    status, body = http('GET', '/jmap/session', auth=app)
+    status, body = http('GET', '/jmap/session', auth=web)
     check(status == 200 and json.loads(body).get('username') == gina[0],
           'hearth passwords: JMAP (Basic) sign-in is the same account', status)
     # A yes is remembered per protocol (an IMAP yes never opens HTTP): one
@@ -694,15 +699,15 @@ def hearth_password_checks(users):
     # JMAP beyond the session: mail methods work with the app password,
     # and the registry (management) is refused with the same credentials
     try:
-        acct = account_id(app)
-        r = jmap(app, [['Mailbox/get', {'accountId': acct}, 'm'],
+        acct = account_id(web)
+        r = jmap(web, [['Mailbox/get', {'accountId': acct}, 'm'],
                        ['Email/query', {'accountId': acct, 'limit': 5}, 'q']])
         worked = [c[0] for c in r] == ['Mailbox/get', 'Email/query']
     except (RuntimeError, KeyError, ValueError) as err:
         worked = err
     check(worked is True, 'hearth passwords: JMAP Mailbox/get and Email/query through /jmap', worked)
     status, body = http('POST', '/jmap/', {'using': REGISTRY,
-                                           'methodCalls': [['x:Account/query', {}, '0']]}, app)
+                                           'methodCalls': [['x:Account/query', {}, '0']]}, web)
     refused = status in (401, 403) or (
         status == 200 and json.loads(body)['methodResponses'][0][0] == 'error')
     check(refused, 'hearth passwords: the same credentials are refused the registry (x:Account/query)',
@@ -719,16 +724,18 @@ def hearth_password_checks(users):
     # reaches Hearth (the cache is per login and password).
     phone = (gina[0], 'hearth-' + secrets.token_urlsafe(24))
     hearth_state({'passwords': {gina[0]: {app[1]: gina[0], phone[1]: gina[0]}}})
+    before = len(asked('activesync'))
     status, _ = http('OPTIONS', '/Microsoft-Server-ActiveSync', auth=phone)
-    check(status == 200 and len(asked('activesync')) == 1,
+    check(status == 200 and len(asked('activesync')) == before + 1,
           'hearth passwords: a phone is announced to Hearth as activesync', asked('activesync'))
     desk = (gina[0], 'hearth-' + secrets.token_urlsafe(24))
     hearth_state({'passwords': {gina[0]: {app[1]: gina[0], phone[1]: gina[0], desk[1]: gina[0]}}})
+    before = len(asked('smtp'))
     try:
         submit(desk, message(gina[0], erin[0], 'Sent with another Hearth app password'))
     except smtplib.SMTPException as err:
         check(False, 'hearth passwords: SMTP submission with its own app password', err)
-    check(len(asked('smtp')) == 1, 'hearth passwords: submission is announced to Hearth as smtp',
+    check(len(asked('smtp')) == before + 1, 'hearth passwords: submission is announced to Hearth as smtp',
           asked('smtp'))
 
     before = len(asked())
@@ -770,12 +777,12 @@ def hearth_password_checks(users):
           'hearth passwords: the server logs such a sign-in as one (auth.success)')
     check('auth.hearth-unavailable' in logs or 'Sign-in could not be checked with Hearth' in logs,
           'hearth passwords: the server logs the held-back sign-in (auth.hearth-unavailable)')
-    leaked = [p[1] for p in (app, phone, desk, fresh) if p[1] in logs]
+    leaked = [p[1] for p in (app, web, phone, desk, fresh) if p[1] in logs]
     key = open(f'{DIR}/hearth/key').read().strip()
     check(not leaked and key not in logs,
           "hearth passwords: no app password and no key in the server's log")
     recorded = open(f'{DIR}/hearth/requests.jsonl').read()
-    check(not any(p[1] in recorded for p in (app, phone, desk, fresh)),
+    check(not any(p[1] in recorded for p in (app, web, phone, desk, fresh)),
           "hearth passwords: the stand-in's record holds no secret")
     times = sorted(r['ms'] for r in asked() if r['status'] == 200)
     if times:

@@ -262,7 +262,10 @@ sign-in pages) never asks Hearth.
 1. A yes Hearth gave for the same login, password and protocol in the
    last five minutes is used as it stands. The protocol is part of the
    key: a yes for IMAP never opens an HTTP session, and each protocol asks
-   Hearth once.
+   Hearth once. Over HTTP the server's own sign-in cache, keyed on the
+   Authorization header, then answers later requests on any of the mail
+   programs' paths, so a client using ActiveSync and JMAP with one
+   password is announced to Hearth under the first.
 2. Otherwise the password is checked here as on a server without Hearth:
    the account's stored password with its second factor, the domain's
    directory, an app password made on this server. If it is right, Hearth
