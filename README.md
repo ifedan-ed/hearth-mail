@@ -27,6 +27,9 @@ taken out. It is maintained on its own from that point.
   DNSSEC, DANE and DNS blocklists.
 - Many users, groups, shared mailboxes, domains and tenants; mailing lists
   and masked addresses.
+- Disk quotas for accounts and tenants. Mail from another server for a
+  mailbox that is already full is refused with a temporary code
+  (`452 4.2.2`), so the sender retries and nothing is lost.
 - Sign-in with passwords, app passwords, passkeys, OAuth and OpenID
   Connect providers.
 - Undelete for mail and Sieve scripts, legal holds, account locks with
