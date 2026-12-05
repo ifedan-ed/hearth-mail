@@ -153,7 +153,14 @@ impl Store {
                                             },
                                         ),
                                         field.u8_id(),
-                                        true,
+                                        // Every word of the text must be in
+                                        // the header. This was a union: a
+                                        // header holding any one of the
+                                        // words matched, so "custom-value-1"
+                                        // found every header with "value"
+                                        // in it (store::search_tests,
+                                        // header values, 2026-12-05).
+                                        false,
                                     )
                                     .await?
                             } else {

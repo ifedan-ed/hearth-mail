@@ -188,13 +188,21 @@ pub async fn test(test: &mut TestServer) {
     .assert_type(SetErrorType::Forbidden)
     .assert_description_contains("The specified domain is not valid for this account.");
 
+    // The prefixed mask expires a few seconds from now: it must still
+    // count against the limit of two at the third create below, and still
+    // take mail in the spam step after it, and be gone by the VRFY step
+    // (which waits for the time). It was one second, which the steps in
+    // between used up on PostgreSQL: the expired mask no longer counted
+    // and the third create succeeded ("Missing not created item 0",
+    // 2026-12-05).
+    let prefix_expires = now() + 5;
     let response = john
         .registry_create_many(
             ObjectType::MaskedEmail,
             [json!({
                 Property::EmailDomain: "example.org",
                 Property::EmailPrefix: "secretive",
-                Property::ExpiresAt: UTCDateTime::from_timestamp((now() + 1) as i64)
+                Property::ExpiresAt: UTCDateTime::from_timestamp(prefix_expires as i64)
             })],
         )
         .await;
@@ -426,6 +434,9 @@ pub async fn test(test: &mut TestServer) {
     lmtp.vrfy("members@example.org", 5).await;
     lmtp.vrfy("non_existant@example.org", 5).await;
     lmtp.vrfy(masked_random_email.as_str(), 2).await;
+    while now() <= prefix_expires {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
     lmtp.vrfy(masked_prefix_email.as_str(), 5).await; // Should have expired
 
     // Delivering to a mailing list
