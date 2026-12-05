@@ -28,7 +28,8 @@ What it checks, one line each:
   (401) the sender counts as not known and the server logs the failure.
 - Hearth app passwords: a password only the stand-in for Hearth knows
   signs a person in to IMAP, SMTP submission (the message arrives),
-  ActiveSync and JMAP, Hearth is told which protocol, and each protocol
+  ActiveSync, JMAP (mailboxes and a query; the registry is refused), POP3
+  and ManageSieve, Hearth is told which protocol, and each protocol
   asks once; the account's stored
   password still works and Hearth isn't asked about it; a password neither
   knows is refused; under Hearth's lockout the mail program is told to
@@ -55,7 +56,9 @@ import hashlib
 import imaplib
 import json
 import os
+import poplib
 import secrets
+import socket
 import smtplib
 import ssl
 import subprocess
@@ -72,7 +75,8 @@ import websockets
 DIR = os.environ.get('HM_PROOF_DIR', '/srv/hearth-mail-proof')
 HTTP = 'http://127.0.0.1:28080'
 HOST = '127.0.0.1'
-PORTS = dict(smtp=22525, submissions=22465, submission=22587, imaps=22993)
+PORTS = dict(smtp=22525, submissions=22465, submission=22587, imaps=22993, pop3s=22995,
+             sieve=24190)
 USING = ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:mail',
          'urn:ietf:params:jmap:submission', 'urn:ietf:params:jmap:vacationresponse',
          'urn:ietf:params:jmap:quota']
@@ -545,6 +549,58 @@ def imap_error(user):
         return str(err)
 
 
+def pop3_error(user):
+    """What a POP3 (TLS) sign-in is refused with, or None when it works."""
+    try:
+        m = poplib.POP3_SSL(HOST, PORTS['pop3s'], context=tls(), timeout=60)
+        try:
+            m.user(user[0])
+            m.pass_(user[1])
+            m.stat()
+        finally:
+            m.quit()
+        return None
+    except (poplib.error_proto, OSError) as err:
+        return str(err)
+
+
+def sieve_error(user):
+    """What a ManageSieve sign-in (STARTTLS, then PLAIN) is refused with,
+    or None when it works. RFC 5804, the few lines a client sends."""
+    def read_reply(f):
+        lines = []
+        while True:
+            line = f.readline().decode(errors='replace').rstrip('\r\n')
+            if not line:
+                return lines, 'EOF'
+            lines.append(line)
+            word = line.split(' ', 1)[0].upper()
+            if word in ('OK', 'NO', 'BYE'):
+                return lines, line
+    try:
+        with socket.create_connection((HOST, PORTS['sieve']), timeout=60) as raw:
+            f = raw.makefile('rb')
+            read_reply(f)
+            raw.sendall(b'STARTTLS\r\n')
+            _, last = read_reply(f)
+            if not last.upper().startswith('OK'):
+                return f'STARTTLS: {last}'
+            with tls().wrap_socket(raw, server_hostname=HOST) as s:
+                g = s.makefile('rb')
+                read_reply(g)
+                plain = base64.b64encode(f'\0{user[0]}\0{user[1]}'.encode()).decode()
+                s.sendall(f'AUTHENTICATE "PLAIN" "{plain}"\r\n'.encode())
+                _, last = read_reply(g)
+                if last.upper().startswith('OK'):
+                    s.sendall(b'LISTSCRIPTS\r\n')
+                    _, listed = read_reply(g)
+                    s.sendall(b'LOGOUT\r\n')
+                    return None if listed.upper().startswith('OK') else f'LISTSCRIPTS: {listed}'
+                return last
+    except OSError as err:
+        return str(err)
+
+
 def hearth_password_checks(users):
     gina, erin = users['gina'], users['erin']
     if not check(os.path.exists(f'{DIR}/hearth/key'),
@@ -585,6 +641,30 @@ def hearth_password_checks(users):
           and sorted(r.get('protocol') for r in asked()) == ['activesync', 'imap', 'jmap', 'smtp'],
           'hearth passwords: one request per protocol, then answered from the cache',
           [r.get('protocol') for r in asked()])
+
+    # JMAP beyond the session: mail methods work with the app password,
+    # and the registry (management) is refused with the same credentials
+    try:
+        acct = account_id(app)
+        r = jmap(app, [['Mailbox/get', {'accountId': acct}, 'm'],
+                       ['Email/query', {'accountId': acct, 'limit': 5}, 'q']])
+        worked = [c[0] for c in r] == ['Mailbox/get', 'Email/query']
+    except (RuntimeError, KeyError, ValueError) as err:
+        worked = err
+    check(worked is True, 'hearth passwords: JMAP Mailbox/get and Email/query through /jmap', worked)
+    status, body = http('POST', '/jmap/', {'using': REGISTRY,
+                                           'methodCalls': [['x:Account/query', {}, '0']]}, app)
+    refused = status in (401, 403) or (
+        status == 200 and json.loads(body)['methodResponses'][0][0] == 'error')
+    check(refused, 'hearth passwords: the same credentials are refused the registry (x:Account/query)',
+          (status, body[:200]))
+    # POP3 and ManageSieve, as mail programs use them
+    err = pop3_error(app)
+    check(err is None and len(asked('pop3')) == 1, 'hearth passwords: POP3 (TLS) sign-in, asked as pop3',
+          err or asked('pop3'))
+    err = sieve_error(app)
+    check(err is None and len(asked('sieve')) == 1,
+          'hearth passwords: ManageSieve sign-in, asked as sieve', err or asked('sieve'))
 
     # A second app password for the phone, so each protocol's own name
     # reaches Hearth (the cache is per login and password).
