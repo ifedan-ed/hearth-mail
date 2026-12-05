@@ -13,7 +13,9 @@
 //! report asks every node to check itself now (DL-15): it needs
 //! `sysDeliverabilityCheck`, returns at once with the node's last check
 //! time, and the new report replaces the old one when it's done. The
-//! settings say which built-in lists are left out (DL-6).
+//! report a stopped node left behind may be destroyed, with the same
+//! permission; a running node's may not. The settings say which built-in
+//! lists are left out (DL-6).
 
 use common::{Server, auth::AccessToken, ipc::BroadcastEvent};
 use inbuxa_features::deliverability::{
@@ -153,7 +155,8 @@ pub async fn get_reports(
 }
 
 /// `inbuxa:DeliverabilityReport/set`: a create asks every node to check
-/// itself now (DL-15). Reports are the server's: nothing else is allowed.
+/// itself now (DL-15); a destroy removes a stopped node's report. Reports
+/// are the server's: nothing else is allowed.
 pub async fn set_reports(
     server: &Server,
     access_token: &AccessToken,
@@ -191,11 +194,24 @@ pub async fn set_reports(
             SetError::forbidden().with_description("Reports are written by the check."),
         );
     }
+    // A stopped node's last report may be deleted: nothing will ever
+    // rewrite it (the node checks itself, and it is not running), and it
+    // could not be removed at all before. A running node's report is its
+    // check's, and comes back with the next run anyway.
     for id in request.unwrap_destroy().into_valid() {
-        response.not_destroyed.append(
-            id,
-            SetError::forbidden().with_description("Reports are written by the check."),
-        );
+        let node_id = id.id();
+        if services::inbuxa_deliverability::is_running(server, node_id).await? {
+            response.not_destroyed.append(
+                id,
+                SetError::forbidden()
+                    .with_description("This node is running; its check writes the report."),
+            );
+        } else if model::report(server.store(), node_id).await?.is_none() {
+            response.not_destroyed.append(id, SetError::not_found());
+        } else {
+            model::delete_report(server.store(), node_id).await?;
+            response.destroyed.push(id);
+        }
     }
     Ok(response)
 }
