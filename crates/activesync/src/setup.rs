@@ -119,7 +119,10 @@ pub async fn apple_profile(
     session: &HttpSessionData,
 ) -> trc::Result<HttpResponse> {
     let (email, name) = crate::account_identity(server, token, session).await?;
-    let dav = DavSettings::get();
+    // The cloud's own CalDAV and CardDAV accounts go into the profile only
+    // when phones can reach the address: a cloud on a private network has
+    // one that works from the mail server alone.
+    let dav = DavSettings::get().and_then(DavSettings::public_url);
     let linked = match &dav {
         Some(_) => crate::bridge::linked_login(server, token.account_id()).await?,
         None => None,
@@ -130,9 +133,7 @@ pub async fn apple_profile(
         &ProfileAccount {
             email: &email,
             name: &name,
-            dav: dav
-                .as_ref()
-                .map(|dav| (dav.url.as_str(), linked.as_deref())),
+            dav: dav.map(|url| (url, linked.as_deref())),
         },
     );
     Ok(HttpResponse::new(StatusCode::OK)

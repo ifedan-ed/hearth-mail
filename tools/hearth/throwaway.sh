@@ -58,7 +58,10 @@ up)
 down)
   docker rm -f hmproof-admin hmproof-server hmproof-pg hmproof-dns hmproof-sink hmproof-hearth >/dev/null 2>&1 || true
   docker network rm "$net" >/dev/null 2>&1 || true
-  rm -rf "$dir"
+  # Its contents, then the folder itself unless it is a mount point (the
+  # driver container of ci/e2e.sh mounts it), which stays behind empty
+  [ -d "$dir" ] && find "$dir" -mindepth 1 -delete
+  mountpoint -q "$dir" 2>/dev/null || rm -rf "$dir"
   echo "down: containers, network and $dir removed"
   ;;
 *)
