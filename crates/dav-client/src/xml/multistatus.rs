@@ -83,6 +83,24 @@ pub(crate) fn error_names(xml: &str, ns: Ns, name: &str) -> bool {
     parse(xml).is_ok_and(|root| root.is(Ns::Dav, "error") && root.child(ns, name).is_some())
 }
 
+/// Reads the condition `name` in `ns` from a `DAV:error` body: `None`
+/// when the body doesn't name it, otherwise the `DAV:href` inside the
+/// condition (`Some(None)` when it has none). `no-uid-conflict` names the
+/// resource in the way (RFC 4791 section 5.3.2.1).
+pub(crate) fn error_href(xml: &str, ns: Ns, name: &str) -> Option<Option<String>> {
+    let root = parse(xml).ok()?;
+    if !root.is(Ns::Dav, "error") {
+        return None;
+    }
+    let condition = root.child(ns, name)?;
+    Some(
+        condition
+            .child(Ns::Dav, "href")
+            .map(|href| href.trimmed().to_owned())
+            .filter(|href| !href.is_empty()),
+    )
+}
+
 fn response(element: Element) -> Result<Response, DavError> {
     let mut response = Response::default();
     for child in element.children {

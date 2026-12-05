@@ -69,12 +69,19 @@ docs/activesync.md has the details.
 
 Calendars, contacts, tasks and notes are not stored in Hearth Mail: the
 DAV bridge reads and writes them in the cloud over CalDAV and CardDAV
-(settings below), so the same items show in Nextcloud and any DAV client.
-Without the bridge, ActiveSync serves mail only.
+(settings below), so the same items show in Hearth or Nextcloud and any
+DAV client. Without the bridge, ActiveSync serves mail only.
+
+- With Hearth: the phone's one password (a Hearth app password) opens
+  mail, calendars, contacts, tasks and notes. Notes made on the phone are
+  pages in Hearth Notes. Hearth sends meeting invitations and answers, so
+  nobody gets two.
+- With Nextcloud: the same, with an app password each person links once.
 
 Tested with replayed sessions of iPhone Mail, Outlook mobile and an
 Android client, written from Microsoft's protocol documents, and against a
-throwaway Nextcloud 35. Not yet tried with real devices.
+throwaway Hearth and a throwaway Nextcloud 35. Not yet tried with real
+devices.
 
 ## Running
 
@@ -107,12 +114,34 @@ Environment settings added by Hearth Mail:
   (docs/integration.md, section 1b). The spam settings' "Trust contacts"
   switch turns the check off.
 
-- `INBUXA_DAV_URL` and `INBUXA_DAV_AUTH` (`passthrough` or
-  `app-password`): the cloud's CalDAV/CardDAV root
-  (`https://<cloud>/remote.php/dav` for Nextcloud) for ActiveSync's
-  calendars, contacts, tasks and notes, and how Hearth Mail signs in there:
-  with the device's own password, or with an app password each person links
-  on `/setup`. Both or neither; without them ActiveSync serves mail only.
+- The DAV bridge, for ActiveSync's calendars, contacts, tasks and notes.
+  Without `INBUXA_DAV_URL` it is off and ActiveSync serves mail only. With
+  it, the next three are required: the server does not start without them
+  and says which is missing.
+  - `INBUXA_DAV_URL`: the cloud's CalDAV/CardDAV root
+    (`https://<cloud>/remote.php/dav` for Hearth and Nextcloud). An `http`
+    address is taken only with `INBUXA_DAV_PRIVATE_NETWORK=true`.
+  - `INBUXA_DAV_AUTH`: how Hearth Mail signs in there. `passthrough`:
+    with the password the device gave (for Hearth, an app password of the
+    Mail scope). `app-password`: with an app password each person links on
+    `/setup` (Nextcloud).
+  - `INBUXA_DAV_SCHEDULING`: who sends meeting invitations and answers.
+    `server`: the cloud does (Hearth and Nextcloud both schedule); Hearth
+    Mail writes the event or the answer and sends nothing. `client`: Hearth
+    Mail sends the answer itself, for a cloud that only stores. With the
+    wrong value an organizer gets two answers, or none.
+  - `INBUXA_DAV_MISSING_FOLDERS`: what happens when the cloud lists no
+    calendar for tasks or notes. `leave`: the device has no such folder
+    (Hearth, which lists its own). `create`: a "Tasks" or "Notes" calendar
+    is made (Nextcloud, whose calendars hold events only).
+  - `INBUXA_DAV_PRIVATE_NETWORK` (`true` or `false`; unset is `false`):
+    the cloud is on a private network with the mail server
+    (`http://hearth:8080/remote.php/dav` between two containers). Hearth
+    Mail then connects to private addresses only, so the passwords it
+    passes on cannot leave that network, and follows no redirects.
+  For Hearth: `passthrough`, `server`, `leave`. For Nextcloud:
+  `app-password` (or `passthrough` on a shared directory), `server`,
+  `create`.
 
 - `INBUXA_CONSOLE_SIGNIN` (`own` or `hearth`, default `own`): who signs
   the admin console in (below). With `hearth`:
@@ -182,7 +211,8 @@ and the integration suites that touch it, for example:
 
     ci/cargo.sh test -p activesync-proto -p activesync -p dav-client
     STORE=RocksDb ci/cargo.sh test -p tests activesync -- --test-threads=1
-    tools/activesync/test-bridge-nextcloud.sh   # ActiveSync with a throwaway Nextcloud
+    HEARTH_SRC=<a Hearth checkout> STORE=RocksDb tools/activesync/test-bridge-hearth.sh   # ActiveSync with a throwaway Hearth
+    tools/activesync/test-bridge-nextcloud.sh server   # ActiveSync with a throwaway Nextcloud
 
 A release image is tested end to end on a throwaway test bed with its own
 DNS (test domains with SPF, DKIM and DMARC) and a stand-in remote mail

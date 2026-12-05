@@ -71,6 +71,38 @@ impl DavClient {
         read_multiget(&url, multistatus, hrefs, result)
     }
 
+    /// The events in `calendar` whose `UID` contains `uid` (one
+    /// `calendar-query`): how a caller finds an event the server keeps
+    /// under a name of its own, such as an invitation the server filed
+    /// itself. The server's match is by substring, so the caller picks the
+    /// resource whose UID is equal.
+    pub async fn events_by_uid(
+        &self,
+        calendar: &Url,
+        uid: &str,
+    ) -> Result<Vec<Resource>, DavError> {
+        let (url, multistatus) = self
+            .multistatus(
+                DavMethod::Report,
+                calendar,
+                Depth::One,
+                request::events_by_uid(uid),
+            )
+            .await?;
+        let mut found = Vec::new();
+        for response in multistatus.responses {
+            let (Some(first), Some(data)) = (response.hrefs.first(), response.props.data) else {
+                continue;
+            };
+            found.push(Resource {
+                href: href::resolve(&url, first)?,
+                etag: response.props.etag,
+                data,
+            });
+        }
+        Ok(found)
+    }
+
     /// Fetches one resource with GET.
     pub async fn get(&self, href: &Url) -> Result<Resource, DavError> {
         let reply = self.send_ok(self.request(Method::GET, href)).await?;
