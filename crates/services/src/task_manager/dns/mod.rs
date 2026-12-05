@@ -203,9 +203,10 @@ fn failed(report: &RunReport, reason: String) -> TaskResult {
     }
 }
 
-/// hearth: adds what a publish wrote to the domain's list of published
-/// records. `Err` is why the list could not be saved. A domain removed
-/// while its publish ran has no list to keep.
+/// hearth: brings the domain's list of published records in step with the
+/// record sets written (one written with no records was removed). `Err` is
+/// why the list could not be saved. A domain removed while its publish ran
+/// has no list to keep.
 async fn save_published(
     server: &Server,
     domain_id: Id,
@@ -243,6 +244,29 @@ async fn save_published(
         }
     }
     Ok(Err("the domain kept changing".to_string()))
+}
+
+/// hearth: keeps a domain's list of published records in step with a
+/// record set another task wrote for it at the provider (the DKIM task
+/// publishes its keys itself) or, given no records, removed there. `Err` is
+/// why the list could not be saved.
+pub(crate) async fn note_dns_change(
+    server: &Server,
+    domain_id: Id,
+    name: &str,
+    record_type: DnsRecordType,
+    records: Vec<DnsRecord>,
+) -> trc::Result<Result<(), String>> {
+    save_published(
+        server,
+        domain_id,
+        &[WrittenRrset {
+            name: name.to_string(),
+            record_type,
+            records,
+        }],
+    )
+    .await
 }
 
 /// How often saving the list is tried against a domain being changed.

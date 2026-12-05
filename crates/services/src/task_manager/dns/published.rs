@@ -21,6 +21,7 @@ use registry::{schema::structs::PublishedDnsRecord, types::list::List};
 
 /// One record set a publish wrote: the owner name, the type, and the
 /// server's own values in it (never the unrelated ones it kept beside them).
+/// No values at all is a record set the server removed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct WrittenRrset {
     pub(super) name: String,
@@ -44,9 +45,9 @@ pub(super) fn to_published(name: &str, record: &DnsRecord) -> PublishedDnsRecord
 
 /// A domain's list after a publish wrote `written`, or `None` when the
 /// list already says so. Each record set written replaces what the list had
-/// at that name and type (the provider replaced those values too); every
-/// other entry stays, so a record under an old name, such as a rotated DKIM
-/// key's, is still known to be the server's.
+/// at that name and type (the provider replaced those values too), so one
+/// written empty leaves the list. Every other entry stays: a record under
+/// another name is still known to be the server's.
 pub(super) fn merge_published(
     existing: &List<PublishedDnsRecord>,
     written: &[WrittenRrset],
@@ -337,6 +338,35 @@ mod tests {
             .iter()
             .map(|r| (r.name.clone(), r.record_type.clone(), r.value.clone()))
             .collect()
+    }
+
+    // The DKIM task removes a retired key's record itself: it leaves the
+    // list, and removing what was never listed changes nothing
+    #[test]
+    fn a_record_set_the_server_removed_leaves_the_list() {
+        let both = merge_published(
+            &List::default(),
+            &[
+                rrset("k1._domainkey.example.org.", vec![txt("v=DKIM1; p=abc")]),
+                rrset("k2._domainkey.example.org.", vec![txt("v=DKIM1; p=def")]),
+            ],
+        )
+        .unwrap();
+        let removed = WrittenRrset {
+            name: "k1._domainkey.example.org.".to_string(),
+            record_type: DnsRecordType::TXT,
+            records: vec![],
+        };
+        assert_eq!(
+            list(merge_published(&both, std::slice::from_ref(&removed))),
+            vec![(
+                "k2._domainkey.example.org".to_string(),
+                "TXT".to_string(),
+                "v=DKIM1; p=def".to_string()
+            )]
+        );
+        let after = merge_published(&both, std::slice::from_ref(&removed)).unwrap();
+        assert_eq!(merge_published(&after, &[removed]), None);
     }
 
     #[test]
