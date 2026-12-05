@@ -531,10 +531,7 @@ mod push_end_tests {
 
         // A group has no streams of its own to end
         let mut builder = CacheInvalidationBuilder::default();
-        builder.process_delete(
-            Id::new(20),
-            &Account::Group(Default::default()).into(),
-        );
+        builder.process_delete(Id::new(20), &Account::Group(Default::default()).into());
         assert!(builder.push_ends.is_empty());
     }
 
