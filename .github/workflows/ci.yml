@@ -4,6 +4,9 @@
 # - Every push and pull request: formatting, clippy, the server build, and
 #   the unit tests of the crates the change touches (ci/changed-crates.py;
 #   everything when Cargo.toml, Cargo.lock, vendor/ or ci/ changed).
+# - Every push and pull request: the Helm chart's render checks
+#   (tools/hearth/test-helm-render.sh: lint, schema validation, what the
+#   render must hold; no cluster).
 # - On demand (workflow_dispatch) and for a release tag (v*): the whole
 #   workspace's unit tests and the integration suites (the tests crate),
 #   as docs/building.md lists them.
@@ -28,6 +31,13 @@ env:
   RUST_MIN_STACK: "8388608"
 
 jobs:
+  chart:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Helm chart render checks
+        run: tools/hearth/test-helm-render.sh
+
   check:
     runs-on: ubuntu-24.04
     container:

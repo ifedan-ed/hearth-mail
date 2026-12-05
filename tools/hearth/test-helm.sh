@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Test the Helm chart (deploy/helm/hearth-mail) on a throwaway kind cluster,
-# then remove the cluster and the downloaded tools:
+# after the render checks of tools/hearth/test-helm-render.sh, then remove
+# the cluster and the downloaded tools:
 #
 #   HM_IMAGE=hearth-mail:<commit> tools/hearth/test-helm.sh
 #
@@ -71,32 +72,9 @@ H="$work/helm"
 pass "tools: kind $KIND_VERSION, kubectl $KUBECTL_VERSION, helm $HELM_VERSION (checksums verified)"
 
 # ------------------------------------------------- lint and template ----
-"$H" lint deploy/helm/hearth-mail --strict \
-  --set image.tag=t,hostname=mail.example.org,publicUrl=https://mail.example.org,postgres.host=pg,postgres.passwordSecret.name=pg,unbound.clusterDnsIp=10.96.0.10 >/dev/null
-pass "helm lint --strict"
-if "$H" template x deploy/helm/hearth-mail --set unbound.clusterDnsIp=10.96.0.10 >/dev/null 2>&1; then
-  fail "template without the required values is refused"
-else
-  pass "template without the required values is refused"
-fi
-# The channel to Hearth: both values or neither, and the two settings and
-# the key's mount when both are given
-required="image.tag=t,hostname=mail.example.org,publicUrl=https://mail.example.org,postgres.host=pg,postgres.passwordSecret.name=pg,unbound.clusterDnsIp=10.96.0.10"
-if "$H" template x deploy/helm/hearth-mail --set "$required,hearth.url=http://hearth:8081" >/dev/null 2>&1 ||
-   "$H" template x deploy/helm/hearth-mail --set "$required,hearth.keySecret.name=hearth-key" >/dev/null 2>&1; then
-  fail "template with one of hearth.url and hearth.keySecret.name is refused"
-else
-  pass "template with one of hearth.url and hearth.keySecret.name is refused"
-fi
-rendered=$("$H" template x deploy/helm/hearth-mail --set "$required,hearth.url=http://hearth:8081,hearth.keySecret.name=hearth-key")
-if grep -q 'name: INBUXA_HEARTH_URL, value: "http://hearth:8081"' <<<"$rendered" &&
-   grep -q 'name: INBUXA_HEARTH_KEY_FILE, value: /run/secrets/hearth/hearth-key' <<<"$rendered" &&
-   grep -q 'secretName: hearth-key' <<<"$rendered" &&
-   ! "$H" template x deploy/helm/hearth-mail --set "$required" | grep -q 'INBUXA_HEARTH\|CONTACTS_LOOKUP'; then
-  pass "template with both sets INBUXA_HEARTH_URL, INBUXA_HEARTH_KEY_FILE and mounts the key; without, neither"
-else
-  fail "template with both sets INBUXA_HEARTH_URL, INBUXA_HEARTH_KEY_FILE and mounts the key; without, neither"
-fi
+# The cluster-free checks: lint, schema validation, what the render holds.
+HELM="$H" tools/hearth/test-helm-render.sh
+pass "render checks (tools/hearth/test-helm-render.sh)"
 
 # ---------------------------------------------------- cluster, images ----
 t0=$(date +%s)
