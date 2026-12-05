@@ -176,8 +176,23 @@ pub async fn test(imap: &mut ImapConnection, imap_check: &mut ImapConnection) {
         "_x FETCH 1 (UID)\r\n"
     ))
     .await;
-    imap.assert_read(Type::Tagged, ResponseType::Ok)
-        .await
-        .assert_contains("_p BAD")
-        .assert_contains("* 1 FETCH (UID 1");
+    // The two are reads, which the server may run side by side and answer
+    // in either order (RFC 9051, 5.5): read until both tagged lines came
+    let tags = std::cell::Cell::new((false, false));
+    let (lines, both) = imap
+        .read_until(std::time::Duration::from_secs(10), |line| {
+            let (mut p, mut x) = tags.get();
+            p |= line.starts_with("_p ");
+            x |= line.starts_with("_x ");
+            tags.set((p, x));
+            p && x
+        })
+        .await;
+    assert!(both, "{lines:?}");
+    assert!(lines.iter().any(|line| line.starts_with("_p BAD")), "{lines:?}");
+    assert!(lines.iter().any(|line| line.starts_with("_x OK")), "{lines:?}");
+    assert!(
+        lines.iter().any(|line| line.contains("* 1 FETCH (UID 1")),
+        "{lines:?}"
+    );
 }
