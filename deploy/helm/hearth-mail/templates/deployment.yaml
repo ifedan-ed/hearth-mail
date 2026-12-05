@@ -4,8 +4,9 @@ metadata:
   name: {{ include "hm.name" . }}
   labels: {{- include "hm.labels" . | nindent 4 }}
 spec:
-  # One mail server: a second one needs a coordinator and shared blob
-  # storage (inbuxa's clustering), which this chart doesn't set up.
+  # One mail server (deploy/helm/README.md, "One replica"): a second needs
+  # a cluster coordinator, which this chart doesn't set up and our tests
+  # don't cover. Recreate: the old pod stops before the new one starts.
   replicas: 1
   strategy: {type: Recreate}
   selector:
@@ -18,6 +19,9 @@ spec:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
+      # values.yaml, terminationGracePeriodSeconds, says why this value and
+      # why there is no preStop.
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       securityContext:
         runAsNonRoot: true
         fsGroup: 2000
@@ -109,6 +113,12 @@ spec:
             - {name: INBUXA_RECOVERY_MODE, value: "1"}
             - {name: INBUXA_RECOVERY_ADMIN_FILE, value: /run/secrets/recovery/{{ .Values.recovery.adminSecret.key }}}
             {{- end }}
+            {{- if .Values.metrics.enabled }}
+            # /metrics/prometheus behind this user name and password
+            - name: INBUXA_METRICS_PROMETHEUS_USERNAME
+              valueFrom: {secretKeyRef: {name: {{ .Values.metrics.secret.name | quote }}, key: {{ .Values.metrics.secret.usernameKey | quote }}}}
+            - {name: INBUXA_METRICS_PROMETHEUS_SECRET_FILE, value: /run/secrets/metrics/{{ .Values.metrics.secret.passwordKey }}}
+            {{- end }}
             {{- if .Values.hearth.url }}
             - {name: INBUXA_HEARTH_URL, value: {{ .Values.hearth.url | quote }}}
             - {name: INBUXA_HEARTH_KEY_FILE, value: /run/secrets/hearth/{{ .Values.hearth.keySecret.key }}}
@@ -149,6 +159,9 @@ spec:
             {{- if eq .Values.console.signIn "hearth" }}
             - {name: hearth-console, mountPath: /run/secrets/hearth-console, readOnly: true}
             {{- end }}
+            {{- if .Values.metrics.enabled }}
+            - {name: metrics, mountPath: /run/secrets/metrics, readOnly: true}
+            {{- end }}
             {{- if .Values.hearth.url }}
             - {name: hearth, mountPath: /run/secrets/hearth, readOnly: true}
             {{- end }}
@@ -169,6 +182,12 @@ spec:
         {{- if eq .Values.console.signIn "hearth" }}
         - name: hearth-console
           secret: {secretName: {{ required "console.hearth.publicKeySecret.name" .Values.console.hearth.publicKeySecret.name }}}
+        {{- end }}
+        {{- if .Values.metrics.enabled }}
+        - name: metrics
+          secret:
+            secretName: {{ .Values.metrics.secret.name }}
+            items: [{key: {{ .Values.metrics.secret.passwordKey }}, path: {{ .Values.metrics.secret.passwordKey }}}]
         {{- end }}
         {{- if .Values.hearth.url }}
         - name: hearth

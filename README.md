@@ -91,7 +91,9 @@ admin console and Unbound as the server's DNS resolver:
 
 - Docker Compose: deploy/compose. Its README takes a new machine from
   nothing to a running server with its first domain and mailboxes.
-- Kubernetes: the Helm chart in deploy/helm/hearth-mail (deploy/helm/README.md).
+- Kubernetes: the Helm chart in deploy/helm/hearth-mail (deploy/helm/README.md):
+  one replica, everything in PostgreSQL, optional Prometheus metrics with a
+  ServiceMonitor, and optional NetworkPolicies.
 
 The container image runs as user 2000 and works with a read-only root:
 
