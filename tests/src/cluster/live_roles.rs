@@ -36,6 +36,8 @@ use store::{
 use types::id::Id;
 use utils::snowflake::SnowflakeIdGenerator;
 
+/// The data store the seed and the nodes share (a schema on PostgreSQL).
+const STORE_NAME: &str = "live_roles";
 const BUSY_ROLE: &str = "live_role_busy";
 const IDLE_ROLE: &str = "live_role_idle";
 const WITH: &[ClusterTaskType] = &[
@@ -60,7 +62,7 @@ pub async fn live_role_tests() {
     );
 
     // Two roles: one with outboundMta, one with no task type at all
-    let seed = TestServerBuilder::new("live_roles_seed").await;
+    let seed = TestServerBuilder::new_in_store(STORE_NAME, "live_roles_seed").await;
     let busy_id = seed.insert_object(role(BUSY_ROLE, WITH)).await;
     let idle_id = seed.insert_object(role(IDLE_ROLE, WITHOUT)).await;
     let seed = seed.disable_services().build().await;
@@ -106,7 +108,8 @@ pub async fn live_role_tests() {
 }
 
 async fn start_node(name: &str, role: &str) -> TestServer {
-    TestServerBuilder::new_with_role(
+    TestServerBuilder::new_cluster_node(
+        STORE_NAME,
         name,
         format!("{name}.example.com").replace('_', "-"),
         Some(role.into()),
