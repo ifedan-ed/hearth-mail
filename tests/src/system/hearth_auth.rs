@@ -2399,15 +2399,18 @@ pub async fn hearth_auth_tests_no_way_around_through_another_account() {
             "(1) the console made an account with impersonation: {answer:?}"
         ));
     }
-    let admin_id = test.account(ADMIN).id_string().to_string();
+    // (another administrator than ADMIN, whose password the checks below
+    // use: on a build where this reset works, they still prove their own)
+    let keeper = test.create_admin_account("keeper@example.com").await;
+    let keeper_id = keeper.id_string().to_string();
     let answer = jmap_bearer_call(
         &console,
         REGISTRY,
         "x:Account/set",
-        json!({"update": {admin_id.clone(): {"credentials/0/secret": "admin reset + extra safety"}}}),
+        json!({"update": {keeper_id.clone(): {"credentials/0/secret": "keeper reset + extra safety"}}}),
     )
     .await;
-    if !matches!(&answer, Ok((_, set)) if set["notUpdated"][&admin_id]["type"] == "forbidden") {
+    if !matches!(&answer, Ok((_, set)) if set["notUpdated"][&keeper_id]["type"] == "forbidden") {
         failures.push(format!(
             "(1) the console reset an impersonation holder's password: {answer:?}"
         ));
