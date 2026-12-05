@@ -256,6 +256,14 @@ async fn dkim_management(server: &Server, task: &TaskDomainManagement) -> trc::R
                 .await
             {
                 Ok(_) => {
+                    note_dkim_record(
+                        server,
+                        task.domain_id,
+                        &record.name,
+                        vec![record.record.clone()],
+                        &mut temporary_errors,
+                    )
+                    .await?;
                     let propagated = updater
                         .wait_for_txt_propagation(&record.name, origin, &propagation_target)
                         .await;
@@ -380,6 +388,16 @@ async fn dkim_management(server: &Server, task: &TaskDomainManagement) -> trc::R
                     vec![record.record.clone()],
                 )
                 .await;
+            if publish_result.is_ok() {
+                note_dkim_record(
+                    server,
+                    task.domain_id,
+                    &record.name,
+                    vec![record.record.clone()],
+                    &mut temporary_errors,
+                )
+                .await?;
+            }
             let propagation_result = match &publish_result {
                 Ok(_) => Ok(updater
                     .wait_for_txt_propagation(&record.name, origin, &propagation_target)
@@ -533,6 +551,14 @@ async fn dkim_management(server: &Server, task: &TaskDomainManagement) -> trc::R
                 .await
             {
                 Ok(_) => {
+                    note_dkim_record(
+                        server,
+                        task.domain_id,
+                        &record,
+                        Vec::new(),
+                        &mut temporary_errors,
+                    )
+                    .await?;
                     let signature_transition =
                         UTCDateTime::from_timestamp((now + dkim.delete_after.as_secs()) as i64);
 
@@ -584,18 +610,31 @@ async fn dkim_management(server: &Server, task: &TaskDomainManagement) -> trc::R
     for signature in delete_signatures {
         let record = generate_dkim_dns_record_name(&signature.object, &domain.name);
 
-        if let Some((updater, origin)) = &dns_updater
-            && let Err(err) = updater
+        if let Some((updater, origin)) = &dns_updater {
+            match updater
                 .set_rrset(origin, &record, dns_update::DnsRecordType::TXT, Vec::new())
                 .await
-        {
-            trc::event!(
-                Dns(DnsEvent::RecordDeletionFailed),
-                Hostname = record.clone(),
-                Details = origin.clone(),
-                Type = "TXT",
-                Reason = err.to_string(),
-            );
+            {
+                Ok(_) => {
+                    note_dkim_record(
+                        server,
+                        task.domain_id,
+                        &record,
+                        Vec::new(),
+                        &mut temporary_errors,
+                    )
+                    .await?;
+                }
+                Err(err) => {
+                    trc::event!(
+                        Dns(DnsEvent::RecordDeletionFailed),
+                        Hostname = record.clone(),
+                        Details = origin.clone(),
+                        Type = "TXT",
+                        Reason = err.to_string(),
+                    );
+                }
+            }
         }
 
         trc::event!(
@@ -664,6 +703,39 @@ async fn dkim_management(server: &Server, task: &TaskDomainManagement) -> trc::R
 
         Ok(TaskResult::Success(tasks))
     }
+}
+
+/// hearth: keeps the domain's list of published DNS records in step with a
+/// DKIM record this task wrote at the provider or, given no value, removed
+/// there. This task publishes its keys itself, not through the DNS task,
+/// and the list has to hold every record the server wrote: it is what a
+/// removal of the domain takes out of the zone. A list that can't be saved
+/// is a temporary error, so the task is tried again and says why.
+async fn note_dkim_record(
+    server: &Server,
+    domain_id: Id,
+    name: &str,
+    records: Vec<dns_update::DnsRecord>,
+    temporary_errors: &mut String,
+) -> trc::Result<()> {
+    if let Err(reason) = super::dns::note_dns_change(
+        server,
+        domain_id,
+        name,
+        dns_update::DnsRecordType::TXT,
+        records,
+    )
+    .await?
+    {
+        if !temporary_errors.is_empty() {
+            temporary_errors.push_str("; ");
+        }
+        let _ = write!(
+            temporary_errors,
+            "The list of published DNS records could not be updated for {name}: {reason}.",
+        );
+    }
+    Ok(())
 }
 
 enum SignatureUpdate {
