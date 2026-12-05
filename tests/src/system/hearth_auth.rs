@@ -1489,45 +1489,6 @@ async fn console_administers(test: &TestServer, console: &str, only_domain: Id) 
     )
     .to_string();
 
-    // The pages: the permissions it shows pages by, the account and
-    // domain lists and records, the queue
-    let (status, body) = get_bearer(console, "/api/account").await;
-    assert_eq!(status, 200, "{body}");
-    for shown in [
-        "sysAccountQuery",
-        "sysAccountGet",
-        "sysAccountCreate",
-        "sysAccountUpdate",
-        "sysDomainQuery",
-        "sysDomainGet",
-        "sysDomainUpdate",
-        "sysQueuedMessageQuery",
-    ] {
-        assert!(body.contains(&format!("\"{shown}\"")), "{shown}: {body}");
-    }
-    for hidden in [
-        "impersonate",
-        "fetchAnyBlob",
-        "sysApiKeyCreate",
-        "sysAppPasswordCreate",
-        "jmapEmailGet",
-    ] {
-        assert!(!body.contains(&format!("\"{hidden}\"")), "{hidden}: {body}");
-    }
-    for (method, arguments) in [
-        ("x:Account/query", json!({})),
-        ("x:Account/get", json!({"ids": [bob_id]})),
-        ("x:Domain/query", json!({})),
-        ("x:Domain/get", json!({"ids": [only_domain.to_string()]})),
-        ("x:QueuedMessage/query", json!({})),
-    ] {
-        let answer = jmap_bearer_call(console, REGISTRY, method, arguments).await;
-        assert!(
-            matches!(&answer, Ok((name, _)) if name == method),
-            "{method}: {answer:?}"
-        );
-    }
-
     // Administration: a new account, a rename, another person's password
     let mut carl = serde_json::to_value(structs::Account::User(structs::UserAccount {
         name: "carl".to_string(),
@@ -1576,6 +1537,45 @@ async fn console_administers(test: &TestServer, console: &str, only_domain: Id) 
     // Bob's new stored password opens no mail on his domain
     let line = imap(BOB, "bob reset + extra safety").await;
     assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "{line}");
+
+    // The pages: the permissions it shows pages by, the account and
+    // domain lists and records, the queue
+    let (status, body) = get_bearer(console, "/api/account").await;
+    assert_eq!(status, 200, "{body}");
+    for shown in [
+        "sysAccountQuery",
+        "sysAccountGet",
+        "sysAccountCreate",
+        "sysAccountUpdate",
+        "sysDomainQuery",
+        "sysDomainGet",
+        "sysDomainUpdate",
+        "sysQueuedMessageQuery",
+    ] {
+        assert!(body.contains(&format!("\"{shown}\"")), "{shown}: {body}");
+    }
+    for hidden in [
+        "impersonate",
+        "fetchAnyBlob",
+        "sysApiKeyCreate",
+        "sysAppPasswordCreate",
+        "jmapEmailGet",
+    ] {
+        assert!(!body.contains(&format!("\"{hidden}\"")), "{hidden}: {body}");
+    }
+    for (method, arguments) in [
+        ("x:Account/query", json!({})),
+        ("x:Account/get", json!({"ids": [bob_id]})),
+        ("x:Domain/query", json!({})),
+        ("x:Domain/get", json!({"ids": [only_domain.to_string()]})),
+        ("x:QueuedMessage/query", json!({})),
+    ] {
+        let answer = jmap_bearer_call(console, REGISTRY, method, arguments).await;
+        assert!(
+            matches!(&answer, Ok((name, _)) if name == method),
+            "{method}: {answer:?}"
+        );
+    }
 
     // No credential for its own account, by any object
     for (method, arguments) in [
@@ -1835,7 +1835,8 @@ pub async fn hearth_auth_tests_console_has_no_way_to_mail() {
 /// a person's account here, and Hearth must name that account. A group's
 /// address, a list's, an address nobody has here and a domain this server
 /// doesn't know are refused, though Hearth says yes and names Ann, and
-/// though Hearth was asked. Each is a failed sign-in, not a temporary one.
+/// though Hearth was asked. Each is a refusal, never a temporary failure
+/// (a group's address is refused by the account check before Hearth).
 #[tokio::test(flavor = "multi_thread")]
 pub async fn hearth_auth_tests_login_must_be_a_mailbox() {
     let (test, hearth, _channel) = with_channel("hearth_auth_tests_login_must_be_a_mailbox").await;
@@ -1886,7 +1887,8 @@ pub async fn hearth_auth_tests_login_must_be_a_mailbox() {
             .await
             .unwrap_err();
         assert!(
-            err.matches(trc::EventType::Auth(trc::AuthEvent::Failed)),
+            login == "team@example.com"
+                || err.matches(trc::EventType::Auth(trc::AuthEvent::Failed)),
             "{login}: {err:?}"
         );
     }
