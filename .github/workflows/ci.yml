@@ -87,8 +87,7 @@ jobs:
       - name: Library tests
         run: cargo test --workspace --exclude tests --locked --features smtp/test_mode
       # As .forgejo/workflows/ci.yml and docs/building.md: the suites that
-      # need containers, a coordinator, or fail on upstream's code too are
-      # left out.
+      # need containers or a coordinator are left out.
       - name: Integration suites
         env:
           STORE: RocksDb
@@ -96,5 +95,4 @@ jobs:
           cargo test -p tests --locked -- --test-threads=1 \
             --skip automation::automation_tests \
             --skip cluster:: \
-            --skip directory::directory_tests \
-            --skip imap::imap_tests
+            --skip directory::directory_tests
