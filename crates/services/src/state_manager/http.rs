@@ -60,7 +60,8 @@ impl PushRegistration {
     ) {
         let subscription = self.server.clone();
         let push_client = push_client.clone();
-        let batch = std::mem::take(&mut self.pending);
+        let mut batch = std::mem::take(&mut self.pending);
+        batch.retain_accounts(&self.member_account_ids);
 
         self.in_flight = true;
         self.last_request = Instant::now();

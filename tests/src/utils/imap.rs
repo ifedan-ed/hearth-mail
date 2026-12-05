@@ -111,6 +111,20 @@ impl ImapConnection {
         }
     }
 
+    /// Hearth Mail: every line the server sends within `wait`, and whether
+    /// it closed the connection in that time.
+    pub async fn read_for(&mut self, wait: Duration) -> (Vec<String>, bool) {
+        let deadline = tokio::time::Instant::now() + wait;
+        let mut lines = Vec::new();
+        loop {
+            match tokio::time::timeout_at(deadline, read_lossy_line(&mut self.reader)).await {
+                Ok(Ok(Some((line, _)))) => lines.push(line),
+                Ok(Ok(None)) | Ok(Err(_)) => return (lines, true),
+                Err(_) => return (lines, false),
+            }
+        }
+    }
+
     pub async fn read(&mut self, t: Type) -> Vec<String> {
         let mut lines = Vec::new();
         self.last_raw.clear();

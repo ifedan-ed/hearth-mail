@@ -99,6 +99,18 @@ impl PushBatch {
         }
     }
 
+    /// Hearth Mail: keeps only what is about `account_ids` (the accounts the
+    /// subscription's owner reaches now). Run as a batch is sent, so what
+    /// was queued or failed before the owner left a group is not posted,
+    /// and no email push object is built for an account it lost.
+    pub fn retain_accounts(&mut self, account_ids: &[u32]) {
+        self.state_changes
+            .inner
+            .retain(|entry| account_ids.contains(&entry.key.document_id()));
+        self.notifications
+            .retain(|notification| account_ids.contains(&notification.account_id()));
+    }
+
     pub fn is_empty(&self) -> bool {
         self.state_changes.is_empty() && self.notifications.is_empty()
     }
@@ -166,6 +178,35 @@ mod tests {
 
         assert!(!batch.is_empty());
         batch.clear();
+        assert!(batch.is_empty());
+    }
+
+    /// Hearth Mail: a batch keeps only the accounts its subscription covers.
+    #[test]
+    fn batch_keeps_only_covered_accounts() {
+        let mut batch = PushBatch::default();
+        batch.push(state_change(5, [DataType::Email]));
+        batch.push(email_push(3));
+        for (account_id, email_id) in [(2, 4), (2, 5)] {
+            batch.push(PushNotification::EmailPush(EmailPush {
+                account_id,
+                email_id,
+                change_id: 9,
+            }));
+        }
+        batch.push(PushNotification::StateChange(StateChange {
+            account_id: 2,
+            change_id: 9,
+            types: Bitmap::from_iter([DataType::Email]),
+        }));
+
+        batch.retain_accounts(&[1]);
+        assert!(batch.state_changes.get(&Id::from(2u32)).is_none());
+        assert!(batch.state_changes.get(&Id::from(1u32)).is_some());
+        assert_eq!(batch.notifications.len(), 1);
+        assert_eq!(batch.notifications[0].account_id(), 1);
+
+        batch.retain_accounts(&[]);
         assert!(batch.is_empty());
     }
 

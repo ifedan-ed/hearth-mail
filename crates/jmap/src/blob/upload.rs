@@ -226,6 +226,10 @@ impl BlobUpload for Server {
         // write to; before, any signed-in account could fill another's
         // upload quota (docs/decisions.md, 2026-12-05)
         assert_may_upload(access_token, account_id)?;
+        // An administrator's upload into an account through impersonation is
+        // recorded as a method call reaching that account is (AU-1.6)
+        self.audit_foreign_access(access_token, account_id.document_id(), false)
+            .await;
 
         // Limit concurrent uploads
         let _in_flight = self
