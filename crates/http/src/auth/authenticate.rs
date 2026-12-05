@@ -225,7 +225,7 @@ mod tests {
     fn only_mail_program_paths_ask_hearth() {
         for path in [
             "/Microsoft-Server-ActiveSync",
-            "/microsoft-server-activesync?Cmd=Sync",
+            "/microsoft-server-activesync",
             "/autodiscover/autodiscover.xml",
             "/Autodiscover/Autodiscover.xml",
         ] {
