@@ -1367,6 +1367,7 @@ dependencies = [
  "chrono",
  "compact_str",
  "coordinator",
+ "dav-client",
  "decancer",
  "directory",
  "dns-update",
@@ -4030,7 +4031,6 @@ dependencies = [
 name = "inbuxa"
 version = "27.1.0-rc.39"
 dependencies = [
- "activesync",
  "common",
  "coordinator",
  "directory",

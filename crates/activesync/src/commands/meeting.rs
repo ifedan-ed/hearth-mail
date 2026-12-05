@@ -14,7 +14,7 @@
 //! that copy is the one answered: [`store_answer`].
 //!
 //! Who tells the organizer is `INBUXA_DAV_SCHEDULING`
-//! ([`crate::bridge::Scheduling`]). With `server` the cloud does, on seeing
+//! ([`common::dav_bridge::Scheduling`]). With `server` the cloud does, on seeing
 //! the answer written, and nothing is sent from here. With `client`, in
 //! 16.x and when the device asks (`SendResponse`), the server sends the
 //! iTIP REPLY (RFC 5546) itself; in 14.1 the device sends its own, as the
@@ -24,7 +24,6 @@
 use super::send;
 use crate::{
     Ctx, Reply,
-    bridge::{DavSettings, Scheduling},
     dav::DavFolder,
     error::{Error, Result},
     folders::{self, kind},
@@ -34,6 +33,7 @@ use activesync_proto::{
     items::{Context, meeting},
     wbxml::{Element, codepages::meetingresponse as mr},
 };
+use common::dav_bridge::{DavSettings, Scheduling};
 use dav_client::{CollectionKind, Condition, DavClient, DavError, Resource, Url};
 use jmap::blob::download::BlobDownload;
 use serde_json::json;

@@ -76,6 +76,11 @@ server connects to Hearth at private addresses only. A setting missing or
 misspelt stops the server at its start with the reason. The file's head
 says what to change for a cloud reached over the internet, or Nextcloud.
 
+A domain whose mail passwords Hearth checks (`hearthAuthOnly`) needs this
+file with its settings as they are: without it the switch can't be
+turned on, and a server started without it while a domain has the switch
+on stops and names what is missing.
+
 ## Why Unbound
 
 A mail server needs a DNS resolver that does three things the usual ones
