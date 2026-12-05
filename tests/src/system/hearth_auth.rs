@@ -2213,7 +2213,21 @@ pub async fn hearth_auth_tests_hearth_console_on_a_hearth_only_domain() {
     register_console(&test).await;
     set_hearth_only(&mut test, &channel, only_domain, true).await;
 
-    // The console signs in through Hearth
+    // The console signs in through Hearth. The settings are environment
+    // variables of this process, so they are removed again however this
+    // test ends: a failure here must not leave the next test's server
+    // in Hearth's console mode
+    struct Restore;
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            for name in [cs::MODE, cs::ADMIN_URL, cs::HEARTH_URL, cs::KEY_FILE] {
+                // SAFETY: the integration suite runs one test at a time
+                // (--test-threads=1)
+                unsafe { std::env::remove_var(name) };
+            }
+        }
+    }
+    let _restore = Restore;
     let signer = cs::Signer::new();
     let key_file = format!("{}/hearth-console.pub", test.tmp_dir());
     std::fs::write(&key_file, signer.public_pem()).unwrap();
