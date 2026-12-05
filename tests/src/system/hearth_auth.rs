@@ -1583,7 +1583,13 @@ async fn console_administers(test: &TestServer, console: &str, only_domain: Id) 
     // administrator (whose new password would sign in as master)
     let mut helper = serde_json::to_value(structs::Account::User(structs::UserAccount {
         name: "helper".to_string(),
-        domain_id: server.domain("example.com").await.unwrap().unwrap().id.into(),
+        domain_id: server
+            .domain("example.com")
+            .await
+            .unwrap()
+            .unwrap()
+            .id
+            .into(),
         credentials: registry::types::list::List::from_iter([structs::Credential::Password(
             structs::PasswordCredential {
                 secret: "helper stored + extra safety".to_string(),
@@ -2293,7 +2299,10 @@ pub async fn hearth_auth_tests_an_alias_on_a_switched_domain() {
     assert_eq!(jmap(DANA, DANA_STORED).await.status, 401);
     for login in [DANA, DANA_ALIAS] {
         let line = imap(login, DANA_STORED).await;
-        assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "{login}: {line}");
+        assert!(
+            line.contains("NO [AUTHENTICATIONFAILED]"),
+            "{login}: {line}"
+        );
         assert!(
             page_sign_in(&server, login, DANA_STORED, false)
                 .await
@@ -2343,7 +2352,10 @@ pub async fn hearth_auth_tests_no_way_around_through_another_account() {
 
     // (1) The console grants impersonation to no one, and changes no
     // account that has it
-    let example_com: Id = test.account(ADMIN).find_or_create_domain("example.com").await;
+    let example_com: Id = test
+        .account(ADMIN)
+        .find_or_create_domain("example.com")
+        .await;
     let mut helper = serde_json::to_value(structs::Account::User(structs::UserAccount {
         name: "helper".to_string(),
         domain_id: example_com,
@@ -2369,7 +2381,9 @@ pub async fn hearth_auth_tests_no_way_around_through_another_account() {
     )
     .await;
     if !matches!(&answer, Ok((_, set)) if set["notCreated"]["h"]["type"] == "forbidden") {
-        failures.push(format!("(1) the console made an account with impersonation: {answer:?}"));
+        failures.push(format!(
+            "(1) the console made an account with impersonation: {answer:?}"
+        ));
     }
     let admin_id = test.account(ADMIN).id_string().to_string();
     let answer = jmap_bearer_call(
