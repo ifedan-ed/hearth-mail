@@ -9,8 +9,8 @@
 # every optional part on, validates both renders against the Kubernetes
 # schemas (kubeconform, strict, the ServiceMonitor against its CRD's
 # schema), checks what the render must hold (the grace period, the metrics
-# Service and ServiceMonitor, the NetworkPolicies' ports) and that bad or
-# missing values are refused. HELM and KUBECONFORM name binaries to use;
+# Service and ServiceMonitor, the NetworkPolicies' ports, the channel to
+# Hearth's settings) and that bad or missing values are refused. HELM and KUBECONFORM name binaries to use;
 # without them pinned releases are downloaded and checksum-checked. Needs
 # the internet for the schemas.
 set -euo pipefail
@@ -52,7 +52,7 @@ required=(--set image.tag=t,hostname=mail.example.org,publicUrl=https://mail.exa
   --set postgres.host=postgres.db.svc.cluster.local,postgres.passwordSecret.name=pg
   --set unbound.clusterDnsIp=10.96.0.10)
 # Every optional part on (the Hearth console sign-in, the DAV bridge, the
-# contacts lookup, recovery, metrics, the ServiceMonitor, NetworkPolicies).
+# channel to Hearth, recovery, metrics, the ServiceMonitor, NetworkPolicies).
 all_on="$work/all-on.yaml"
 cat >"$all_on" <<'EOF'
 adminUrl: https://admin.example.org
@@ -60,7 +60,7 @@ console:
   signIn: hearth
   hearth: {url: https://hearth.example.org, publicKeySecret: {name: hearth-key}}
 dav: {url: http://hearth.hearth.svc.cluster.local:8080/remote.php/dav}
-contactsLookup: {url: http://hearth.hearth.svc.cluster.local:8080/x, secret: {name: contacts}}
+hearth: {url: http://hearth.hearth.svc.cluster.local:8081, keySecret: {name: hearth-key}}
 recovery: {enabled: true, adminSecret: {name: recovery}}
 metrics:
   enabled: true
@@ -76,7 +76,7 @@ networkPolicy:
     - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress}}
   extraEgress:
     - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: hearth}}}]
-      ports: [{protocol: TCP, port: 8080}]
+      ports: [{protocol: TCP, port: 8080}, {protocol: TCP, port: 8081}]
 EOF
 
 # --------------------------------------------------------- lint, render ----
@@ -121,12 +121,17 @@ check '(for p in 25 465 587 143 993 995 4190 443 8080; do grep -q "port: $p}" <<
   "the server's policy lets in the mail ports and 8080"
 check 'grep -q "protocol: UDP, port: 53" <<<"$np" && grep -q "protocol: TCP, port: 53" <<<"$np" && grep -q "port: 5432}" <<<"$np" && grep -q "kubernetes.io/metadata.name: hearth" <<<"$np"' \
   "the server's policy lets out DNS on UDP and TCP, PostgreSQL and the extra rule"
+check 'doc all Deployment x-hearth-mail | grep -q "INBUXA_HEARTH_URL, value: \"http://hearth.hearth.svc.cluster.local:8081\"" && doc all Deployment x-hearth-mail | grep -q "INBUXA_HEARTH_KEY_FILE, value: /run/secrets/hearth/hearth-key" && doc all Deployment x-hearth-mail | grep -q "secretName: hearth-key"' \
+  "the channel to Hearth on: its URL and key file set, the key mounted"
+check '! grep -q "INBUXA_HEARTH\|CONTACTS_LOOKUP" "$work/default.yaml"' "the channel to Hearth off: neither setting"
 check 'doc all NetworkPolicy x-hearth-mail-admin | grep -q "policyTypes: \[Ingress\]"' \
   "the admin console's policy limits ingress only"
 
 # ------------------------------------------------------------ refusals ----
 refused() { ! "$HELM" template x "$CHART" "$@" >/dev/null 2>&1; }
 check 'refused --set unbound.clusterDnsIp=10.96.0.10' "the required values missing: refused"
+check 'refused "${required[@]}" --set hearth.url=http://hearth:8081 && refused "${required[@]}" --set hearth.keySecret.name=hearth-key' \
+  "one of hearth.url and hearth.keySecret.name: refused"
 check 'refused "${required[@]}" --set metrics.enabled=true' "metrics without a Secret: refused"
 check 'refused "${required[@]}" --set metrics.serviceMonitor.enabled=true' "a ServiceMonitor without metrics: refused"
 check 'refused "${required[@]}" --set networkPolicy.enabled=true' "NetworkPolicies without the database's peers: refused"

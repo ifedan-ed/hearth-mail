@@ -70,12 +70,16 @@ recovery:
     name: ""
     key: recovery-admin
 
-# The spam filter's contacts lookup (Nextcloud through Tidings, or Hearth).
-contactsLookup:
+# The channel to Hearth, for a server that belongs to a Hearth
+# installation: Hearth's internal listener (the base only, such as
+# http://hearth.hearth.svc:8081) and a Secret holding the key both sides
+# share (at least 32 characters). Both or neither. Over it the spam filter
+# asks whether a sender is in the recipient's contacts.
+hearth:
   url: ""
-  secret:
+  keySecret:
     name: ""
-    key: secret
+    key: hearth-key
 
 # The mail server's own DNS resolver, a sidecar in the same pod: recursive
 # from the root, DNSSEC-validating, so DNSSEC, DANE and DNS blocklists work
@@ -164,9 +168,9 @@ networkPolicy:
   # Who may reach the admin console's port 8080. Empty: anyone.
   adminFrom: []
   # More egress rules for the server, as NetworkPolicyEgressRule, e.g. a
-  # Hearth in the cluster on plain http (dav.url, console.hearth.url,
-  # contactsLookup.url), an OTLP collector, or a mailbox migration's IMAP
-  # source (993) while one runs.
+  # Hearth in the cluster on plain http (hearth.url, its internal listener,
+  # often 8081; dav.url and console.hearth.url on its main port), an OTLP
+  # collector, or a mailbox migration's IMAP source (993) while one runs.
   extraEgress: []
 
 # The admin console (static pages calling the API from the browser).
