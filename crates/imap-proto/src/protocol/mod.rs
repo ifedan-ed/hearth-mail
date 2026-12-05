@@ -719,6 +719,11 @@ impl SerializeResponse for trc::Error {
                     Some(ResponseCode::OverQuota.as_str())
                 }
                 trc::EventType::Limit(_) => Some(ResponseCode::Limit.as_str()),
+                // Hearth Mail: Hearth could not be asked; RFC 5530's code for
+                // "try again later", so the client keeps the password
+                trc::EventType::Auth(trc::AuthEvent::HearthUnavailable) => {
+                    Some(ResponseCode::Unavailable.as_str())
+                }
                 trc::EventType::Auth(_) => Some(ResponseCode::AuthenticationFailed.as_str()),
                 trc::EventType::Security(_) => Some(ResponseCode::AuthorizationFailed.as_str()),
                 _ => None,
@@ -969,6 +974,10 @@ mod tests {
             (
                 trc::AuthEvent::Failed.into_err().ctx(trc::Key::Id, 7u32),
                 "* NO [AUTHENTICATIONFAILED] ",
+            ),
+            (
+                trc::AuthEvent::HearthUnavailable.into_err().id("a4"),
+                "a4 NO [UNAVAILABLE] Sign-in is temporarily unavailable",
             ),
         ] {
             let response = error.serialize();

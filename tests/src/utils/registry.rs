@@ -446,7 +446,9 @@ impl UnwrapRegistryId for RegistryWriteResult {
     }
 }
 
-fn remove_server_set_props(typ: ObjectType, value: &mut serde_json::Value) {
+/// Hearth Mail: also used to build a registry object's JSON by hand
+/// for a request made with a bearer token (system::hearth_auth).
+pub(crate) fn remove_server_set_props(typ: ObjectType, value: &mut serde_json::Value) {
     if let Value::Object(obj) = value {
         let is_app_pass = matches!(typ, ObjectType::AppPassword | ObjectType::ApiKey)
             || obj

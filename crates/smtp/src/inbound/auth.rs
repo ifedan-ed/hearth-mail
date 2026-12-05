@@ -10,6 +10,7 @@ use crate::core::Session;
 use common::{
     auth::AuthRequest,
     config::smtp::session::Mechanism,
+    hearth::auth::SignInProtocol,
     network::{SessionStream, legacy::LegacyProtocol},
 };
 use directory::Credentials;
@@ -152,11 +153,16 @@ impl<T: SessionStream> Session<T> {
         // Authenticate
         let result = self
             .server
-            .authenticate(&AuthRequest::from_credentials(
-                credentials,
-                self.data.session_id,
-                self.data.remote_ip,
-            ))
+            // Hearth Mail: a mail program; on a server with the channel to
+            // Hearth this may be a Hearth app password (common::auth::hearth)
+            .authenticate_as(
+                &AuthRequest::from_credentials(
+                    credentials,
+                    self.data.session_id,
+                    self.data.remote_ip,
+                ),
+                SignInProtocol::Smtp,
+            )
             .await
             .and_then(|access_token| access_token.assert_has_permission(Permission::EmailSend));
 

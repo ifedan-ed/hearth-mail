@@ -7,10 +7,14 @@
  */
 
 use common::auth::AccessToken;
-use common::{HttpAuthCache, Server, auth::AuthRequest, network::limiter::InFlight};
+use common::{
+    HttpAuthCache, Server, auth::AuthRequest, hearth::auth::SignInProtocol,
+    network::limiter::InFlight,
+};
 use directory::Credentials;
 use http_proto::{HttpRequest, HttpSessionData};
 use hyper::header;
+use inbuxa_features::audit::Via;
 use mail_parser::decoders::base64::base64_decode;
 use std::future::Future;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -30,8 +34,15 @@ impl Authenticator for Server {
         session: &HttpSessionData,
     ) -> trc::Result<(Option<InFlight>, AccessToken)> {
         if let Some((mechanism, token)) = req.authorization() {
-            // Check if the credentials are cached
-            if let Some(http_cache) = self.inner.cache.http_auth.get(token) {
+            // Check if the credentials are cached. Hearth Mail: a sign-in
+            // made with a Hearth app password is only ever reused on the
+            // paths mail programs use; elsewhere the credentials are
+            // checked as if new, and Hearth isn't asked there
+            let mail_route = mail_program_route(req.uri().path());
+            if let Some(http_cache) = self.inner.cache.http_auth.get(token).filter(|cached| {
+                mail_route.is_some()
+                    || !matches!(cached.origin.as_deref(), Some(Via::HearthAppPassword))
+            }) {
                 // Make sure the revision is still valid
                 if http_cache.expires > Instant::now() {
                     let access_token = AccessToken::renew(
@@ -86,14 +97,20 @@ impl Authenticator for Server {
                     .caused_by(trc::location!()));
             };
 
-            // Authenticate
-            let access_token = self
-                .authenticate(&AuthRequest::from_credentials(
-                    credentials,
-                    session.session_id,
-                    session.remote_ip,
-                ))
-                .await?;
+            // Authenticate. Hearth Mail: on the paths mail programs use
+            // (ActiveSync and its Autodiscover, JMAP), a Basic password may
+            // be a Hearth app password (common::auth::hearth), and the
+            // session it opens reaches mail only. Every other path (the
+            // management API, the console's, SCIM, ...) never asks Hearth.
+            // A Hearth sign-in runs out with Hearth's answer (`expires_at`
+            // below), so the cache here never keeps a revoked app password
+            // alive
+            let req_auth =
+                AuthRequest::from_credentials(credentials, session.session_id, session.remote_ip);
+            let access_token = match mail_route {
+                Some(protocol) => self.authenticate_as(&req_auth, protocol).await?,
+                None => self.authenticate(&req_auth).await?,
+            };
 
             // Cache credentials
             // inbuxa: a bearer token's sign-in is remembered no longer than
@@ -140,6 +157,27 @@ impl Authenticator for Server {
     }
 }
 
+/// Hearth Mail: the kind of mail program an HTTP request with credentials
+/// comes from, when its path is one that mail programs use: a phone over
+/// Exchange ActiveSync (and its Autodiscover), or a JMAP client (the API,
+/// the session, uploads, downloads, push). `None` for every other path,
+/// where a Hearth app password is never asked about.
+fn mail_program_route(path: &str) -> Option<SignInProtocol> {
+    let mut parts = path.trim_start_matches('/').split('/');
+    let first = parts.next().unwrap_or_default();
+    if first.eq_ignore_ascii_case("Microsoft-Server-ActiveSync")
+        || first.eq_ignore_ascii_case("autodiscover")
+    {
+        return Some(SignInProtocol::ActiveSync);
+    }
+    let second = parts.next().unwrap_or_default();
+    match (first, second) {
+        ("jmap", "" | "session" | "upload" | "download" | "eventsource" | "ws")
+        | (".well-known", "jmap") => Some(SignInProtocol::Jmap),
+        _ => None,
+    }
+}
+
 pub trait HttpHeaders {
     fn authorization(&self) -> Option<(&str, &str)>;
     fn authorization_basic(&self) -> Option<&str>;
@@ -176,4 +214,56 @@ fn decode_plain_auth(token: &str) -> Option<Credentials> {
                     mfa_token: None,
                 })
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mail_program_route;
+    use common::hearth::auth::SignInProtocol;
+
+    #[test]
+    fn only_mail_program_paths_ask_hearth() {
+        for path in [
+            "/Microsoft-Server-ActiveSync",
+            "/microsoft-server-activesync",
+            "/autodiscover/autodiscover.xml",
+            "/Autodiscover/Autodiscover.xml",
+        ] {
+            assert_eq!(
+                mail_program_route(path),
+                Some(SignInProtocol::ActiveSync),
+                "{path}"
+            );
+        }
+        for path in [
+            "/jmap",
+            "/jmap/",
+            "/jmap/session",
+            "/jmap/upload/a/",
+            "/jmap/download/a/b/c",
+            "/jmap/eventsource/",
+            "/jmap/ws",
+            "/.well-known/jmap",
+        ] {
+            assert_eq!(
+                mail_program_route(path),
+                Some(SignInProtocol::Jmap),
+                "{path}"
+            );
+        }
+        for path in [
+            "/api/account",
+            "/api",
+            "/scim/v2/Users",
+            "/auth/device",
+            "/jmapx",
+            "/jmap/other",
+            "/.well-known/oauth-authorization-server",
+            "/metrics/prometheus",
+            "/",
+            "",
+        ] {
+            assert_eq!(mail_program_route(path), None, "{path}");
+        }
+    }
 }

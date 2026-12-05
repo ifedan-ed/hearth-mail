@@ -182,8 +182,14 @@ impl SerializeResponse for trc::Error {
         let message = self
             .value_as_str(trc::Key::Details)
             .unwrap_or_else(|| self.as_ref().message());
-        let mut buf = Vec::with_capacity(message.len() + 6);
+        let mut buf = Vec::with_capacity(message.len() + 17);
         buf.extend_from_slice(b"-ERR ");
+        // Hearth Mail: Hearth could not be asked about the sign-in; RFC
+        // 3206's code for a temporary fault, so the client keeps the
+        // password and tries again
+        if self.matches(trc::EventType::Auth(trc::AuthEvent::HearthUnavailable)) {
+            buf.extend_from_slice(b"[SYS/TEMP] ");
+        }
         buf.extend_from_slice(message.as_bytes());
         buf.extend_from_slice(b"\r\n");
         buf

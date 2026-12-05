@@ -1,7 +1,8 @@
 # Integration with Nextcloud and Hearth
 
 Status: sections 1b (the channel to Hearth and the contacts lookup on
-it) and 2 (the $itip keyword) are built; the rest is a plan. Since
+it), 2 (the $itip keyword) and 6 (mail programs sign in with a Hearth app
+password) are built; the rest is a plan. Since
 2026-11-25 the plan for Hearth is native integration, with
 Hearth as the one place for calendars, contacts, files, sign-in and
 search: Hearth's docs/mail-integration.md (invitations into Hearth
@@ -237,8 +238,158 @@ So that clients set up with only an email address find all three:
 
 ## 6. Sign-in and push
 
+### Mail programs sign in with a Hearth app password
+
+Built (2026-12-04), on the channel of section 1b. A person makes an app
+password in Hearth with the Mail scope and gives it to Thunderbird, Apple
+Mail or a phone. Hearth Mail doesn't hold it, so it asks:
+
+    POST {INBUXA_HEARTH_URL}/internal/mail/auth
+    Authorization: Bearer <key>
+    {"login": "<as typed>", "secret": "<as typed>",
+     "protocol": "imap|smtp|pop3|sieve|activesync|jmap", "remoteIp": "<client>"}
+
+    200 {"account": "<mailbox address>", "scopes": ["mail"]}
+    401 {"error": "invalid"}
+    429 {"error": "locked"}        with Retry-After
+
+How a sign-in with a user name and password is decided (IMAP, POP3, SMTP
+submission, ManageSieve, and HTTP Basic on the paths mail programs use:
+ActiveSync and its Autodiscover, and JMAP's API, session, upload,
+download and push). Every other HTTP path (the management API, SCIM, the
+sign-in pages) never asks Hearth.
+
+1. A yes Hearth gave for the same login, password and protocol in the
+   last five minutes is used as it stands. The protocol is part of the
+   key: a yes for IMAP never opens an HTTP session, and each protocol asks
+   Hearth once. Over HTTP the server's own sign-in cache, keyed on the
+   Authorization header, then answers later requests on any of the mail
+   programs' paths, so a client using ActiveSync and JMAP with one
+   password is announced to Hearth under the first.
+2. Otherwise the password is checked here as on a server without Hearth:
+   the account's stored password with its second factor, the domain's
+   directory, an app password made on this server. If it is right, Hearth
+   is not asked.
+3. Only if that refuses is Hearth asked. On 200 the account named must be
+   an existing person's account here (no account is ever made by a
+   sign-in; a name this server doesn't have, or a group, is a failed
+   sign-in and is logged), the answer must carry the `mail` scope, and
+   the typed login must be an address of that same account here (its own
+   or an alias). A login that is a group's or a list's address, or that
+   nobody has here, is refused whatever Hearth says: logins are mailbox
+   addresses. The session reaches
+   mail only: reading, writing and sending mail over every mail protocol
+   and the mail parts of JMAP, cut down to what the account itself may
+   do. It never opens the management API, the registry, API keys, app
+   passwords, the account's password or settings, or impersonation, even
+   for an administrator. The audit log names it `hearthAppPassword`.
+4. With `hearthAuthOnly` on the account's own domain or on the domain of
+   one of its aliases (one rule for sign-ins, sessions and the cache
+   drop below; a login on such a domain that nobody has counts too),
+   step 2 is skipped for
+   stored passwords and directories: only Hearth's answer counts.
+
+What each answer does:
+
+| Hearth says | The mail program gets | Counted toward the failed sign-in ban |
+|---|---|---|
+| 200 | signed in | no |
+| 401 `invalid` | wrong password (IMAP `[AUTHENTICATIONFAILED]`, SMTP 535, HTTP 401) | yes, like a wrong password |
+| 429 `locked` | try again later (IMAP `[UNAVAILABLE]`, POP3 `[SYS/TEMP]`, ManageSieve `TRYLATER`, SMTP 454, HTTP 503 with the remaining wait as Retry-After) | once, when Hearth announces it |
+| no answer in 2 s, any other status (a redirect too), 401 for the channel's key, 64 sign-ins already waiting for Hearth | the same temporary failure, logged as `auth.hearth-unavailable` | no |
+
+A lockout is kept here for the Retry-After Hearth sent (60 seconds when it
+sent none; always between 1 second and 1 hour, whatever the header says):
+until it ends every sign-in with that login from that network, whatever
+the password or protocol, is answered here without asking Hearth, so
+guesses against a locked login are not passed on. The network is the
+client's IPv4 address, or its IPv6 /64, as Hearth counts it: the same
+login from another network is asked as usual, so one address guessing at
+a login doesn't shut the person's phones out elsewhere. At most 64
+sign-ins wait for Hearth at once; the next is the temporary failure at
+once. A wrong stored password that was refused in step 2 is
+still counted, and audited as a failed sign-in, when Hearth then can't be
+asked, so guessing the passwords held here is never free. Nothing is a
+fallback: Hearth being away never signs anyone in, and never makes a
+stored password work on a `hearthAuthOnly` domain.
+
+The cache holds an HMAC (with a random key made at each start and never
+stored) of the protocol, login and secret, and the account; never the
+secret. Only a yes is kept, for five minutes, in at most 4 MiB. A revoked
+app password therefore stops within five minutes on every protocol: the
+HTTP sign-in cache and a JMAP WebSocket end with the cache entry too.
+Connections already open on IMAP stay open until they close, as with any
+password change.
+
+`hearthAuthOnly` also covers the server's own sign-ins, so a stored
+password or an OAuth token is no way to mail on such a domain. "Such an
+account" below is one with its own address or an alias there:
+
+- The OAuth sign-in page refuses a stored password or a passkey for every
+  client except the admin console's built-in client (`inbuxa-admin`, whose
+  code goes only to its registered redirect), and for that one only an
+  administrator. The device flow signs nobody in on such a domain.
+- The console's session there has the account's permissions without the
+  mail ones and without the ways around them: no impersonation, no
+  reading a stored blob by its hash, and no API key or app password made
+  for oneself. This is the same whether the console signed in with a
+  password or passkey or through Hearth (`INBUXA_CONSOLE_SIGNIN=hearth`).
+  An administrator there still runs the server from the console: creates
+  and changes accounts (what may be granted to them is judged by the
+  administrator's own permissions less impersonation, fetching any blob,
+  and reading journals or legal-hold exports, counting the roles a role
+  includes and the default roles), resets other people's passwords, sees
+  domains and the queue. The console adds or changes no credential of
+  the administrator's own account (password, app password, API key,
+  passkey), and reads and sends no mail itself: that takes a Hearth app
+  password. The console administrator is a trusted administrator of the
+  mail server all the same: the console can turn the domain's switch off,
+  and set up server-wide objects such as journals, legal holds and system
+  Sieve scripts. Moving an account's own domain, disabling or removing its
+  alias on the switched domain, or adding an account from another domain
+  as a member of a group there likewise ends the switch for that mailbox:
+  they are trusted administrators' actions, and the audit log records
+  them.
+- Impersonation and fetching any blob never reach an account the switch
+  covers, whoever holds them (an administrator of another domain too):
+  over JMAP, IMAP and downloads alike, only the account itself or a real
+  member of it opens it. The recovery administrator is the one
+  exception.
+- An OAuth token for an account on such a domain is checked when it is
+  used, whenever it was issued: the console's token of an administrator
+  gets the console session above, every other token is refused. A
+  refresh token from before the switch therefore brings no mail back.
+- A bearer token from an external directory (OIDC) for an account on such
+  a domain is refused.
+- HTTP Basic with a stored password on a path that isn't a mail
+  program's is refused.
+- Signing in as someone else with a master password (`user%master`) is
+  refused when the account signed in as is such an account, whatever the
+  master's domain, and when the master is one. The recovery administrator
+  is the one exception.
+- No new app password or API key of this server is made for such an
+  account, by any session (`x:AppPassword`, `x:ApiKey`, or credentials
+  in `x:Account`).
+- Switching `hearthAuthOnly` either way drops the HTTP sign-ins cached
+  for every account with its own address or an alias in the domain, so every HTTP session (JMAP, ActiveSync, the
+  console) signs in again under the new rule on its next request. IMAP,
+  POP3 and ManageSieve connections already open stay open until they
+  close, as with any password change.
+- Not touched: app passwords made on this server and API keys made before
+  the switch, and the recovery administrator.
+
+`hearthAuthOnly` can't be turned on while the channel to Hearth isn't set
+(the change is refused with the reason); turning it off always works. A
+server started without the channel while a domain has it on stops at
+start, naming the domains, rather than refuse everyone there: start it
+with the channel, and turn the switch off first if the channel is to go.
+
+### Web clients and push
+
 - Tidings signs in with OAuth (client `tidings-cloud-example-org`) and keeps
-  the refresh token; nothing changes.
+  the refresh token. On a domain with `hearthAuthOnly` on that no longer
+  opens mail: the sign-in page refuses the stored password for it, and a
+  token it already holds is refused when used (section 6, above).
 - Hearth (phase 3, roadmap): signing in to Hearth opens the mailbox. Hearth
   is an OAuth client of Hearth Mail like Tidings; the first time, the
   person authorises it once; afterwards Hearth refreshes the token. Later

@@ -227,6 +227,9 @@ pub struct LogoCache {
 pub struct Caches {
     pub access_tokens: Cache<u32, Arc<AccessTokenInner>>,
     pub http_auth: Cache<Box<str>, HttpAuthCache>,
+    /// Hearth Mail: the Hearth-checked accounts, live for every token
+    /// (auth::hearth::HearthChecked)
+    pub hearth_checked: auth::hearth::HearthCheckedSet,
 
     pub messages: Cache<u32, Arc<MessageStoreCache>>,
 

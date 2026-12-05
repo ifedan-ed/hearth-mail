@@ -19027,7 +19027,9 @@ impl ObjectImpl for Domain {
     // 4: unverifiedNames, verificationToken (MT-24)
     // hearth: 5: publishedRecords, after everything version 4 stores, so a
     // version 4 reader (inbuxa, the rollback) reads its fields and stops
-    const VERSION: u8 = 5;
+    // Hearth Mail: 6: hearthAuthOnly, after publishedRecords, so a version
+    // 5 reader (the build before, the way back) reads its fields and stops
+    const VERSION: u8 = 6;
     const OBJECT: ObjectType = ObjectType::Domain;
 
     fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
@@ -19142,6 +19144,7 @@ impl Pickle for Domain {
         self.unverified_names.pickle(out);
         self.verification_token.pickle(out);
         self.published_records.pickle(out);
+        self.hearth_auth_only.pickle(out);
     }
 
     fn unpickle(stream: &mut crate::pickle::PickledStream<'_>) -> Option<Self> {
@@ -19182,6 +19185,11 @@ impl Pickle for Domain {
         if stream.version() >= 5 {
             this.published_records = Pickle::unpickle(stream)?;
         }
+        // Hearth Mail: stored from version 6; a domain saved before keeps
+        // accepting its stored passwords
+        if stream.version() >= 6 {
+            this.hearth_auth_only = Pickle::unpickle(stream)?;
+        }
         Some(this)
     }
 }
@@ -19200,6 +19208,7 @@ impl Default for Domain {
             unverified_names: Default::default(),
             verification_token: None,
             published_records: Default::default(),
+            hearth_auth_only: false,
             certificate_management: Default::default(),
             dkim_management: Default::default(),
             dns_management: Default::default(),
@@ -19262,6 +19271,7 @@ impl IntoValue for Domain {
             Property::PublishedRecords,
             self.published_records.into_value(),
         );
+        map.insert_unchecked(Property::HearthAuthOnly, self.hearth_auth_only.into_value());
         JmapValue::Object(map)
     }
 }
@@ -19313,6 +19323,7 @@ impl RegistryJsonPropertyPatch for Domain {
             Some(Property::VerificationToken) => pointer.assert_server_set(),
             // hearth: only the publishing task writes this list
             Some(Property::PublishedRecords) => pointer.assert_server_set(),
+            Some(Property::HearthAuthOnly) => self.hearth_auth_only.patch(pointer, value),
             Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
                 property: Property::Type,
                 value,

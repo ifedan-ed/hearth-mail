@@ -281,6 +281,30 @@ impl BootManager {
         }
         let mut bootstrap = Bootstrap::new(registry).await;
 
+        // Hearth Mail: a domain with hearthAuthOnly on, on a server started
+        // without the channel to Hearth, would refuse every mail program's
+        // sign-in there: stop with the reason instead
+        // (hearth::check_hearth_only_domains). This is the earliest point
+        // the domains can be read: the registry has just opened, and
+        // nothing listens yet. Not checked in bootstrap mode (no domains
+        // yet), in recovery mode (a person is there to fix things, and the
+        // recovery administrator never goes through Hearth) or for the
+        // one-shot commands, which sign nobody in.
+        if import_export == StoreOp::None
+            && !bootstrap.registry.is_bootstrap_mode()
+            && !bootstrap.registry.is_recovery_mode()
+        {
+            let switched = crate::hearth::switched_domain_names(&bootstrap.registry)
+                .await
+                .failed("⚠️ Startup failed: the domains could not be read");
+            if let Err(message) = crate::hearth::check_hearth_only_domains(
+                switched.iter().map(String::as_str),
+                crate::hearth::installed().is_some(),
+            ) {
+                failed(&format!("Error: {message}"));
+            }
+        }
+
         // inbuxa: K-S8: a seed is only for a new store, which the defaults
         // below stop being
         let store_was_new = seed.is_some()
@@ -415,6 +439,20 @@ impl BootManager {
                 });
 
                 if !bootstrap.registry.is_recovery_mode() && !one_shot {
+                    // Hearth Mail: the Hearth-checked accounts, which
+                    // impersonation never reaches (auth::hearth), read before
+                    // anything is served: an empty list would let an
+                    // administrator into those mailboxes
+                    if !bootstrap.registry.is_bootstrap_mode() {
+                        inner
+                            .build_server()
+                            .refresh_hearth_checked(true)
+                            .await
+                            .failed(
+                                "⚠️ Startup failed: the Hearth-checked accounts could not be read",
+                            );
+                    }
+
                     // Load spam model
                     if let Err(err) = inner.build_server().spam_model_reload().await {
                         trc::error!(

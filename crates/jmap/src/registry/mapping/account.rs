@@ -353,6 +353,24 @@ pub(crate) async fn account_set(
                 let api_key_quota = set
                     .server
                     .object_quota(account_cache.object_quotas(), StorageQuota::MaxApiKeys);
+                // Hearth Mail: an account the switch covers (hearthAuthOnly
+                // on its own domain or an alias's, auth::hearth) gets no new
+                // app password or API key, from any session: the switch
+                // honours this server's own credentials, so a new one would
+                // be a way to its mail without Hearth
+                if set
+                    .server
+                    .is_account_hearth_auth_only(set.account_id)
+                    .await?
+                {
+                    let refused = SetError::forbidden().with_description(
+                        "The account is on a domain that takes Hearth app passwords only \
+                         (hearthAuthOnly): no app password or API key is made for it here",
+                    );
+                    for (id, _) in set.create.drain() {
+                        set.response.not_created.append(id, refused.clone());
+                    }
+                }
                 let mut last_credential_id = 0;
                 let mut app_pass_total = 0;
                 let mut api_key_total = 0;

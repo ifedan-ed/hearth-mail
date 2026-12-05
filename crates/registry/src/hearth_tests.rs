@@ -55,7 +55,8 @@ fn a_domain_keeps_the_records_published_for_it() {
         ..Default::default()
     };
     let bytes = domain.to_pickled_vec();
-    assert_eq!(bytes[0], 5, "the stored version");
+    // 6 since hearthAuthOnly, stored after the list (inbuxa_tests.rs)
+    assert_eq!(bytes[0], 6, "the stored version");
     assert_eq!(read_domain(&bytes), domain);
 }
 
@@ -67,9 +68,13 @@ fn a_domain_saved_before_the_list_reads_back_without_one() {
         verification_token: Some("abc".to_string()),
         ..Default::default()
     };
-    // Version 4 is today's bytes without the (empty) list at the end
+    // Version 4 is today's bytes without the (empty) list and the
+    // hearthAuthOnly switch (off) after it
     let mut bytes = domain.to_pickled_vec();
-    let tail = tail_of(|out| List::<PublishedDnsRecord>::default().pickle(out));
+    let tail = tail_of(|out| {
+        List::<PublishedDnsRecord>::default().pickle(out);
+        false.pickle(out);
+    });
     assert!(bytes.ends_with(&tail));
     bytes.truncate(bytes.len() - tail.len());
     bytes[0] = 4;
