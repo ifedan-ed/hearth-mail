@@ -75,9 +75,9 @@ DAV bridge reads and writes them in the cloud over CalDAV and CardDAV
 (settings below), so the same items show in Hearth or Nextcloud and any
 DAV client. Without the bridge, ActiveSync serves mail only.
 
-- With Hearth: the phone's one password (a Hearth app password) opens
-  mail, calendars, contacts, tasks and notes. Notes made on the phone are
-  pages in Hearth Notes. Hearth sends meeting invitations and answers, so
+- With Hearth: the phone's one password (a Hearth app password of the
+  Mail scope) opens mail, calendars, contacts and tasks. Hearth syncs no
+  notes with phones. Hearth sends meeting invitations and answers, so
   nobody gets two.
 - With Nextcloud: the same, with an app password each person links once.
 
