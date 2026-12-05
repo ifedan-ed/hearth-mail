@@ -9,11 +9,14 @@
 
 @device ApplDAVTEST0001 iPhone Apple-iPhone16C2/2201.170 16.1 plain
 
-# With the cloud on, the profile carries CalDAV and CardDAV too.
+# The throwaway cloud is on a private network (http://nextcloud, with
+# INBUXA_DAV_PRIVATE_NETWORK=true): an address phones can't use, so the
+# profile carries mail only. (A public https cloud is in it: the profile's
+# unit test.)
 !setup/apple.mobileconfig
-contains <string>com.apple.caldav.account</string>
-contains <string>com.apple.carddav.account</string>
-contains <key>CalDAVPrincipalURL</key><string>http://nextcloud/remote.php/dav</string>
+contains <string>com.apple.mail.managed</string>
+lacks com.apple.caldav.account
+lacks com.apple.carddav.account
 
 >>> FolderSync
 <FolderSync xmlns="FolderHierarchy:"><SyncKey>0</SyncKey></FolderSync>
@@ -156,7 +159,7 @@ END:VCALENDAR
 >>> Sync
 <Sync xmlns="AirSync:"><Collections><Collection><SyncKey>1</SyncKey><CollectionId>$inbox</CollectionId><WindowSize>5</WindowSize></Collection></Collections></Sync>
 <<< 200
-<Sync xmlns="AirSync:" xmlns:email="Email:"><Collections><Collection><Status>1</Status><Commands>
+<Sync xmlns="AirSync:" xmlns:email="Email:"><Collections><Collection><SyncKey>$inboxk</SyncKey><Status>1</Status><Commands>
   <Add><ServerId>$invite</ServerId><ApplicationData><email:Subject>Planning</email:Subject></ApplicationData></Add>
 </Commands></Collection></Collections></Sync>
 
@@ -165,11 +168,15 @@ END:VCALENDAR
   <UserResponse>1</UserResponse>
   <CollectionId>$inbox</CollectionId>
   <RequestId>$invite</RequestId>
+  <SendResponse/>
 </Request></MeetingResponse>
 <<< 200
 <MeetingResponse xmlns="MeetingResponse:"><Result>
   <RequestId>$invite</RequestId><Status>1</Status><CalendarId>$accepted</CalendarId>
 </Result></MeetingResponse>
+# Who mails the answer to the organizer is INBUXA_DAV_SCHEDULING: the
+# cloud with `server`, this server with `client`. Never both.
+!reply-sent Planning
 
 # The accepted event is in the cloud; the device already has it, so the
 # calendar has nothing new to send.
@@ -181,15 +188,79 @@ END:VCALENDAR
 </Collections></Sync>
 <<< 200
 <Sync xmlns="AirSync:" xmlns:calendar="Calendar:"><Collections>
-  <Collection><Status>1</Status><Responses><Fetch><ServerId>$accepted</ServerId><Status>1</Status>
+  <Collection><SyncKey>$calk4</SyncKey><Status>1</Status><Responses><Fetch><ServerId>$accepted</ServerId><Status>1</Status>
     <ApplicationData><calendar:Subject>Planning</calendar:Subject></ApplicationData>
   </Fetch></Responses></Collection>
 </Collections></Sync>
 
+# An invitation from someone in the same cloud. The cloud files it in the
+# attendee's calendar itself, under a name of its own, so the event is
+# already on the phone when the mail is answered: the answer goes to that
+# copy (never a second event), and the cloud tells the organizer.
+!dav-put-as bob@example.com calendars/bob@example.com/personal/team-sync.ics
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Example//Other client//EN
+BEGIN:VEVENT
+UID:Team-sync@example.org
+DTSTAMP:20261123T100000Z
+DTSTART:20261204T090000Z
+DTEND:20261204T100000Z
+SUMMARY:Team sync
+ORGANIZER;CN=Bob Baker:mailto:bob@example.com
+ATTENDEE;CN=Bob Baker;PARTSTAT=ACCEPTED:mailto:bob@example.com
+ATTENDEE;CN=Ann Archer;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:ann@example.com
+SEQUENCE:0
+END:VEVENT
+END:VCALENDAR
+!end
+
+>>> Sync
+<Sync xmlns="AirSync:"><Collections>
+  <Collection><SyncKey>$calk4</SyncKey><CollectionId>$cal</CollectionId></Collection>
+</Collections></Sync>
+<<< 200
+<Sync xmlns="AirSync:" xmlns:calendar="Calendar:"><Collections>
+  <Collection><SyncKey>$calk5</SyncKey><Status>1</Status><Commands>
+    <Add><ServerId>$team</ServerId><ApplicationData><calendar:Subject>Team sync</calendar:Subject></ApplicationData></Add>
+  </Commands></Collection>
+</Collections></Sync>
+
+!deliver-invite-from bob@example.com Team sync
+>>> Sync
+<Sync xmlns="AirSync:"><Collections><Collection><SyncKey>$inboxk</SyncKey><CollectionId>$inbox</CollectionId><WindowSize>5</WindowSize></Collection></Collections></Sync>
+<<< 200
+<Sync xmlns="AirSync:" xmlns:email="Email:"><Collections><Collection><Status>1</Status><Commands>
+  <Add><ServerId>$invite2</ServerId><ApplicationData><email:Subject>Team sync</email:Subject></ApplicationData></Add>
+</Commands></Collection></Collections></Sync>
+
+!dav-requests *
+>>> MeetingResponse
+<MeetingResponse xmlns="MeetingResponse:"><Request>
+  <UserResponse>1</UserResponse>
+  <CollectionId>$inbox</CollectionId>
+  <RequestId>$invite2</RequestId>
+  <SendResponse/>
+</Request></MeetingResponse>
+<<< 200
+<MeetingResponse xmlns="MeetingResponse:"><Result>
+  <RequestId>$invite2</RequestId><Status>1</Status><CalendarId>$team</CalendarId>
+</Result></MeetingResponse>
+# GET (not there), PUT (refused: 400), a calendar-query for the UID, PUT
+# of the copy, and its ETag read after it (Nextcloud sends none with the
+# answer to that PUT).
+!dav-requests 5
+
+# The organizer's own event shows the answer: the cloud scheduled it.
+!dav-get-as bob@example.com calendars/bob@example.com/personal/team-sync.ics
+contains PARTSTAT=ACCEPTED
+lacks PARTSTAT=NEEDS-ACTION
+!reply-sent Team sync
+
 # The phone deletes its lunch.
 >>> Sync
 <Sync xmlns="AirSync:"><Collections>
-  <Collection><SyncKey>$calk3</SyncKey><CollectionId>$cal</CollectionId><Commands>
+  <Collection><SyncKey>$calk5</SyncKey><CollectionId>$cal</CollectionId><Commands>
     <Delete><ServerId>$ev</ServerId></Delete>
   </Commands></Collection>
 </Collections></Sync>

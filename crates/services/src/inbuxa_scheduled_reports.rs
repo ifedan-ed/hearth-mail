@@ -445,28 +445,32 @@ async fn gauge(server: &Server, from: u64, to: u64, name: &str) -> trc::Result<O
     Ok(first.zip(last))
 }
 
-/// RP-1.
-async fn mail_flow(server: &Server, from: u64, to: u64) -> trc::Result<Option<Part>> {
-    const NAMES: [&str; 5] = [
-        "queue.message-queued",
-        "queue.authenticated-message-queued",
-        "message-ingest.spam",
-        "queue.dsn-queued",
-        "message-ingest.ham",
-    ];
-    let len = to - from;
-    let now = counters(server, from, to, &NAMES).await?;
-    let before = counters(server, from.saturating_sub(len), from, &NAMES).await?;
-    if now.iter().all(|n| *n == 0) && before.iter().all(|n| *n == 0) {
-        return Ok(None);
-    }
-    let received = now[0].saturating_sub(now[1]);
-    let received_before = before[0].saturating_sub(before[1]);
-    let mut lines = vec![
+/// The counters the mail flow section reads, in the order of [`FLOW`]'s
+/// indexes. A queued message counts under exactly one `queue.*-queued`
+/// event (`Message::queued_event`): mail from outside under
+/// `queue.message-queued`, mail an account sent under
+/// `queue.authenticated-message-queued`.
+const FLOW: [&str; 5] = [
+    "queue.message-queued",
+    "queue.authenticated-message-queued",
+    "message-ingest.spam",
+    "queue.dsn-queued",
+    "message-ingest.ham",
+];
+
+/// RP-1: the mail flow lines from this period's totals and the period
+/// before's, both in [`FLOW`]'s order.
+///
+/// "Received" is `queue.message-queued` as it stands. It used to have
+/// `queue.authenticated-message-queued` taken away, but the two never
+/// overlap, so sent mail was subtracted from received mail and the line
+/// read 0 whenever more went out than came in (our faults list, item 1).
+fn flow_lines(now: &[u64], before: &[u64]) -> Vec<String> {
+    vec![
         format!(
             "Received: {}{}",
-            plural(received, "message", "messages"),
-            change(received, received_before)
+            plural(now[0], "message", "messages"),
+            change(now[0], before[0])
         ),
         format!(
             "Sent by your people: {}{}",
@@ -483,7 +487,18 @@ async fn mail_flow(server: &Server, from: u64, to: u64) -> trc::Result<Option<Pa
             plural(now[3], "message", "messages"),
             change(now[3], before[3])
         ),
-    ];
+    ]
+}
+
+/// RP-1.
+async fn mail_flow(server: &Server, from: u64, to: u64) -> trc::Result<Option<Part>> {
+    let len = to - from;
+    let now = counters(server, from, to, &FLOW).await?;
+    let before = counters(server, from.saturating_sub(len), from, &FLOW).await?;
+    if now.iter().all(|n| *n == 0) && before.iter().all(|n| *n == 0) {
+        return Ok(None);
+    }
+    let mut lines = flow_lines(&now, &before);
     let (count, sum) = histogram(server, from, to, "delivery.total-time").await?;
     if count > 0 {
         let avg_ms = sum / count;
@@ -863,7 +878,10 @@ async fn deliverability(
     before: &[String],
     attention: &mut Vec<String>,
 ) -> trc::Result<(Option<Part>, Vec<String>)> {
-    let mut reports = dlv::reports(server.store()).await?;
+    // Only the running nodes' reports: a replaced container's last check
+    // stays in the store and would be listed as "Still:" every week, though
+    // the running node's check passes (our faults list, item 2).
+    let mut reports = crate::inbuxa_deliverability::current_reports(server).await?;
     if let Some(tenant) = tenant {
         reports = reports.iter().map(|r| r.for_tenant(tenant)).collect();
     }
@@ -1315,6 +1333,85 @@ mod tests {
                 "domain:example.org:spf:192.0.2.1",
                 "ip:192.0.2.1:list:Spamhaus ZEN",
                 "ip:192.0.2.1:ptr"
+            ]
+        );
+    }
+
+    #[test]
+    fn received_is_not_reduced_by_what_was_sent() {
+        // The live digest of 2026-11-16 to 11-23: 50 came in, 129 went out,
+        // and "Received" read 0.
+        let lines = flow_lines(&[50, 129, 3, 1, 47], &[40, 10, 0, 0, 40]);
+        assert_eq!(lines[0], "Received: 50 messages (up 25%)");
+        assert_eq!(lines[1], "Sent by your people: 129 messages (up 1190%)");
+        // The period before is counted the same way
+        let lines = flow_lines(&[6, 15, 0, 0, 6], &[6, 15, 0, 0, 6]);
+        assert_eq!(lines[0], "Received: 6 messages (about the same as before)");
+    }
+
+    /// A node's report as the check writes it when the DKIM keys aren't in
+    /// DNS and no certificate covers the host name.
+    fn failing_report(node_id: u64) -> dlv::Report {
+        dlv::Report {
+            node_id,
+            hostname: "mail.example.org".into(),
+            domains: vec![DomainReport {
+                domain: "example.org".into(),
+                dkim: vec![
+                    dlv::DkimKey {
+                        selector: "v1-ed25519-20261122".into(),
+                        state: DkimState::Missing,
+                    },
+                    dlv::DkimKey {
+                        selector: "v1-rsa-20261122".into(),
+                        state: DkimState::Missing,
+                    },
+                ],
+                ..DomainReport::default()
+            }],
+            certificates: vec![dlv::Certificate {
+                name: "mail.example.org".into(),
+                covered: false,
+            }],
+            ..dlv::Report::default()
+        }
+    }
+
+    /// The same node's report once the keys are published and the
+    /// certificate is there.
+    fn passing_report(node_id: u64) -> dlv::Report {
+        let mut report = failing_report(node_id);
+        for key in &mut report.domains[0].dkim {
+            key.state = DkimState::Matches;
+        }
+        report.certificates[0].covered = true;
+        report
+    }
+
+    #[test]
+    fn a_stopped_node_s_report_raises_no_alarm() {
+        // The live case: node 1 checked before DNS and the certificate
+        // existed and was then replaced by node 0, whose check passes.
+        // Read together, as before, node 1's three faults are listed.
+        let stored = vec![passing_report(0), failing_report(1)];
+        assert_eq!(failing_facts(&stored).len(), 3);
+        // The digest reads the running nodes' reports only: no alarm.
+        let current = dlv::of_running_nodes(stored, &[0]);
+        assert!(failing_facts(&current).is_empty());
+    }
+
+    #[test]
+    fn a_running_node_s_missing_key_and_certificate_are_still_alarms() {
+        // An expired certificate is dropped when certificates are loaded,
+        // so the check finds none for the name: `covered` is false.
+        let current = dlv::of_running_nodes(vec![failing_report(0), passing_report(1)], &[0, 1]);
+        let facts = failing_facts(&current);
+        assert_eq!(
+            facts.values().map(String::as_str).collect::<Vec<_>>(),
+            [
+                "No certificate covers mail.example.org",
+                "example.org's DKIM key v1-ed25519-20261122 isn't in DNS",
+                "example.org's DKIM key v1-rsa-20261122 isn't in DNS",
             ]
         );
     }

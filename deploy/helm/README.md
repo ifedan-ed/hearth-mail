@@ -39,6 +39,12 @@ Hearth installation, `console.signIn=hearth` with `adminUrl`,
 with no second sign-in; the repository's README, "The admin console's
 sign-in", and Hearth's README have the rest.
 
+Calendars, contacts, tasks and notes on phones come from the cloud through
+ActiveSync's DAV bridge: set `dav.url` to the cloud's DAV root. The other
+`dav` values are set for a Hearth in the same cluster (the phone's own
+password, Hearth sends meeting mail, nothing is made in Hearth, private
+addresses only); `values.yaml` says what each is and what Nextcloud takes.
+
 `values.yaml` lists every setting. The contacts lookup for the spam filter
 (docs/integration.md, 1b) is `contactsLookup.url` plus a Secret holding
 the shared secret.

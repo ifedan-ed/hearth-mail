@@ -92,6 +92,20 @@ pub(crate) fn multiget(kind: CollectionKind, hrefs: &[Url]) -> String {
     body
 }
 
+/// A `calendar-query` (RFC 4791 section 7.8) for the events whose `UID`
+/// contains `uid`, asking for ETags and data. The match is a substring
+/// match in the server's default collation, so the caller compares the
+/// UIDs of what comes back.
+pub(crate) fn events_by_uid(uid: &str) -> String {
+    let uid = escape(uid);
+    let mut body = String::with_capacity(420 + uid.len());
+    let _ = write!(
+        body,
+        r#"<?xml version="1.0" encoding="utf-8"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:prop-filter name="UID"><c:text-match>{uid}</c:text-match></c:prop-filter></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>"#
+    );
+    body
+}
+
 /// An extended MKCALENDAR body (RFC 4791 section 5.3.1) naming the calendar
 /// and the components it holds.
 pub(crate) fn mkcalendar(display_name: &str, components: Components) -> String {
