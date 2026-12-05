@@ -414,9 +414,11 @@ pub async fn test(test: &TestServer) {
 }
 
 /// Hearth Mail: a Web Push subscription with emailPush for a group posts
-/// the group's new mail while its owner is a member, and nothing once the
-/// owner has left. Before, the push manager kept the groups it loaded the
-/// subscription with and posted the group's mail (subject, sender) on.
+/// the group's new mail while its owner is a member, nothing about the
+/// group once the owner has left (while the owner's own changes still
+/// come), and the group's mail again once the owner joins again. Before,
+/// the push manager kept the groups it loaded the subscription with and
+/// posted the group's mail (subject, sender) on.
 async fn left_group_gets_no_web_push(
     test: &TestServer,
     event_rx: &mut mpsc::Receiver<PushMessage>,
@@ -506,19 +508,82 @@ async fn left_group_gets_no_web_push(
     }
     assert!(got_email_push, "no emailPush for the group while a member");
 
-    // After leaving: nothing about the group is posted at all
+    // After leaving: nothing about the group is posted at all. The group's
+    // mail comes first, then a change in the owner's own account; that one
+    // must be posted, so the push manager has had its chance to post the
+    // group's mail too (no passing by a slow machine's silence)
     set_member(false).await;
     deliver_to_group("Group mail after leaving").await;
+    let response = account
+        .jmap_request(
+            &["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"],
+            json!([[
+                "Mailbox/set",
+                {
+                    "accountId": account.id_string(),
+                    "create": { "m": { "name": "Own after leaving" } }
+                },
+                "0"
+            ]]),
+        )
+        .await;
+    response.created_id(0);
+    let names = |message: &PushMessage, id: Id| match message {
+        PushMessage::PushObject(PushObject::EmailPush { account_id, .. }) => *account_id == id,
+        PushMessage::PushObject(PushObject::StateChange { changed }) => changed.contains_key(&id),
+        PushMessage::Verification(_) => false,
+    };
     let mut posted = Vec::new();
-    while let Ok(Some(message)) =
-        tokio::time::timeout(Duration::from_millis(2500), event_rx.recv()).await
-    {
-        posted.push(format!("{message:?}"));
+    let mut own_posted = false;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while let Ok(Some(message)) = tokio::time::timeout_at(deadline, event_rx.recv()).await {
+        own_posted = names(&message, account.id());
+        if names(&message, sales.id()) {
+            posted.push(format!("{message:?}"));
+        }
+        if own_posted {
+            break;
+        }
     }
     assert!(
         posted.is_empty(),
-        "posted to the push server after leaving the group: {posted:?}"
+        "posted to the push server about the group after leaving it: {posted:?}"
     );
+    assert!(
+        own_posted,
+        "the owner's own change was not posted after leaving"
+    );
+
+    // Joining again: the group's mail is posted again once the subscription
+    // is loaded with the group. The reload and the delivery race (the
+    // group's events are routed here only after the reload), so a delivery
+    // that came too early is followed by another
+    set_member(true).await;
+    let mut group_mail_posted = false;
+    for attempt in 0..4 {
+        deliver_to_group(if attempt == 0 {
+            "Group mail after joining again"
+        } else {
+            "Group mail after joining again, once more"
+        })
+        .await;
+        while let Ok(Some(message)) =
+            tokio::time::timeout(Duration::from_millis(1500), event_rx.recv()).await
+        {
+            if let PushMessage::PushObject(PushObject::EmailPush { account_id, .. }) = message {
+                assert_eq!(account_id, sales.id());
+                group_mail_posted = true;
+            }
+        }
+        if group_mail_posted {
+            break;
+        }
+    }
+    assert!(
+        group_mail_posted,
+        "no emailPush for the group after joining it again"
+    );
+    set_member(false).await;
 
     account
         .jmap_request(
