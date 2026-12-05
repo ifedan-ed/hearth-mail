@@ -213,6 +213,7 @@ passwords, discovery, the ActiveSync device replays and a load of
 concurrent clients:
 
     PYTHON=/path/to/venv/bin/python tools/hearth/e2e/all.sh hearth-mail:<commit>
+    ci/e2e.sh hearth-mail:<commit>      # the same, where you are not root
 
 The full suite (every crate's unit tests and the integration suites) runs
 on GitHub Actions, on demand and before a release or a switch of a live

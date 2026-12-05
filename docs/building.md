@@ -83,6 +83,10 @@ reach a real domain or the host's own mail server.
 - all.sh IMAGE runs them in order. e2e.py and load.py need dkimpy, pynacl,
   dnspython and websockets (a venv named by `PYTHON`); the rest is the
   standard library.
+- ci/e2e.sh IMAGE runs all.sh where the caller is not root or has no such
+  venv (a build machine): in one driver container that has the packages,
+  as root, with the host's Docker socket. Named sections of e2e.py after
+  the image run only smoke.py and those.
 
 Results are recorded in docs/progress.md.
 
