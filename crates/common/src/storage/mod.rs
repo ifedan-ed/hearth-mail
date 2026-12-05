@@ -30,6 +30,10 @@ pub mod ready; // inbuxa: readiness follows the data store
 pub mod state;
 pub mod transaction;
 
+/// The object limits of an account, by `StorageQuota` id. Two limits are
+/// kept elsewhere and never set here: maxDiskQuota is
+/// `AccountCache::quota_disk`, and Hearth Mail's maxDailyRecipients, the
+/// last id, which has no slot, is `AccountCache::send_limit`.
 #[derive(Debug, Clone)]
 pub struct ObjectQuota([u32; StorageQuota::COUNT - 1]);
 

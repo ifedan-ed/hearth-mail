@@ -527,6 +527,8 @@ impl EventType {
             b"smtp.mailbox-does-not-exist" => EventType::Smtp(SmtpEvent::MailboxDoesNotExist),
             // inbuxa: #364
             b"smtp.directory-no-answer" => EventType::Smtp(SmtpEvent::DirectoryNoAnswer),
+            // Hearth Mail: a message over the daily sending limit
+            b"smtp.daily-send-limit" => EventType::Smtp(SmtpEvent::DailySendLimit),
             b"smtp.relay-not-allowed" => EventType::Smtp(SmtpEvent::RelayNotAllowed),
             b"smtp.rcpt-to" => EventType::Smtp(SmtpEvent::RcptTo),
             b"smtp.rcpt-to-duplicate" => EventType::Smtp(SmtpEvent::RcptToDuplicate),
@@ -1301,6 +1303,7 @@ impl EventType {
             EventType::Smtp(SmtpEvent::MailboxDoesNotExist) => "smtp.mailbox-does-not-exist",
             // inbuxa: #364
             EventType::Smtp(SmtpEvent::DirectoryNoAnswer) => "smtp.directory-no-answer",
+            EventType::Smtp(SmtpEvent::DailySendLimit) => "smtp.daily-send-limit",
             EventType::Smtp(SmtpEvent::RelayNotAllowed) => "smtp.relay-not-allowed",
             EventType::Smtp(SmtpEvent::RcptTo) => "smtp.rcpt-to",
             EventType::Smtp(SmtpEvent::RcptToDuplicate) => "smtp.rcpt-to-duplicate",
@@ -1977,6 +1980,7 @@ impl EventType {
             EventType::Smtp(SmtpEvent::MailboxDoesNotExist) => 449,
             // inbuxa: #364
             EventType::Smtp(SmtpEvent::DirectoryNoAnswer) => 661,
+            EventType::Smtp(SmtpEvent::DailySendLimit) => 669,
             EventType::Smtp(SmtpEvent::RelayNotAllowed) => 468,
             EventType::Smtp(SmtpEvent::RcptTo) => 464,
             EventType::Smtp(SmtpEvent::RcptToDuplicate) => 465,
@@ -2671,6 +2675,7 @@ impl EventType {
             449 => Some(EventType::Smtp(SmtpEvent::MailboxDoesNotExist)),
             // inbuxa: #364
             661 => Some(EventType::Smtp(SmtpEvent::DirectoryNoAnswer)),
+            669 => Some(EventType::Smtp(SmtpEvent::DailySendLimit)),
             468 => Some(EventType::Smtp(SmtpEvent::RelayNotAllowed)),
             464 => Some(EventType::Smtp(SmtpEvent::RcptTo)),
             465 => Some(EventType::Smtp(SmtpEvent::RcptToDuplicate)),
@@ -3058,6 +3063,7 @@ impl EventType {
             EventType::Smtp(SmtpEvent::MailboxDoesNotExist) => Level::Info,
             // inbuxa: #364
             EventType::Smtp(SmtpEvent::DirectoryNoAnswer) => Level::Info,
+            EventType::Smtp(SmtpEvent::DailySendLimit) => Level::Info,
             EventType::Smtp(SmtpEvent::RelayNotAllowed) => Level::Info,
             EventType::Smtp(SmtpEvent::RcptTo) => Level::Info,
             EventType::Smtp(SmtpEvent::RcptToGreylisted) => Level::Info,
@@ -3853,6 +3859,7 @@ impl EventType {
             EventType::Smtp(SmtpEvent::DirectoryNoAnswer) => {
                 "Directory had no answer for a recipient"
             }
+            EventType::Smtp(SmtpEvent::DailySendLimit) => "Daily sending limit reached",
             EventType::Smtp(SmtpEvent::RelayNotAllowed) => "Relay not allowed",
             EventType::Smtp(SmtpEvent::RcptTo) => "SMTP RCPT TO command",
             EventType::Smtp(SmtpEvent::RcptToDuplicate) => "Duplicate RCPT TO",
@@ -4230,6 +4237,7 @@ impl EventType {
             EventType::Smtp(SmtpEvent::MailboxDoesNotExist) => "SMTP error",
             // inbuxa: #364
             EventType::Smtp(SmtpEvent::DirectoryNoAnswer) => "SMTP error",
+            EventType::Smtp(SmtpEvent::DailySendLimit) => "SMTP error",
             EventType::Smtp(SmtpEvent::RelayNotAllowed) => "SMTP error",
             EventType::Smtp(SmtpEvent::RcptTo) => "SMTP error",
             EventType::Smtp(SmtpEvent::RcptToDuplicate) => "SMTP error",
@@ -4833,6 +4841,7 @@ impl EventType {
             EventType::Smtp(SmtpEvent::MailboxDoesNotExist),
             // inbuxa: #364
             EventType::Smtp(SmtpEvent::DirectoryNoAnswer),
+            EventType::Smtp(SmtpEvent::DailySendLimit),
             EventType::Smtp(SmtpEvent::RelayNotAllowed),
             EventType::Smtp(SmtpEvent::RcptTo),
             EventType::Smtp(SmtpEvent::RcptToDuplicate),

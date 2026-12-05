@@ -34,6 +34,7 @@ pub mod hearth; // Hearth Mail: sign-ins with a Hearth app password
 pub mod oauth;
 pub mod permissions;
 pub mod rate_limit;
+pub mod send_limit; // Hearth Mail: the daily sending limit, in recipients
 
 pub const RECOVERY_ADMIN_ID: u32 = u32::MAX;
 const PERMISSIONS_BITSET_SIZE: usize = Permission::COUNT.div_ceil(std::mem::size_of::<usize>());
@@ -89,6 +90,12 @@ pub struct AccountCache {
     pub id_member_of: TinyVec<[u32; 3]>,
     pub quota_disk: u64,
     pub quota_objects: Option<Box<ObjectQuota>>,
+    /// Hearth Mail: the account's own daily sending limit in recipients
+    /// (`quotas.maxDailyRecipients`), when it has one; otherwise the
+    /// server's applies (auth/send_limit.rs). Kept apart from
+    /// `quota_objects`, which copies the server's defaults when the account
+    /// is read, so a new server default reaches every account without one
+    pub send_limit: Option<u32>,
     pub description: Option<Box<str>>,
     pub encryption_key: Option<EncryptionKeys>,
     pub locale: Locale,
