@@ -355,8 +355,8 @@ def outbound_checks(admin, users):
 
 def vacation_checks(users):
     gina = users['gina']
-    acct = account_id(hal[:2])
-    r = jmap(hal[:2], [['VacationResponse/set', {'accountId': acct, 'update': {'singleton': {
+    acct = account_id(gina[:2])
+    r = jmap(gina[:2], [['VacationResponse/set', {'accountId': acct, 'update': {'singleton': {
         'isEnabled': True, 'subject': 'Away', 'textBody': 'Back on Monday.'}}}, 'v']])
     check('singleton' in (r[0][1].get('updated') or {}), 'JMAP VacationResponse/set turns the auto-reply on',
           json.dumps(r[0])[:300])
@@ -908,7 +908,8 @@ def send_limit_checks(admin, users):
     (so nothing sent in other sections counts): its own limit of 3
     recipients a day; 3 sent over submission, the 4th refused whole
     (550 5.4.5), then refused over JMAP too (overQuota). The account is
-    removed after."""
+    removed after. It writes only to erin, frank and gina: the ActiveSync
+    replays after the bed count what ann's and bob's mailboxes hold."""
     who = [users[n][0] for n in ('erin', 'frank')]
     domains = {d['name']: d['id'] for d in registry(admin, 'x:Domain/get', {'ids': None})[1]['list']}
     secret = secrets.token_urlsafe(18)
@@ -937,8 +938,8 @@ def send_limit_checks(admin, users):
         except smtplib.SMTPException as err:
             return repr(err)
 
-    first = send(who + [users['ann'][0]], f'Limit three {secrets.token_hex(4)}')
-    refused = send([users['bob'][0]], f'Limit four {secrets.token_hex(4)}')
+    first = send(who + [users['gina'][0]], f'Limit three {secrets.token_hex(4)}')
+    refused = send([who[0]], f'Limit four {secrets.token_hex(4)}')
     check(first is None and refused and refused.startswith('550 5.4.5 Daily sending limit reached ('),
           'send limit: 3 recipients sent over submission, the 4th refused with 550 5.4.5',
           f'first: {first}; then: {refused}')
