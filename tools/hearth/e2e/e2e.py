@@ -76,7 +76,14 @@ def check(ok, what, detail=''):
     return ok
 
 
-def server_log(seconds=30, lines=60):
+# What a failure's server log shows: sessions, delivery, the queue, the
+# spam filter, limits and every warning or error; the warnings the bed
+# always has (no TLS certificate, no ASN/Geo download) would crowd it out.
+KEEP_IN_LOG = ('smtp.', 'delivery.', 'queue.', 'spam.', 'limit', 'security.', 'WARN', 'ERROR')
+NOISE_IN_LOG = ('tls.no-certificates-available', 'ASN/Geo')
+
+
+def server_log(seconds=90, lines=80):
     """After a failure: the server's own log of the last moments, which says
     why a session was refused or dropped (the bed and its log are removed at
     the end of the run). Routine lines are left out."""
@@ -88,7 +95,7 @@ def server_log(seconds=30, lines=60):
         note(f'server log: {err!r}')
         return
     keep = sorted(line for line in (out.stdout + out.stderr).splitlines()
-            if 'smtp.' in line or 'WARN' in line or 'ERROR' in line or 'limit' in line or 'security.' in line)
+            if any(word in line for word in KEEP_IN_LOG) and not any(word in line for word in NOISE_IN_LOG))
     for line in keep[-lines:]:
         note(f'server: {line[:400]}')
 
