@@ -102,8 +102,7 @@ impl Server {
         let expires = bucket_expiry(current, now);
         let in_current = memory
             .counter_incr(
-                KeyValue::new(bucket_key(account.id, current), recipients as i64)
-                    .expires(expires),
+                KeyValue::new(bucket_key(account.id, current), recipients as i64).expires(expires),
                 true,
             )
             .await
@@ -131,10 +130,7 @@ impl Server {
 
     /// Takes counted recipients back out, for a message that was counted
     /// but then not accepted (refused later in the session, queue full).
-    pub async fn release_daily_recipients(
-        &self,
-        reservation: SendReservation,
-    ) -> trc::Result<()> {
+    pub async fn release_daily_recipients(&self, reservation: SendReservation) -> trc::Result<()> {
         self.release_reservation(reservation, now()).await
     }
 

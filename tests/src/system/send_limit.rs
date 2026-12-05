@@ -30,6 +30,7 @@ use crate::{
     },
 };
 use common::auth::send_limit::{BUCKET_SECS, SendAllowance};
+use jmap_proto::error::set::SetErrorType;
 use registry::schema::{
     prelude::ObjectType,
     structs::{Email, Expression, MtaStageAuth},
@@ -147,7 +148,7 @@ pub async fn send_limit_tests_settings() {
         .registry_update_object(
             ObjectType::Account,
             dora_id,
-            json!({"quotas": {"maxDailyRecipients": 3}}),
+            json!({"quotas/maxDailyRecipients": 3}),
         )
         .await;
     smtp_send(&test, DORA, &[ANN, ERIN], "250").await;
@@ -166,6 +167,7 @@ pub async fn send_limit_tests_settings() {
                 json!({"maxDailyRecipients": value}),
             )
             .await;
+        assert_eq!(error.type_, SetErrorType::InvalidProperties);
         assert_eq!(
             error.properties.as_deref(),
             Some(&["maxDailyRecipients".to_string()][..]),
@@ -176,9 +178,10 @@ pub async fn send_limit_tests_settings() {
             .registry_update_object_expect_err(
                 ObjectType::Account,
                 dora_id,
-                json!({"quotas": {"maxDailyRecipients": value}}),
+                json!({"quotas/maxDailyRecipients": value}),
             )
             .await;
+        assert_eq!(error.type_, SetErrorType::InvalidProperties);
         assert_eq!(
             error.properties.as_deref(),
             Some(&["quotas".to_string()][..]),
@@ -203,6 +206,17 @@ pub async fn send_limit_tests_settings() {
     assert!(refused.contains("(2 recipients a day)"), "{refused}");
     let refused = smtp_send(&test, DORA, &[ANN], "550 5.4.5").await;
     assert!(refused.contains("(3 recipients a day)"), "{refused}");
+    // Dora's own limit removed: the default is hers again, and her three
+    // are over it
+    test.account(ADMIN)
+        .registry_update_object(
+            ObjectType::Account,
+            dora_id,
+            json!({"quotas/maxDailyRecipients": null}),
+        )
+        .await;
+    let refused = smtp_send(&test, DORA, &[ANN], "550 5.4.5").await;
+    assert!(refused.contains("(2 recipients a day)"), "{refused}");
 
     if test.is_reset() {
         test.temp_dir.delete();
@@ -223,14 +237,10 @@ pub async fn send_limit_tests_window() {
         .registry_update_object(
             ObjectType::Account,
             frank_id,
-            json!({"quotas": {"maxDailyRecipients": 10}}),
+            json!({"quotas/maxDailyRecipients": 10}),
         )
         .await;
-    let frank = test
-        .server
-        .account(frank_id.document_id())
-        .await
-        .unwrap();
+    let frank = test.server.account(frank_id.document_id()).await.unwrap();
     let sent = (now() + 7 * 86_400) / BUCKET_SECS * BUCKET_SECS + 600;
     let bucket = sent / BUCKET_SECS;
     let reserve = |recipients: u32, at: u64| {
@@ -273,7 +283,7 @@ pub async fn send_limit_tests_window() {
         .registry_update_object(
             ObjectType::Account,
             gus_id,
-            json!({"quotas": {"maxDailyRecipients": 1_000_000}}),
+            json!({"quotas/maxDailyRecipients": 1_000_000}),
         )
         .await;
     let gus = test.server.account(gus_id.document_id()).await.unwrap();
@@ -306,7 +316,12 @@ fn remote(batch: usize, count: usize) -> Vec<String> {
 
 /// One message from `from` to `to` over SMTP submission; the DATA reply
 /// (its first line), checked to start with `expected`.
-async fn smtp_send<S: AsRef<str>>(test: &TestServer, from: &str, to: &[S], expected: &str) -> String {
+async fn smtp_send<S: AsRef<str>>(
+    test: &TestServer,
+    from: &str,
+    to: &[S],
+    expected: &str,
+) -> String {
     let mut session = test.new_mta_session();
     session.data.remote_ip_str = "10.0.0.1".into();
     session.data.remote_ip = "10.0.0.1".parse().unwrap();
@@ -325,7 +340,10 @@ async fn smtp_send<S: AsRef<str>>(test: &TestServer, from: &str, to: &[S], expec
         .await
         .unwrap();
     let reply = session.response().join("\r\n");
-    assert!(reply.starts_with(expected), "expected {expected}, got {reply}");
+    assert!(
+        reply.starts_with(expected),
+        "expected {expected}, got {reply}"
+    );
     reply
 }
 

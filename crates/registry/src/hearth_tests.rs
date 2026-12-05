@@ -238,7 +238,7 @@ fn the_limit_stays_within_its_range() {
     use crate::{
         schema::{
             enums::StorageQuota,
-            structs::{Email, UserAccount},
+            structs::{Account, Email, UserAccount},
         },
         types::error::ValidationError,
     };
@@ -258,12 +258,12 @@ fn the_limit_stays_within_its_range() {
             ok,
             "server default {value}"
         );
-        let account = UserAccount {
+        let account = Account::User(UserAccount {
             name: "jane".to_string(),
             domain_id: Id::new(1),
             quotas: VecMap::from_iter([(StorageQuota::MaxDailyRecipients, value)]),
             ..Default::default()
-        };
+        });
         // Only the quota's own error counts here: the other fields of this
         // bare account are not what is tested
         let mut errors = Vec::new();
@@ -302,7 +302,10 @@ fn an_accounts_own_limit_is_stored_in_its_quotas() {
         ..Default::default()
     });
     let saved = account.to_pickled_vec();
-    match ObjectInner::unpickle(ObjectType::Account, &mut PickledStream::new(&saved).unwrap()) {
+    match ObjectInner::unpickle(
+        ObjectType::Account,
+        &mut PickledStream::new(&saved).unwrap(),
+    ) {
         Some(ObjectInner::Account(read)) => assert_eq!(read, account),
         other => panic!("not an account: {other:?}"),
     }
