@@ -25,6 +25,7 @@ pub mod delivery;
 pub mod directory;
 pub mod front_ends; // inbuxa: C-4, where the front ends are
 pub mod hearth_auth; // Hearth Mail: sign-ins with a Hearth app password
+pub mod hearth_password; // Hearth Mail: Hearth reading an account's own password hash
 pub mod journal; // inbuxa: journaling
 pub mod legal_hold; // inbuxa: legal hold
 pub mod mail_rules; // inbuxa: DLP and mail flow rules
