@@ -294,16 +294,28 @@ impl BootManager {
             && !bootstrap.registry.is_bootstrap_mode()
             && !bootstrap.registry.is_recovery_mode()
         {
-            let domains = bootstrap
+            // Domains are numbered registry objects: queried, then read
+            let mut switched = Vec::new();
+            for id in bootstrap
                 .registry
-                .list::<registry::schema::structs::Domain>()
+                .query::<Vec<types::id::Id>>(store::registry::RegistryQuery::new(
+                    registry::schema::prelude::ObjectType::Domain,
+                ))
                 .await
-                .failed("⚠️ Startup failed: the domains could not be read");
+                .failed("⚠️ Startup failed: the domains could not be read")
+            {
+                if let Some(domain) = bootstrap
+                    .registry
+                    .object::<registry::schema::structs::Domain>(id)
+                    .await
+                    .failed("⚠️ Startup failed: the domains could not be read")
+                    && domain.hearth_auth_only
+                {
+                    switched.push(domain.name);
+                }
+            }
             if let Err(message) = crate::hearth::check_hearth_only_domains(
-                domains
-                    .iter()
-                    .filter(|domain| domain.object.hearth_auth_only)
-                    .map(|domain| domain.object.name.as_str()),
+                switched.iter().map(String::as_str),
                 crate::hearth::installed().is_some(),
             ) {
                 failed(&format!("Error: {message}"));
