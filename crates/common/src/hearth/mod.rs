@@ -59,6 +59,29 @@ pub fn installed() -> Option<Arc<HearthChannel>> {
     INSTALLED.get().cloned().flatten()
 }
 
+/// The names of the domains with `hearthAuthOnly` on, read from the
+/// registry (for the start-up rule below). Domains are numbered registry
+/// objects, so they are queried and read one by one (`list` reads only
+/// the unnumbered settings objects).
+pub async fn switched_domain_names(registry: &store::RegistryStore) -> trc::Result<Vec<String>> {
+    let mut names = Vec::new();
+    for id in registry
+        .query::<Vec<types::id::Id>>(store::registry::RegistryQuery::new(
+            registry::schema::prelude::ObjectType::Domain,
+        ))
+        .await?
+    {
+        if let Some(domain) = registry
+            .object::<registry::schema::structs::Domain>(id)
+            .await?
+            && domain.hearth_auth_only
+        {
+            names.push(domain.name);
+        }
+    }
+    Ok(names)
+}
+
 /// The start-up rule for `hearthAuthOnly` (`x:Domain`): a domain that
 /// takes Hearth app passwords only, on a server started without the
 /// channel to Hearth, would refuse every mail program's sign-in and count
