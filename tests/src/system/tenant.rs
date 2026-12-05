@@ -993,6 +993,27 @@ pub async fn test(test: &mut TestServer) {
     );
     assert_eq!(admin.tenant_usage(d_id).await, two, "test 13");
 
+    // Hearth Mail: a tenant with no room at all (its use has reached the
+    // quota) is refused when the recipient is named, with a temporary code,
+    // instead of being taken and held (docs/decisions.md, 2026-12-04).
+    admin
+        .set_tenant_quota(d_id, TenantStorageQuota::MaxDiskQuota, two as u64)
+        .await;
+    lmtp.mail_from("someone@remote.example.org", 2).await;
+    let refused = lmtp.rcpt_to("d3@d.example.org", 4).await;
+    assert!(
+        refused[0].starts_with("452 4.3.1"),
+        "a full tenant's recipient: {refused:?}"
+    );
+    lmtp.rset().await;
+    admin
+        .set_tenant_quota(
+            d_id,
+            TenantStorageQuota::MaxDiskQuota,
+            (two + one / 2) as u64,
+        )
+        .await;
+
     // MT-5: only the recipient's tenant administrator sees it in the queue
     assert_eq!(
         d_admin.all_ids(ObjectType::QueuedMessage).await.len(),
