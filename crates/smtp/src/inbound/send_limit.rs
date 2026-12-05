@@ -22,14 +22,21 @@ use common::{
 use std::borrow::Cow;
 use trc::SmtpEvent;
 
+/// Why a message was not counted: the reply that refuses it, and the
+/// limit when it was the limit (not a store failure), for JMAP to report.
+pub(crate) struct SendRefusal {
+    pub reply: Cow<'static, [u8]>,
+    pub limit: Option<u32>,
+}
+
 impl<T: SessionStream> Session<T> {
     /// Counts the `recipients` the signed-in account named for this
-    /// message. `Ok(None)` for a session nobody signed in to; `Err` holds
-    /// the reply that refuses the message.
+    /// message. `Ok(None)` for a session nobody signed in to. Takes the
+    /// session shared: DATA holds borrows of the settings across it.
     pub(crate) async fn reserve_daily_recipients(
-        &mut self,
+        &self,
         recipients: usize,
-    ) -> Result<Option<SendReservation>, Cow<'static, [u8]>> {
+    ) -> Result<Option<SendReservation>, SendRefusal> {
         let Some(account) = self
             .data
             .authenticated_as
@@ -53,16 +60,20 @@ impl<T: SessionStream> Session<T> {
                     Limit = limit,
                     Total = recipients,
                 );
-                // For JMAP, which reports it as overQuota
-                self.data.send_limit_refusal = Some(limit);
-                Err(daily_limit_reply(limit).into_bytes().into())
+                Err(SendRefusal {
+                    reply: daily_limit_reply(limit).into_bytes().into(),
+                    limit: Some(limit),
+                })
             }
             Err(err) => {
                 trc::error!(
                     err.span_id(self.data.session_id)
                         .details("Failed to count recipients against the daily sending limit")
                 );
-                Err((&b"451 4.3.0 Unable to accept message at this time.\r\n"[..]).into())
+                Err(SendRefusal {
+                    reply: (&b"451 4.3.0 Unable to accept message at this time.\r\n"[..]).into(),
+                    limit: None,
+                })
             }
         }
     }

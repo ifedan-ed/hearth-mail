@@ -996,7 +996,11 @@ impl<T: SessionStream> Session<T> {
         // refuse, so only a message that is otherwise accepted is counted
         let send_reservation = match self.reserve_daily_recipients(submitted_recipients).await {
             Ok(reservation) => reservation,
-            Err(reply) => return reply,
+            Err(refusal) => {
+                // For JMAP, which reports the limit as overQuota
+                self.data.send_limit_refusal = refusal.limit;
+                return refusal.reply;
+            }
         };
 
         // Verify queue quota
