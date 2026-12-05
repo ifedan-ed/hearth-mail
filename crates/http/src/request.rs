@@ -43,7 +43,10 @@ use jmap::{
         ToJmapHttpResponse, event_source::EventSourceHandler, request::RequestHandler,
         session::SessionHandler,
     },
-    blob::{download::BlobDownload, upload::BlobUpload},
+    blob::{
+        download::BlobDownload,
+        upload::{BlobUpload, assert_may_upload},
+    },
     websocket::upgrade::WebSocketUpgrade,
 };
 use jmap_proto::request::{Request, capability::Session};
@@ -200,6 +203,11 @@ impl ParseHttp for Server {
                             self.authenticate_headers(&req, &session).await?;
 
                         if let Some(account_id) = path.next().and_then(|p| Id::from_str(p).ok()) {
+                            // Hearth Mail: refused before the body is read,
+                            // so a stranger can't make the server take in
+                            // the largest upload just to be refused
+                            assert_may_upload(&access_token, account_id)?;
+
                             return match fetch_body(
                                 &mut req,
                                 if !access_token.has_permission(Permission::UnlimitedUploads) {
