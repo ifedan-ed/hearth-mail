@@ -70,6 +70,18 @@ fn automatic(dns_server_id: Id) -> Value {
     })
 }
 
+/// Automatic DNS and automatic DKIM keys: the DKIM task then publishes the
+/// keys' records itself, not through the DNS task.
+fn automatic_with_keys(dns_server_id: Id) -> Value {
+    json!({
+        Property::DnsManagement: DnsManagement::Automatic(DnsManagementProperties {
+            dns_server_id,
+            ..Default::default()
+        }),
+        Property::DkimManagement: DkimManagement::Automatic(Default::default()),
+    })
+}
+
 fn manual() -> Value {
     json!({
         Property::CertificateManagement: CertificateManagement::Manual,
@@ -115,11 +127,18 @@ async fn dns_published_records_tests() {
             .is_empty()
     );
     account
-        .registry_update_object(ObjectType::Domain, removed, automatic(memory))
+        .registry_update_object(ObjectType::Domain, removed, automatic_with_keys(memory))
         .await;
     test.wait_for_tasks_skip_not_due().await;
 
     let published = zone("removed.example.org");
+    // The keys' records, which the DKIM task wrote, are on the list too
+    assert!(
+        published
+            .iter()
+            .any(|r| r.contains("._domainkey.removed.example.org TXT v=DKIM1;")),
+        "no DKIM record was published: {published:#?}"
+    );
     assert!(
         published.len() >= 3
             && published
