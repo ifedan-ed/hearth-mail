@@ -70,7 +70,7 @@ pub struct Ctx<'a> {
     /// bridge's `passthrough` sign-in; `None` for a token.
     pub basic: Option<(String, String)>,
     /// The account's concurrent-request slot this request holds (JMAP's
-    /// maxConcurrentRequests, 4 by default), given back by
+    /// maxConcurrentRequests, none by default), given back by
     /// [`Ctx::release_request_slot`] before a long wait.
     slot: Mutex<Option<InFlight>>,
 }

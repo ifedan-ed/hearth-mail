@@ -29,7 +29,7 @@ pub mod slots;
 pub mod speed;
 
 use crate::utils::server::TestServerBuilder;
-use registry::schema::enums::Permission;
+use registry::schema::{enums::Permission, prelude::Property, structs::Jmap};
 
 #[tokio::test(flavor = "multi_thread")]
 pub async fn activesync_tests() {
@@ -116,8 +116,19 @@ pub async fn activesync_tests() {
         println!("INBUXA_DAV_URL not set: the DAV bridge replay is skipped");
     }
 
-    // An account with the default request limit (the replays' have none):
-    // waits must not use up its concurrent-request slots.
+    // An account with a request limit (the replays' have none): waits must
+    // not use up its concurrent-request slots. Four slots, the old default,
+    // so six waits are more than it has (there is no cap by default now).
+    admin
+        .registry_update_setting(
+            Jmap {
+                max_concurrent_requests: Some(4),
+                ..Default::default()
+            },
+            &[Property::MaxConcurrentRequests],
+        )
+        .await;
+    admin.reload_settings().await;
     let cat = admin
         .create_user_account(
             "cat@example.com",

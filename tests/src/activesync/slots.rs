@@ -5,11 +5,11 @@
  */
 
 //! A waiting Ping or Sync gives back the account's concurrent-request
-//! slot (maxConcurrentRequests, 4 by default). A real iPhone keeps waits
+//! slot (maxConcurrentRequests; the suite sets 4). A real iPhone keeps waits
 //! open and drops and reissues them; while each held a slot, the account's
 //! requests were refused with 400 maxConcurrentRequests within a minute
 //! (2026-12-02). The replays' accounts have unlimited requests, so they
-//! could not see it: this test's account has the default limit.
+//! could not see it: this test's account has a limit of four.
 
 use crate::utils::account::Account;
 use activesync_proto::wbxml::{self, Element};

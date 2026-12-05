@@ -144,6 +144,15 @@ async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
             error,
         });
     }
+    // Hearth Mail: defaults that changed (JMAP concurrency, attachment
+    // size, messages per SMTP session): a stored old value moves once, in
+    // the same way
+    if let Err(error) = super::shipped_limits::update_old_shipped_defaults(bp).await {
+        bp.errors.push(Error::Internal {
+            object_id: None,
+            error,
+        });
+    }
 
     if bp
         .registry
