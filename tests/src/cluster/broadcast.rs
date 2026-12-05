@@ -32,6 +32,9 @@ use std::str::FromStr;
 use store::registry::RegistryQuery;
 use types::id::Id;
 
+/// The data store the seed and the nodes share (a schema on PostgreSQL).
+const STORE_NAME: &str = "cluster_test";
+
 pub const NUM_NODES: usize = 3;
 
 #[tokio::test(flavor = "multi_thread")]
@@ -63,7 +66,7 @@ pub async fn cluster_tests() {
     };
 
     // Create initial server
-    let test = TestServerBuilder::new("cluster_test_0")
+    let test = TestServerBuilder::new_in_store(STORE_NAME, "cluster_test_0")
         .await
         .with_object(coordinator)
         .await
@@ -146,7 +149,8 @@ pub async fn cluster_tests() {
 
     // Build additional servers
     for node_id in 1..NUM_NODES {
-        let test = TestServerBuilder::new_with_role(
+        let test = TestServerBuilder::new_cluster_node(
+            STORE_NAME,
             &format!("cluster_test_{node_id}"),
             format!("mail-{node_id}.example.com"),
             Some(format!("role_{node_id}")),

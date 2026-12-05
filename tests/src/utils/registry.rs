@@ -461,6 +461,9 @@ fn remove_server_set_props(typ: ObjectType, value: &mut serde_json::Value) {
                 "accountKey",
                 "accountUri",
                 "verificationToken",
+                // Hearth Mail: the lists of published DNS records
+                "publishedRecords",
+                "removeRecords",
             ]
             .contains(&k.as_str())
                 || (is_app_pass && k == "secret")

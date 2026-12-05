@@ -124,14 +124,17 @@ struct PausableProxy {
 }
 
 impl PausableProxy {
-    async fn start(upstream: u16) -> Self {
+    /// A proxy to `host:upstream`: the database server where the suites
+    /// found it (TEST_POSTGRES_HOST is a service name in CI, not this
+    /// machine), so a test reaches it the same way on every runner.
+    async fn start(host: String, upstream: u16) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let paused = Arc::new(AtomicBool::new(false));
         let paused_ = paused.clone();
         tokio::spawn(async move {
             while let Ok((client, _)) = listener.accept().await {
-                let Ok(server) = TcpStream::connect(("127.0.0.1", upstream)).await else {
+                let Ok(server) = TcpStream::connect((host.as_str(), upstream)).await else {
                     continue;
                 };
                 let (client_rx, client_tx) = client.into_split();
@@ -257,13 +260,16 @@ async fn assert_queries_time_out(store: Store, proxy: &PausableProxy) {
 #[cfg(feature = "postgres")]
 #[tokio::test(flavor = "multi_thread")]
 pub async fn postgres_query_timeout() {
+    if !crate::utils::storage::run_is_on_postgres("postgres_query_timeout") {
+        return;
+    }
     println!("Running PostgreSQL query timeout test...");
     let DataStore::PostgreSql(mut config) =
         crate::utils::storage::build_data_store("PostgreSql", "").await
     else {
         unreachable!()
     };
-    let proxy = PausableProxy::start(config.port as u16).await;
+    let proxy = PausableProxy::start(config.host.clone(), config.port as u16).await;
     config.host = "127.0.0.1".into();
     config.port = proxy.port as u64;
     // New connections through the paused proxy give up as quickly
@@ -283,7 +289,7 @@ pub async fn mysql_query_timeout() {
     else {
         unreachable!()
     };
-    let proxy = PausableProxy::start(config.port as u16).await;
+    let proxy = PausableProxy::start(config.host.clone(), config.port as u16).await;
     config.host = "127.0.0.1".into();
     config.port = proxy.port as u64;
     let store = Store::build(DataStore::MySql(config))
@@ -297,6 +303,9 @@ pub async fn mysql_query_timeout() {
 #[cfg(feature = "postgres")]
 #[tokio::test(flavor = "multi_thread")]
 pub async fn postgres_readiness() {
+    if !crate::utils::storage::run_is_on_postgres("postgres_readiness") {
+        return;
+    }
     use crate::utils::server::TestServerBuilder;
     use registry::schema::enums::NetworkListenerProtocol;
 
@@ -315,12 +324,13 @@ pub async fn postgres_readiness() {
         .await;
 
     // Point the running node's data store at the database through the proxy
+    // (the node's own store, by its directory: its schema has the tables)
     let DataStore::PostgreSql(mut config) =
-        crate::utils::storage::build_data_store("PostgreSql", "").await
+        crate::utils::storage::build_data_store("PostgreSql", test.tmp_dir()).await
     else {
         unreachable!()
     };
-    let proxy = PausableProxy::start(config.port as u16).await;
+    let proxy = PausableProxy::start(config.host.clone(), config.port as u16).await;
     config.host = "127.0.0.1".into();
     config.port = proxy.port as u64;
     config.timeout = Some(TEST_LIMITS.query.into());
