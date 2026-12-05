@@ -348,13 +348,27 @@ impl Server {
     pub async fn refresh_hearth_checked(&self, domains: bool) -> trc::Result<()> {
         let current = self.inner.cache.hearth_checked.load_full();
         let domain_ids = if domains {
-            self.registry()
-                .list::<registry::schema::structs::Domain>()
+            // Domains are numbered registry objects: queried, then read
+            // through the domain cache (a changed one was just dropped
+            // from it, so this reads it anew)
+            let mut switched = AHashSet::new();
+            for id in self
+                .registry()
+                .query::<Vec<types::id::Id>>(store::registry::RegistryQuery::new(
+                    registry::schema::prelude::ObjectType::Domain,
+                ))
                 .await?
-                .into_iter()
-                .filter(|domain| domain.object.hearth_auth_only)
-                .map(|domain| domain.id.id().document_id())
-                .collect::<AHashSet<u32>>()
+            {
+                let domain_id = id.document_id();
+                if self
+                    .domain_by_id(domain_id)
+                    .await?
+                    .is_some_and(|domain| domain.is_hearth_auth_only())
+                {
+                    switched.insert(domain_id);
+                }
+            }
+            switched
         } else {
             current.domains.clone()
         };

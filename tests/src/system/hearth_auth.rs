@@ -2516,6 +2516,13 @@ pub async fn hearth_auth_tests_impersonation_never_reaches_a_switched_mailbox() 
     );
 
     set_hearth_only(&mut test, &channel, only_domain, true).await;
+    {
+        let checked = test.server.inner.cache.hearth_checked.load();
+        assert!(
+            checked.accounts.contains(&bob.id().document_id()),
+            "the Hearth-checked list: {checked:?}"
+        );
+    }
     let console = oauth_tokens(CONSOLE_CLIENT, CALLBACK, BOSS, ADMIN_STORED).await;
     let console = console["access_token"]
         .as_str()
