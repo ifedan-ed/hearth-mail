@@ -217,8 +217,8 @@ of Hearth's docs/mail-integration.md has it:
   Mail checks it with Hearth for mail and passes it on for the rest.
 - Hearth is the one scheduling agent: it sends meeting invitations and
   answers, Hearth Mail's bridge sends none.
-- Hearth lists the folders, its defaults first; Hearth Mail makes nothing
-  there. Notes are pages of Hearth Notes.
+- Hearth lists the folders; Hearth Mail makes nothing there. Hearth syncs
+  no notes with phones, so a phone has no notes folder.
 - Nextcloud stays supported with its own values (`app-password`, `server`,
   `create`) until the plan's last step removes it.
 

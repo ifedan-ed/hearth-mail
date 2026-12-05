@@ -23,8 +23,9 @@ says which are done.
   the cloud (Hearth, or Nextcloud) and are reached through a bridge over
   CalDAV and CardDAV, so the same events and cards appear in the cloud's
   web pages and in any DAV client. With Hearth, the phone's one password
-  (a Hearth app password) opens all of it, and notes made on the phone are
-  pages in Hearth Notes.
+  (a Hearth app password of the Mail scope, made for a person with a
+  native Hearth Mail mailbox) opens all of it. Hearth syncs no notes with
+  phones.
 - An iPhone or Mac can instead be set up in one tap: after signing in on
   Hearth Mail's setup page, a `.mobileconfig` profile installs the mail
   account (IMAP and SMTP) and CalDAV and CardDAV accounts for the cloud.
@@ -126,25 +127,22 @@ server starts on those stores. The gap itself is not fixed.
   holds VJOURNAL; each address book a contacts folder. Notes are VJOURNAL
   entries (RFC 5545). The first collection of each class, in the order
   the cloud lists them, is the device's default folder; the bridge never
-  sorts them (Hearth lists its defaults first: its to-do list "Inbox",
-  then "Personal", then Notes). Read-only collections (the birthday
+  sorts them (a new Hearth account's are "Personal", the default for
+  events and to-dos, a to-do list "Inbox" and "Contacts"). Read-only
+  collections (the birthday
   calendar) are left out. When no calendar holds VTODO or VJOURNAL,
   `INBUXA_DAV_MISSING_FOLDERS` decides: with `create` a "Tasks" or "Notes"
   calendar is made (MKCALENDAR) the first time a device asks for folders
   (Nextcloud 35's own calendars hold events only); with `leave` nothing is
   made and the device has no folder of that class. Hearth takes `leave`:
-  it lists a to-do list itself, and its Notes are a view of Hearth Notes
-  that it shows only to a sign-in with an app password of the Mail scope,
-  so a calendar made for notes would be a second, wrong place for them.
-- Notes in Hearth are pages of Hearth Notes ("Phone notes"), seen as
-  VJOURNAL. Two things follow, and the bridge handles both for any cloud:
-  Hearth answers a note's PUT without an ETag (what it keeps is not what
-  was sent), so the bridge reads it with one PROPFIND and the note does
-  not come back down as a change; and Hearth refuses a phone's edit of a
-  page that holds more than text (412) without changing the page, so the
-  device is told "conflict" and is sent Hearth's copy again though no
-  change report names it. Hearth keeps the phone's words as a new page
-  "<title> (phone)", which reaches the phone as a note of its own.
+  it lists to-do lists itself, and it syncs no notes with phones, so the
+  device has no notes folder (a journal calendar made in Hearth would be
+  one, as on any CalDAV server).
+- For any cloud the bridge handles two things notes can need: a PUT
+  answered without an ETag (the bridge reads it with one PROPFIND, and
+  the item does not come back down as a change), and a refused edit
+  (412) without a change to the item (the device is told "conflict" and
+  is sent the cloud's copy again).
 - Changes: `sync-collection` (RFC 6578) with the token kept per device and
   folder; Nextcloud and Hearth both support it. Writes are `PUT` with
   `If-Match` (no lost updates), deletes are `DELETE` with `If-Match`. A
@@ -287,8 +285,9 @@ follow-up.
   and with the bridge on against a throwaway Hearth (hearth.txt) and a
   throwaway Nextcloud (nextcloud.txt), end to end: folders, items of each
   class both ways, Ping, invitations from outside and from the same cloud,
-  who sends the answer, and for Hearth the notes that are pages. Both
-  sessions count the bridge's requests to the cloud step by step, and the
+  who sends the answer. The Hearth one runs against a Hearth set up as a
+  deployment beside Hearth Mail: the channel on, native mailboxes, Mail
+  app passwords. Both sessions count the bridge's requests to the cloud step by step, and the
   Hearth one can time a first sync of a large account
   (`ACTIVESYNC_SPEED=<events>,<contacts>`).
 - Unproven until the maintainer tries them: real iPhones, Outlook mobile and
