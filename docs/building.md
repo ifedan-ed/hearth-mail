@@ -65,6 +65,7 @@ directory::directory_tests` (containers, a coordinator).
 - The tests of the PostgreSQL store alone (`postgres_query_timeout`,
   `postgres_readiness`, `postgres_gin_fastupdate`) are built into every
   run and do nothing, with a line saying so, unless `STORE=PostgreSql`.
+  CI's RocksDB job also skips the first and the last by name.
 - `HM_PG_STATS=1` prints, when cargo ends, the 40 statements PostgreSQL
   spent the most time on, with call counts (pg_stat_statements): the way
   to see a query that runs once per row.

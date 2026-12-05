@@ -5,6 +5,12 @@
 {{- if not .Values.postgres.passwordSecret.name }}{{ fail "postgres.passwordSecret.name is required" }}{{ end }}
 {{- if not (has .Values.console.signIn (list "own" "hearth")) }}{{ fail "console.signIn is own or hearth" }}{{ end }}
 {{- if and (eq .Values.console.signIn "hearth") (or (not .Values.adminUrl) (not .Values.console.hearth.url)) }}{{ fail "console.signIn hearth needs adminUrl and console.hearth.url" }}{{ end }}
+{{- if .Values.dav.url }}
+{{- if not (has .Values.dav.auth (list "passthrough" "app-password")) }}{{ fail "dav.auth is passthrough or app-password" }}{{ end }}
+{{- if not (has .Values.dav.scheduling (list "server" "client")) }}{{ fail "dav.scheduling is server or client" }}{{ end }}
+{{- if not (has .Values.dav.missingFolders (list "leave" "create")) }}{{ fail "dav.missingFolders is leave or create" }}{{ end }}
+{{- if and (hasPrefix "http://" .Values.dav.url) (not .Values.dav.privateNetwork) }}{{ fail "dav.url is http: use https, or set dav.privateNetwork for a cloud in the cluster" }}{{ end }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
