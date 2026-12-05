@@ -59,6 +59,36 @@ pub fn installed() -> Option<Arc<HearthChannel>> {
     INSTALLED.get().cloned().flatten()
 }
 
+/// The start-up rule for `hearthAuthOnly` (`x:Domain`): a domain that
+/// takes Hearth app passwords only, on a server started without the
+/// channel to Hearth, would refuse every mail program's sign-in and count
+/// each against the bans: a lockout nobody chose, hidden behind failed
+/// sign-ins. The registry refuses to turn the switch on without the
+/// channel, but the channel's settings can be taken away later (they are
+/// read from the environment at start), so the start checks again. `Err`
+/// is the reason the start must stop, naming the domains.
+/// `hearth_only`: the names of the domains with the switch on.
+pub fn check_hearth_only_domains<'x>(
+    hearth_only: impl IntoIterator<Item = &'x str>,
+    channel_configured: bool,
+) -> Result<(), String> {
+    if channel_configured {
+        return Ok(());
+    }
+    let names = hearth_only.into_iter().collect::<Vec<_>>();
+    if names.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "hearthAuthOnly is on for {} but the channel to Hearth is not configured \
+             (INBUXA_HEARTH_URL and INBUXA_HEARTH_KEY_FILE): every mail program's sign-in \
+             there would be refused. Configure the channel, or turn hearthAuthOnly off for \
+             those domains (the admin console works without it).",
+            names.join(", ")
+        ))
+    }
+}
+
 /// One answer from Hearth: the status and the body, for the caller to
 /// read as its endpoint defines.
 pub(crate) struct Answer {
@@ -190,7 +220,7 @@ impl HearthChannel {
             .headers()
             .get(RETRY_AFTER)
             .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.trim().parse().ok());
+            .and_then(retry_after_seconds);
         // Hearth's answers are a few hundred bytes; read at most
         // MAX_ANSWER, so a wrong URL (a big page) or a broken peer can't
         // make the server buffer whatever it sends
@@ -213,6 +243,18 @@ impl HearthChannel {
             body,
         })
     }
+}
+
+/// `Retry-After` as a number of seconds: digits only (the HTTP-date form
+/// and anything else is `None`, as if there were none). A number too large
+/// for u64 is u64::MAX rather than `None`: it means "a very long wait", and
+/// whoever uses it bounds it (`auth::lock_wait`).
+fn retry_after_seconds(value: &str) -> Option<u64> {
+    let value = value.trim();
+    if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    Some(value.parse().unwrap_or(u64::MAX))
 }
 
 /// The most of an answer's body that is read.
@@ -449,6 +491,20 @@ pub(crate) mod testing {
             .await
             .unwrap();
         assert_eq!(answer.body.len(), CAP);
+    }
+
+    /// A hearthAuthOnly domain on a server without the channel stops the
+    /// start, naming the domains; with the channel, or with no such
+    /// domain, the start goes on.
+    #[test]
+    fn hearth_only_domains_need_the_channel() {
+        let err = super::check_hearth_only_domains(["only.example.org", "b.example"], false)
+            .expect_err("must stop the start");
+        assert!(err.contains("only.example.org, b.example"), "{err}");
+        assert!(err.contains("INBUXA_HEARTH_URL"), "{err}");
+        assert!(super::check_hearth_only_domains(["only.example.org"], true).is_ok());
+        assert!(super::check_hearth_only_domains(std::iter::empty(), false).is_ok());
+        assert!(super::check_hearth_only_domains(std::iter::empty(), true).is_ok());
     }
 
     #[tokio::test]

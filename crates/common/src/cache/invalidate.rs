@@ -14,16 +14,21 @@ use crate::{
 use ahash::AHashSet;
 use registry::{
     schema::{
-        prelude::{Object, ObjectInner, ObjectType},
+        prelude::{Object, ObjectInner, ObjectType, Property},
         structs::{Account, EmailAlias},
     },
     types::id::ObjectId,
 };
+use store::registry::RegistryQuery;
 use types::id::Id;
 
 #[derive(Debug, Default)]
 pub struct CacheInvalidationBuilder {
     changes: AHashSet<CacheInvalidation>,
+    /// Hearth Mail: domains whose `hearthAuthOnly` was switched (either
+    /// way). Their accounts' sessions are dropped (`invalidate_caches`),
+    /// which needs the registry, so only the ids are noted here.
+    hearth_switched_domains: AHashSet<u32>,
 }
 
 impl CacheInvalidationBuilder {
@@ -128,6 +133,14 @@ impl CacheInvalidationBuilder {
                     || (current.hearth_auth_only != new.hearth_auth_only)
                 {
                     self.invalidate(CacheInvalidation::Domain(id));
+                }
+
+                // Hearth Mail: the switch decides what a session of the
+                // domain's accounts may be (a stored password's HTTP sign-in
+                // opens mail or not), and the HTTP sign-in cache would keep
+                // one made before the switch for up to an hour
+                if current.hearth_auth_only != new.hearth_auth_only {
+                    self.hearth_switched_domains.insert(id);
                 }
 
                 if (current.name != new.name)
@@ -264,9 +277,33 @@ impl CacheInvalidationBuilder {
 
 impl Server {
     pub async fn invalidate_caches(&self, changes: CacheInvalidationBuilder) -> trc::Result<()> {
-        let mut changes = changes.changes;
-        if changes.is_empty() {
+        let CacheInvalidationBuilder {
+            mut changes,
+            hearth_switched_domains,
+        } = changes;
+        if changes.is_empty() && hearth_switched_domains.is_empty() {
             return Ok(());
+        }
+
+        // Hearth Mail: hearthAuthOnly switched on a domain: every account
+        // whose own address is in it has its cached sessions dropped (the
+        // HTTP sign-in cache with its access token), so the next request
+        // signs in again under the switch's rule. The accounts come from
+        // the registry's DomainId index; other nodes are told through the
+        // ordinary AccessToken invalidation below. IMAP, POP3 and
+        // ManageSieve connections already open are not touched: they last
+        // until they close (docs/integration.md)
+        for domain_id in &hearth_switched_domains {
+            for account_id in self
+                .registry()
+                .query::<Vec<Id>>(
+                    RegistryQuery::new(ObjectType::Account)
+                        .equal(Property::DomainId, *domain_id),
+                )
+                .await?
+            {
+                changes.insert(CacheInvalidation::AccessToken(account_id.document_id()));
+            }
         }
 
         // Invalidate objects linking roles
@@ -372,12 +409,16 @@ impl Server {
     pub async fn invalidate_local_caches(&self, changes: &[CacheInvalidation]) {
         let cache = &self.inner.cache;
         let mut negative_emails: AHashSet<(u32, u32)> = AHashSet::new();
+        // The HTTP sign-ins to drop, collected so the cache is walked once
+        // however many accounts change (a whole domain's, when its
+        // hearthAuthOnly is switched)
+        let mut http_auth_accounts: AHashSet<u32> = AHashSet::new();
 
         for change in changes {
             match change {
                 CacheInvalidation::AccessToken(id) => {
                     cache.access_tokens.remove(id);
-                    cache.http_auth.inner().retain(|_, v| v.account_id != *id);
+                    http_auth_accounts.insert(*id);
                 }
                 CacheInvalidation::Domain(id) => {
                     cache.domains.remove(id);
@@ -439,6 +480,13 @@ impl Server {
                     cache.domain_names_negative.clear();
                 }
             }
+        }
+
+        if !http_auth_accounts.is_empty() {
+            cache
+                .http_auth
+                .inner()
+                .retain(|_, v| !http_auth_accounts.contains(&v.account_id));
         }
 
         if !negative_emails.is_empty() {

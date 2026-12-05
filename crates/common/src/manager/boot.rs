@@ -281,6 +281,35 @@ impl BootManager {
         }
         let mut bootstrap = Bootstrap::new(registry).await;
 
+        // Hearth Mail: a domain with hearthAuthOnly on, on a server started
+        // without the channel to Hearth, would refuse every mail program's
+        // sign-in there: stop with the reason instead
+        // (hearth::check_hearth_only_domains). This is the earliest point
+        // the domains can be read: the registry has just opened, and
+        // nothing listens yet. Not checked in bootstrap mode (no domains
+        // yet), in recovery mode (a person is there to fix things, and the
+        // recovery administrator never goes through Hearth) or for the
+        // one-shot commands, which sign nobody in.
+        if import_export == StoreOp::None
+            && !bootstrap.registry.is_bootstrap_mode()
+            && !bootstrap.registry.is_recovery_mode()
+        {
+            let domains = bootstrap
+                .registry
+                .list::<registry::schema::structs::Domain>()
+                .await
+                .failed("⚠️ Startup failed: the domains could not be read");
+            if let Err(message) = crate::hearth::check_hearth_only_domains(
+                domains
+                    .iter()
+                    .filter(|domain| domain.object.hearth_auth_only)
+                    .map(|domain| domain.object.name.as_str()),
+                crate::hearth::installed().is_some(),
+            ) {
+                failed(&format!("Error: {message}"));
+            }
+        }
+
         // inbuxa: K-S8: a seed is only for a new store, which the defaults
         // below stop being
         let store_was_new = seed.is_some()

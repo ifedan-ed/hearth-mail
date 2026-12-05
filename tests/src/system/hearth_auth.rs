@@ -40,6 +40,14 @@
 //! - what counts toward the ban for repeated failures;
 //! - the time a sign-in takes: 1,000 not yet cached, 1,000 cached, and a
 //!   stored password for comparison (printed).
+//!
+//! And, each on a server of its own (`hearth_auth_tests_*`): switching
+//! `hearthAuthOnly` drops the domain's cached HTTP sign-ins; an
+//! administrator's console on such a domain has no way to mail (no app
+//! password or API key for itself, no message download, no
+//! impersonation, no master sign-in) while its ordinary pages work; the
+//! login must be a person's mailbox address here; an external directory's
+//! token obeys the switch; at most 64 sign-ins wait for Hearth.
 
 use crate::{
     smtp::session::TestSession,
@@ -109,6 +117,9 @@ enum Mode {
     Down,
     /// 429 `{"error":"locked"}` with `Retry-After: 2`.
     Locked,
+    /// As `Up`, each answer a second and a half late (under the channel's
+    /// two-second limit), so sign-ins pile up waiting for it.
+    Slow,
 }
 
 struct State {
@@ -217,7 +228,7 @@ async fn serve(mut socket: tokio::net::TcpStream, state: Arc<Mutex<State>>) {
         let body = buf[head_end + 4..head_end + 4 + length].to_vec();
         buf.drain(..head_end + 4 + length);
 
-        let (status, extra, answer) = {
+        let (slow, status, extra, answer) = {
             let mut state = state.lock().unwrap();
             if state.mode == Mode::Down {
                 return;
@@ -225,7 +236,8 @@ async fn serve(mut socket: tokio::net::TcpStream, state: Arc<Mutex<State>>) {
             let has_key = head
                 .to_lowercase()
                 .contains(&format!("authorization: bearer {KEY}").to_lowercase());
-            if !head.starts_with("POST /internal/mail/auth ") {
+            let slow = state.mode == Mode::Slow;
+            let (status, extra, answer) = if !head.starts_with("POST /internal/mail/auth ") {
                 (404, "", json!({"error": "not_found"}))
             } else if !has_key {
                 (401, "", json!({"error": "unauthorized"}))
@@ -239,14 +251,19 @@ async fn serve(mut socket: tokio::net::TcpStream, state: Arc<Mutex<State>>) {
                 } else if let Some(account) = state.passwords.get(&(login.clone(), secret.clone()))
                 {
                     (200, "", json!({"account": account, "scopes": ["mail"]}))
-                } else if login == ANN && secret.starts_with("speed-") {
-                    // The speed run's app passwords, a new one each time
-                    (200, "", json!({"account": ANN, "scopes": ["mail"]}))
+                } else if (login == ANN || login == BOB) && secret.starts_with("speed-") {
+                    // The speed run's (and the cap's) app passwords, a new
+                    // one each time, each for the login's own mailbox
+                    (200, "", json!({"account": login, "scopes": ["mail"]}))
                 } else {
                     (401, "", json!({"error": "invalid"}))
                 }
-            }
+            };
+            (slow, status, extra, answer)
         };
+        if slow {
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+        }
         let answer = answer.to_string();
         let reply = format!(
             "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\n{extra}content-length: {}\r\n\r\n{answer}",
@@ -529,9 +546,9 @@ fn summary(mut times: Vec<Duration>) -> String {
     )
 }
 
-#[tokio::test(flavor = "multi_thread")]
-pub async fn hearth_auth_tests() {
-    let mut test = TestServerBuilder::new("hearth_auth_tests")
+/// A throwaway server as the tests here need it, its data named `name`.
+async fn server(name: &str) -> TestServer {
+    TestServerBuilder::new(name)
         .await
         .with_default_listeners()
         .await
@@ -556,7 +573,12 @@ pub async fn hearth_auth_tests() {
         })
         .await
         .build()
-        .await;
+        .await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+pub async fn hearth_auth_tests() {
+    let mut test = server("hearth_auth_tests").await;
     let admin = test.create_admin_account(ADMIN).await;
     test.insert_account(admin);
     let admin = test.account(ADMIN);
@@ -1278,6 +1300,655 @@ pub async fn hearth_auth_tests() {
     println!("hearth sign-in, asked:  {}", summary(cold));
     println!("hearth sign-in, cached: {}", summary(warm));
     println!("stored password:        {}", summary(stored));
+
+    if test.is_reset() {
+        test.temp_dir.delete();
+    }
+}
+
+// The tests below each start a server of their own, so each check runs
+// (and can fail) on its own. They follow the security review's second
+// round (docs/decisions.md): the switch drops cached HTTP sign-ins; an
+// administrator's console on a hearthAuthOnly domain has no way to mail;
+// a login must be a person's mailbox address here; external-directory
+// tokens obey the switch; at most MAX_IN_FLIGHT sign-ins wait for Hearth.
+
+/// A person in a domain with an external (OIDC) directory.
+const DORA: &str = "dora@oidc.example.org";
+/// The one opaque token the stand-in provider knows: Dora's.
+const DORA_TOKEN: &str = "dora-opaque-token";
+
+/// What each test below starts from: a server with the administrator
+/// ADMIN, and a stand-in for Hearth the server has its channel to.
+async fn with_channel(name: &str) -> (TestServer, Hearth, Arc<HearthChannel>) {
+    let mut test = server(name).await;
+    let admin = test.create_admin_account(ADMIN).await;
+    test.insert_account(admin);
+    let hearth = Hearth::start().await;
+    let channel = hearth.channel(TTL);
+    install(&mut test, Some(channel.clone()));
+    (test, hearth, channel)
+}
+
+/// Registers the admin console's address (as INBUXA_ADMIN_URL does), so
+/// its built-in client may sign in at CALLBACK.
+async fn register_console(test: &TestServer) {
+    let admin = test.account(ADMIN);
+    let set = admin
+        .jmap_request(
+            &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
+            json!([["inbuxa:FrontEnds/set", {
+                "accountId": admin.id_string(),
+                "update": {"singleton": {"adminUrl": CONSOLE}}
+            }, "0"]]),
+        )
+        .await;
+    assert!(
+        set.0.pointer("/methodResponses/0/1/updated").is_some(),
+        "{}",
+        set.0
+    );
+}
+
+/// One JMAP method call with a bearer token: the method's answer (its
+/// name and arguments), or the HTTP status and body.
+async fn jmap_bearer_call(
+    token: &str,
+    using: &[&str],
+    method: &str,
+    arguments: Value,
+) -> Result<(String, Value), (u16, String)> {
+    let body = json!({"using": using, "methodCalls": [[method, arguments, "0"]]});
+    let response = http()
+        .post("https://127.0.0.1:8899/jmap")
+        .bearer_auth(token)
+        .header("content-type", "application/json")
+        .body(body.to_string())
+        .send()
+        .await
+        .unwrap();
+    let status = response.status().as_u16();
+    let text = response.text().await.unwrap_or_default();
+    if status != 200 {
+        return Err((status, text));
+    }
+    let answer: Value = serde_json::from_str(&text).unwrap();
+    let call = answer["methodResponses"][0].clone();
+    Ok((
+        call[0].as_str().unwrap_or_default().to_string(),
+        call[1].clone(),
+    ))
+}
+
+/// The status of a GET with a bearer token, and its body.
+async fn get_bearer(token: &str, path: &str) -> (u16, String) {
+    let response = http()
+        .get(format!("https://127.0.0.1:8899{path}"))
+        .bearer_auth(token)
+        .send()
+        .await
+        .unwrap();
+    (
+        response.status().as_u16(),
+        response.text().await.unwrap_or_default(),
+    )
+}
+
+/// A message in Ann's inbox, put there with her stored password through
+/// JMAP: the blob id of the message.
+async fn message_of_ann(ann_id: &str) -> String {
+    let raw = "From: ann@example.com\r\nTo: ann@example.com\r\nSubject: Kept\r\n\r\nA line.\r\n";
+    let upload = HttpRequest::with_credentials(8899, ANN, ANN_STORED)
+        .send_full(
+            Method::POST,
+            &format!("/jmap/upload/{ann_id}/"),
+            Some(raw.as_bytes().to_vec()),
+            Some("message/rfc822"),
+        )
+        .await;
+    assert!(
+        matches!(upload.status.as_u16(), 200 | 201),
+        "{}",
+        upload.body
+    );
+    let uploaded: Value = serde_json::from_str(&upload.body).unwrap();
+    let (_, mailboxes) = jmap_call(
+        ANN,
+        ANN_STORED,
+        MAIL,
+        "Mailbox/get",
+        json!({"accountId": ann_id}),
+    )
+    .await
+    .unwrap();
+    let inbox = mailboxes["list"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|mailbox| mailbox["role"] == "inbox")
+        .unwrap_or_else(|| panic!("{mailboxes}"))["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (_, imported) = jmap_call(
+        ANN,
+        ANN_STORED,
+        MAIL,
+        "Email/import",
+        json!({"accountId": ann_id, "emails": {"m": {
+            "blobId": uploaded["blobId"], "mailboxIds": {inbox: true}
+        }}}),
+    )
+    .await
+    .unwrap();
+    imported["created"]["m"]["blobId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{imported}"))
+        .to_string()
+}
+
+/// The same blob named by its hash alone, as a superuser blob id (the
+/// form FetchAnyBlob opens).
+fn superuser_blob_id(blob_id: &str) -> String {
+    let mut blob = types::blob::BlobId::from_base32(blob_id).unwrap();
+    blob.class = types::blob::BlobClass::Reserved {
+        account_id: u32::MAX,
+        expires: u64::MAX,
+    };
+    blob.to_string()
+}
+
+/// Switching hearthAuthOnly drops the HTTP sign-ins cached for the
+/// domain's accounts: a JMAP client that signed in with a stored password
+/// before the switch is refused on its very next request, not up to an
+/// hour later. Sessions of accounts in other domains stay cached.
+#[tokio::test(flavor = "multi_thread")]
+pub async fn hearth_auth_tests_switch_drops_cached_http_sign_ins() {
+    let (mut test, _hearth, channel) =
+        with_channel("hearth_auth_tests_switch_drops_cached_http_sign_ins").await;
+    let admin = test.account(ADMIN);
+    admin
+        .create_user_account(ANN, ANN_STORED, "Ann Archer", &[], vec![])
+        .await;
+    admin
+        .create_user_account(BOB, BOB_STORED, "Bob Baker", &[], vec![])
+        .await;
+    let only_domain: Id = admin.find_or_create_domain("only.example.org").await;
+    let cache_key = |user: &str, pass: &str| STANDARD.encode(format!("{user}:{pass}"));
+
+    // Two JMAP clients signed in with stored passwords, Bob's and Ann's:
+    // the second request of each is answered from the HTTP sign-in cache
+    for (user, pass) in [(BOB, BOB_STORED), (ANN, ANN_STORED)] {
+        for _ in 0..2 {
+            assert_eq!(jmap(user, pass).await.status, 200, "{user}");
+        }
+        assert!(
+            test.server
+                .inner
+                .cache
+                .http_auth
+                .get(cache_key(user, pass).as_str())
+                .is_some(),
+            "{user}'s sign-in is cached"
+        );
+    }
+
+    // On: Bob's cached sign-in is gone, and his next request is refused
+    set_hearth_only(&mut test, &channel, only_domain, true).await;
+    assert!(
+        test.server
+            .inner
+            .cache
+            .http_auth
+            .get(cache_key(BOB, BOB_STORED).as_str())
+            .is_none(),
+        "Bob's cached sign-in was dropped"
+    );
+    assert_eq!(jmap(BOB, BOB_STORED).await.status, 401);
+    // Ann's domain is another: her session is still cached and works
+    assert!(
+        test.server
+            .inner
+            .cache
+            .http_auth
+            .get(cache_key(ANN, ANN_STORED).as_str())
+            .is_some(),
+        "Ann's cached sign-in stays"
+    );
+    assert_eq!(jmap(ANN, ANN_STORED).await.status, 200);
+
+    // Off again: Bob's stored password signs in on the next request
+    set_hearth_only(&mut test, &channel, only_domain, false).await;
+    assert_eq!(jmap(BOB, BOB_STORED).await.status, 200);
+    println!("hearth_auth_tests_switch_drops_cached_http_sign_ins: ok");
+
+    if test.is_reset() {
+        test.temp_dir.delete();
+    }
+}
+
+/// On a hearthAuthOnly domain an administrator's admin console has no way
+/// to mail around the switch: it can't make an app password or API key
+/// for itself, can't download a message (by its account or by its hash),
+/// and has no impersonation; and signing in as someone else with that
+/// administrator's password is refused. The console's own pages (the
+/// account's permissions, accounts, domains, the queue, an account's
+/// change) still work with its session. Each refusal is shown possible
+/// first, with the stored password of an administrator in another domain.
+#[tokio::test(flavor = "multi_thread")]
+pub async fn hearth_auth_tests_console_has_no_way_to_mail() {
+    let (mut test, _hearth, channel) =
+        with_channel("hearth_auth_tests_console_has_no_way_to_mail").await;
+    let admin = test.account(ADMIN);
+    let ann = admin
+        .create_user_account(ANN, ANN_STORED, "Ann Archer", &[], vec![])
+        .await;
+    let only_domain: Id = admin.find_or_create_domain("only.example.org").await;
+    let boss = test.create_admin_account(BOSS).await;
+    test.insert_account(boss);
+    register_console(&test).await;
+    let ann_id = ann.id_string().to_string();
+    let blob = message_of_ann(&ann_id).await;
+    let master = format!("{ANN}%{BOSS}");
+
+    // What an administrator's stored password does where the switch is off
+    let download = HttpRequest::with_credentials(8899, ADMIN, ADMIN_STORED)
+        .send_full(
+            Method::GET,
+            &format!("/jmap/download/{ann_id}/{blob}/m.eml"),
+            None,
+            None,
+        )
+        .await;
+    assert_eq!(download.status, 200, "{}", download.body);
+    assert!(download.body.contains("Subject: Kept"));
+    for (method, arguments) in [
+        (
+            "x:AppPassword/set",
+            json!({"create": {"p": {"description": "made by ADMIN"}}}),
+        ),
+        (
+            "x:ApiKey/set",
+            json!({"create": {"k": {"description": "made by ADMIN"}}}),
+        ),
+    ] {
+        let answer = jmap_call(ADMIN, ADMIN_STORED, REGISTRY, method, arguments).await;
+        assert!(
+            matches!(&answer, Ok((name, made))
+                if name == method
+                    && made["created"].as_object().is_some_and(|made| made.len() == 1)),
+            "{method}: {answer:?}"
+        );
+    }
+    assert!(imap(&master, ADMIN_STORED).await.contains(" OK "));
+
+    // The switch on for the console administrator's domain
+    set_hearth_only(&mut test, &channel, only_domain, true).await;
+    let console = oauth_tokens(CONSOLE_CLIENT, CALLBACK, BOSS, ADMIN_STORED).await;
+    let console = console["access_token"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{console}"))
+        .to_string();
+    install(&mut test, Some(channel.clone()));
+    let server = test.server.clone();
+    let session = bearer(&server, &console).await.unwrap();
+    assert!(has_no_mail(&session));
+    for permission in [
+        Permission::Impersonate,
+        Permission::FetchAnyBlob,
+        Permission::SysApiKeyCreate,
+        Permission::SysAppPasswordCreate,
+    ] {
+        assert!(!session.has_permission(permission), "{permission:?}");
+    }
+    // No app password or API key for itself
+    for (method, arguments) in [
+        (
+            "x:AppPassword/set",
+            json!({"create": {"p": {"description": "from the console"}}}),
+        ),
+        (
+            "x:ApiKey/set",
+            json!({"create": {"k": {"description": "from the console"}}}),
+        ),
+    ] {
+        let answer = jmap_bearer_call(&console, REGISTRY, method, arguments).await;
+        assert!(is_forbidden(&answer), "{method}: {answer:?}");
+    }
+    // No message, by its account or by its hash
+    for blob in [blob.clone(), superuser_blob_id(&blob)] {
+        let (status, body) =
+            get_bearer(&console, &format!("/jmap/download/{ann_id}/{blob}/m.eml")).await;
+        assert_ne!(status, 200, "{blob}: {body}");
+        assert!(!body.contains("Subject: Kept"));
+    }
+    // No signing in as someone else with the console administrator's
+    // password, on any protocol
+    let line = imap(&master, ADMIN_STORED).await;
+    assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "{line}");
+    assert!(
+        sign_in(&server, &master, ADMIN_STORED, "127.0.0.1")
+            .await
+            .is_err()
+    );
+    // A master in another domain is not this switch's business
+    assert!(
+        imap(&format!("{ANN}%{ADMIN}"), ADMIN_STORED)
+            .await
+            .contains(" OK ")
+    );
+
+    // The console's ordinary pages: the permissions it shows pages by,
+    // the account and domain lists and records, the queue, and a change
+    // to an account
+    let (status, body) = get_bearer(&console, "/api/account").await;
+    assert_eq!(status, 200, "{body}");
+    for shown in [
+        "sysAccountQuery",
+        "sysAccountGet",
+        "sysAccountUpdate",
+        "sysDomainQuery",
+        "sysDomainGet",
+        "sysDomainUpdate",
+        "sysQueuedMessageQuery",
+    ] {
+        assert!(body.contains(&format!("\"{shown}\"")), "{shown}: {body}");
+    }
+    for hidden in ["impersonate", "fetchAnyBlob", "sysApiKeyCreate", "jmapEmailGet"] {
+        assert!(!body.contains(&format!("\"{hidden}\"")), "{hidden}: {body}");
+    }
+    for (method, arguments) in [
+        ("x:Account/query", json!({})),
+        ("x:Account/get", json!({"ids": [ann_id]})),
+        ("x:Domain/query", json!({})),
+        ("x:Domain/get", json!({"ids": [only_domain.to_string()]})),
+        ("x:QueuedMessage/query", json!({})),
+    ] {
+        let answer = jmap_bearer_call(&console, REGISTRY, method, arguments).await;
+        assert!(
+            matches!(&answer, Ok((name, _)) if name == method),
+            "{method}: {answer:?}"
+        );
+    }
+    let changed = jmap_bearer_call(
+        &console,
+        REGISTRY,
+        "x:Account/set",
+        json!({"update": {ann_id.clone(): {"description": "Ann A."}}}),
+    )
+    .await;
+    assert!(
+        matches!(&changed, Ok((_, set)) if set["updated"].get(&ann_id).is_some()),
+        "{changed:?}"
+    );
+    println!("hearth_auth_tests_console_has_no_way_to_mail: ok");
+
+    if test.is_reset() {
+        test.temp_dir.delete();
+    }
+}
+
+/// The login is what Hearth's yes is bound to: it must be the address of
+/// a person's account here, and Hearth must name that account. A group's
+/// address, a list's, an address nobody has here and a domain this server
+/// doesn't know are refused, though Hearth says yes and names Ann, and
+/// though Hearth was asked. Each is a failed sign-in, not a temporary one.
+#[tokio::test(flavor = "multi_thread")]
+pub async fn hearth_auth_tests_login_must_be_a_mailbox() {
+    let (test, hearth, _channel) = with_channel("hearth_auth_tests_login_must_be_a_mailbox").await;
+    let admin = test.account(ADMIN);
+    admin
+        .create_user_account(ANN, ANN_STORED, "Ann Archer", &[], vec![])
+        .await;
+    admin
+        .create_group_account("team@example.com", "Team", &[])
+        .await;
+    let domain = admin.find_or_create_domain("example.com").await;
+    admin
+        .registry_create_object(structs::MailingList {
+            name: "news".to_string(),
+            recipients: registry::types::map::Map::new(vec![ANN.to_string()]),
+            domain_id: domain,
+            ..Default::default()
+        })
+        .await;
+    let logins = [
+        "team@example.com",
+        "news@example.com",
+        "nobody@example.com",
+        "ann@nowhere.example",
+    ];
+    for login in logins.iter().chain([&ANN]) {
+        hearth.grant(login, "hearth-yes", ANN);
+    }
+    // Ann's own login opens her mailbox
+    assert!(imap(ANN, "hearth-yes").await.contains(" OK "));
+    let server = test.server.clone();
+    for login in logins {
+        let asked = hearth.asked();
+        let line = imap(login, "hearth-yes").await;
+        assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "{login}: {line}");
+        assert_eq!(hearth.asked(), asked + 1, "{login}: Hearth was asked");
+        assert_eq!(hearth.last()["login"], login);
+        // Also when the yes is remembered
+        let err = sign_in(&server, login, "hearth-yes", "127.0.0.1")
+            .await
+            .unwrap_err();
+        assert!(
+            err.matches(trc::EventType::Auth(trc::AuthEvent::Failed)),
+            "{login}: {err:?}"
+        );
+    }
+    println!("hearth_auth_tests_login_must_be_a_mailbox: ok");
+
+    if test.is_reset() {
+        test.temp_dir.delete();
+    }
+}
+
+/// A stand-in OIDC provider: its discovery document, an empty key set,
+/// and a userinfo endpoint that knows one opaque token (Dora's). One
+/// request per connection. Returns its address, the issuer.
+async fn oidc_provider() -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let issuer = format!("http://{}", listener.local_addr().unwrap());
+    let base = issuer.clone();
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let base = base.clone();
+            tokio::spawn(async move {
+                let mut buf = Vec::new();
+                while !buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                    let mut chunk = [0u8; 4096];
+                    match socket.read(&mut chunk).await {
+                        Ok(n) if n > 0 => buf.extend_from_slice(&chunk[..n]),
+                        _ => return,
+                    }
+                }
+                let head = String::from_utf8_lossy(&buf).to_lowercase();
+                let (status, body) = if head.starts_with("get /.well-known/openid-configuration ")
+                {
+                    (
+                        200,
+                        json!({
+                            "issuer": base,
+                            "jwks_uri": format!("{base}/jwks"),
+                            "userinfo_endpoint": format!("{base}/userinfo"),
+                            "token_endpoint": format!("{base}/token"),
+                            "authorization_endpoint": format!("{base}/auth"),
+                        }),
+                    )
+                } else if head.starts_with("get /jwks ") {
+                    (200, json!({"keys": []}))
+                } else if head.starts_with("get /userinfo ")
+                    && head.contains(&format!("authorization: bearer {DORA_TOKEN}"))
+                {
+                    (200, json!({"sub": "dora", "email": DORA}))
+                } else {
+                    (401, json!({"error": "invalid_token"}))
+                };
+                let body = body.to_string();
+                let reply = format!(
+                    "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = socket.write_all(reply.as_bytes()).await;
+            });
+        }
+    });
+    issuer
+}
+
+/// A bearer token's sign-in naming `user`, as IMAP's XOAUTH2 makes it.
+async fn named_bearer(server: &Server, user: &str, token: &str) -> trc::Result<AccessToken> {
+    server
+        .authenticate_as(
+            &AuthRequest::from_credentials(
+                Credentials::Bearer {
+                    username: Some(user.to_string()),
+                    token: token.to_string(),
+                },
+                0,
+                "127.0.0.1".parse::<IpAddr>().unwrap(),
+            ),
+            SignInProtocol::Imap,
+        )
+        .await
+}
+
+/// A bearer token from a domain's external (OIDC) directory obeys the
+/// switch like this server's own tokens: it reaches mail while the switch
+/// is off, and is refused while it is on.
+#[tokio::test(flavor = "multi_thread")]
+pub async fn hearth_auth_tests_directory_tokens_obey_the_switch() {
+    let (mut test, _hearth, channel) =
+        with_channel("hearth_auth_tests_directory_tokens_obey_the_switch").await;
+    let admin = test.account(ADMIN);
+    let issuer = oidc_provider().await;
+    let directory = admin
+        .registry_create_object(structs::Directory::Oidc(structs::OidcDirectory {
+            description: "Stand-in provider".to_string(),
+            issuer_url: issuer,
+            claim_username: "email".to_string(),
+            require_audience: Some("hearth-mail-test".to_string()),
+            opaque_tokens: Some(registry::schema::enums::OidcOpaqueTokens::Userinfo),
+            ..Default::default()
+        }))
+        .await;
+    let domain = admin
+        .registry_create_object(structs::Domain {
+            is_enabled: true,
+            name: "oidc.example.org".to_string(),
+            certificate_management: structs::CertificateManagement::Manual,
+            dns_management: structs::DnsManagement::Manual,
+            dkim_management: structs::DkimManagement::Manual,
+            directory_id: Some(directory),
+            ..Default::default()
+        })
+        .await;
+    install(&mut test, Some(channel.clone()));
+
+    // Off: the provider's token signs Dora in, with mail
+    let server = test.server.clone();
+    let session = named_bearer(&server, DORA, DORA_TOKEN)
+        .await
+        .expect("the directory's token signs in");
+    assert!(session.has_permission(Permission::ImapAuthenticate));
+    assert_eq!(session.origin(), Some(&Via::Directory));
+    // (a token the provider doesn't know is refused, whatever the switch)
+    assert!(named_bearer(&server, DORA, "unknown").await.is_err());
+
+    // On: the same token is refused
+    set_hearth_only(&mut test, &channel, domain, true).await;
+    let server = test.server.clone();
+    let err = named_bearer(&server, DORA, DORA_TOKEN).await.unwrap_err();
+    assert!(
+        err.matches(trc::EventType::Auth(trc::AuthEvent::Failed)),
+        "{err:?}"
+    );
+
+    // Off again: it signs in
+    set_hearth_only(&mut test, &channel, domain, false).await;
+    let server = test.server.clone();
+    assert!(named_bearer(&server, DORA, DORA_TOKEN).await.is_ok());
+    println!("hearth_auth_tests_directory_tokens_obey_the_switch: ok");
+
+    if test.is_reset() {
+        test.temp_dir.delete();
+    }
+}
+
+/// At most MAX_IN_FLIGHT sign-ins wait for Hearth at once: with that many
+/// waiting on a slow Hearth, the next ones are told at once to try again
+/// later, are never signed in and never counted toward the ban (more of
+/// them than the ban allows), and the waiting ones all sign in. Bob's
+/// domain takes Hearth's word only, so no stored password is tried (a
+/// wrong one would count, by design).
+#[tokio::test(flavor = "multi_thread")]
+pub async fn hearth_auth_tests_waiting_sign_ins_are_capped() {
+    use common::hearth::auth::MAX_IN_FLIGHT;
+    let (mut test, hearth, channel) =
+        with_channel("hearth_auth_tests_waiting_sign_ins_are_capped").await;
+    let admin = test.account(ADMIN);
+    admin
+        .create_user_account(BOB, BOB_STORED, "Bob Baker", &[], vec![])
+        .await;
+    let only_domain: Id = admin.find_or_create_domain("only.example.org").await;
+    admin
+        .registry_update_setting(
+            structs::Security {
+                auth_ban_rate: Some(structs::Rate {
+                    count: 3,
+                    period: registry::types::duration::Duration::from_millis(60_000),
+                }),
+                ..Default::default()
+            },
+            &[Property::AuthBanRate],
+        )
+        .await;
+    admin.reload_settings().await;
+    set_hearth_only(&mut test, &channel, only_domain, true).await;
+    let server = test.server.clone();
+
+    hearth.set(Mode::Slow);
+    let mut waiting = tokio::task::JoinSet::new();
+    for n in 0..MAX_IN_FLIGHT {
+        let server = server.clone();
+        waiting.spawn(async move {
+            sign_in(&server, BOB, &format!("speed-{n}"), "10.7.7.1")
+                .await
+                .map(|token| token.account_id())
+        });
+    }
+    // Let them all reach Hearth
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let asked = hearth.asked();
+    assert_eq!(asked, MAX_IN_FLIGHT, "all of them are waiting for Hearth");
+    for n in 0..6 {
+        let started = Instant::now();
+        let err = sign_in(&server, BOB, &format!("speed-late-{n}"), "10.7.7.2")
+            .await
+            .unwrap_err();
+        assert!(is_unavailable(&err), "attempt {n}: {err:?}");
+        assert!(
+            started.elapsed() < Duration::from_millis(500),
+            "answered at once: {:?}",
+            started.elapsed()
+        );
+    }
+    assert_eq!(hearth.asked(), asked, "Hearth heard none of them");
+    let mut signed_in = 0;
+    while let Some(done) = waiting.join_next().await {
+        done.unwrap().expect("a waiting sign-in");
+        signed_in += 1;
+    }
+    assert_eq!(signed_in, MAX_IN_FLIGHT);
+    // Room again, and the address that met the cap six times isn't banned
+    hearth.set(Mode::Up);
+    sign_in(&server, BOB, "speed-late-0", "10.7.7.2")
+        .await
+        .expect("room again, no ban");
+    println!("hearth_auth_tests_waiting_sign_ins_are_capped: ok");
 
     if test.is_reset() {
         test.temp_dir.delete();

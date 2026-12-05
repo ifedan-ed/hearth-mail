@@ -141,16 +141,21 @@ Environment settings added by Hearth Mail:
     lockout holds the sign-in back, the mail program is told to try again
     later (IMAP `[UNAVAILABLE]`, SMTP 454, HTTP 503) and nobody is signed
     in; this is logged as `auth.hearth-unavailable`. A lockout is answered
-    here until its wait ends, without asking Hearth again.
+    here for that login and network until its wait ends (at most an hour),
+    without asking Hearth again.
   - A domain's "Hearth App Passwords Only" switch (`hearthAuthOnly` on
     `x:Domain`, off by default) refuses the passwords stored here for mail
     programs in that domain, so only Hearth's answer counts. It applies
-    from the next sign-in. It is for the day everyone in the domain has an
-    app password; until then leave it off and both work. On such a domain
-    OAuth reaches no mail either: the sign-in page takes a stored password
-    or passkey only for an administrator's admin console, whose session
-    there has no mail. App passwords made on this server are not affected.
-    The switch can't be turned on without the channel to Hearth.
+    from the next sign-in, HTTP sessions included. It is for the day
+    everyone in the domain has an app password; until then leave it off
+    and both work. On such a domain OAuth and external-directory tokens
+    reach no mail either: the sign-in page takes a stored password or
+    passkey only for an administrator's admin console, whose session there
+    manages the server but has no mail, no impersonation and no new API
+    keys or app passwords. A master there can't sign in as someone else.
+    App passwords made on this server are not affected. The switch can't
+    be turned on without the channel to Hearth, and a server started
+    without the channel while a domain has it on stops and names it.
   - `INBUXA_CONTACTS_LOOKUP_URL`, `INBUXA_CONTACTS_LOOKUP_SECRET` and
     `INBUXA_CONTACTS_LOOKUP_SECRET_FILE` are gone: the channel replaced
     them. A server that still has one set stops as it starts and names it.

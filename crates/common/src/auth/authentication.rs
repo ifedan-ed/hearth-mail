@@ -237,9 +237,25 @@ impl Server {
                     .await?;
                 // Hearth Mail: on a hearthAuthOnly domain the stored
                 // password opens no mail and only an administrator's admin
-                // console (auth::hearth). App passwords made here and
-                // master sign-ins are this server's own, as before
-                if username.is_master() || AppPassword::parse(secret).is_some() {
+                // console (auth::hearth). App passwords made here are this
+                // server's own, as before. Signing in as someone else opens
+                // that person's mail with the master's own password, so a
+                // master whose domain has the switch on is refused: else
+                // an administrator there would read mail around the switch
+                if username.is_master() {
+                    if self.is_hearth_auth_only(&username).await? {
+                        Err(trc::AuthEvent::Failed
+                            .into_err()
+                            .ctx(trc::Key::AccountName, username.auth_as().address().to_string())
+                            .ctx(trc::Key::SpanId, req.session_id)
+                            .reason(
+                                "The master's domain takes Hearth app passwords only \
+                                 (hearthAuthOnly): signing in as someone else is closed",
+                            ))
+                    } else {
+                        Ok(token)
+                    }
+                } else if AppPassword::parse(secret).is_some() {
                     Ok(token)
                 } else {
                     self.hearth_auth_only_session(token, console, req.remote_ip)
@@ -342,6 +358,17 @@ impl Server {
                                     .ctx(trc::Key::AccountId, token.account_id())
                                     .reason("Authenticated using an email alias but account does not have AuthenticateAlias permission"));
                             }
+                            // Hearth Mail: an external directory's token for an
+                            // account on a hearthAuthOnly domain opens nothing:
+                            // there only Hearth's app passwords reach mail, and
+                            // the admin console signs in with this server's own
+                            // tokens, never one of these (auth::hearth)
+                            let token = Box::pin(self.hearth_auth_only_session(
+                                token,
+                                false,
+                                req.remote_ip,
+                            ))
+                            .await?;
                             // inbuxa: AU-5
                             return Ok(token
                                 .with_origin(Via::Directory)
