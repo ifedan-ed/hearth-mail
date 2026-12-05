@@ -17,6 +17,12 @@
 pub mod bridge;
 pub mod commands;
 pub mod dav;
+// The stand-in DAV server of the dav-client crate's tests, for the tests
+// here that need a cloud to answer (commands::meeting).
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../dav-client/tests/support/mod.rs"]
+mod dav_stand_in;
 pub mod error;
 pub mod folders;
 pub mod jmap;

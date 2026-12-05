@@ -29,5 +29,9 @@ tokio = { version = "1.53", features = ["time", "sync"] }
 base64 = "0.22"
 rand = "0.10.2"
 
+[dev-dependencies]
+# The stand-in DAV server of the bridge's tests (src/lib.rs, dav_stand_in).
+tokio = { version = "1.53", features = ["macros", "rt-multi-thread", "net", "io-util", "time"] }
+
 [lints]
 workspace = true
