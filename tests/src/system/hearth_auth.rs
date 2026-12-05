@@ -1632,7 +1632,8 @@ async fn console_administers(test: &TestServer, console: &str, only_domain: Id) 
     );
 
     // No mail by the session
-    let mailboxes = jmap_bearer_call(console, MAIL, "Mailbox/get", json!({"accountId": boss_id})).await;
+    let mailboxes =
+        jmap_bearer_call(console, MAIL, "Mailbox/get", json!({"accountId": boss_id})).await;
     assert!(is_forbidden(&mailboxes), "{mailboxes:?}");
 }
 
@@ -2117,7 +2118,12 @@ async fn hearth_console_token(
 ) -> Option<String> {
     use crate::system::console_signin as cs;
     let assertion = signer.sign(&cs::with(cs::claims(jti), "acct", json!(acct)));
-    let answer = cs::authorize(CONSOLE_CLIENT, CALLBACK, &[("hearth_assertion", &assertion)]).await;
+    let answer = cs::authorize(
+        CONSOLE_CLIENT,
+        CALLBACK,
+        &[("hearth_assertion", &assertion)],
+    )
+    .await;
     if answer.status != 302 {
         return None;
     }
