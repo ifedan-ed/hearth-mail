@@ -710,9 +710,21 @@ pub async fn test(test: &mut TestServer) {
     // Hearth Mail: nobody uploads into an account across a tenant's edge,
     // its administrator included (impersonation stops at the tenant)
     for (from, to, what) in [
-        (&p_admin, &s_user, "a tenant's administrator into a server-level account"),
-        (&p_user, &s_user, "a tenant's user into a server-level account"),
-        (&s_user, &p_user, "a server-level user into a tenant's account"),
+        (
+            &p_admin,
+            &s_user,
+            "a tenant's administrator into a server-level account",
+        ),
+        (
+            &p_user,
+            &s_user,
+            "a tenant's user into a server-level account",
+        ),
+        (
+            &s_user,
+            &p_user,
+            "a server-level user into a tenant's account",
+        ),
     ] {
         let response = from
             .http_post_raw(

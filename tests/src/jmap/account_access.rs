@@ -12,16 +12,25 @@
 //!   an administrator who may impersonate; everyone else, a former member, a
 //!   sharee and a delegate included, gets the same 403 as for an account
 //!   that doesn't exist.
-//! - A person who leaves a group stops hearing of the group's changes on
-//!   push streams opened while they were in it (EventSource and WebSocket):
-//!   the streams end, and a new one covers only what they may reach now.
+//! - A person who leaves a group, or whose account is removed, stops
+//!   hearing of the group's changes on push streams opened before: an
+//!   EventSource, a WebSocket, an IMAP IDLE and an ActiveSync Ping end at
+//!   once, an IMAP connection opened before idles without the group, and a
+//!   new stream covers only what they may reach now. Web Push is in the
+//!   JMAP suite (core::push_subscription), where its stand-in endpoint is.
 
-use crate::utils::{
-    account::Account,
-    server::{TestServer, TestServerBuilder},
+use crate::{
+    activesync::slots::{Login, inbox_id, post},
+    utils::{
+        account::Account,
+        imap::{ImapConnection, Type},
+        server::{TestServer, TestServerBuilder},
+    },
 };
+use activesync_proto::wbxml;
 use email::mailbox::INBOX_ID;
 use futures::StreamExt;
+use imap_proto::ResponseType;
 use jmap_client::{
     PushObject, client::Client, client_ws::WebSocketMessage, event_source::PushNotification,
 };
@@ -29,7 +38,7 @@ use registry::schema::{
     enums::Permission,
     prelude::ObjectType,
     properties::Property,
-    structs::{Jmap, Sharing},
+    structs::{Imap, Jmap, Sharing},
 };
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -39,12 +48,16 @@ use types::id::Id;
 const USING: &[&str] = &[
     "urn:ietf:params:jmap:core",
     "urn:ietf:params:jmap:mail",
+    "urn:ietf:params:jmap:blob",
     "urn:inbuxa:jmap",
 ];
 
 /// How long a stream is watched for an event that must not come. The
 /// server batches push events for 500 ms here (see the settings below).
 const QUIET: Duration = Duration::from_millis(2500);
+
+/// The largest upload taken here, small so an oversized one is cheap.
+const MAX_UPLOAD: usize = 10_000;
 
 /// What one stream saw: the accounts named in each state change, in order,
 /// and `None` once the server ended the stream.
@@ -94,6 +107,17 @@ pub async fn jmap_push_access_tests() {
     }
 }
 
+#[tokio::test(flavor = "multi_thread")]
+pub async fn jmap_push_removal_access_tests() {
+    let (mut test, admin) = server("jmap_push_removal_access_tests").await;
+    push_after_removal(&admin, user(&admin, "gone@example.com").await).await;
+
+    test.insert_account(admin);
+    if test.is_reset() {
+        test.temp_dir.delete();
+    }
+}
+
 /// A server of its own with an administrator, push batched for half a
 /// second as in the JMAP suite, so a stream either shows an event or not
 /// well within `QUIET`.
@@ -110,10 +134,22 @@ async fn server(name: &'static str) -> (TestServer, Account) {
             Jmap {
                 event_source_throttle: 500u64.into(),
                 websocket_throttle: 500u64.into(),
+                max_upload_size: MAX_UPLOAD as u64,
                 ..Default::default()
             },
-            &[Property::EventSourceThrottle, Property::WebsocketThrottle],
+            &[
+                Property::EventSourceThrottle,
+                Property::WebsocketThrottle,
+                Property::MaxUploadSize,
+            ],
         )
+        .await;
+    // IMAP on the plain port, for the IDLE checks
+    admin
+        .registry_create_object(Imap {
+            allow_plain_text_auth: true,
+            ..Default::default()
+        })
         .await;
     // Owners may share with anyone on the server, as in the JMAP suite
     admin
@@ -148,6 +184,29 @@ async fn uploads(
     team: &Account,
 ) {
     println!("Running upload access tests...");
+    // An administrator uploads through impersonation, and it is recorded
+    // as reaching the account (AU-1.6), as a method call into it is
+    assert_eq!(upload(admin, owner.id_string()).await.0, 200, "admin");
+    let response = admin
+        .jmap_request(
+            USING,
+            json!([
+                ["inbuxa:AuditEvent/query", {"accountId": admin.id_string(),
+                    "filter": {"action": "accountAccess", "accountId": owner.id_string()}}, "q"]
+            ]),
+        )
+        .await;
+    // The checks added after review are gathered, so a run on the code
+    // before shows every one that fails, not only the first
+    let mut failures = Vec::new();
+    let found = response.0.pointer("/methodResponses/0/1/ids").cloned();
+    if found.as_ref().and_then(Value::as_array).map(Vec::len) != Some(1) {
+        failures.push(format!(
+            "the administrator's upload was not audited: {}",
+            response.0
+        ));
+    }
+
     assert_eq!(upload(owner, owner.id_string()).await.0, 200, "owner");
     assert_eq!(upload(member, team.id_string()).await.0, 200, "member");
     assert_eq!(
@@ -173,12 +232,47 @@ async fn uploads(
     assert_eq!(status, 403, "an id nobody has: {body}");
     assert_eq!(body, refused, "the refusal differs for an unused id");
 
+    // Refused before the body is read: too large is not what a stranger
+    // learns, a member is told
+    let big = vec![b'x'; MAX_UPLOAD * 2];
+    let (status, body) = upload_bytes(stranger, team.id_string(), big.clone()).await;
+    if status != 403 {
+        failures.push(format!("a stranger's oversized upload: {status} {body}"));
+    }
+    let (status, body) = upload_bytes(member, team.id_string(), big).await;
+    assert_eq!(status, 400, "a member's oversized upload: {body}");
+    assert!(
+        body.contains("larger"),
+        "a member's oversized upload: {body}"
+    );
+
+    // The JMAP methods that write blobs refuse a foreign account too
+    let (status, body) = upload(stranger, stranger.id_string()).await;
+    assert_eq!(status, 200, "the stranger into its own account: {body}");
+    let own_blob = blob_id(&body);
+    let response = call(
+        stranger,
+        "Blob/upload",
+        json!({"accountId": team.id_string(), "create": {"c": {"data": [{"data:asText": "x"}]}}}),
+    )
+    .await;
+    assert_eq!(response["type"], "forbidden", "Blob/upload: {response}");
+    let response = call(
+        stranger,
+        "Blob/copy",
+        json!({"fromAccountId": stranger.id_string(), "accountId": team.id_string(),
+            "blobIds": [own_blob]}),
+    )
+    .await;
+    assert_eq!(response["type"], "forbidden", "Blob/copy: {response}");
+
     // The member who stayed still uploads
     assert_eq!(
         upload(member, team.id_string()).await.0,
         200,
         "member after"
     );
+    assert!(failures.is_empty(), "{failures:#?}");
 }
 
 /// Every right on the owner's Inbox is still no right to upload into the
@@ -248,7 +342,9 @@ async fn uploads_by_delegate(admin: &Account, delegate: &Account, locked: &Accou
 }
 
 /// Push streams opened while the listener was in the group: they carry the
-/// group's changes until the listener leaves, and nothing of the group after.
+/// group's changes until the listener leaves; then each one ends at once,
+/// a connection opened before idles without the group, and a new stream
+/// covers the listener's own account only.
 async fn push_after_leaving(admin: &Account, listener: &Account, team: &Account) {
     println!("Running push access tests...");
     let client = listener.jmap_client().await;
@@ -266,17 +362,69 @@ async fn push_after_leaving(admin: &Account, listener: &Account, team: &Account)
         "WebSocket: no event for the group while a member"
     );
 
+    // An IMAP connection idling, another one signed in and doing nothing,
+    // and an ActiveSync Ping waiting, all from before the change
+    let mut idling = ImapConnection::connect(b"A1 ").await;
+    idling
+        .authenticate(listener.name(), listener.secret())
+        .await;
+    idling.send("IDLE").await;
+    idling
+        .assert_read(Type::Continuation, ResponseType::Ok)
+        .await;
+    let mut signed_in = ImapConnection::connect(b"B1 ").await;
+    signed_in
+        .authenticate(listener.name(), listener.secret())
+        .await;
+    let ping = start_ping(listener).await;
+
     set_member(admin, listener, team, false).await;
+
+    // Every stream that was open ends, rather than going quiet. The checks
+    // are gathered, so a run on the code before shows each one that fails
+    let mut failures = Vec::new();
+    if !closes(&mut event_source).await {
+        failures.push("EventSource still open after leaving the group".to_string());
+    }
+    if !closes(&mut websocket).await {
+        failures.push("WebSocket still open after leaving the group".to_string());
+    }
+    let (lines, closed) = idling.read_for(QUIET).await;
+    if !closed || !lines.iter().any(|line| line.starts_with("* BYE")) {
+        failures.push(format!("IMAP IDLE did not end: {lines:?}"));
+    }
+    if lines.iter().any(|line| line.contains("shutting down")) {
+        failures.push(format!("IMAP IDLE ended as for a shutdown: {lines:?}"));
+    }
+    // The Ping answers at once ("no changes", status 1) instead of looking
+    // at its folders in a loop until its heartbeat runs out
+    match tokio::time::timeout(QUIET, ping).await {
+        Ok(Ok(status)) if status.as_deref() == Some("1") => {}
+        Ok(answer) => failures.push(format!("the Ping answered {answer:?}")),
+        Err(_) => failures.push("the ActiveSync Ping did not answer after leaving".to_string()),
+    }
+
+    // The connection signed in before idles now without the group
+    signed_in.send("IDLE").await;
+    signed_in
+        .assert_read(Type::Continuation, ResponseType::Ok)
+        .await;
+    let response = call(
+        admin,
+        "Mailbox/set",
+        json!({"accountId": team.id_string(), "create": {"m": {"name": "After leaving"}}}),
+    )
+    .await;
+    assert!(response["created"]["m"].is_object(), "{response}");
     import_into(admin, team, "After leaving").await;
-    // Both streams are watched before either is judged, so a failure
-    // names every stream that still carries the group
-    let event_source_heard = hears_of(&mut event_source, team.id_string()).await;
-    let websocket_heard = hears_of(&mut websocket, team.id_string()).await;
-    assert!(
-        !event_source_heard && !websocket_heard,
-        "events for the group after leaving it: EventSource {event_source_heard}, \
-         WebSocket {websocket_heard}"
-    );
+    let (lines, closed) = signed_in.read_for(QUIET).await;
+    if !lines.is_empty() || closed {
+        failures.push(format!(
+            "IMAP IDLE opened after leaving reports the group: {lines:?} (closed {closed})"
+        ));
+    }
+    signed_in.send_raw("DONE\r\n").await;
+    assert!(failures.is_empty(), "{failures:#?}");
 
     // A stream opened now works, for the listener's own account only
     let mut event_source = watch_event_source(&client).await;
@@ -296,13 +444,84 @@ async fn push_after_leaving(admin: &Account, listener: &Account, team: &Account)
     );
 }
 
+/// A removed person's open stream ends with the account.
+async fn push_after_removal(admin: &Account, gone: Account) {
+    println!("Running push tests for a removed account...");
+    let client = gone.jmap_client().await;
+    let mut event_source = watch_event_source(&client).await;
+    admin.destroy_account(gone).await;
+    assert!(
+        closes(&mut event_source).await,
+        "EventSource still open after its account was removed"
+    );
+}
+
+/// Starts an ActiveSync Ping on the Inbox with a two-minute heartbeat, and
+/// waits until it is waiting. The task gives the answer's Status.
+async fn start_ping(account: &Account) -> tokio::task::JoinHandle<Option<String>> {
+    let login = Login {
+        port: account.http_listener_port,
+        name: account.name(),
+        secret: account.secret(),
+    };
+    let http = reqwest::Client::builder()
+        .danger_accept_invalid_certs(true)
+        .timeout(Duration::from_secs(180))
+        .build()
+        .expect("client");
+    let res = post(
+        &http,
+        login,
+        "ApplACCESS1",
+        "FolderSync",
+        r#"<FolderSync xmlns="FolderHierarchy:"><SyncKey>0</SyncKey></FolderSync>"#,
+    )
+    .await;
+    assert_eq!(res.status(), 200, "FolderSync");
+    let answer = wbxml::decode(&res.bytes().await.expect("body")).expect("FolderSync answer");
+    let inbox = inbox_id(&answer).expect("the Inbox in FolderSync");
+    let ping = format!(
+        r#"<Ping xmlns="Ping:"><HeartbeatInterval>120</HeartbeatInterval><Folders><Folder><Id>{inbox}</Id><Class>Email</Class></Folder></Folders></Ping>"#
+    );
+    let task = tokio::spawn(async move {
+        let res = post(&http, login, "ApplACCESS1", "Ping", &ping).await;
+        let body = res.bytes().await.ok()?;
+        status_of(&wbxml::decode(&body).ok()?)
+    });
+    // Long enough for the Ping to begin waiting; not answered yet
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert!(
+        !task.is_finished(),
+        "the Ping answered before anything changed"
+    );
+    task
+}
+
+/// The first Status in an ActiveSync answer.
+fn status_of(element: &wbxml::Element) -> Option<String> {
+    if element.tag.name() == "Status" {
+        return element.as_str().map(str::to_string);
+    }
+    element.children().iter().find_map(status_of)
+}
+
 /// `POST /jmap/upload/{account}/` as `account`: the status and the body.
 async fn upload(account: &Account, to: &str) -> (u16, String) {
+    upload_bytes(
+        account,
+        to,
+        b"From: a@example.com\r\nSubject: Upload\r\n\r\nUpload.\r\n".to_vec(),
+    )
+    .await
+}
+
+/// `POST /jmap/upload/{account}/` with `body`.
+async fn upload_bytes(account: &Account, to: &str, body: Vec<u8>) -> (u16, String) {
     let response = account
         .http_post_raw(
             &format!("{}/jmap/upload/{to}/", account.base_url()),
             "message/rfc822",
-            b"From: a@example.com\r\nSubject: Upload\r\n\r\nUpload.\r\n".to_vec(),
+            body,
         )
         .await;
     (
@@ -380,6 +599,19 @@ async fn hears_of(seen: &mut Seen, account_id: &str) -> bool {
             Ok(Some(Some(changed))) if changed.iter().any(|id| id == account_id) => return true,
             Ok(Some(Some(_))) => {}
             Ok(Some(None)) | Ok(None) | Err(_) => return false,
+        }
+    }
+}
+
+/// Whether the server ends the stream within `QUIET` (events before the
+/// end are passed over).
+async fn closes(seen: &mut Seen) -> bool {
+    let deadline = tokio::time::Instant::now() + QUIET;
+    loop {
+        match tokio::time::timeout_at(deadline, seen.recv()).await {
+            Ok(Some(Some(_))) => {}
+            Ok(Some(None)) | Ok(None) => return true,
+            Err(_) => return false,
         }
     }
 }

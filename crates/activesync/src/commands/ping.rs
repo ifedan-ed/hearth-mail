@@ -119,8 +119,15 @@ pub async fn ping(ctx: &Ctx<'_>, body: Body) -> Result<Reply> {
         }
         // Cloud folders have no push: look again at least every minute.
         let next_look = (Instant::now() + CLOUD_POLL).min(deadline);
-        if watch.wait(next_look).await == Woke::TimedOut && Instant::now() >= deadline {
-            return Ok(answer(status::EXPIRED));
+        match watch.wait(next_look).await {
+            // Hearth Mail: an ended subscription answers at once ("no
+            // changes"); before, each wait returned at once and the Ping
+            // read its folders in a loop until the heartbeat ran out
+            Woke::Closed => return Ok(answer(status::EXPIRED)),
+            Woke::TimedOut if Instant::now() >= deadline => {
+                return Ok(answer(status::EXPIRED));
+            }
+            Woke::TimedOut | Woke::Changed => {}
         }
     }
 }

@@ -203,9 +203,13 @@ impl CacheInvalidationBuilder {
     pub fn process_delete(&mut self, id: Id, object: &Object) {
         let id = id.document_id();
         match &object.inner {
-            ObjectInner::Account(_) => {
+            ObjectInner::Account(account) => {
                 self.invalidate(CacheInvalidation::AccessToken(id));
                 self.invalidate(CacheInvalidation::Account(id));
+                // Hearth Mail: a removed person's streams end with it
+                if matches!(account, Account::User(_)) {
+                    self.push_ends.insert(id);
+                }
             }
             ObjectInner::Domain(_) => {
                 self.invalidate(CacheInvalidation::Domain(id));
@@ -273,10 +277,22 @@ impl CacheInvalidationBuilder {
 
 impl Server {
     pub async fn invalidate_caches(&self, changes: CacheInvalidationBuilder) -> trc::Result<()> {
-        let CacheInvalidationBuilder {
-            mut changes,
-            push_ends,
-        } = changes;
+        let CacheInvalidationBuilder { changes, push_ends } = changes;
+        let result = self.invalidate_cached(changes).await;
+
+        // Hearth Mail: after the tokens are gone everywhere, so a client
+        // that reconnects signs in with its current groups; and even when
+        // the invalidation above failed part way, so an error there never
+        // leaves a stream open on groups it lost
+        for account_id in push_ends {
+            self.end_push_sessions(account_id).await;
+        }
+        result
+    }
+
+    /// Drops the changed objects from the caches here and on every node,
+    /// with what depends on them (a role's holders, a tenant's people).
+    async fn invalidate_cached(&self, mut changes: AHashSet<CacheInvalidation>) -> trc::Result<()> {
         if changes.is_empty() {
             return Ok(());
         }
@@ -347,12 +363,6 @@ impl Server {
         self.invalidate_local_caches(&changes).await;
         self.cluster_broadcast(BroadcastEvent::CacheInvalidate(changes))
             .await;
-
-        // After the tokens are gone everywhere, so a client that reconnects
-        // signs in with its current groups
-        for account_id in push_ends {
-            self.end_push_sessions(account_id).await;
-        }
         Ok(())
     }
 
