@@ -119,9 +119,9 @@ spec:
               valueFrom: {secretKeyRef: {name: {{ .Values.metrics.secret.name | quote }}, key: {{ .Values.metrics.secret.usernameKey | quote }}}}
             - {name: INBUXA_METRICS_PROMETHEUS_SECRET_FILE, value: /run/secrets/metrics/{{ .Values.metrics.secret.passwordKey }}}
             {{- end }}
-            {{- if .Values.contactsLookup.url }}
-            - {name: INBUXA_CONTACTS_LOOKUP_URL, value: {{ .Values.contactsLookup.url | quote }}}
-            - {name: INBUXA_CONTACTS_LOOKUP_SECRET_FILE, value: /run/secrets/contacts/{{ .Values.contactsLookup.secret.key }}}
+            {{- if .Values.hearth.url }}
+            - {name: INBUXA_HEARTH_URL, value: {{ .Values.hearth.url | quote }}}
+            - {name: INBUXA_HEARTH_KEY_FILE, value: /run/secrets/hearth/{{ .Values.hearth.keySecret.key }}}
             {{- end }}
           ports:
             - {name: smtp, containerPort: 25}
@@ -162,8 +162,8 @@ spec:
             {{- if .Values.metrics.enabled }}
             - {name: metrics, mountPath: /run/secrets/metrics, readOnly: true}
             {{- end }}
-            {{- if .Values.contactsLookup.url }}
-            - {name: contacts, mountPath: /run/secrets/contacts, readOnly: true}
+            {{- if .Values.hearth.url }}
+            - {name: hearth, mountPath: /run/secrets/hearth, readOnly: true}
             {{- end }}
       volumes:
         - name: config
@@ -189,7 +189,7 @@ spec:
             secretName: {{ .Values.metrics.secret.name }}
             items: [{key: {{ .Values.metrics.secret.passwordKey }}, path: {{ .Values.metrics.secret.passwordKey }}}]
         {{- end }}
-        {{- if .Values.contactsLookup.url }}
-        - name: contacts
-          secret: {secretName: {{ required "contactsLookup.secret.name" .Values.contactsLookup.secret.name }}}
+        {{- if .Values.hearth.url }}
+        - name: hearth
+          secret: {secretName: {{ required "hearth.keySecret.name" .Values.hearth.keySecret.name }}}
         {{- end }}

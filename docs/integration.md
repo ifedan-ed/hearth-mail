@@ -1,7 +1,8 @@
 # Integration with Nextcloud and Hearth
 
-Status: sections 1b and 2 (the $itip keyword) are built; the rest is a
-plan. Since 2026-11-25 the plan for Hearth is native integration, with
+Status: sections 1b (the channel to Hearth and the contacts lookup on
+it) and 2 (the $itip keyword) are built; the rest is a plan. Since
+2026-11-25 the plan for Hearth is native integration, with
 Hearth as the one place for calendars, contacts, files, sign-in and
 search: Hearth's docs/mail-integration.md (invitations into Hearth
 Calendar on arrival, contacts and the directory from Hearth, app passwords
@@ -14,12 +15,12 @@ alone too: a standard mail client never needs any of it.
 The rule for every part: Hearth Mail exposes standard protocols (JMAP, IMAP,
 SMTP, ManageSieve) and its management API; the cloud side (Tidings in
 Nextcloud, Hearth's mail screens) does the joining. Hearth Mail itself calls
-out to the cloud in one place only (the contacts lookup in section 1b), and
-only when it's configured to.
+out in one place only, the channel to Hearth (section 1b), and only when
+it's configured to.
 
 ## Who talks to whom
 
-![Mail apps and web mail reach Hearth Mail for mail and the cloud for calendars, contacts and files; Hearth Mail asks the cloud only for the contacts lookup](img/integration.svg)
+![Mail apps and web mail reach Hearth Mail for mail and the cloud for calendars, contacts and files; Hearth Mail asks Hearth, over the channel, for the contacts lookup](img/integration.svg)
 
     phone / Thunderbird / Apple Mail ──IMAP, SMTP, JMAP──▶ Hearth Mail
               └──────────CalDAV, CardDAV──────────▶ Nextcloud or Hearth
@@ -27,7 +28,8 @@ only when it's configured to.
     Tidings (in Nextcloud) ──JMAP + push (OAuth)──▶ Hearth Mail
               └──OCP Contacts / Calendar / Files (in-process)──▶ Nextcloud
 
-    Hearth (later) ──JMAP + push, management API──▶ Hearth Mail
+    Hearth ──JMAP + push, management API──▶ Hearth Mail
+    Hearth ◀──the channel (/internal/mail/*, shared key)── Hearth Mail
               └──its own contacts, calendar, files
 
 ## 1. Contacts for recipient autocomplete
@@ -46,42 +48,72 @@ a. In the mail apps (no server change)
   add them from the user's Sent mail (JMAP `Email/query` on the Sent
   mailbox, `to`/`cc` properties), cached on their side.
 
-b. In Hearth Mail itself (optional, for the spam filter). Built.
+b. In Hearth Mail itself: the channel to Hearth, and the spam filter's
+contacts lookup on it. Built.
+
+The channel
+- Hearth serves a small internal API for its mail server,
+  `/internal/mail/*`, on a listener of its own (`INTERNAL_LISTEN`, never
+  its public port). Hearth Mail is its only caller. It is the one place
+  Hearth Mail calls out, and later steps of Hearth's
+  docs/mail-integration.md use the same channel (sign-in checks, delivery
+  events, people lookups).
+- Settings: `INBUXA_HEARTH_URL`, the listener's base without a path
+  (`http://hearth:8081`; plain http is allowed, the network is private),
+  and `INBUXA_HEARTH_KEY_FILE`, a file with the key both sides share
+  (Hearth's `MAIL_SERVICE_KEY_FILE`; at least 32 printable characters,
+  read once at start, trimmed). Both or neither. One alone, a URL with a
+  path or a user name, or a key that is short or can't be read stops the
+  server as it starts, with the reason. So do the settings the channel
+  replaced (`INBUXA_CONTACTS_LOOKUP_URL`, `_SECRET`, `_SECRET_FILE`): they
+  are not read as an alias, and a server that still sets one says which
+  to remove.
+- Every request carries `Authorization: Bearer <key>`. The key is never
+  logged (it isn't in `Debug`, and HTTP errors are reported without the
+  request). Hearth answers 401 to a wrong key and logs the caller.
+- One HTTP client for the whole channel, its connections kept open, so a
+  request costs one round trip. Redirects are not followed, and proxies
+  named in the environment (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`) are
+  not used: every request carries the key. An answer is read up to
+  64 KiB; a longer one is refused as a failure.
+- Code: crates/common/src/hearth (mod.rs the transport, settings.rs the
+  two settings and their refusals, one file per question asked). The
+  channel is made once at start (`hearth::install_from_env` in
+  `BootManager::init`) and lives in `Core::hearth`; a settings reload
+  keeps it and its caches.
+
+The contacts lookup
 - The spam filter trusts a sender found in the recipient's contacts
   (`X-Spam-Status: No, reason=card-exists`), as Stalwart did with its own
-  address books. The contacts are asked of the cloud that keeps them.
-- Settings: `INBUXA_CONTACTS_LOOKUP_URL` and the secret
-  (`INBUXA_CONTACTS_LOOKUP_SECRET_FILE` pointing at a secrets file, or
-  `INBUXA_CONTACTS_LOOKUP_SECRET`). Both or neither; one alone is a
-  warning in the console and the lookup stays off. The spam settings'
-  "Trust contacts" switch (`x:SpamSettings.trustContacts`) turns it off
-  without removing them; "Learn ham from contacts"
-  (`x:SpamClassifier.learnHamFromCard`) trains such mail as ham.
-- The contract: `POST {url}`, `Authorization: Bearer <secret>`, body
-  `{"account": "<mailbox address>", "sender": "<address>"}`, answer
-  `{"known": true}` or `{"known": false}`. `account` is the account's own
-  address (its first address, which people sign in with and Tidings
-  stores as the account's username), not the alias or masked address the
-  mail reached. Code: crates/common/src/contacts_lookup.rs.
+  address books. The contacts are Hearth's: the person's own and shared
+  address books, their "Other contacts" and the directory.
+- The spam settings' "Trust contacts" switch
+  (`x:SpamSettings.trustContacts`) turns it off without removing the
+  channel; "Learn ham from contacts"
+  (`x:SpamClassifier.learnHamFromCard`) trains such mail as ham. Without
+  the channel both do nothing.
+- The contract: `GET {INBUXA_HEARTH_URL}/internal/mail/contacts/known?account=<mailbox
+  address>&emails=<sender>`, answered `{"known": ["<address>", ...]}`:
+  the addresses asked about that Hearth knows, lowercased. `account` is
+  the account's own address (its first address, which people sign in
+  with), not the alias or masked address the mail reached. An account
+  Hearth doesn't know gets `{"known": []}`. Code:
+  crates/common/src/hearth/contacts.rs.
 - When it's asked: only for mail the filter scored as spam, delivered over
   SMTP or LMTP, whose sender is verified (signed in, or the From domain
   passed DMARC), and not the recipient's own address. Nothing else waits
   on it.
 - Never in the way of delivery: one answer per (account, sender) cached
-  for 10 minutes; a 300 ms timeout; any failure (timeout, refused, wrong
-  status, bad body) means "not known", so the message is scored as it
-  would be without the lookup, and one log line says so
-  (`spam.classify`, "Contacts lookup failed; scored without it").
-- Nextcloud: the Tidings app answers it at
-  `https://<cloud>/apps/tidings/api/contacts/known` (branch
-  `contacts-known` of Tidings). A mailbox's owners are the users who added
-  it as a Tidings account, and the user whose Nextcloud email it is; their
-  own and shared address books are searched through Nextcloud's CardDAV
-  backend for the exact address. Its secret is set with
-  `occ config:app:set tidings contacts_lookup_secret --value=<secret>
-  --sensitive --lazy`; without one every call is refused, a wrong one is
-  throttled. The same secret goes in Hearth Mail's secrets file.
-- Hearth: the same endpoint over its contacts service, when it has one.
+  for five minutes; a 300 ms timeout; any failure (timeout, refused,
+  wrong key, wrong status, bad body) means "not known", so the message is
+  scored as it would be without the lookup, and one log line at warning
+  level says so (`spam.contacts-lookup-error`, "Contacts lookup failed;
+  scored without it", with the reason). The failure is held for the same
+  five minutes, so a Hearth that is down costs each sender one wait.
+- Nextcloud: the Tidings endpoint that answered the earlier lookup
+  (`/apps/tidings/api/contacts/known`, branch `contacts-known`) is no
+  longer asked by Hearth Mail. An installation without Hearth has no
+  contacts override.
 - Why not CardDAV from Hearth Mail: it would need every user's app
   password stored here and an address-book query per incoming message.
 
@@ -222,6 +254,6 @@ So that clients set up with only an email address find all three:
    people notice first after the removal. Done on the Hearth Mail side:
    the `$itip` keyword.
 2. Section 3 in Tidings.
-3. Section 1b: built (Hearth Mail and the Tidings endpoint); the Tidings
-   branch waits to be merged and its secret set. Section 4 with Hearth's
-   phases 2 and 3.
+3. Section 1b: built on the channel to Hearth (2026-12-04); the Tidings
+   endpoint it replaced is not used. Section 4 with Hearth's phases 2
+   and 3.

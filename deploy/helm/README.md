@@ -44,9 +44,11 @@ ActiveSync's DAV bridge: set `dav.url` to the cloud's DAV root. The other
 password, Hearth sends meeting mail, nothing is made in Hearth, private
 addresses only); `values.yaml` says what each is and what Nextcloud takes.
 
-`values.yaml` lists every setting. The contacts lookup for the spam filter
-(docs/integration.md, 1b) is `contactsLookup.url` plus a Secret holding
-the shared secret.
+`values.yaml` lists every setting. For a server that belongs to a Hearth
+installation, the channel to Hearth (the repository's README,
+`INBUXA_HEARTH_URL`) is `hearth.url`, Hearth's internal listener, plus a
+Secret holding the shared key (`hearth.keySecret.name`); the chart
+refuses one without the other.
 
 ## One replica
 
@@ -134,8 +136,9 @@ wrong database peer would cut the server off from its store. With
   `postgres.port` at `networkPolicy.postgres` (required, NetworkPolicy
   peers; policies see the database pod's own port).
 - `networkPolicy.extraEgress` adds egress rules: a Hearth in the cluster
-  on plain http (the DAV bridge, the console sign-in, the contacts
-  lookup), an OTLP collector, or a migration's IMAP source.
+  on plain http (the channel to Hearth's internal listener, `hearth.url`;
+  the DAV bridge; the console sign-in), an OTLP collector, or a
+  migration's IMAP source.
 - The admin console takes port 8080 from `networkPolicy.adminFrom` (empty
   means anyone); its egress is not limited.
 
