@@ -463,10 +463,14 @@ async fn call(user: &str, calls: Value) -> Value {
 /// Whether the refusal names `property` as below 1 or above 1,000,000.
 fn names_out_of_range(errors: &[ValidationError], property: Property) -> bool {
     errors.iter().any(|error| match error {
-        ValidationError::MinValue { property: p, required } => *p == property && *required == 1,
-        ValidationError::MaxValue { property: p, required } => {
-            *p == property && *required == 1_000_000
-        }
+        ValidationError::MinValue {
+            property: p,
+            required,
+        } => *p == property && *required == 1,
+        ValidationError::MaxValue {
+            property: p,
+            required,
+        } => *p == property && *required == 1_000_000,
         _ => false,
     })
 }
