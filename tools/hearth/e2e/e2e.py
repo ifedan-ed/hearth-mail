@@ -77,7 +77,51 @@ def check(ok, what, detail=''):
     results.append(bool(ok))
     print(f"{'PASS' if ok else 'FAIL'}  {what}{('  -- ' + str(detail)) if detail and not ok else ''}",
           flush=True)
+    if not ok:
+        server_log()
     return ok
+
+
+# What a failure's server log shows: sessions, delivery, the queue, the
+# spam filter, limits and every warning or error; the warnings the bed
+# always has (no TLS certificate, no ASN/Geo download) would crowd it out.
+KEEP_IN_LOG = ('smtp.', 'delivery.', 'queue.', 'spam.', 'limit', 'security.', 'WARN', 'ERROR')
+NOISE_IN_LOG = ('tls.no-certificates-available', 'ASN/Geo')
+
+
+def server_log(seconds=90, lines=80):
+    """After a failure: the server's own log of the last moments, which says
+    why a session was refused or dropped (the bed and its log are removed at
+    the end of the run). Routine lines are left out."""
+    try:
+        out = subprocess.run(['docker', 'logs', '--since', f'{seconds}s',
+                              os.environ.get('HM_PROOF_SERVER', 'hmproof-server')],
+                             capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as err:
+        note(f'server log: {err!r}')
+        return
+    keep = sorted(line for line in (out.stdout + out.stderr).splitlines()
+            if any(word in line for word in KEEP_IN_LOG) and not any(word in line for word in NOISE_IN_LOG))
+    for line in keep[-lines:]:
+        note(f'server: {line[:400]}')
+
+
+# The server ships an inbound throttle of 5 SMTP sessions a second per
+# address (manager/defaults.rs, "Sender IP throttle"), and every session of
+# this run comes from one address, the bed's gateway. On a fast machine the
+# outbound and inbound checks opened more than that, and the next session
+# was dropped ("Connection unexpectedly closed"). The functional checks keep
+# the shipped throttle and stay under it; only load.py switches it off.
+SMTP_GAP = 0.25
+_last_smtp = [0.0]
+
+
+def smtp_pace():
+    """Waits until a new SMTP session keeps this run under 4 a second."""
+    wait = _last_smtp[0] + SMTP_GAP - time.monotonic()
+    if wait > 0:
+        time.sleep(wait)
+    _last_smtp[0] = time.monotonic()
 
 
 def note(text):
@@ -157,10 +201,12 @@ def imap_find(user, text, mailbox='INBOX', field='SUBJECT'):
 
 def submit(user, msg, port='submission'):
     if port == 'submissions':
+        smtp_pace()
         with smtplib.SMTP_SSL(HOST, PORTS['submissions'], context=tls(), timeout=300) as s:
             s.login(*user)
             s.send_message(msg)
     else:
+        smtp_pace()
         with smtplib.SMTP(HOST, PORTS['submission'], timeout=300) as s:
             s.starttls(context=tls())
             s.login(*user)
@@ -317,6 +363,7 @@ def vacation_checks(users):
     check('singleton' in (r[0][1].get('updated') or {}), 'JMAP VacationResponse/set turns the auto-reply on',
           json.dumps(r[0])[:300])
     subject = f'Vacation probe {secrets.token_hex(4)}'
+    smtp_pace()
     with smtplib.SMTP(HOST, PORTS['smtp'], timeout=30) as s:
         s.ehlo('client.example.net')
         s.send_message(signed(message('pat@example.net', gina[0], subject)),
@@ -342,6 +389,7 @@ def signed(msg):
 def deliver_25(frm, to, msg, helo='client.example.net'):
     """Sends as an outside server on port 25; returns None or the refusal."""
     try:
+        smtp_pace()
         with smtplib.SMTP(HOST, PORTS['smtp'], timeout=60) as s:
             s.ehlo(helo)
             if 'STARTTLS' in s.esmtp_features.get('starttls', 'STARTTLS').upper():
@@ -410,6 +458,7 @@ def inbound_checks(users):
     subject = f'Tampered {secrets.token_hex(4)}'
     msg = signed(message('pat@example.net', erin[0], subject, 'Original body.'))
     raw = msg.as_bytes(policy=policy.SMTP).replace(b'Original body.', b'Changed body.')
+    smtp_pace()
     with smtplib.SMTP(HOST, PORTS['smtp'], timeout=60) as s:
         s.ehlo('client.example.net')
         s.sendmail('pat@example.net', [erin[0]], raw)
