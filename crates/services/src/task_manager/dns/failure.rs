@@ -198,11 +198,42 @@ pub(super) fn short_detail(err: &DnsUpdateError) -> String {
                     format!("HTTP {status}: {}", messages.join("; "))
                 }
             }
-            _ => reason.clone(),
+            // Some providers' errors are the status's name and the whole
+            // answer ("BadRequest {json}"): the status and the messages
+            _ => match named_status(reason) {
+                Some((status, body)) => {
+                    let messages = provider_messages(body);
+                    if messages.is_empty() {
+                        status
+                    } else {
+                        format!("{status}: {}", messages.join("; "))
+                    }
+                }
+                None => reason.clone(),
+            },
         },
         other => other.to_string(),
     };
     truncate(&redact_urls(&text), MAX_DETAIL)
+}
+
+/// An error written as a status's name and the provider's JSON answer
+/// (`BadRequest {"success":false,...}`): the status as `HTTP <code>` when
+/// the name is a known one (else the name itself) and the answer.
+fn named_status(reason: &str) -> Option<(String, &str)> {
+    let (name, body) = reason.split_once(' ')?;
+    if !body.trim_start().starts_with('{') || !name.chars().all(|ch| ch.is_ascii_alphabetic()) {
+        return None;
+    }
+    let status = match name {
+        "BadRequest" => "HTTP 400".to_string(),
+        "Unauthorized" => "HTTP 401".to_string(),
+        "Forbidden" => "HTTP 403".to_string(),
+        "NotFound" => "HTTP 404".to_string(),
+        "TooManyRequests" => "HTTP 429".to_string(),
+        name => name.to_string(),
+    };
+    Some((status, body))
 }
 
 /// The values of the `"message"` fields of a provider's JSON answer, each
@@ -548,6 +579,18 @@ mod tests {
             "HTTP 429: Too many authentication failures. Please try again later."
         );
         assert_eq!(short_detail(&api("HTTP 502")), "HTTP 502");
+        // A status's name and the whole answer, as Cloudflare's refusal of
+        // a malformed token comes: the status and the messages only
+        assert_eq!(
+            short_detail(&api(
+                r#"BadRequest {"success":false,"errors":[{"code":6003,"message":"Invalid request headers","error_chain":[{"code":6111,"message":"Invalid format for Authorization header"}]}],"messages":[],"result":null}"#
+            )),
+            "HTTP 400: Invalid request headers; Invalid format for Authorization header"
+        );
+        assert_eq!(
+            short_detail(&api(r#"BadRequest {"success":false}"#)),
+            "HTTP 400"
+        );
         assert_eq!(short_detail(&DnsUpdateError::Unauthorized), "HTTP 401");
         // An answer that is not JSON is cut short
         let long = format!("HTTP 500: {}", "x".repeat(400));
