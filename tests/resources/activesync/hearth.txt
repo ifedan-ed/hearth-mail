@@ -1,9 +1,13 @@
-# Calendars, contacts, tasks and notes through the DAV bridge, as iPhone
-# (16.1) uses them, against a throwaway Hearth (run by
-# tools/activesync/test-bridge-hearth.sh; skipped without one). The
-# Nextcloud session (nextcloud.txt) with what Hearth does differently: its
-# own folders (nothing is made), notes that are pages of Hearth Notes, and
-# invitations it files and answers for itself.
+# Calendars, contacts and tasks through the DAV bridge, as iPhone (16.1)
+# uses them, against a throwaway Hearth set up as a deployment beside
+# Hearth Mail (run by tools/activesync/test-bridge-hearth.sh; skipped
+# without one). The Nextcloud session (nextcloud.txt) with what Hearth
+# does differently: its own folders (nothing is made), no notes (Hearth
+# syncs none with phones: it has no journal calendar for them, and the
+# bridge leaves missing folders unmade), and invitations it files and
+# answers for itself. The phone signs in with its Hearth app password of
+# the Mail scope, which Hearth Mail passes on to Hearth's CalDAV and
+# CardDAV with the mailbox's address.
 #
 # Built, not recorded. Sources: [MS-ASCMD] v20250520 4.5.3 (adding an
 # item), 4.5.4 (changing one), 4.5.5 (deleting), 4.5.2 (Fetch), 4.8 (Ping),
@@ -21,8 +25,8 @@ contains <string>com.apple.mail.managed</string>
 lacks com.apple.caldav.account
 lacks com.apple.carddav.account
 
-# A new Hearth account lists a to-do list ("Inbox"), "Personal" (events
-# and to-dos), the Notes view and "Contacts", its defaults first. The first
+# A new Hearth account lists "Personal" (events and to-dos, the default of
+# both), a to-do list "Inbox" and "Contacts", and no Notes folder. The first
 # of each class is the device's default folder, and nothing is made: two
 # requests find the homes, two list them.
 !dav-requests *
@@ -33,12 +37,11 @@ lacks com.apple.carddav.account
   <Status>1</Status>
   <SyncKey>$fs</SyncKey>
   <Changes>
-    <Add><ServerId>$inbox</ServerId><Type>2</Type></Add>
     <Add><ServerId>$cal</ServerId><DisplayName>Personal</DisplayName><Type>8</Type></Add>
-    <Add><ServerId>$tasks</ServerId><DisplayName>Inbox</DisplayName><Type>7</Type></Add>
-    <Add><ServerId>$tasks2</ServerId><DisplayName>Personal</DisplayName><Type>15</Type></Add>
-    <Add><ServerId>$notes</ServerId><DisplayName>Notes</DisplayName><Type>10</Type></Add>
     <Add><ServerId>$contacts</ServerId><DisplayName>Contacts</DisplayName><Type>9</Type></Add>
+    <Add><ServerId>$inbox</ServerId><Type>2</Type></Add>
+    <Add><ServerId>$tasks</ServerId><DisplayName>Personal</DisplayName><Type>7</Type></Add>
+    <Add><ServerId>$tasks2</ServerId><DisplayName>Inbox</DisplayName><Type>15</Type></Add>
   </Changes>
 </FolderSync>
 !dav-requests 4
@@ -48,14 +51,12 @@ lacks com.apple.carddav.account
   <Collection><SyncKey>0</SyncKey><CollectionId>$cal</CollectionId></Collection>
   <Collection><SyncKey>0</SyncKey><CollectionId>$contacts</CollectionId></Collection>
   <Collection><SyncKey>0</SyncKey><CollectionId>$tasks</CollectionId></Collection>
-  <Collection><SyncKey>0</SyncKey><CollectionId>$notes</CollectionId></Collection>
 </Collections></Sync>
 <<< 200
 <Sync xmlns="AirSync:"><Collections>
   <Collection><SyncKey>1</SyncKey><CollectionId>$cal</CollectionId><Status>1</Status></Collection>
   <Collection><SyncKey>1</SyncKey><CollectionId>$contacts</CollectionId><Status>1</Status></Collection>
   <Collection><SyncKey>1</SyncKey><CollectionId>$tasks</CollectionId><Status>1</Status></Collection>
-  <Collection><SyncKey>1</SyncKey><CollectionId>$notes</CollectionId><Status>1</Status></Collection>
 </Collections></Sync>
 !dav-requests 0
 
@@ -97,87 +98,10 @@ lacks com.apple.carddav.account
   <Collection><SyncKey>$taskk</SyncKey><CollectionId>$tasks</CollectionId><Status>1</Status>
     <Responses><Add><ClientId>t1</ClientId><Status>1</Status></Add></Responses></Collection>
 </Collections></Sync>
-# A PUT and a change report for each folder.
-!dav-requests 6
-
-# Notes are pages of Hearth Notes. The account has one already, made in
-# Hearth with a heading and a list ("Trip"): the phone gets its words.
->>> Sync
-<Sync xmlns="AirSync:"><Collections>
-  <Collection><SyncKey>1</SyncKey><CollectionId>$notes</CollectionId></Collection>
-</Collections></Sync>
-<<< 200
-<Sync xmlns="AirSync:" xmlns:notes="Notes:" xmlns:airsyncbase="AirSyncBase:"><Collections>
-  <Collection><SyncKey>$notek</SyncKey><CollectionId>$notes</CollectionId><Status>1</Status><Commands>
-    <Add><ServerId>$trip</ServerId><ApplicationData>
-      <notes:Subject>Trip</notes:Subject>
-      <airsyncbase:Body><airsyncbase:Data>~Passport</airsyncbase:Data></airsyncbase:Body>
-    </ApplicationData></Add>
-  </Commands></Collection>
-</Collections></Sync>
-# A change report and one multiget.
-!dav-requests 2
-
-# A note from the phone. Hearth answers the PUT without an ETag (what it
-# keeps is a page, not what was sent), so the bridge asks for it: one
-# request more, and the note does not come back down as a change.
->>> Sync
-<Sync xmlns="AirSync:" xmlns:notes="Notes:" xmlns:airsyncbase="AirSyncBase:"><Collections>
-  <Collection><SyncKey>$notek</SyncKey><CollectionId>$notes</CollectionId><Commands>
-    <Add><ClientId>n1</ClientId><ApplicationData>
-      <notes:Subject>Ideas</notes:Subject>
-      <airsyncbase:Body><airsyncbase:Type>1</airsyncbase:Type><airsyncbase:Data>Write the docs.</airsyncbase:Data></airsyncbase:Body>
-    </ApplicationData></Add>
-  </Commands></Collection>
-</Collections></Sync>
-<<< 200
-<Sync xmlns="AirSync:"><Collections>
-  <Collection><SyncKey>$notek2</SyncKey><CollectionId>$notes</CollectionId><Status>1</Status>
-    <Responses><Add><ClientId>n1</ClientId><ServerId>$idea</ServerId><Status>1</Status></Add></Responses>
-    <Commands>!absent</Commands></Collection>
-</Collections></Sync>
-# PUT, PROPFIND for the ETag, the change report.
-!dav-requests 3
-
->>> Sync
-<Sync xmlns="AirSync:"><Collections>
-  <Collection><SyncKey>$notek2</SyncKey><CollectionId>$notes</CollectionId></Collection>
-</Collections></Sync>
-# Nothing changed: the answer is empty, as the protocol has it.
-<<< 200 empty
-!dav-requests 1
-
-# The phone edits "Trip". The page holds more than text, so Hearth refuses
-# the overwrite (412) and keeps the page as it was: the phone is told
-# "conflict" and gets Hearth's copy again in the same answer, though the
-# page did not change. Its own words are kept by Hearth as a new page,
-# "Trip (phone)", which comes down as a note of its own.
->>> Sync
-<Sync xmlns="AirSync:" xmlns:notes="Notes:" xmlns:airsyncbase="AirSyncBase:"><Collections>
-  <Collection><SyncKey>$notek2</SyncKey><CollectionId>$notes</CollectionId><Commands>
-    <Change><ServerId>$trip</ServerId><ApplicationData>
-      <notes:Subject>Trip</notes:Subject>
-      <airsyncbase:Body><airsyncbase:Type>1</airsyncbase:Type><airsyncbase:Data>Only the tickets.</airsyncbase:Data></airsyncbase:Body>
-    </ApplicationData></Change>
-  </Commands></Collection>
-</Collections></Sync>
-<<< 200
-<Sync xmlns="AirSync:" xmlns:notes="Notes:" xmlns:airsyncbase="AirSyncBase:"><Collections>
-  <Collection><SyncKey>$notek3</SyncKey><CollectionId>$notes</CollectionId><Status>1</Status>
-    <Responses><Change><ServerId>$trip</ServerId><Status>7</Status></Change></Responses>
-    <Commands>
-      <Change><ServerId>$trip</ServerId><ApplicationData>
-        <notes:Subject>Trip</notes:Subject>
-        <airsyncbase:Body><airsyncbase:Data>~Passport</airsyncbase:Data></airsyncbase:Body>
-      </ApplicationData></Change>
-      <Add><ServerId>$tripcopy</ServerId><ApplicationData>
-        <notes:Subject>Trip (phone)</notes:Subject>
-        <airsyncbase:Body><airsyncbase:Data>~Only the tickets.</airsyncbase:Data></airsyncbase:Body>
-      </ApplicationData></Add>
-    </Commands></Collection>
-</Collections></Sync>
-# GET, PUT (refused), the change report, one multiget for both notes.
-!dav-requests 4
+# A PUT and a change report for each folder, and one request more: the
+# event and the task are both in "Personal", Hearth's default for both
+# (6 when the task goes to the to-do list "Inbox" instead, measured).
+!dav-requests 7
 
 # The event is moved on the phone, then read back.
 >>> Sync
