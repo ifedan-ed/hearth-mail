@@ -113,7 +113,9 @@ Environment settings added by Hearth Mail:
   the key both sides share (Hearth's `MAIL_SERVICE_KEY_FILE`), at least 32
   characters. Both or neither: with one alone, a URL with a path, or a
   short or unreadable key, the server stops as it starts and says why.
-  Without them the server runs on its own and asks Hearth nothing.
+  Without them the server runs on its own and asks Hearth nothing. The
+  channel connects to Hearth directly, never through a proxy from
+  `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`.
   - The spam filter asks over it whether a sender is in the recipient's
     contacts (Hearth's address books, "Other contacts" and directory), and
     mail from a known sender skips the spam folder. Answers are kept five
