@@ -109,6 +109,10 @@ impl BlobDownload for Server {
             && self
                 .tenant_holds_blob(blob_id, access_token)
                 .await
+                .caused_by(trc::location!())?
+            && !self
+                .hearth_checked_holds_blob(blob_id, access_token)
+                .await
                 .caused_by(trc::location!())?)
             || (self
                 .store()
@@ -140,6 +144,29 @@ impl BlobDownload for Server {
                     }
                     BlobClass::Reserved { account_id, .. } => access_token.is_member(*account_id),
                 }))
+    }
+}
+
+impl Server {
+    /// Hearth Mail: whether a Hearth-checked account holds the blob, so a
+    /// superuser blob id (fetch-any-blob) doesn't open it: that mail is
+    /// reached through Hearth only (auth::hearth, `is_hearth_barred`). A
+    /// blob is refused when any such account holds it, even if another
+    /// account holds it too.
+    async fn hearth_checked_holds_blob(
+        &self,
+        blob_id: &BlobId,
+        access_token: &AccessToken,
+    ) -> trc::Result<bool> {
+        Ok(self
+            .store()
+            .blob_holders(&blob_id.hash)
+            .await?
+            .into_iter()
+            .any(|holder| {
+                matches!(holder, BlobHolder::Account(account_id)
+                    if access_token.is_hearth_barred(account_id))
+            }))
     }
 }
 

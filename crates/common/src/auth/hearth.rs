@@ -41,10 +41,15 @@
 //!    with the password of one of them, as master (`target%master`); the
 //!    recovery administrator stays the documented exception. An
 //!    administrator's admin console stays: it reads and sends no mail
-//!    itself, grants no permission that reads others' mail and adds no
-//!    credential to its own account (`hearth_console_scope`), and it is
-//!    still a trusted administrator of the mail server, who can turn the
-//!    domain's switch off. Switching it either way drops the cached HTTP
+//!    itself, grants no permission that reads others' mail (counting
+//!    included and default roles) and adds no credential to its own
+//!    account (`hearth_console_scope`). Impersonation and fetch-any-blob,
+//!    whoever holds them, never reach such an account
+//!    (`AccessToken::is_hearth_barred`, `HearthChecked`). The console is
+//!    still a trusted administrator of the mail server: it can turn the
+//!    domain's switch off, move an account's domain, remove its alias, or
+//!    add members to a group there, each of which ends the switch for that
+//!    mailbox and is audited. Switching it either way drops the cached HTTP
 //!    sign-ins of every account the rule covers (`cache::invalidate`), and
 //!    a server started without the channel while a domain has it on stops
 //!    (`hearth::check_hearth_only_domains`).
@@ -81,7 +86,10 @@ use crate::{
         auth::{SignInProtocol, Verdict},
     },
 };
+use ahash::AHashSet;
+use arc_swap::ArcSwap;
 use inbuxa_features::audit::Via;
+use std::sync::Arc;
 use registry::schema::enums::Permission;
 
 /// The scope of a session a Hearth app password opens, among an account's
@@ -314,7 +322,67 @@ pub fn is_hearth_console_session(token: &AccessToken) -> bool {
     token.credential_id() == Some(HEARTH_CONSOLE_SCOPE)
 }
 
+/// The Hearth-checked accounts and the hearthAuthOnly domains, as last
+/// read (`Server::refresh_hearth_checked`). One live copy per server, held
+/// by every access token it builds (`AccessTokenInner::hearth_checked`),
+/// so the synchronous membership check (`AccessToken::is_member`) refuses
+/// impersonation of such an account at once, without rebuilding tokens.
+#[derive(Debug, Default)]
+pub struct HearthChecked {
+    /// The domains with hearthAuthOnly on.
+    pub domains: AHashSet<u32>,
+    /// The accounts with their own address or an alias (enabled or not:
+    /// counting a disabled one only refuses more) on one of them.
+    pub accounts: AHashSet<u32>,
+}
+
+/// The live copy every token of a server shares.
+pub type HearthCheckedSet = Arc<ArcSwap<HearthChecked>>;
+
 impl Server {
+    /// Reads the hearthAuthOnly domains (`domains`: when a domain changed;
+    /// otherwise the known ones are kept) and the accounts linked to them,
+    /// and publishes the result to every token. Called at start, when a
+    /// domain's switch flips, and when an account changes while any domain
+    /// has it on (a new address there). Cheap when no domain has it on.
+    pub async fn refresh_hearth_checked(&self, domains: bool) -> trc::Result<()> {
+        let current = self.inner.cache.hearth_checked.load_full();
+        let domain_ids = if domains {
+            self.registry()
+                .list::<registry::schema::structs::Domain>()
+                .await?
+                .into_iter()
+                .filter(|domain| domain.object.hearth_auth_only)
+                .map(|domain| domain.id.id().document_id())
+                .collect::<AHashSet<u32>>()
+        } else {
+            current.domains.clone()
+        };
+        if domain_ids.is_empty() && current.domains.is_empty() && current.accounts.is_empty() {
+            return Ok(());
+        }
+        let mut accounts = AHashSet::new();
+        for domain_id in &domain_ids {
+            for linked in self
+                .registry()
+                .linked_objects(registry::types::id::ObjectId::new(
+                    registry::schema::prelude::ObjectType::Domain,
+                    (*domain_id).into(),
+                ))
+                .await?
+            {
+                if linked.object() == registry::schema::prelude::ObjectType::Account {
+                    accounts.insert(linked.id().document_id());
+                }
+            }
+        }
+        self.inner.cache.hearth_checked.store(Arc::new(HearthChecked {
+            domains: domain_ids,
+            accounts,
+        }));
+        Ok(())
+    }
+
     /// A mail program's sign-in with a user name and password, on a
     /// server with the channel to Hearth: the order the module describes.
     pub(super) async fn hearth_or_stored_sign_in(

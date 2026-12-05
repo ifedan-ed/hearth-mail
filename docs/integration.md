@@ -337,15 +337,24 @@ account" below is one with its own address or an alias there:
   An administrator there still runs the server from the console: creates
   and changes accounts (what may be granted to them is judged by the
   administrator's own permissions less impersonation, fetching any blob,
-  and reading journals or legal-hold exports, so no second account
-  becomes a way to others' mail), resets other people's passwords, sees
+  and reading journals or legal-hold exports, counting the roles a role
+  includes and the default roles), resets other people's passwords, sees
   domains and the queue. The console adds or changes no credential of
   the administrator's own account (password, app password, API key,
   passkey), and reads and sends no mail itself: that takes a Hearth app
   password. The console administrator is a trusted administrator of the
   mail server all the same: the console can turn the domain's switch off,
   and set up server-wide objects such as journals, legal holds and system
-  Sieve scripts.
+  Sieve scripts. Moving an account's own domain, disabling or removing its
+  alias on the switched domain, or adding an account from another domain
+  as a member of a group there likewise ends the switch for that mailbox:
+  they are trusted administrators' actions, and the audit log records
+  them.
+- Impersonation and fetching any blob never reach an account the switch
+  covers, whoever holds them (an administrator of another domain too):
+  over JMAP, IMAP and downloads alike, only the account itself or a real
+  member of it opens it. The recovery administrator is the one
+  exception.
 - An OAuth token for an account on such a domain is checked when it is
   used, whenever it was issued: the console's token of an administrator
   gets the console session above, every other token is refused. A
