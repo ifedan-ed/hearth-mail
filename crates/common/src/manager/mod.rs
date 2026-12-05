@@ -30,6 +30,7 @@ pub mod listener_ports; // inbuxa: K-S1, default listener ports from the environ
 pub mod restore;
 pub mod shipped_limits; // Hearth Mail: limits earlier versions shipped, removed once
 pub mod spam_rules; // inbuxa: rules bundled with the server
+pub mod store_support; // Hearth Mail: which stores this build supports, checked at start
 #[cfg(target_os = "linux")]
 pub mod systemd;
 
