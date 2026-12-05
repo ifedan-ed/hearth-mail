@@ -42,6 +42,9 @@ COPY --from=cli /usr/local/bin/docker /usr/local/bin/docker
 DOCKERFILE
 
 mkdir -p "$dir"
+# The bed stays up when the driver ends (HM_E2E_KEEP=1, and no `run.sh
+# down` after the sections): this script reads the server's log from it and
+# then removes it, below.
 if [ $# -eq 0 ]; then
   inner='tools/hearth/e2e/all.sh "$IMAGE"'
 else
@@ -49,16 +52,22 @@ else
 status=0
 python3 -u tools/hearth/smoke.py || status=1
 python3 -u tools/hearth/e2e/e2e.py "$@" || status=1
-tools/hearth/e2e/run.sh down
 exit $status'
 fi
 docker run --rm --init --name "hearth-mail-e2e-$$" --network host \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$root:$root:ro" -v "$dir:$dir" -w "$root" \
-  -e IMAGE="$image" -e HM_PROOF_DIR="$dir" -e PYTHON=python3 -e PYTHONDONTWRITEBYTECODE=1 \
+  -e IMAGE="$image" -e HM_PROOF_DIR="$dir" -e PYTHON=python3 -e PYTHONDONTWRITEBYTECODE=1 -e HM_E2E_KEEP=1 \
   ${HM_E2E_SERVER_ARGS:+-e HM_E2E_SERVER_ARGS="$HM_E2E_SERVER_ARGS"} \
   "$driver" bash -c "$inner" e2e "$@"
 status=$?
+
+# A failed run shows the server's own account of it before the bed goes:
+# its warnings, errors and bans (refusals, failed lookups), the last 150
+if [ "$status" != 0 ] && docker inspect hmproof-server >/dev/null 2>&1; then
+  echo "=== server log (warnings, errors and bans, last 150)"
+  docker logs hmproof-server 2>&1 | grep -iE 'ban|block|warn|error' | tail -n 150
+fi
 
 # Whatever a stopped run left: the bed by its exact names, and what is in
 # the proof folder, whose files belong to root and to the server's user.
