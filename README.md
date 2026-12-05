@@ -246,8 +246,12 @@ Environment settings added by Hearth Mail:
     A console administrator is still trusted with the whole mail server
     and can turn the switch off. A master there can't sign in as someone else.
     App passwords made on this server are not affected. The switch can't
-    be turned on without the channel to Hearth, and a server started
-    without the channel while a domain has it on stops and names it.
+    be turned on without the channel to Hearth and the DAV bridge set for
+    Hearth (below: `INBUXA_DAV_URL` with `passthrough`, `server` and
+    `leave`), so that phones there get their calendars and contacts and
+    not an Exchange account that shows them empty. A server started
+    without either while a domain has the switch on stops and names the
+    domains and what is missing.
   - Hearth can read an account's own password hash
     (`POST /api/hearth/account-password`, with its provisioning key, from
     the private network only) so the password people already use keeps
@@ -288,7 +292,8 @@ Environment settings added by Hearth Mail:
     passes on cannot leave that network, and follows no redirects.
   For Hearth: `passthrough`, `server`, `leave`. For Nextcloud:
   `app-password` (or `passthrough` on a shared directory), `server`,
-  `create`.
+  `create`. A domain with "Hearth App Passwords Only" on needs the Hearth
+  values.
 
 - `INBUXA_CONSOLE_SIGNIN` (`own` or `hearth`, default `own`): who signs
   the admin console in (below). With `hearth`:
