@@ -67,9 +67,9 @@ pub mod audit; // inbuxa: the audit log (audit-hold-lock spec, AU)
 pub mod auth;
 pub mod cache;
 pub mod config;
-pub mod contacts_lookup; // Hearth Mail: the spam filter's contacts lookup
 pub mod enterprise; // inbuxa: rebuilt features (AI spam classification)
 pub mod expr;
+pub mod hearth; // Hearth Mail: the channel to Hearth (contacts lookup)
 pub mod hold; // inbuxa: legal holds (audit-hold-lock spec, LH)
 pub mod i18n;
 pub mod ipc;
@@ -370,6 +370,10 @@ pub struct Core {
     pub spam: SpamFilterConfig,
     pub sharing: SharingConfig,
     pub metrics: Metrics,
+    /// Hearth Mail: the channel to Hearth, when `INBUXA_HEARTH_URL` and
+    /// `INBUXA_HEARTH_KEY_FILE` are set (common::hearth). The same channel
+    /// for the server's whole life, so a settings reload keeps its caches.
+    pub hearth: Option<Arc<hearth::HearthChannel>>,
 }
 
 pub trait BuildServer {

@@ -375,8 +375,10 @@ def sieve_checks(users):
 def spam_checks(users):
     bob = users['bob']
     gtube = 'XJS*C4JDBQADN1.NSBN3*2IDNEN*GTUBE-STANDARD-ANTI-UBE-TEST-EMAIL*C.34X'
+    # The filter scores the pattern (GTUBE_TEST) only as the whole Subject;
+    # in the body it proved nothing (that mail went to Junk on its sender)
     with smtplib.SMTP(HOST, PORTS['smtp'], timeout=30) as s:
-        s.send_message(message('spammer@outside.example', bob[0], 'Buy now', gtube))
+        s.send_message(message('spammer@outside.example', bob[0], gtube, 'Buy now'))
     junk = wait_for(lambda: imap_count(bob, 'Junk Mail') >= 1)
     status = b''
     if junk:
