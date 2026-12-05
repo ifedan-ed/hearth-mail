@@ -240,6 +240,7 @@ impl Server {
                         on_success_renew_certificate: false,
                         status: TaskStatus::now(),
                         update_records: Map::new(vec![DnsRecordType::Tlsa]),
+                        ..Default::default()
                     }));
                 }
 

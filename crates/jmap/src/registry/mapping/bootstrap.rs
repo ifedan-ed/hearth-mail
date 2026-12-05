@@ -471,6 +471,7 @@ pub(crate) async fn bootstrap_set(
                 update_records: publish_records,
                 on_success_renew_certificate: acme_provider_id.is_some(),
                 status: TaskStatus::now(),
+                ..Default::default()
             }));
         } else if acme_provider_id.is_some() {
             batch.schedule_task(Task::AcmeRenewal(TaskDomainManagement {
