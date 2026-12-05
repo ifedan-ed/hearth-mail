@@ -286,15 +286,19 @@ pub async fn test(test: &mut TestServer) {
     assert_eq!(john.spam_training_samples().await, vec![]);
 
     // Hearth Mail: the contacts spam override, using masked email. The
-    // contacts live in Nextcloud or Hearth and are asked over HTTP
-    // (common::contacts_lookup); here a stand-in answers "known" for
-    // dmarc-bill@example.org only, and the server is switched to it.
-    // The lookup is asked with John's own address (jdoe@), not the masked
-    // one the mail reached
-    let lookup_url = contacts_lookup_stub("jdoe@example.org", "dmarc-bill@example.org").await;
+    // contacts are Hearth's and are asked over the channel
+    // (common::hearth::contacts); here a stand-in for Hearth answers
+    // "known" for dmarc-bill@example.org only, and the server is switched
+    // to it. The lookup is asked with John's own address (jdoe@), not the
+    // masked one the mail reached
+    let hearth_url = hearth_contacts_stub("jdoe@example.org", "dmarc-bill@example.org").await;
     let mut core = (*test.server.inner.shared_core.load_full()).clone();
-    core.spam.contacts_lookup = Some(std::sync::Arc::new(
-        common::contacts_lookup::ContactsLookup::new(lookup_url, "stub-secret".into()).unwrap(),
+    core.hearth = Some(std::sync::Arc::new(
+        common::hearth::HearthChannel::new(common::hearth::settings::HearthSettings {
+            base: hearth_url.parse().unwrap(),
+            key: HEARTH_STUB_KEY.into(),
+        })
+        .unwrap(),
     ));
     test.server
         .inner
@@ -342,7 +346,7 @@ pub async fn test(test: &mut TestServer) {
     assert_eq!(samples.iter().filter(|x| x.1.is_spam).count(), 0);
     // The lookup off again, so the next override is what decides
     let mut core = (*test.server.inner.shared_core.load_full()).clone();
-    core.spam.contacts_lookup = None;
+    core.hearth = None;
     test.server
         .inner
         .shared_core
@@ -874,23 +878,34 @@ async fn inbox_count(server: &Server, account: &Account) -> usize {
         .len()
 }
 
-/// Hearth Mail: a stand-in for the contacts lookup (Tidings or Hearth):
-/// answers `{"known": true}` when the request asks about `known_sender` for
-/// the mailbox `account`, and `false` otherwise. Returns its URL.
-async fn contacts_lookup_stub(account: &'static str, known_sender: &'static str) -> String {
+/// The key the stand-in for Hearth accepts.
+const HEARTH_STUB_KEY: &str = "stub-key-0123456789abcdef0123456789";
+
+/// Hearth Mail: a stand-in for Hearth's internal listener: answers
+/// `GET /internal/mail/contacts/known` with `known_sender` when it is asked
+/// about for the mailbox `account` with the right key, and with nobody
+/// otherwise. Returns its base URL.
+async fn hearth_contacts_stub(account: &'static str, known_sender: &'static str) -> String {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}/known", listener.local_addr().unwrap());
+    let url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move {
         while let Ok((mut socket, _)) = listener.accept().await {
             tokio::spawn(async move {
                 let mut buf = vec![0u8; 8192];
                 let n = socket.read(&mut buf).await.unwrap_or(0);
                 let request = String::from_utf8_lossy(&buf[..n]).to_lowercase();
-                let known = request.contains("authorization: bearer stub-secret")
-                    && request.contains(&format!("\"account\":\"{account}\""))
-                    && request.contains(&format!("\"sender\":\"{known_sender}\""));
-                let body = format!("{{\"known\": {known}}}");
+                let known = request.starts_with(&format!(
+                    "get /internal/mail/contacts/known?account={}&emails={} ",
+                    account.replace('@', "%40"),
+                    known_sender.replace('@', "%40")
+                )) && request
+                    .contains(&format!("authorization: bearer {HEARTH_STUB_KEY}"));
+                let body = if known {
+                    format!("{{\"known\":[\"{known_sender}\"]}}")
+                } else {
+                    "{\"known\":[]}".to_string()
+                };
                 let reply = format!(
                     "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
                     body.len()
