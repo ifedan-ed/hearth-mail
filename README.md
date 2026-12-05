@@ -192,6 +192,15 @@ Environment settings added by Hearth Mail:
     App passwords made on this server are not affected. The switch can't
     be turned on without the channel to Hearth, and a server started
     without the channel while a domain has it on stops and names it.
+  - Hearth can read an account's own password hash
+    (`POST /api/hearth/account-password`, with its provisioning key, from
+    the private network only) so the password people already use keeps
+    working once Hearth checks mail passwords. Only Argon2id hashes are
+    handed out, only for accounts carrying the Hearth mark asked for, and
+    never app passwords; anything else is answered "unsupported" with no
+    secret. Nothing on the account changes, each read is in the audit
+    log, and no log line holds the hash (docs/integration.md, "Keeping
+    account passwords").
   - `INBUXA_CONTACTS_LOOKUP_URL`, `INBUXA_CONTACTS_LOOKUP_SECRET` and
     `INBUXA_CONTACTS_LOOKUP_SECRET_FILE` are gone: the channel replaced
     them. A server that still has one set stops as it starts and names it.

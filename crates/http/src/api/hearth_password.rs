@@ -74,6 +74,22 @@ struct ExportRequest {
     external_id: String,
 }
 
+/// Reads a request body: a JSON object with both fields, not empty. A
+/// JSON array in the fields' order is not taken (serde would accept it
+/// for a struct): the shape is the documented object only.
+fn parse_request(body: &[u8]) -> Option<ExportRequest> {
+    if body.len() > MAX_BODY {
+        return None;
+    }
+    let value = serde_json::from_slice::<Value>(body).ok()?;
+    if !value.is_object() {
+        return None;
+    }
+    serde_json::from_value::<ExportRequest>(value)
+        .ok()
+        .filter(|asked| !asked.account.trim().is_empty() && !asked.external_id.is_empty())
+}
+
 /// Why an account's password is not handed out: said in the log and the
 /// audit record, never in the answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -233,10 +249,12 @@ fn is_argon2id(secret: &str) -> bool {
 /// can be handed out. App passwords and API keys are never looked at.
 /// `now`: seconds since the epoch, for the expiry.
 fn classify<'x>(credentials: impl IntoIterator<Item = &'x Credential>, now: i64) -> Export<'x> {
-    let mut passwords = credentials.into_iter().filter_map(|credential| match credential {
-        Credential::Password(password) => Some(password),
-        Credential::AppPassword(_) | Credential::ApiKey(_) => None,
-    });
+    let mut passwords = credentials
+        .into_iter()
+        .filter_map(|credential| match credential {
+            Credential::Password(password) => Some(password),
+            Credential::AppPassword(_) | Credential::ApiKey(_) => None,
+        });
     let Some(password) = passwords.next() else {
         return Export::None;
     };
@@ -323,7 +341,7 @@ pub async fn handle(
     // tenant) that may change this account anyway. Reading the hash gives
     // no power the key doesn't already have (it could set a new password),
     // and a tenant administrator's key never reads across tenants
-    let access_token = match server.authenticate_headers(req, session).await {
+    let access_token = match Box::pin(server.authenticate_headers(req, session)).await {
         Ok((_in_flight, access_token)) => access_token,
         Err(err) if matches!(err.event_type(), trc::EventType::Auth(_)) => {
             trc::error!(err.span_id(session.session_id));
@@ -346,12 +364,8 @@ pub async fn handle(
         return Ok(error(StatusCode::UNAUTHORIZED, "unauthorized"));
     }
 
-    let asked = match body
-        .filter(|body| body.len() <= MAX_BODY)
-        .and_then(|body| serde_json::from_slice::<ExportRequest>(&body).ok())
-    {
-        Some(asked) if !asked.account.trim().is_empty() && !asked.external_id.is_empty() => asked,
-        _ => return Ok(error(StatusCode::BAD_REQUEST, "bad_request")),
+    let Some(asked) = body.as_deref().and_then(parse_request) else {
+        return Ok(error(StatusCode::BAD_REQUEST, "bad_request"));
     };
 
     // The account the address leads to: its own name only (resolving
@@ -453,8 +467,7 @@ mod tests {
     const MARK: &str = "hearth:inst-1:7";
     /// An Argon2id hash in the form `hash_secret` writes (PHC, with salt
     /// and hash); its password is "password".
-    const ARGON2ID: &str =
-        "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0$mDhZcMAVUVvgfMr0eJk7wCd8ElEXeGo3ndeq6EHGCyU";
+    const ARGON2ID: &str = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0$mDhZcMAVUVvgfMr0eJk7wCd8ElEXeGo3ndeq6EHGCyU";
     const BCRYPT: &str = "$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW";
     const SHA512_CRYPT: &str = "$6$rounds=5000$saltsalt$pDc8UF2X1dcUnrS6hO/wbvr3u3d5vFGXvyGwW0B9yFEtmA/jHyVtSb7yuxhMvRUgXQuuhgZgqlcJmyfnU6.4n/";
 
@@ -524,7 +537,11 @@ mod tests {
             ),
             // No mark, or another directory's
             (asked(ANN, MARK), Some(ann(None)), Refusal::NotHearths),
-            (asked(ANN, "scim-7"), Some(ann(Some("scim-7"))), Refusal::NotHearths),
+            (
+                asked(ANN, "scim-7"),
+                Some(ann(Some("scim-7"))),
+                Refusal::NotHearths,
+            ),
             // Hearth's, but not the one asked: another person, another
             // instance, the old two-part form, a prefix of the mark
             (
@@ -660,17 +677,23 @@ mod tests {
         // A plaintext password with a second factor is unsupported for its
         // format: the format is judged first
         assert_eq!(
-            classify(&with(|p| {
-                p.secret = "hunter2".into();
-                p.otp_auth = Some("otpauth://totp/x".into());
-            }), now),
+            classify(
+                &with(|p| {
+                    p.secret = "hunter2".into();
+                    p.otp_auth = Some("otpauth://totp/x".into());
+                }),
+                now
+            ),
             Export::Unsupported(Unsupported::Format)
         );
         let two = [
             Credential::Password(password(ARGON2ID)),
             Credential::Password(password(ARGON2ID)),
         ];
-        assert_eq!(classify(&two, now), Export::Unsupported(Unsupported::Several));
+        assert_eq!(
+            classify(&two, now),
+            Export::Unsupported(Unsupported::Several)
+        );
     }
 
     #[test]
@@ -705,7 +728,14 @@ mod tests {
 
     #[test]
     fn only_private_callers() {
-        for ip in ["127.0.0.1", "10.1.2.3", "172.18.0.4", "192.168.1.9", "::1", "fd00::5"] {
+        for ip in [
+            "127.0.0.1",
+            "10.1.2.3",
+            "172.18.0.4",
+            "192.168.1.9",
+            "::1",
+            "fd00::5",
+        ] {
             assert!(is_private(&ip.parse().unwrap()), "{ip}");
         }
         for ip in ["8.8.8.8", "2a01:4f8::1", "1.1.1.1"] {
@@ -721,7 +751,25 @@ mod tests {
             r#"["ann@example.org","hearth:inst-1:7"]"#,
             "not json",
         ] {
-            assert!(serde_json::from_str::<ExportRequest>(body).is_err(), "{body}");
+            assert!(parse_request(body.as_bytes()).is_none(), "{body}");
         }
+        for body in [
+            r#"{"account":" ","externalId":"hearth:inst-1:7"}"#,
+            r#"{"account":"ann@example.org","externalId":""}"#,
+        ] {
+            assert!(parse_request(body.as_bytes()).is_none(), "{body}");
+        }
+        let long = format!(
+            r#"{{"account":"ann@example.org","externalId":"{}"}}"#,
+            "x".repeat(MAX_BODY)
+        );
+        assert!(parse_request(long.as_bytes()).is_none());
+        let asked =
+            parse_request(br#"{"account":"ann@example.org","externalId":"hearth:inst-1:7"}"#)
+                .unwrap();
+        assert_eq!(
+            (asked.account.as_str(), asked.external_id.as_str()),
+            ("ann@example.org", MARK)
+        );
     }
 }

@@ -163,7 +163,7 @@ impl ManagementApi for Server {
             // method is answered there, 405, after the same private-network
             // and channel checks)
             "hearth" if path.get(1).copied() == Some("account-password") && path.len() == 2 => {
-                hearth_password::handle(self, req, session, body).await
+                Box::pin(hearth_password::handle(self, req, session, body)).await
             }
             "account" => {
                 // Authenticate request
