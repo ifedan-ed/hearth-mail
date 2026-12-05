@@ -110,6 +110,65 @@ resources:
   limits: {memory: 3Gi}
   requests: {cpu: 200m, memory: 512Mi}
 
+# How long the server has to stop. On SIGTERM it hands back its task locks
+# (one PostgreSQL delete each, milliseconds), stops its listeners and waits
+# one second: a second or two in all. The rest is room for those deletes
+# when PostgreSQL is slow; a pod killed at the end loses nothing (a message
+# is acknowledged only once stored, and an unreleased lock expires). With
+# Recreate the new pod waits for the old one, so more only lengthens a
+# stuck deploy. There is no preStop: with one replica no other pod takes the
+# traffic, so a wait before SIGTERM would only accept sessions to drop.
+terminationGracePeriodSeconds: 30
+
+# Prometheus scraping of /metrics/prometheus on the HTTP port, behind a
+# password (INBUXA_METRICS_PROMETHEUS_USERNAME and _SECRET_FILE; they take
+# precedence over a metrics setting in the store). The Secret holds both the
+# user name and the password, so the server and the ServiceMonitor read the
+# same pair. On, a ClusterIP Service "<release>-hearth-mail-metrics" with
+# the port "metrics" is made for scrapers.
+metrics:
+  enabled: false
+  secret:
+    name: ""       # required when enabled
+    usernameKey: username
+    passwordKey: password
+  # A Prometheus Operator ServiceMonitor for that Service (needs the
+  # operator's CRDs and metrics.enabled).
+  serviceMonitor:
+    enabled: false
+    interval: 60s
+    # Labels your Prometheus selects ServiceMonitors by, e.g. release: prom
+    labels: {}
+
+# NetworkPolicies for the server and the admin console (off: they need a CNI
+# that enforces them, and a wrong peer list silently cuts the database off).
+# On, the server takes the mail ports from anywhere and the HTTP port 8080
+# (JMAP, the API, the pages, the metrics) from httpFrom; it reaches DNS on
+# 53 UDP and TCP anywhere (Unbound asks the root and every authoritative
+# server itself), SMTP 25, 465 and 587 anywhere (delivery), HTTPS 443
+# anywhere (ACME, DNS provider APIs, MTA-STS policies, a cloud reached over
+# https), and PostgreSQL on postgres.port at the postgres peers (policies
+# see the database pod's own port, so it must be that). The admin
+# console takes 8080 from adminFrom; its egress is not limited (it serves
+# static pages; the browser calls the API).
+networkPolicy:
+  enabled: false
+  # Where PostgreSQL is: NetworkPolicy peers, e.g.
+  # - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+  #   podSelector: {matchLabels: {app: postgres}}
+  # or - ipBlock: {cidr: 10.0.5.20/32}
+  postgres: []     # required when enabled
+  # Who may reach the server's port 8080: your ingress controller and your
+  # Prometheus. Empty: anyone.
+  httpFrom: []
+  # Who may reach the admin console's port 8080. Empty: anyone.
+  adminFrom: []
+  # More egress rules for the server, as NetworkPolicyEgressRule, e.g. a
+  # Hearth in the cluster on plain http (dav.url, console.hearth.url,
+  # contactsLookup.url), an OTLP collector, or a mailbox migration's IMAP
+  # source (993) while one runs.
+  extraEgress: []
+
 # The admin console (static pages calling the API from the browser).
 admin:
   enabled: true
