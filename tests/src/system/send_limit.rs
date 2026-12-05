@@ -167,7 +167,7 @@ pub async fn send_limit_tests_settings() {
                 json!({"maxDailyRecipients": value}),
             )
             .await;
-        assert_eq!(error.type_, SetErrorType::InvalidProperties);
+        assert_eq!(error.type_, SetErrorType::ValidationFailed);
         assert_eq!(
             error.properties.as_deref(),
             Some(&["maxDailyRecipients".to_string()][..]),
@@ -181,7 +181,7 @@ pub async fn send_limit_tests_settings() {
                 json!({"quotas/maxDailyRecipients": value}),
             )
             .await;
-        assert_eq!(error.type_, SetErrorType::InvalidProperties);
+        assert_eq!(error.type_, SetErrorType::ValidationFailed);
         assert_eq!(
             error.properties.as_deref(),
             Some(&["quotas".to_string()][..]),

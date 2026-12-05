@@ -221,7 +221,7 @@ key:
   it.
 
 A value outside the range is refused (`notUpdated`, type
-`invalidProperties`, property `maxDailyRecipients` or `quotas`). Over the
+`validationFailed`, property `maxDailyRecipients` or `quotas`). Over the
 limit, a message is refused whole and none of its recipients count: SMTP
 answers `550 5.4.5 Daily sending limit reached (500 recipients a day);
 try again later`, JMAP's `EmailSubmission/set` a SetError of type
