@@ -480,10 +480,14 @@ impl Server {
     pub async fn is_account_hearth_auth_only(&self, account_id: u32) -> trc::Result<bool> {
         match self.try_account(account_id).await? {
             Some(account) => {
-                self.is_hearth_checked_domains(
-                    account.addresses.iter().map(|address| address.domain_id),
-                )
-                .await
+                // Collected first: a closure in the future's type makes it
+                // not Send for every lifetime (the sessions spawn it)
+                let domain_ids = account
+                    .addresses
+                    .iter()
+                    .map(|address| address.domain_id)
+                    .collect::<Vec<_>>();
+                self.is_hearth_checked_domains(domain_ids).await
             }
             None => Ok(false),
         }
@@ -492,10 +496,7 @@ impl Server {
     /// Whether any of the domains (by id) takes Hearth app passwords only.
     /// Also for registry accounts that aren't in the account cache yet (an
     /// account being created): their own domain and their aliases'.
-    pub async fn is_hearth_checked_domains(
-        &self,
-        domain_ids: impl IntoIterator<Item = u32>,
-    ) -> trc::Result<bool> {
+    pub async fn is_hearth_checked_domains(&self, domain_ids: Vec<u32>) -> trc::Result<bool> {
         for domain_id in domain_ids {
             if self
                 .domain_by_id(domain_id)
