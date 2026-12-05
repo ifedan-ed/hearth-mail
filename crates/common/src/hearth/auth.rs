@@ -32,6 +32,12 @@
 //! Hearth that can't be reached, is too slow ([`TIMEOUT`]) or answers
 //! something else is [`Verdict::Unavailable`]: never a success and never a
 //! reason to accept anything.
+//!
+//! A lockout (429) is remembered too, for the wait Hearth names (held
+//! between [`MIN_LOCK_WAIT`] and [`MAX_LOCK_WAIT`]), under the login and
+//! the client's network: Hearth locks per secret and per network, so one
+//! address guessing at a login must not shut that person's phones out
+//! everywhere else.
 
 use super::HearthChannel;
 use aws_lc_rs::hmac;
@@ -55,6 +61,41 @@ const MAIL_SCOPE: &str = "mail";
 pub const MAX_IN_FLIGHT: usize = 64;
 /// How long a lockout is answered here when Hearth's 429 names no wait.
 pub const LOCK_WAIT_WITHOUT_RETRY_AFTER: u64 = 60;
+/// The shortest wait a lockout is held here: a `Retry-After: 0` still
+/// holds the login for a second, so a burst can't go straight through.
+pub const MIN_LOCK_WAIT: u64 = 1;
+/// The longest wait a lockout is held here, an hour, whatever Hearth's
+/// `Retry-After` says: a wrong or huge value (up to u64::MAX) must neither
+/// overflow the clock arithmetic nor lock a login here for a year.
+pub const MAX_LOCK_WAIT: u64 = 3600;
+
+/// The wait a lockout is held here, from the 429's `Retry-After` in
+/// seconds (`None` when it had none): [`LOCK_WAIT_WITHOUT_RETRY_AFTER`]
+/// without one, and always between [`MIN_LOCK_WAIT`] and
+/// [`MAX_LOCK_WAIT`].
+pub fn lock_wait(retry_after: Option<u64>) -> u64 {
+    retry_after
+        .unwrap_or(LOCK_WAIT_WITHOUT_RETRY_AFTER)
+        .clamp(MIN_LOCK_WAIT, MAX_LOCK_WAIT)
+}
+
+/// The network a client address counts in, as Hearth counts it
+/// (Hearth's internal/auth/tries, `Network`): an IPv4 address on its own,
+/// an IPv6 address by its /64, since one host usually holds a whole /64
+/// and could otherwise step through it to dodge the lockout. An IPv4
+/// address written as IPv6 (`::ffff:a.b.c.d`) is the IPv4 address.
+fn network(ip: IpAddr) -> String {
+    match ip {
+        IpAddr::V4(v4) => v4.to_string(),
+        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => v4.to_string(),
+            None => {
+                let s = v6.segments();
+                format!("{:x}:{:x}:{:x}:{:x}::/64", s[0], s[1], s[2], s[3])
+            }
+        },
+    }
+}
 
 /// The kind of mail program signing in, as Hearth records it in the
 /// person's sign-in history.
@@ -128,9 +169,10 @@ impl CacheItemWeight for Lockout {
 pub(super) struct AuthCache {
     /// Successes, keyed by [`AuthCache::cache_key`].
     entries: CacheWithTtl<String, Verified>,
-    /// Lockouts Hearth announced (429), keyed by [`AuthCache::lock_key`]: until one
-    /// ends, every sign-in with that login is answered here, so guessing
-    /// against a locked login costs Hearth nothing.
+    /// Lockouts Hearth announced (429), keyed by [`AuthCache::lock_key`]:
+    /// until one ends, every sign-in with that login from that network is
+    /// answered here, so guessing against a locked login costs Hearth
+    /// nothing; the same login from elsewhere is still asked.
     locked: CacheWithTtl<String, Lockout>,
     /// Room for the requests waiting for Hearth (MAX_IN_FLIGHT).
     in_flight: Semaphore,
@@ -177,10 +219,12 @@ impl AuthCache {
         self.digest(&["ok", protocol.as_str(), login, secret])
     }
 
-    /// The key of a lockout: the login alone, lowercased, whatever the
-    /// password or protocol, as Hearth locks a login.
-    fn lock_key(&self, login: &str) -> String {
-        self.digest(&["locked", &login.to_lowercase()])
+    /// The key of a lockout: the login, lowercased, and the client's
+    /// network ([`network`]), whatever the password or protocol. Keyed on
+    /// the login alone, one attacker's address would lock the person out
+    /// on every phone and network they use, which Hearth itself never does.
+    fn lock_key(&self, login: &str, remote_ip: IpAddr) -> String {
+        self.digest(&["locked", &login.to_lowercase(), &network(remote_ip)])
     }
 }
 
@@ -203,8 +247,8 @@ impl HearthChannel {
 
     /// Asks Hearth whether `secret` is a valid mail app password for
     /// `login` (what the client typed, unchanged), or answers from what is
-    /// remembered: a success less than the cache time ago, or a lockout
-    /// that hasn't ended. With MAX_IN_FLIGHT requests already waiting for
+    /// remembered: a success less than the cache time ago, or a lockout of
+    /// this login from this network that hasn't ended. With MAX_IN_FLIGHT requests already waiting for
     /// Hearth, the answer is `Unavailable` at once.
     pub async fn check_app_password(
         &self,
@@ -216,7 +260,7 @@ impl HearthChannel {
         if let Some((account, until)) = self.remembered(login, secret, protocol) {
             return Verdict::Valid { account, until };
         }
-        let lock_key = self.auth.lock_key(login);
+        let lock_key = self.auth.lock_key(login, remote_ip);
         let now = now();
         if let Some(lockout) = self.auth.locked.get(&lock_key)
             && lockout.until > now
@@ -241,10 +285,12 @@ impl HearthChannel {
                 },
                 self.auth.ttl,
             ),
+            // `retry_after` is at most MAX_LOCK_WAIT (ask_auth), so the
+            // sum can't overflow; saturating all the same, as it is a clock
             Verdict::Locked { retry_after, .. } => self.auth.locked.insert(
                 lock_key,
                 Lockout {
-                    until: now + retry_after,
+                    until: now.saturating_add(*retry_after),
                 },
                 Duration::from_secs(*retry_after),
             ),
@@ -306,13 +352,11 @@ impl HearthChannel {
                 _ => Verdict::Unavailable("Hearth refused the channel's key (401)".into()),
             },
             // The wait Hearth names, kept here so the login isn't asked
-            // about again before it ends; a 429 without one is held for
-            // LOCK_WAIT_WITHOUT_RETRY_AFTER
+            // about again from that network before it ends, held between
+            // MIN_LOCK_WAIT and MAX_LOCK_WAIT (`lock_wait`); a 429 without
+            // one is held for LOCK_WAIT_WITHOUT_RETRY_AFTER
             429 => Verdict::Locked {
-                retry_after: answer
-                    .retry_after
-                    .filter(|wait| *wait > 0)
-                    .unwrap_or(LOCK_WAIT_WITHOUT_RETRY_AFTER),
+                retry_after: lock_wait(answer.retry_after),
                 fresh: true,
             },
             status => Verdict::Unavailable(format!("status {status}")),
@@ -527,8 +571,8 @@ mod tests {
     }
 
     /// Hearth's 429 is kept for its Retry-After: until it ends every
-    /// sign-in with that login (any password, any protocol, any case) is
-    /// answered here and Hearth hears nothing more, so guesses against a
+    /// sign-in with that login (any password, any protocol, any case) from
+    /// that address is answered here and Hearth hears nothing more, so guesses against a
     /// locked login can't be amplified onto Hearth. Other logins are asked
     /// as usual, and after the wait the login is asked again.
     #[tokio::test]
@@ -596,6 +640,141 @@ mod tests {
                 fresh: true
             }
         );
+    }
+
+    /// A lockout holds one login from one network: the same login from
+    /// another address is asked as usual (Hearth locks per secret and per
+    /// network, and so must this server's memory of it), and so is the
+    /// same address for another login. An IPv6 client counts by its /64,
+    /// as Hearth counts it, so stepping through one's own /64 doesn't dodge
+    /// it; another /64 is another network.
+    #[tokio::test]
+    async fn a_lockout_holds_one_login_from_one_network() {
+        const ELSEWHERE: IpAddr = IpAddr::V4(Ipv4Addr::new(198, 51, 100, 20));
+        // Hearth locks ann's login from IP only; ann's phone elsewhere
+        // signs in with her app password
+        let hearth = StandIn::start(|request| {
+            if request.contains(r#""login":"ann@example.com""#)
+                && request.contains(r#""remoteIp":"203.0.113.7""#)
+            {
+                Reply::status("429 Too Many Requests", r#"{"error":"locked"}"#)
+                    .with_headers("retry-after: 30\r\n")
+            } else if request.contains(r#""login":"ann@example.com""#)
+                && request.contains(r#""secret":"hearth-app-pw""#)
+            {
+                Reply::ok(GRANTED)
+            } else {
+                Reply::status("401 Unauthorized", r#"{"error":"invalid"}"#)
+            }
+        })
+        .await;
+        let channel = hearth.channel();
+        assert!(matches!(
+            check(&channel, "ann@example.com", "guess").await,
+            Verdict::Locked { fresh: true, .. }
+        ));
+        // From the attacker's address: answered here, Hearth not asked
+        assert!(matches!(
+            check(&channel, "ann@example.com", "hearth-app-pw").await,
+            Verdict::Locked { fresh: false, .. }
+        ));
+        assert_eq!(hearth.hits(), 1);
+        // From her phone's address: asked, and signed in
+        let verdict = channel
+            .check_app_password(
+                "ann@example.com",
+                "hearth-app-pw",
+                SignInProtocol::Imap,
+                ELSEWHERE,
+            )
+            .await;
+        assert!(matches!(verdict, Verdict::Valid { .. }), "{verdict:?}");
+        assert_eq!(hearth.hits(), 2);
+        // Another login from the attacker's address is asked too
+        assert_eq!(
+            check(&channel, "bob@example.com", "x").await,
+            Verdict::Refused
+        );
+        assert_eq!(hearth.hits(), 3);
+
+        // IPv6: the /64 is the network
+        let hearth = StandIn::start(|_| {
+            Reply::status("429 Too Many Requests", r#"{"error":"locked"}"#)
+                .with_headers("retry-after: 30\r\n")
+        })
+        .await;
+        let channel = hearth.channel();
+        let from = |ip: &str| {
+            channel.check_app_password(
+                "ann@example.com",
+                "guess",
+                SignInProtocol::Imap,
+                ip.parse().unwrap(),
+            )
+        };
+        assert!(matches!(
+            from("2001:db8:1:2::1").await,
+            Verdict::Locked { fresh: true, .. }
+        ));
+        assert!(matches!(
+            from("2001:db8:1:2:ffff::9").await,
+            Verdict::Locked { fresh: false, .. }
+        ));
+        assert_eq!(hearth.hits(), 1);
+        assert!(matches!(
+            from("2001:db8:1:3::1").await,
+            Verdict::Locked { fresh: true, .. }
+        ));
+        assert_eq!(hearth.hits(), 2);
+        // An IPv4 address written as IPv6 is that IPv4 address
+        assert!(matches!(
+            from("203.0.113.9").await,
+            Verdict::Locked { fresh: true, .. }
+        ));
+        assert!(matches!(
+            from("::ffff:203.0.113.9").await,
+            Verdict::Locked { fresh: false, .. }
+        ));
+        assert_eq!(hearth.hits(), 3);
+    }
+
+    /// Whatever Hearth's Retry-After says, a lockout is held here between
+    /// a second and an hour: zero is a second, none is the documented
+    /// minute, a year or a number near (or past) u64::MAX is an hour, and
+    /// none of them overflows the clock arithmetic.
+    #[tokio::test]
+    async fn retry_after_is_held_between_a_second_and_an_hour() {
+        for (header, held) in [
+            ("retry-after: 0\r\n", 1),
+            ("", 60),
+            ("retry-after: 31536000\r\n", 3600),
+            ("retry-after: 18446744073709551614\r\n", 3600),
+            ("retry-after: 18446744073709551615\r\n", 3600),
+            ("retry-after: 99999999999999999999999\r\n", 3600),
+            ("retry-after: 120\r\n", 120),
+        ] {
+            let hearth = StandIn::start(move |_| {
+                Reply::status("429 Too Many Requests", r#"{"error":"locked"}"#)
+                    .with_headers(header)
+            })
+            .await;
+            let channel = hearth.channel();
+            assert_eq!(
+                check(&channel, "ann@example.com", "x").await,
+                Verdict::Locked {
+                    retry_after: held,
+                    fresh: true
+                },
+                "{header:?}"
+            );
+            // Remembered with that wait, no longer
+            let verdict = check(&channel, "ann@example.com", "y").await;
+            assert!(
+                matches!(verdict, Verdict::Locked { fresh: false, retry_after } if retry_after <= held),
+                "{header:?}: {verdict:?}"
+            );
+            assert_eq!(hearth.hits(), 1, "{header:?}");
+        }
     }
 
     /// No more than MAX_IN_FLIGHT sign-ins wait for Hearth at once; the

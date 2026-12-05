@@ -21,8 +21,9 @@
 //!    server. If it is right, Hearth is never asked.
 //! 2. Only when that check refuses is Hearth asked. A yes names the
 //!    mailbox; it must be an existing person's account here (a sign-in
-//!    never makes one), and the very account the typed login is an
-//!    address of, when it is one here. The session reaches mail only
+//!    never makes one), and the typed login must be an address of that
+//!    very account here (its own address or an alias; a group's or a
+//!    list's address, or one nobody has here, is refused). The session reaches mail only
 //!    (HEARTH_MAIL_PERMISSIONS, cut down to what the account itself may
 //!    do): an app password made for a phone never opens the management
 //!    API, API keys, the account's password or its settings, whoever the
@@ -32,7 +33,14 @@
 //!    counts. That is the switch for the day everyone in a domain has an
 //!    app password. App passwords made on this server are untouched by
 //!    it: they are recognised by their form and were never the "old
-//!    password".
+//!    password". Every other way in is closed to mail for the domain's
+//!    accounts: OAuth and external-directory (OIDC) tokens, and signing in
+//!    as someone else with the password of a master on such a domain; an
+//!    administrator's admin console stays, without mail and without the
+//!    ways around it (`hearth_console_scope`). Switching it either way
+//!    drops the domain's cached HTTP sign-ins (`cache::invalidate`), and a
+//!    server started without the channel while a domain has it on stops
+//!    (`hearth::check_hearth_only_domains`).
 //!
 //! Hearth is never a way around this server's own protections, and never
 //! a reason to accept anything:
@@ -218,22 +226,42 @@ pub(crate) fn hearth_mail_scope(account: &Permissions) -> AccessScope {
     AccessScope::new(permissions, HEARTH_APP_PASSWORD_SCOPE)
 }
 
+/// What an admin-console session on a `hearthAuthOnly` domain loses beyond
+/// the mail permissions: each is a way to mail around the switch.
+/// `Impersonate` makes every account the session's own (its messages, its
+/// blobs, its settings), `FetchAnyBlob` reads any stored blob by its hash,
+/// and an API key or an app password made for oneself is a credential of
+/// this server's own, which the switch leaves untouched by design (so
+/// such keys made before the switch keep working, and none can be made
+/// from the console after it).
+const HEARTH_CONSOLE_WITHHELD: &[Permission] = &[
+    Permission::Impersonate,
+    Permission::FetchAnyBlob,
+    Permission::SysApiKeyCreate,
+    Permission::SysAppPasswordCreate,
+];
+
 /// The scope of an admin-console session on a `hearthAuthOnly` domain: the
-/// account's own permissions without the mail ones, so a console token
-/// (from a stored password or a passkey) never reads or sends mail there.
-/// Signing in itself stays, as the console needs it.
+/// account's own permissions without the mail ones and without
+/// HEARTH_CONSOLE_WITHHELD, so a console token (from a stored password or
+/// a passkey) never reads or sends mail there, directly or by a way
+/// around. Signing in itself stays, as the console needs it, and so does
+/// every permission that manages accounts, domains and settings.
 pub(crate) fn hearth_console_scope(account: &Permissions) -> AccessScope {
-    let mut mail = Permissions::from_permission(HEARTH_MAIL_PERMISSIONS);
+    let mut withheld = Permissions::from_permission(HEARTH_MAIL_PERMISSIONS);
     for kept in [
         Permission::Authenticate,
         Permission::AuthenticateWithAlias,
         // Mail arriving for the account isn't the session's doing
         Permission::EmailReceive,
     ] {
-        mail.clear(kept as usize);
+        withheld.clear(kept as usize);
+    }
+    for permission in HEARTH_CONSOLE_WITHHELD {
+        withheld.set(*permission as usize);
     }
     let mut permissions = account.clone();
-    permissions.clear_many(&mail);
+    permissions.clear_many(&withheld);
     AccessScope::new(permissions, HEARTH_CONSOLE_SCOPE)
 }
 
@@ -339,23 +367,37 @@ impl Server {
                      account on this server",
                 ));
         };
-        // The answer belongs to the login: when what the client typed is an
-        // address of an account here, Hearth must have named that same
-        // account. Anything else (Hearth's directory and this one
-        // disagreeing, or a fault on Hearth's side) is refused, so one
-        // person's app password can never open another person's mailbox
-        if let Some(typed) = self.local_account_of(username).await?
-            && typed != account_id
-        {
-            return Err(trc::AuthEvent::Failed
-                .into_err()
-                .ctx(trc::Key::AccountName, account)
-                .ctx(trc::Key::AccountId, typed)
-                .ctx(trc::Key::SpanId, req.session_id)
-                .reason(
-                    "Hearth accepted the app password for a mailbox other than the account \
-                     signed in as",
-                ));
+        // The answer belongs to the login: what the client typed must be an
+        // address of a person's account here (its own address or an alias:
+        // the contract's logins are mailbox addresses), and Hearth must have
+        // named that same account. Anything else is refused whatever Hearth
+        // said: a login that is a group's or a list's address, or that is
+        // nobody's here, or Hearth's directory and this one disagreeing. So
+        // one person's app password never opens another person's mailbox,
+        // and an address that isn't a mailbox never opens one
+        match self.local_account_of(username).await? {
+            Some(typed) if typed == account_id => {}
+            Some(typed) => {
+                return Err(trc::AuthEvent::Failed
+                    .into_err()
+                    .ctx(trc::Key::AccountName, account)
+                    .ctx(trc::Key::AccountId, typed)
+                    .ctx(trc::Key::SpanId, req.session_id)
+                    .reason(
+                        "Hearth accepted the app password for a mailbox other than the \
+                         account signed in as",
+                    ));
+            }
+            None => {
+                return Err(trc::AuthEvent::Failed
+                    .into_err()
+                    .ctx(trc::Key::AccountName, account)
+                    .ctx(trc::Key::SpanId, req.session_id)
+                    .reason(
+                        "Hearth accepted the app password, but the login is not the address \
+                         of a person's account on this server (a group, a list, or nobody)",
+                    ));
+            }
         }
         trc::event!(
             Auth(trc::AuthEvent::Success),
@@ -428,8 +470,10 @@ impl Server {
     /// Whether the sign-in is to a domain that takes Hearth app passwords
     /// only: the domain of the address signed in with, or the domain of
     /// the account's own address when the login is one of its aliases in
-    /// another domain. An address this server doesn't know isn't one.
-    async fn is_hearth_auth_only(&self, username: &UsernameParts) -> trc::Result<bool> {
+    /// another domain. An address this server doesn't know isn't one. For
+    /// a master-user login (`account%master`) it is the master's: the
+    /// password is the master's.
+    pub(super) async fn is_hearth_auth_only(&self, username: &UsernameParts) -> trc::Result<bool> {
         let login = username.auth_as();
         let Some(domain) = login.domain() else {
             return Ok(false);
@@ -453,8 +497,10 @@ impl Server {
         }
     }
 
-    /// The account the typed login is an address of here (its own address
-    /// or an alias), if any. Groups and lists are no account to sign in to.
+    /// The person's account the typed login is an address of here (its own
+    /// address or an alias), if any. A list's address is none
+    /// (`account_id_from_parts` gives accounts only), and neither is a
+    /// group's: groups are accounts here, but no one signs in to one.
     async fn local_account_of(&self, username: &UsernameParts) -> trc::Result<Option<u32>> {
         let login = username.auth_as();
         let Some(domain) = login.domain() else {
@@ -463,7 +509,14 @@ impl Server {
         let Some(domain) = self.domain(domain).await? else {
             return Ok(None);
         };
-        self.account_id_from_parts(login.local(), domain.id).await
+        let Some(account_id) = self.account_id_from_parts(login.local(), domain.id).await? else {
+            return Ok(None);
+        };
+        Ok(self
+            .try_account(account_id)
+            .await?
+            .filter(|account| account.is_user_account())
+            .map(|_| account_id))
     }
 
     /// The person's account `address` names, if this server has one.
