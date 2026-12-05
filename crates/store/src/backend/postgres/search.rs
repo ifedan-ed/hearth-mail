@@ -372,18 +372,37 @@ impl PostgresStore {
                         }
                         values.push(SqlParam::Ref(value));
                     } else if let SearchValue::KeyValues(kv) = value {
-                        query.push_str(field.column());
-                        query.push(' ');
-
+                        let column = field.column();
                         let (key, value) = kv.iter().next().unwrap();
                         values.push(SqlParam::Ref(key));
+                        let words = if matches!(op, SearchOperator::Contains) {
+                            header_words(value)
+                        } else {
+                            Vec::new()
+                        };
 
-                        if !value.is_empty() {
-                            let _ = write!(query, "->> ${value_pos} ");
+                        if !words.is_empty() {
+                            // Text looked for in a header: every word of
+                            // it, in any letter case (see header_words()).
+                            query.push('(');
+                            for (i, word) in words.into_iter().enumerate() {
+                                if i > 0 {
+                                    query.push_str(" AND ");
+                                }
+                                let word_pos = values.len() + 1;
+                                let _ = write!(
+                                    query,
+                                    "lower({column} ->> ${value_pos}) LIKE '%' || ${word_pos} || '%'"
+                                );
+                                values.push(SqlParam::Owned(word));
+                            }
+                            query.push(')');
+                        } else if !value.is_empty() {
+                            let _ = write!(query, "{column} ->> ${value_pos} ");
                             op.write_pqsql(query, values.len() + 1);
                             values.push(SqlParam::Ref(value));
                         } else {
-                            let _ = write!(query, " ? ${value_pos}");
+                            let _ = write!(query, "{column} ? ${value_pos}");
                         }
                     } else {
                         query.push_str(field.sort_column().unwrap_or(field.column()));
@@ -442,6 +461,22 @@ impl PostgresStore {
 
         values
     }
+}
+
+/// The words of a text looked for inside a header's value (JMAP's `header`
+/// filter with a value, IMAP's `SEARCH HEADER`), as the built-in index
+/// splits it: lowercase runs of letters and digits.
+///
+/// The message indexer stores most headers as their words, lowercased and
+/// joined by spaces ("X-Tag: Custom-Value-12345" becomes "custom value
+/// 12345"), and the built-in index looks for each word of the query. Here
+/// the query's text went into one `LIKE` as it was typed, so a value with
+/// a hyphen, a dot or a capital letter in it found nothing on PostgreSQL
+/// (the JMAP compliance case email/filter-header-name-value, 2026-12-05).
+/// Each word is now looked for on its own, in the lowercased value. A text
+/// without a letter or digit gives no words and is matched as typed.
+fn header_words(value: &str) -> Vec<String> {
+    SpaceTokenizer::new(value, MAX_TOKEN_LENGTH).collect()
 }
 
 // inbuxa: PostgreSQL's text parser keeps "user@example.com" (and host names,
