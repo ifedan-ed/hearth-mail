@@ -586,17 +586,34 @@ impl<T: SessionStream> SessionData<T> {
                     }
                 };
 
+                // The sample is the source account's: the mailbox the
+                // message was delivered to learns from where it was filed,
+                // whoever filed it (docs/decisions.md, 2026-12-04). A move
+                // deletes that account's copy, so its sample is one that
+                // doesn't end with the copy.
                 if let Some(is_spam) = train_spam {
-                    self.server
-                        .add_account_spam_sample(
-                            &mut train_batch,
-                            src_account_id,
-                            id,
-                            is_spam,
-                            self.session_id,
-                        )
-                        .await
-                        .imap_ctx(&arguments.tag, trc::location!())?;
+                    if is_move {
+                        self.server
+                            .add_moved_message_spam_sample(
+                                &mut train_batch,
+                                src_account_id,
+                                id,
+                                is_spam,
+                                self.session_id,
+                            )
+                            .await
+                    } else {
+                        self.server
+                            .add_account_spam_sample(
+                                &mut train_batch,
+                                src_account_id,
+                                id,
+                                is_spam,
+                                self.session_id,
+                            )
+                            .await
+                    }
+                    .imap_ctx(&arguments.tag, trc::location!())?;
                     train_batch.commit_point();
                     did_train = true;
                 }

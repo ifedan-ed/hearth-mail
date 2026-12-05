@@ -109,7 +109,30 @@ pub trait EmailIngest: Sync + Send {
         mailbox_ids: impl IntoIterator<Item = u32> + Sync + Send,
         generate_email_id: bool,
     ) -> impl Future<Output = trc::Result<impl Iterator<Item = u32> + 'static>> + Send;
+    /// Queues a stored message as a spam (or ham) training sample for
+    /// `account_id`, the account the message is in. The sample holds the
+    /// message's blob for the classifier's replay period, and the hold
+    /// ends early when the account's copy is deleted for good (UD-14a).
     fn add_account_spam_sample(
+        &self,
+        batch: &mut BatchBuilder,
+        account_id: u32,
+        document_id: u32,
+        is_spam: bool,
+        span_id: u64,
+    ) -> impl Future<Output = trc::Result<()>> + Send;
+
+    /// The same for a message that is being moved out of `account_id` into
+    /// another account (from a shared folder into the mover's Junk, say).
+    ///
+    /// The account the message was delivered to is the one whose model
+    /// learns (docs/decisions.md, 2026-12-04), but its copy is deleted by
+    /// the move, and a held sample is removed with its account's copy: the
+    /// sample used to vanish before any training run saw it. So this one
+    /// is not held: it is learned at the next training run and removed
+    /// then, as samples of encrypted mail are. It is not kept for replay,
+    /// which is what UD-14a wants for mail the account no longer stores.
+    fn add_moved_message_spam_sample(
         &self,
         batch: &mut BatchBuilder,
         account_id: u32,
@@ -828,36 +851,28 @@ impl EmailIngest for Server {
         is_spam: bool,
         span_id: u64,
     ) -> trc::Result<()> {
-        if self.core.spam.classifier.is_some()
-            && let Some(archive) = self
-                .store()
-                .get_value::<Archive<AlignedBytes>>(ValueKey::property(
-                    account_id,
-                    Collection::Email,
-                    document_id,
-                    EmailField::Metadata,
-                ))
-                .await
-                .caused_by(trc::location!())?
-        {
-            let metadata = archive
-                .to_unarchived::<MessageMetadata>()
-                .caused_by(trc::location!())?;
-            let part = metadata.inner.root_part();
+        add_stored_message_sample(self, batch, account_id, document_id, is_spam, true, span_id)
+            .await
+    }
 
-            self.add_spam_sample(
-                account_id,
-                batch,
-                (&metadata.inner.blob_hash).into(),
-                part.from().unwrap_or_default().to_string(),
-                thread_name(part.subject().unwrap_or_default()).to_string(),
-                is_spam,
-                true,
-                span_id,
-            );
-        }
-
-        Ok(())
+    async fn add_moved_message_spam_sample(
+        &self,
+        batch: &mut BatchBuilder,
+        account_id: u32,
+        document_id: u32,
+        is_spam: bool,
+        span_id: u64,
+    ) -> trc::Result<()> {
+        add_stored_message_sample(
+            self,
+            batch,
+            account_id,
+            document_id,
+            is_spam,
+            false,
+            span_id,
+        )
+        .await
     }
 
     fn add_spam_sample(
@@ -925,6 +940,51 @@ impl EmailIngest for Server {
             );
         }
     }
+}
+
+/// Queues the message `document_id` of `account_id` as a training sample
+/// for that account, read from its stored metadata. `hold_sample` says
+/// whether the sample keeps the blob for replay (and is tied to the
+/// account's copy) or is learned once and removed.
+async fn add_stored_message_sample(
+    server: &Server,
+    batch: &mut BatchBuilder,
+    account_id: u32,
+    document_id: u32,
+    is_spam: bool,
+    hold_sample: bool,
+    span_id: u64,
+) -> trc::Result<()> {
+    if server.core.spam.classifier.is_some()
+        && let Some(archive) = server
+            .store()
+            .get_value::<Archive<AlignedBytes>>(ValueKey::property(
+                account_id,
+                Collection::Email,
+                document_id,
+                EmailField::Metadata,
+            ))
+            .await
+            .caused_by(trc::location!())?
+    {
+        let metadata = archive
+            .to_unarchived::<MessageMetadata>()
+            .caused_by(trc::location!())?;
+        let part = metadata.inner.root_part();
+
+        server.add_spam_sample(
+            account_id,
+            batch,
+            (&metadata.inner.blob_hash).into(),
+            part.from().unwrap_or_default().to_string(),
+            thread_name(part.subject().unwrap_or_default()).to_string(),
+            is_spam,
+            hold_sample,
+            span_id,
+        );
+    }
+
+    Ok(())
 }
 
 // inbuxa: how many of the newest messages sharing a thread name (or sharing
