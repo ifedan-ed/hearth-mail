@@ -26,7 +26,10 @@ use jmap_client::{
     PushObject, client::Client, client_ws::WebSocketMessage, event_source::PushNotification,
 };
 use registry::schema::{
-    enums::Permission, prelude::ObjectType, properties::Property, structs::{Jmap, Sharing},
+    enums::Permission,
+    prelude::ObjectType,
+    properties::Property,
+    structs::{Jmap, Sharing},
 };
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -171,7 +174,11 @@ async fn uploads(
     assert_eq!(body, refused, "the refusal differs for an unused id");
 
     // The member who stayed still uploads
-    assert_eq!(upload(member, team.id_string()).await.0, 200, "member after");
+    assert_eq!(
+        upload(member, team.id_string()).await.0,
+        200,
+        "member after"
+    );
 }
 
 /// Every right on the owner's Inbox is still no right to upload into the
