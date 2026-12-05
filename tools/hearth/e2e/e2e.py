@@ -141,12 +141,13 @@ def imap_count(user, mailbox='INBOX'):
         return int(data[0]) if typ == 'OK' else -1
 
 
-def imap_find(user, subject, mailbox='INBOX'):
-    """The raw message with this subject in the mailbox, or None."""
+def imap_find(user, text, mailbox='INBOX', field='SUBJECT'):
+    """The raw message whose `field` (an IMAP SEARCH key: SUBJECT, BODY)
+    holds this text in the mailbox, or None."""
     with imap(user) as m:
         if m.select(f'"{mailbox}"', readonly=True)[0] != 'OK':
             return None
-        _, data = m.search(None, 'SUBJECT', f'"{subject}"')
+        _, data = m.search(None, field, f'"{text}"')
         hits = data[0].split()
         if not hits:
             return None
@@ -447,6 +448,12 @@ def server_logs():
     return out.stdout + out.stderr
 
 
+def spam_status(raw):
+    """The X-Spam-Status header of a raw message, for a failure's detail."""
+    head = (raw or b'').split(b'\r\n\r\n', 1)[0].decode(errors='replace').replace('\r\n\t', ' ')
+    return next((l for l in head.split('\r\n') if l.lower().startswith('x-spam-status')), '')
+
+
 def contacts_checks(users):
     erin = users['erin']
     if not check(os.path.exists(f'{DIR}/hearth/key'),
@@ -458,13 +465,17 @@ def contacts_checks(users):
     def spam_from(sender, label):
         """Sends a signed (DMARC pass) message that scores as spam; returns
         (refusal, the copy in the Inbox, the copy in Junk)."""
-        # The pattern goes in the body: the filter looks for it there, so in
-        # the subject the message scored as ham and Hearth was never asked
+        # The filter scores the pattern (GTUBE_TEST, 1000) only when it is
+        # the whole Subject (spam-filter analysis/subject.rs), so the run's
+        # own tag goes in the body and the message is found by its body
         tag = f'{label} {secrets.token_hex(4)}'
-        msg = signed(message(sender, erin[0], tag, f'A note about the plan.\n{GTUBE}\n'))
+        msg = signed(message(sender, erin[0], GTUBE, f'A note about the plan. {tag}\n'))
         err = deliver_25(sender, erin[0], msg)
-        found = wait_for(lambda: imap_find(erin[:2], tag) or imap_find(erin[:2], tag, 'Junk Mail'), 30)
-        return err, imap_find(erin[:2], tag), imap_find(erin[:2], tag, 'Junk Mail') if found else None
+
+        def find(mailbox):
+            return imap_find(erin[:2], tag, mailbox, 'BODY')
+        found = wait_for(lambda: find('INBOX') or find('Junk Mail'), 30)
+        return err, find('INBOX'), find('Junk Mail') if found else None
 
     def asked_about(sender):
         return [r for r in hearth_requests()
@@ -473,7 +484,7 @@ def contacts_checks(users):
     err, inbox, junk = spam_from('pat@example.net', 'Known sender')
     check(err is None and inbox and not junk and b'X-Spam-Status: No, reason=card-exists' in inbox,
           'contacts: spam-scored mail from a sender Hearth knows lands in the Inbox (reason=card-exists)',
-          f'refused: {err}' if err else f'inbox={bool(inbox)} junk={bool(junk)}')
+          f'refused: {err}' if err else f'inbox={bool(inbox)} junk={bool(junk)} {spam_status(inbox or junk)}')
     asked = asked_about('pat@example.net')
     check(len(asked) == 1 and asked[0]['method'] == 'GET' and asked[0]['authorized']
           and asked[0]['query'].get('account') == erin[0] and asked[0]['status'] == 200,
