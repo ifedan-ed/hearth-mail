@@ -246,7 +246,7 @@ Alongside the Thunderbird autoconfig that is there now:
 - JSON: `/autodiscover/autodiscover.json/v1.0/<address>?Protocol=ActiveSync`
   (and `AutodiscoverV1`, as now), which Outlook mobile asks first.
 - All three answer anonymously, from the address alone, under the
-  anonymous rate limit. The ActiveSync answers and the SOAP settings are
+  anonymous rate limit when an administrator sets one (none ships). The ActiveSync answers and the SOAP settings are
   given only for domains this server serves (others get the dialect's
   error: mobilesync status 2, SOAP `InvalidUser`/`InvalidDomain`, JSON
   `MailboxNotFound`); the Outlook POX answer is unchanged. The SOAP

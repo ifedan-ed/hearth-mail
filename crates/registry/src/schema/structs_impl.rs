@@ -21001,10 +21001,11 @@ impl Default for Http {
                 count: 1000u64,
                 period: Duration::from_millis(60000),
             }),
-            rate_limit_anonymous: Some(Rate {
-                count: 100u64,
-                period: Duration::from_millis(60000),
-            }),
+            // Hearth Mail: no per-address limit on requests without a
+            // sign-in: everyone behind one address (an office, a carrier's
+            // NAT, Hearth itself) shared 100 a minute (decisions.md,
+            // 2026-12-05). An administrator can set one.
+            rate_limit_anonymous: None,
             allowed_endpoints: Expression {
                 else_: "200".to_string(),
                 ..Default::default()
@@ -34933,10 +34934,11 @@ impl Pickle for Security {
 impl Default for Security {
     fn default() -> Self {
         Self {
-            abuse_ban_rate: Some(Rate {
-                count: 35u64,
-                period: Duration::from_millis(86400000),
-            }),
+            // Hearth Mail: no ban for refused recipients: 35 a day from one
+            // address or to one address banned a busy sending server's
+            // address, everyone's mail from it with it (decisions.md,
+            // 2026-12-05). An administrator can set one.
+            abuse_ban_rate: None,
             abuse_ban_period: Default::default(),
             auth_ban_rate: Some(Rate {
                 count: 100u64,

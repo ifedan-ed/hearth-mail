@@ -36,6 +36,7 @@ pub mod milter;
 pub mod rcpt;
 pub mod rewrite;
 pub mod scripts;
+pub mod shipped_limits; // Hearth Mail: no shipped limit refuses ordinary use
 pub mod sign;
 pub mod spam_rules;
 pub mod spam_rules_kept; // inbuxa: spam rules updates keep admin edits

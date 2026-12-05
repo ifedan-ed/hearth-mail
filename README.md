@@ -83,6 +83,49 @@ Android client, written from Microsoft's protocol documents, and against a
 throwaway Hearth and a throwaway Nextcloud 35. Not yet tried with real
 devices.
 
+## Limits
+
+No limit that would refuse ordinary use ships: many people behind one
+address (an office, a mobile carrier's NAT, Hearth itself) and busy
+sending servers are never turned away by a default.
+
+- No inbound throttle: any number of SMTP sessions and messages from one
+  address, on port 25 and on submission.
+- No per-address limit on HTTP requests without a sign-in, and no ban
+  for refused recipients.
+
+What does ship, each one a single setting in the admin console:
+
+- A ban of an address after 100 failed sign-ins a day (from it, or for
+  one account), 30 days on a new install.
+- A ban after 150 SMTP sessions a day that outlive the session's time
+  limit (10 minutes), and after 30 protocol errors a day or one request
+  for a known attack path (such as `/wp-admin`).
+- Per account: 1,000 HTTP requests a minute, 4 JMAP requests and 4
+  uploads at a time, 16 IMAP sessions at a time and 2,000 IMAP commands
+  a minute.
+- Per message and session: 100 MB a message, 100 recipients a message,
+  10 messages per SMTP session, 5 refused recipients before a session is
+  ended.
+- Mailbox and tenant quotas, the outgoing queue's quota (100,000
+  messages, 10 GB) and the spam filter.
+- 8,192 connections at a time on each listener.
+
+An administrator can add inbound throttles (the console's Inbound Rate
+Limits, `x:MtaInboundThrottle`: by address, sender, recipient, domain
+and more) and the two per-address limits above (`x:Http`
+`rateLimitAnonymous`, `x:Security` `abuseBanRate`). A connection refused by a throttle or by a full listener
+gets its protocol's "try again later": SMTP `421`, IMAP `* BYE`, POP3
+`-ERR`, ManageSieve `BYE (TRYLATER)`, HTTP `503` with `Retry-After`; a
+request over a per-account limit gets HTTP `429` with `Retry-After`.
+A listener with implicit TLS (465, 993, 995, 443) closes a connection
+it cannot take, since it would have to finish a TLS handshake first.
+
+An installation set up by an earlier version loses, once, at its first
+start of this one, the inbound throttles that version created and the two
+per-address limits above, each only if it is still exactly as shipped;
+anything an administrator made or changed stays.
+
 ## Running
 
 Hearth Mail needs no other product: a server, PostgreSQL and (advised) a
