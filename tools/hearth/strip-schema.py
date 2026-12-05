@@ -17,7 +17,8 @@ What goes:
     Their slots stay in the stored objects (pickled by position), only the
     console stops showing them.
 
-What changes: defaults Hearth Mail no longer ships (DEFAULTS_REMOVED).
+What changes: defaults Hearth Mail no longer ships (DEFAULTS_REMOVED) or
+ships with another value (DEFAULTS_CHANGED).
 
 What is added: the events Hearth Mail's own code logs (EVENTS), the
 settings it added to objects that stay (FIELDS), the values it added to
@@ -73,6 +74,14 @@ HIDDEN_FIELDS = {
 DEFAULTS_REMOVED = {
     'x:Http': {'rateLimitAnonymous'},
     'x:Security': {'abuseBanRate'},
+    'x:Jmap': {'maxConcurrentRequests', 'maxConcurrentUploads'},
+}
+
+# Built-in defaults Hearth Mail ships with another value (docs/decisions.md,
+# 2026-12-05, "Mail limits sized for ordinary use").
+DEFAULTS_CHANGED = {
+    ('x:Email', 'maxAttachmentSize'): 20000000,
+    ('x:MtaStageData', 'maxMessages'): {'default': '100'},
 }
 
 # Descriptions that change meaning in Hearth Mail: the contacts are asked of
@@ -259,6 +268,8 @@ def strip(schema, gone):
     for obj, props in DEFAULTS_REMOVED.items():
         for prop in props:
             del schema['fields'][obj]['defaults'][prop]
+    for (obj, prop), value in DEFAULTS_CHANGED.items():
+        schema['fields'][obj]['defaults'][prop] = value
     for (obj, prop), text in DESCRIPTIONS.items():
         schema['fields'][obj]['properties'][prop]['description'] = text
     for obj, prop, field, default, form, after, label in FIELDS:

@@ -19710,7 +19710,8 @@ impl Pickle for Email {
 impl Default for Email {
     fn default() -> Self {
         Self {
-            max_attachment_size: 50000000u64,
+            // Hearth Mail: 20 MB; Hearth sends files over 10 MB as links
+            max_attachment_size: 20000000u64,
             max_message_size: 75000000u64,
             max_mailbox_depth: 10u64,
             max_mailbox_name_length: 255u64,
@@ -22521,11 +22522,16 @@ impl Default for Jmap {
             get_max_results: 500u64,
             query_max_results: 5000u64,
             max_method_calls: 16u64,
-            max_concurrent_requests: Some(4u64),
+            // Hearth Mail: no per-account cap on requests or uploads in
+            // progress: an account's phone, mail program, web mail and Hearth
+            // share it, and the server's own limits (its worker threads, one
+            // per core, and each listener's connections) protect the machine
+            // (decisions.md, 2026-12-05). An administrator can set one.
+            max_concurrent_requests: None,
             max_request_size: 10000000u64,
             set_max_objects: 500u64,
             snippet_max_results: 100u64,
-            max_concurrent_uploads: Some(4u64),
+            max_concurrent_uploads: None,
             max_upload_size: 50000000u64,
             max_upload_count: 1000u64,
             upload_quota: 50000000u64,
@@ -28222,8 +28228,10 @@ impl Default for MtaStageData {
                     then: "true".to_string(),
                 }]),
             },
+            // Hearth Mail: 100 messages per SMTP session, not 10, so a busy
+            // sender or a mail program sending a batch needs fewer sessions
             max_messages: Expression {
-                else_: "10".to_string(),
+                else_: "100".to_string(),
                 ..Default::default()
             },
             max_received_headers: Expression {

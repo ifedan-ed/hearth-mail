@@ -32,9 +32,9 @@ pub async fn test(test: &TestServer) {
       "capabilities": {
         "urn:ietf:params:jmap:core": {
           "maxSizeUpload": 50000000,
-          "maxConcurrentUpload": 4,
+          "maxConcurrentUpload": 4294967295u64,
           "maxSizeRequest": 10000000,
-          "maxConcurrentRequests": 4,
+          "maxConcurrentRequests": 4294967295u64,
           "maxCallsInRequest": 16,
           "maxObjectsInGet": 100000,
           "maxObjectsInSet": 100000,
@@ -76,7 +76,7 @@ pub async fn test(test: &TestServer) {
               "maxMailboxesPerEmail": null,
               "maxMailboxDepth": 10,
               "maxSizeMailboxName": 255,
-              "maxSizeAttachmentsPerEmail": 50000000,
+              "maxSizeAttachmentsPerEmail": 20000000,
               "emailQuerySortOptions": [
                 "receivedAt",
                 "size",

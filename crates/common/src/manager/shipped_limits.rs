@@ -25,12 +25,25 @@
 //! default and goes; anything else is the administrator's and stays. The
 //! step records that it ran, so a throttle an administrator makes later
 //! with the very same values is never touched. Each removal is logged.
+//!
+//! A second step, on its own note, moves three more defaults that changed
+//! (decisions.md, 2026-12-05, "Mail limits sized for ordinary use"), each
+//! field only when it still holds exactly the old shipped value, and keeps
+//! every other field of the stored setting as it is:
+//!
+//! - `x:Jmap` `maxConcurrentRequests` and `maxConcurrentUploads`: 4 goes
+//!   (no per-account cap);
+//! - `x:Email` `maxAttachmentSize`: 50 MB becomes 20 MB;
+//! - `x:MtaStageData` `maxMessages`: 10 messages per SMTP session become
+//!   100.
 
 use registry::{
     schema::{
         enums::MtaInboundThrottleKey,
         prelude::Object,
-        structs::{Http, MtaInboundThrottle, Rate, Security},
+        structs::{
+            Email, Expression, Http, Jmap, MtaInboundThrottle, MtaStageData, Rate, Security,
+        },
     },
     types::{duration::Duration, map::Map},
 };
@@ -45,16 +58,133 @@ use store::{
 use trc::AddContext;
 use types::id::Id;
 
-/// Set once the step has run on a store (`B`: first boot defaults, the
-/// owner the store layout gives this byte; `Bd` and `Bl` are taken by the
-/// first boot note and the defaults lease).
+/// Set once the limits step has run on a store (`B`: first boot defaults,
+/// the owner the store layout gives this byte; `Bd` and `Bl` are taken by
+/// the first boot note and the defaults lease).
 pub const DONE_KEY: &[u8] = b"Bt";
 
-fn done_key() -> ValueClass {
+/// Set once the step for the changed defaults has run on a store.
+pub const DEFAULTS_DONE_KEY: &[u8] = b"Bm";
+
+fn note_key(key: &[u8]) -> ValueClass {
     ValueClass::Any(AnyClass {
         subspace: SUBSPACE_INBUXA,
-        key: DONE_KEY.to_vec(),
+        key: key.to_vec(),
     })
+}
+
+/// Whether a one-time step has run on this store.
+async fn has_run(bp: &Bootstrap, key: &[u8]) -> trc::Result<bool> {
+    bp.data_store
+        .get_value::<String>(ValueKey::from(note_key(key)))
+        .await
+        .caused_by(trc::location!())
+        .map(|note| note.is_some())
+}
+
+/// Records that a one-time step has run, after all of its changes.
+async fn mark_run(bp: &Bootstrap, key: &[u8]) -> trc::Result<()> {
+    let mut batch = BatchBuilder::new();
+    batch.set(note_key(key), b"done".to_vec());
+    bp.data_store
+        .write(batch.build_all())
+        .await
+        .caused_by(trc::location!())
+        .map(|_| ())
+}
+
+/// JMAP's per-account concurrency as earlier versions shipped it.
+const OLD_JMAP_CONCURRENCY: u64 = 4;
+/// The largest attachment earlier versions shipped, and this one's.
+const OLD_ATTACHMENT_SIZE: u64 = 50_000_000;
+const ATTACHMENT_SIZE: u64 = 20_000_000;
+/// Messages per SMTP session earlier versions shipped, and this one's.
+const OLD_SESSION_MESSAGES: &str = "10";
+const SESSION_MESSAGES: &str = "100";
+
+/// Takes away each JMAP concurrency cap still at the old shipped 4; any
+/// other value is the administrator's. Names the fields it changed.
+fn drop_old_jmap_concurrency(jmap: &mut Jmap) -> Vec<&'static str> {
+    let mut changed = Vec::new();
+    for (field, name) in [
+        (
+            &mut jmap.max_concurrent_requests,
+            "JMAP maxConcurrentRequests 4, now none",
+        ),
+        (
+            &mut jmap.max_concurrent_uploads,
+            "JMAP maxConcurrentUploads 4, now none",
+        ),
+    ] {
+        if *field == Some(OLD_JMAP_CONCURRENCY) {
+            *field = None;
+            changed.push(name);
+        }
+    }
+    changed
+}
+
+/// Lowers the largest attachment from the old shipped 50 MB to 20 MB.
+fn lower_old_attachment_size(email: &mut Email) -> bool {
+    if email.max_attachment_size == OLD_ATTACHMENT_SIZE {
+        email.max_attachment_size = ATTACHMENT_SIZE;
+        true
+    } else {
+        false
+    }
+}
+
+/// Raises messages per SMTP session from the old shipped 10 to 100: only
+/// the plain shipped expression, never one with conditions of its own.
+fn raise_old_session_messages(data: &mut MtaStageData) -> bool {
+    let shipped = Expression {
+        else_: OLD_SESSION_MESSAGES.to_string(),
+        ..Default::default()
+    };
+    if data.max_messages == shipped {
+        data.max_messages.else_ = SESSION_MESSAGES.to_string();
+        true
+    } else {
+        false
+    }
+}
+
+/// Runs the step for the changed defaults on a store that has not had it.
+/// A setting the store never saved needs nothing: the built-in default is
+/// already the new one.
+pub(crate) async fn update_old_shipped_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
+    if has_run(bp, DEFAULTS_DONE_KEY).await? {
+        return Ok(());
+    }
+    if let Some(mut jmap) = bp.registry.object::<Jmap>(Id::singleton()).await? {
+        let changed = drop_old_jmap_concurrency(&mut jmap);
+        if !changed.is_empty() {
+            write_singleton(bp, Object::from(jmap), "the JMAP settings").await?;
+            changed.into_iter().for_each(moved);
+        }
+    }
+    if let Some(mut email) = bp.registry.object::<Email>(Id::singleton()).await?
+        && lower_old_attachment_size(&mut email)
+    {
+        write_singleton(bp, Object::from(email), "the email settings").await?;
+        moved("largest attachment 50 MB, now 20 MB");
+    }
+    if let Some(mut data) = bp.registry.object::<MtaStageData>(Id::singleton()).await?
+        && raise_old_session_messages(&mut data)
+    {
+        write_singleton(bp, Object::from(data), "the SMTP DATA settings").await?;
+        moved("messages per SMTP session 10, now 100");
+    }
+    mark_run(bp, DEFAULTS_DONE_KEY).await
+}
+
+/// The log line of one default moved to this version's.
+fn moved(what: &str) {
+    trc::event!(
+        Server(trc::ServerEvent::Startup),
+        Details = "Moved a default earlier versions shipped to this version's",
+        Reason = what.to_string(),
+    );
 }
 
 /// The two inbound throttles earlier versions created on a new store,
@@ -117,13 +247,7 @@ fn clear_if_shipped(rate: &mut Option<Rate>, shipped: &Rate) -> bool {
 /// Runs the step on a store that has not had it. Called on every normal
 /// start from the defaults; costs one key read once it has run.
 pub(crate) async fn remove_old_shipped_limits(bp: &mut Bootstrap) -> trc::Result<()> {
-    if bp
-        .data_store
-        .get_value::<String>(ValueKey::from(done_key()))
-        .await
-        .caused_by(trc::location!())?
-        .is_some()
-    {
+    if has_run(bp, DONE_KEY).await? {
         return Ok(());
     }
 
@@ -157,13 +281,7 @@ pub(crate) async fn remove_old_shipped_limits(bp: &mut Bootstrap) -> trc::Result
         removed("ban of an address after 35 refused recipients a day");
     }
 
-    let mut batch = BatchBuilder::new();
-    batch.set(done_key(), b"done".to_vec());
-    bp.data_store
-        .write(batch.build_all())
-        .await
-        .caused_by(trc::location!())
-        .map(|_| ())
+    mark_run(bp, DONE_KEY).await
 }
 
 async fn write_singleton(bp: &mut Bootstrap, object: Object, what: &str) -> trc::Result<()> {
@@ -188,7 +306,7 @@ fn failed(what: &str, result: RegistryWriteResult) -> trc::Error {
     trc::StoreEvent::UnexpectedError
         .into_err()
         .details(format!(
-            "Failed to remove a limit earlier versions shipped from {what}."
+            "Failed to change a limit earlier versions shipped in {what}."
         ))
         .reason(result.to_string())
         .caused_by(trc::location!())
@@ -242,8 +360,81 @@ mod tests {
     /// had already run (found by the integration test).
     #[test]
     fn the_note_has_a_key_of_its_own() {
-        assert_ne!(DONE_KEY, crate::manager::defaults_lease::LEASE_KEY);
-        assert_ne!(DONE_KEY, b"Bd", "the first boot note");
+        for key in [DONE_KEY, DEFAULTS_DONE_KEY] {
+            assert_ne!(key, crate::manager::defaults_lease::LEASE_KEY);
+            assert_ne!(key, b"Bd", "the first boot note");
+        }
+        assert_ne!(DONE_KEY, DEFAULTS_DONE_KEY);
+    }
+
+    #[test]
+    fn the_new_defaults() {
+        let jmap = Jmap::default();
+        assert_eq!(jmap.max_concurrent_requests, None);
+        assert_eq!(jmap.max_concurrent_uploads, None);
+        assert_eq!(Email::default().max_attachment_size, ATTACHMENT_SIZE);
+        assert_eq!(MtaStageData::default().max_messages.else_, SESSION_MESSAGES);
+        assert!(MtaStageData::default().max_messages.match_.is_empty());
+    }
+
+    /// Only a field still at its old shipped value moves; the
+    /// administrator's values and every other setting stay (the live
+    /// server's JMAP settings: 4, 4 and an upload size of 120 MB).
+    #[test]
+    fn only_old_shipped_values_move() {
+        let mut jmap = Jmap {
+            max_concurrent_requests: Some(4),
+            max_concurrent_uploads: Some(4),
+            max_upload_size: 120_000_000,
+            ..Default::default()
+        };
+        assert_eq!(drop_old_jmap_concurrency(&mut jmap).len(), 2);
+        assert_eq!(jmap.max_concurrent_requests, None);
+        assert_eq!(jmap.max_concurrent_uploads, None);
+        assert_eq!(jmap.max_upload_size, 120_000_000);
+        for own in [Some(8), Some(1)] {
+            let mut jmap = Jmap {
+                max_concurrent_requests: own,
+                max_concurrent_uploads: Some(4),
+                ..Default::default()
+            };
+            assert_eq!(drop_old_jmap_concurrency(&mut jmap).len(), 1);
+            assert_eq!(jmap.max_concurrent_requests, own);
+        }
+
+        let mut email = Email {
+            max_attachment_size: OLD_ATTACHMENT_SIZE,
+            max_message_size: 1234,
+            ..Default::default()
+        };
+        assert!(lower_old_attachment_size(&mut email));
+        assert_eq!(email.max_attachment_size, ATTACHMENT_SIZE);
+        assert_eq!(email.max_message_size, 1234);
+        let mut own = Email {
+            max_attachment_size: 30_000_000,
+            ..Default::default()
+        };
+        assert!(!lower_old_attachment_size(&mut own));
+        assert_eq!(own.max_attachment_size, 30_000_000);
+
+        let mut data = MtaStageData::default();
+        data.max_messages.else_ = OLD_SESSION_MESSAGES.to_string();
+        data.max_received_headers.else_ = "70".to_string();
+        assert!(raise_old_session_messages(&mut data));
+        assert_eq!(data.max_messages.else_, SESSION_MESSAGES);
+        assert_eq!(data.max_received_headers.else_, "70");
+        let mut own = MtaStageData::default();
+        own.max_messages.else_ = "25".to_string();
+        assert!(!raise_old_session_messages(&mut own));
+        // The shipped 10 with a condition of the administrator's stays
+        let mut conditional = MtaStageData::default();
+        conditional.max_messages.else_ = OLD_SESSION_MESSAGES.to_string();
+        conditional.max_messages.match_ =
+            registry::types::list::List::from_iter([registry::schema::structs::ExpressionMatch {
+                if_: "local_port == 25".to_string(),
+                then: "50".to_string(),
+            }]);
+        assert!(!raise_old_session_messages(&mut conditional));
     }
 
     /// The built-in defaults no longer carry the two singleton limits, so a

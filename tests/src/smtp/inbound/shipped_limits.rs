@@ -10,18 +10,26 @@
 //! earlier version loses exactly what that version shipped and nothing an
 //! administrator made, a throttle an administrator makes still works and
 //! says so with 421, and a full listener answers each protocol's "try
-//! again later" instead of closing without a word.
+//! again later" instead of closing without a word. No per-account cap on
+//! JMAP requests in progress ships, and a store's old shipped values (4
+//! requests and uploads, 50 MB attachments, 10 messages per SMTP session)
+//! move once to this version's.
 
 use crate::utils::server::{TestServer, TestServerBuilder};
+use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use common::manager::{defaults::BootstrapDefaults, shipped_limits::DONE_KEY};
 use registry::{
     schema::{
         enums::{MtaInboundThrottleKey, NetworkListenerProtocol},
         prelude::{Object, ObjectType, SocketAddr},
-        structs::{Http, MtaInboundThrottle, NetworkListener, Rate, Security, Tracer},
+        structs::{
+            Email, Http, Jmap, MtaInboundThrottle, MtaStageData, NetworkListener, Rate, Security,
+            Tracer,
+        },
     },
     types::{EnumImpl, duration::Duration as RegistryDuration, map::Map},
 };
+use rustls_pki_types::ServerName;
 use std::{
     str::FromStr,
     time::{Duration, Instant},
@@ -35,10 +43,11 @@ use store::{
     write::{AnyClass, BatchBuilder, RegistryClass, ValueClass},
 };
 use tokio::{
-    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     net::TcpStream,
 };
 use types::id::Id;
+use utils::tls::build_tls_connector;
 
 /// Sessions opened at once from one address, on each SMTP port: four times
 /// the old shipped throttle's five a second.
@@ -328,6 +337,154 @@ async fn full_listener_answers_try_later() {
         );
         drop(first);
     }
+}
+
+/// A store from an earlier version: its JMAP settings hold the old
+/// shipped 4 requests at a time beside an administrator's own 8 uploads
+/// and upload size (as the live server's: 120 MB), its email settings the
+/// old 50 MB attachments, its SMTP DATA settings the old 10 messages per
+/// session. Only the old shipped values move, once.
+#[tokio::test]
+async fn old_shipped_defaults_moved_once() {
+    let test = TestServerBuilder::new("old_shipped_defaults")
+        .await
+        .with_http_listener(19066)
+        .await
+        .disable_services()
+        .with_object(Jmap {
+            max_concurrent_requests: Some(4),
+            max_concurrent_uploads: Some(8),
+            max_upload_size: 120_000_000,
+            ..Default::default()
+        })
+        .await
+        .with_object(Email {
+            max_attachment_size: 50_000_000,
+            ..Default::default()
+        })
+        .await
+        .with_object({
+            let mut data = MtaStageData::default();
+            data.max_messages.else_ = "10".to_string();
+            data
+        })
+        .await
+        .build()
+        .await;
+    let registry = test.server.registry();
+    let jmap = registry
+        .object::<Jmap>(Id::singleton())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(jmap.max_concurrent_requests, None);
+    assert_eq!(jmap.max_concurrent_uploads, Some(8), "the administrator's");
+    assert_eq!(jmap.max_upload_size, 120_000_000, "kept as stored");
+    assert_eq!(test.server.core.jmap.request_max_concurrent, None);
+    let email = registry
+        .object::<Email>(Id::singleton())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(email.max_attachment_size, 20_000_000);
+    let data = registry
+        .object::<MtaStageData>(Id::singleton())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(data.max_messages.else_, "100");
+
+    // Once only: an administrator who sets 4 later keeps it
+    let lowered = Jmap {
+        max_concurrent_requests: Some(4),
+        ..jmap
+    };
+    let written = registry
+        .write(RegistryWrite::insert(&lowered.into()))
+        .await
+        .unwrap();
+    assert!(
+        matches!(written, RegistryWriteResult::Success(_)),
+        "{written}"
+    );
+    let mut bp = Bootstrap::new_uninitialized(registry.clone());
+    bp.insert_safe_defaults().await;
+    assert!(bp.errors.is_empty(), "{:?}", bp.errors);
+    let jmap = registry
+        .object::<Jmap>(Id::singleton())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(jmap.max_concurrent_requests, Some(4));
+}
+
+/// Requests one account has open at once: a phone, a mail program, web
+/// mail and Hearth share the account.
+const JMAP_AT_ONCE: usize = 50;
+
+/// Fifty JMAP requests of one ordinary account, all open at the same
+/// time, are all answered. A request would hold an account's slot from the
+/// moment its headers are read; each body follows a second later, so all
+/// fifty are open together. With the old cap of 4, the fifth and later were
+/// refused ("limit").
+#[tokio::test]
+async fn fifty_jmap_requests_at_once() {
+    let port = 19067;
+    let test = TestServerBuilder::new("jmap_fifty_at_once")
+        .await
+        .with_http_listener(port)
+        .await
+        .disable_services()
+        .build()
+        .await;
+    let (name, secret) = ("jane@example.org", "jane's own secret, long enough");
+    test.create_user_account("admin", name, secret, &[], "Jane")
+        .await;
+    let auth = BASE64.encode(format!("{name}:{secret}"));
+
+    let answers = futures::future::join_all((0..JMAP_AT_ONCE).map(|n| {
+        let auth = auth.clone();
+        async move {
+            let body = format!(
+                r#"{{"using":["urn:ietf:params:jmap:core"],"methodCalls":[["Core/echo",{{"n":{n}}},"0"]]}}"#
+            );
+            let tcp = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+            let mut tls = build_tls_connector(true)
+                .unwrap()
+                .connect(
+                    ServerName::try_from("mail.example.org").unwrap().to_owned(),
+                    tcp,
+                )
+                .await
+                .unwrap();
+            let head = format!(
+                "POST /jmap/ HTTP/1.1\r\nHost: mail.example.org\r\nAuthorization: Basic {auth}\r\n\
+                 Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            tls.write_all(head.as_bytes()).await.unwrap();
+            tls.flush().await.unwrap();
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            // A refused request is answered before its body; the write may
+            // then fail, and the answer says why
+            let _ = tls.write_all(body.as_bytes()).await;
+            let mut answer = Vec::new();
+            let _ = tokio::time::timeout(Duration::from_secs(30), tls.read_to_end(&mut answer)).await;
+            String::from_utf8_lossy(&answer).into_owned()
+        }
+    }))
+    .await;
+
+    let refused: Vec<_> = answers
+        .iter()
+        .filter(|a| !a.starts_with("HTTP/1.1 200 ") || a.contains("error:limit"))
+        .map(|a| a.lines().next().unwrap_or("(no answer)").to_string())
+        .collect();
+    assert!(
+        refused.is_empty(),
+        "{} of {JMAP_AT_ONCE} refused: {refused:?}",
+        refused.len()
+    );
 }
 
 /// The two throttles earlier versions created on a new store, as written.

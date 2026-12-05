@@ -96,6 +96,10 @@ sending servers are never turned away by a default.
   address, on port 25 and on submission.
 - No per-address limit on HTTP requests without a sign-in, and no ban
   for refused recipients.
+- No cap on how many requests or uploads one account has in progress:
+  a phone, a mail program, web mail and Hearth share an account. The
+  machine is protected server-wide: requests run on one worker thread per
+  CPU core and each listener takes 8,192 connections at a time.
 
 What does ship, each one a single setting in the admin console:
 
@@ -104,9 +108,8 @@ What does ship, each one a single setting in the admin console:
 - A ban after 150 SMTP sessions a day that outlive the session's time
   limit (10 minutes), and after 30 protocol errors a day or one request
   for a known attack path (such as `/wp-admin`).
-- Per account: 1,000 HTTP requests a minute, 4 JMAP requests and 4
-  uploads at a time, 16 IMAP sessions at a time and 2,000 IMAP commands
-  a minute.
+- Per account: 1,000 HTTP requests a minute, 16 IMAP sessions at a time
+  and 2,000 IMAP commands a minute.
 - Per account: a daily sending limit of 500 recipients in 24 hours, as
   Gmail sets for its free accounts. Every recipient of every message the
   account submits counts, over SMTP or JMAP, local ones included; a
@@ -116,9 +119,9 @@ What does ship, each one a single setting in the admin console:
   console's Email defaults, Daily Recipients), an account's own is its
   `maxDailyRecipients` quota, each from 1 to 1,000,000. The count is
   kept in the store's counters, so every node of a cluster shares it.
-- Per message and session: 100 MB a message, 100 recipients a message,
-  10 messages per SMTP session, 5 refused recipients before a session is
-  ended.
+- Per message and session: 100 MB a message, 20 MB an attachment written
+  in JMAP, 100 recipients a message, 100 messages per SMTP session, 5
+  refused recipients before a session is ended.
 - Mailbox and tenant quotas, the outgoing queue's quota (100,000
   messages, 10 GB) and the spam filter.
 - 8,192 connections at a time on each listener.
@@ -140,7 +143,11 @@ anything an administrator made or changed stays. Upgrade every node of a
 cluster before restarting any of them on the old version: an older
 version creates the two throttles again whenever there are none, and
 this one removes them only once. After going back to an older version
-and forward again, delete the two throttles by hand.
+and forward again, delete the two throttles by hand. In the same way,
+once, a stored value that is exactly an earlier default moves to this
+version's: JMAP's 4 requests and 4 uploads at a time go, 50 MB
+attachments become 20 MB, 10 messages per SMTP session become 100. Any
+other value stays, and so does every other field of the same setting.
 
 ## Running
 
