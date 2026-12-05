@@ -1191,6 +1191,9 @@ pub enum Property {
     RecordType = 951,
     RemoveRecords = 952,
     DomainName = 953,
+    // Hearth Mail: x:Domain, mail programs sign in with Hearth app
+    // passwords only
+    HearthAuthOnly = 954,
     VerifyAfterWrite = 874,
     Version = 80,
     ViewName = 884,

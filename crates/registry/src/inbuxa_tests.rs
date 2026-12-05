@@ -204,7 +204,11 @@ fn domains_saved_before_verification_trust_their_names() {
     assert_eq!(
         read(
             ObjectType::Domain,
-            &without_tail(&domain, &verification_tail(), 3)
+            &without_tail(
+                &domain,
+                &[verification_tail(), hearth_auth_only_tail()].concat(),
+                3
+            )
         ),
         ObjectInner::Domain(domain.clone())
     );
@@ -216,6 +220,57 @@ fn domains_saved_before_verification_trust_their_names() {
     assert_eq!(
         read(ObjectType::Domain, &domain.to_pickled_vec()),
         ObjectInner::Domain(domain)
+    );
+}
+
+/// Hearth Mail: the switch a domain saved before version 6 lacks, as it
+/// pickles when off.
+fn hearth_auth_only_tail() -> Vec<u8> {
+    let mut tail = Vec::new();
+    false.pickle(&mut tail);
+    tail
+}
+
+// Hearth Mail: a domain saved before hearthAuthOnly existed (version 5, as
+// the builds before this one wrote it) reads back with the switch off, so
+// its stored passwords keep working; saved now, with the switch as set
+#[test]
+fn domains_saved_before_hearth_auth_only_keep_their_passwords() {
+    let domain = Domain {
+        name: "example.org".to_string(),
+        unverified_names: Map::new(vec!["example.net".to_string()]),
+        verification_token: Some("abc".to_string()),
+        ..Default::default()
+    };
+    assert!(!domain.hearth_auth_only);
+    assert_eq!(
+        read(
+            ObjectType::Domain,
+            &without_tail(&domain, &hearth_auth_only_tail(), 5)
+        ),
+        ObjectInner::Domain(domain.clone())
+    );
+    let domain = Domain {
+        hearth_auth_only: true,
+        ..domain
+    };
+    let saved = domain.to_pickled_vec();
+    assert_eq!(saved[0], 6);
+    assert_eq!(
+        read(ObjectType::Domain, &saved),
+        ObjectInner::Domain(domain.clone())
+    );
+    // The way back: a build that knows version 5 reads the fields it
+    // knows and stops; what it reads is the domain without the switch.
+    // (Its reader is the same code with the last step left out.)
+    let mut as_version_5 = saved.clone();
+    as_version_5[0] = 5;
+    assert_eq!(
+        read(ObjectType::Domain, &as_version_5),
+        ObjectInner::Domain(Domain {
+            hearth_auth_only: false,
+            ..domain
+        })
     );
 }
 
@@ -255,7 +310,12 @@ fn logos_saved_before_dark_mode_read_back_without_a_dark_logo() {
             ObjectType::Domain,
             &without_tail(
                 &domain,
-                &[unset.as_slice(), &verification_tail()].concat(),
+                &[
+                    unset.as_slice(),
+                    &verification_tail(),
+                    &hearth_auth_only_tail()
+                ]
+                .concat(),
                 1
             )
         ),
@@ -429,7 +489,12 @@ fn passkey_settings_saved_before_read_back_allowed() {
             ObjectType::Domain,
             &without_tail(
                 &domain,
-                &[unset.as_slice(), &verification_tail()].concat(),
+                &[
+                    unset.as_slice(),
+                    &verification_tail(),
+                    &hearth_auth_only_tail()
+                ]
+                .concat(),
                 2
             )
         ),

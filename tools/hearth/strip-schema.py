@@ -20,9 +20,9 @@ What goes:
 What changes: defaults Hearth Mail no longer ships (DEFAULTS_REMOVED).
 
 What is added: the events Hearth Mail's own code logs (EVENTS), the
-descriptions that changed meaning (DESCRIPTIONS), and the server-set
-properties Hearth Mail gave stored objects (ADDED_OBJECTS, ADDED_FIELDS),
-described but on no form.
+settings it added to objects that stay (FIELDS), the descriptions that
+changed meaning (DESCRIPTIONS), and the server-set properties Hearth Mail
+gave stored objects (ADDED_OBJECTS, ADDED_FIELDS), described but on no form.
 
 Usage: tools/hearth/strip-schema.py [--base REV] [--check]
   --base   the commit the features were removed from (default: the
@@ -96,6 +96,26 @@ EVENTS = [
         'explanation': "Hearth could not be asked whether a sender is in the recipient's "
                        'contacts (unreachable, too slow, or it refused the key); the message '
                        'was scored without it.'}),
+    ('auth.passkey-counter', {
+        'name': 'auth.hearth-unavailable',
+        'label': 'Sign-in could not be checked with Hearth',
+        'explanation': "A mail program signed in with a password this server doesn't hold, and "
+                       "Hearth could not be asked about it (unreachable, too slow, the channel's "
+                       "key refused) or its own lockout held the sign-in back. The program was "
+                       'told to try again; nobody was signed in.'}),
+]
+
+# Settings Hearth Mail added to objects that stay: the field as the console
+# reads it, its default (None for a switch that starts off, which the
+# schema leaves out), and where it goes on the object's form (after the
+# field named).
+FIELDS = [
+    ('x:Domain', 'hearthAuthOnly', {
+        'description': 'Whether mail programs sign in to this domain\'s accounts with a Hearth '
+                       'app password only. The passwords stored here are then refused for '
+                       'them',
+        'type': {'type': 'boolean'}, 'update': 'mutable'},
+     None, 'passkeysAllowed', 'Hearth App Passwords Only'),
 ]
 
 # What Hearth Mail added to stored objects (docs/decisions.md, 2026-12-05,
@@ -220,6 +240,14 @@ def strip(schema, gone):
             del schema['fields'][obj]['defaults'][prop]
     for (obj, prop), text in DESCRIPTIONS.items():
         schema['fields'][obj]['properties'][prop]['description'] = text
+    for obj, prop, field, default, after, label in FIELDS:
+        schema['fields'][obj]['properties'][prop] = field
+        if default is not None:
+            schema['fields'][obj].setdefault('defaults', {})[prop] = default
+        for section in schema['forms'][obj]['sections']:
+            names = [f['name'] for f in section['fields']]
+            if after in names:
+                section['fields'].insert(names.index(after) + 1, {'name': prop, 'label': label})
     events = schema['enums']['EventType']
     for after, event in EVENTS:
         at = next(i for i, e in enumerate(events) if e['name'] == after)

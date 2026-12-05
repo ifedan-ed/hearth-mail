@@ -115,6 +115,7 @@ impl Caches {
                 (std::mem::size_of::<AccessTokenInner>() + 255) as u64,
             ),
             http_auth: Cache::new(cache.http_auth, (50 + std::mem::size_of::<u32>()) as u64),
+            hearth_checked: Default::default(),
             messages: Cache::new_single_shard(
                 cache.messages,
                 (std::mem::size_of::<u32>()

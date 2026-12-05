@@ -16,6 +16,8 @@
 //!
 //! - [`contacts`]: "is this sender in the recipient's contacts?", for the
 //!   spam filter.
+//! - [`auth`]: "is this a valid Hearth app password for mail?", for mail
+//!   programs signing in with a password this server doesn't hold.
 //!
 //! The channel is optional. Without its two settings ([`settings`]) the
 //! server runs as a plain mail server and nothing here is used.
@@ -23,10 +25,11 @@
 //! The key is never logged: it is not in `Debug`, and errors from the
 //! HTTP client are reported without the request they belong to.
 
+pub mod auth;
 pub mod contacts;
 pub mod settings;
 
-use reqwest::Url;
+use reqwest::{Url, header::RETRY_AFTER};
 use settings::HearthSettings;
 use std::{
     sync::{Arc, OnceLock},
@@ -56,10 +59,65 @@ pub fn installed() -> Option<Arc<HearthChannel>> {
     INSTALLED.get().cloned().flatten()
 }
 
+/// The names of the domains with `hearthAuthOnly` on, read from the
+/// registry (for the start-up rule below). Domains are numbered registry
+/// objects, so they are queried and read one by one (`list` reads only
+/// the unnumbered settings objects).
+pub async fn switched_domain_names(registry: &store::RegistryStore) -> trc::Result<Vec<String>> {
+    let mut names = Vec::new();
+    for id in registry
+        .query::<Vec<types::id::Id>>(store::registry::RegistryQuery::new(
+            registry::schema::prelude::ObjectType::Domain,
+        ))
+        .await?
+    {
+        if let Some(domain) = registry
+            .object::<registry::schema::structs::Domain>(id)
+            .await?
+            && domain.hearth_auth_only
+        {
+            names.push(domain.name);
+        }
+    }
+    Ok(names)
+}
+
+/// The start-up rule for `hearthAuthOnly` (`x:Domain`): a domain that
+/// takes Hearth app passwords only, on a server started without the
+/// channel to Hearth, would refuse every mail program's sign-in and count
+/// each against the bans: a lockout nobody chose, hidden behind failed
+/// sign-ins. The registry refuses to turn the switch on without the
+/// channel, but the channel's settings can be taken away later (they are
+/// read from the environment at start), so the start checks again. `Err`
+/// is the reason the start must stop, naming the domains.
+/// `hearth_only`: the names of the domains with the switch on.
+pub fn check_hearth_only_domains<'x>(
+    hearth_only: impl IntoIterator<Item = &'x str>,
+    channel_configured: bool,
+) -> Result<(), String> {
+    if channel_configured {
+        return Ok(());
+    }
+    let names = hearth_only.into_iter().collect::<Vec<_>>();
+    if names.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "hearthAuthOnly is on for {} but the channel to Hearth is not configured \
+             (INBUXA_HEARTH_URL and INBUXA_HEARTH_KEY_FILE): every mail program's sign-in \
+             there would be refused. Configure the channel, or turn hearthAuthOnly off for \
+             those domains (the admin console works without it).",
+            names.join(", ")
+        ))
+    }
+}
+
 /// One answer from Hearth: the status and the body, for the caller to
 /// read as its endpoint defines.
 pub(crate) struct Answer {
     pub status: u16,
+    /// `Retry-After` in seconds, when Hearth sent one.
+    pub retry_after: Option<u64>,
     pub body: Vec<u8>,
 }
 
@@ -75,6 +133,7 @@ pub struct HearthChannel {
     key: String,
     client: reqwest::Client,
     contacts: contacts::KnownCache,
+    auth: auth::AuthCache,
 }
 
 impl std::fmt::Debug for HearthChannel {
@@ -111,7 +170,17 @@ impl HearthChannel {
             key: settings.key,
             client,
             contacts: contacts::KnownCache::new(),
+            auth: auth::AuthCache::new(auth::SUCCESS_TTL),
         })
+    }
+
+    /// The same channel remembering a sign-in Hearth accepted for `ttl`
+    /// rather than [`auth::SUCCESS_TTL`]. For tests of what happens when
+    /// an entry runs out, which can't wait five minutes; the server
+    /// itself never calls it.
+    pub fn with_auth_cache_ttl(mut self, ttl: Duration) -> Self {
+        self.auth = auth::AuthCache::new(ttl);
+        self
     }
 
     /// The Hearth this talks to, for logs.
@@ -132,6 +201,26 @@ impl HearthChannel {
         self.send(self.client.get(url), timeout).await
     }
 
+    /// `POST {base}/internal/mail/{endpoint}` with `body` as JSON, given
+    /// up after `timeout` (connecting included).
+    pub(crate) async fn post(
+        &self,
+        endpoint: &str,
+        body: &serde_json::Value,
+        timeout: Duration,
+    ) -> Result<Answer, String> {
+        let url = self.endpoint(endpoint)?;
+        let body = serde_json::to_vec(body).map_err(|err| err.to_string())?;
+        self.send(
+            self.client
+                .post(url)
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body(body),
+            timeout,
+        )
+        .await
+    }
+
     fn endpoint(&self, endpoint: &str) -> Result<Url, String> {
         self.base
             .join(&format!("internal/mail/{endpoint}"))
@@ -150,6 +239,11 @@ impl HearthChannel {
             .await
             .map_err(describe)?;
         let status = response.status().as_u16();
+        let retry_after = response
+            .headers()
+            .get(RETRY_AFTER)
+            .and_then(|value| value.to_str().ok())
+            .and_then(retry_after_seconds);
         // Hearth's answers are a few hundred bytes; read at most
         // MAX_ANSWER, so a wrong URL (a big page) or a broken peer can't
         // make the server buffer whatever it sends
@@ -166,8 +260,24 @@ impl HearthChannel {
             }
             body.extend_from_slice(&chunk);
         }
-        Ok(Answer { status, body })
+        Ok(Answer {
+            status,
+            retry_after,
+            body,
+        })
     }
+}
+
+/// `Retry-After` as a number of seconds: digits only (the HTTP-date form
+/// and anything else is `None`, as if there were none). A number too large
+/// for u64 is u64::MAX rather than `None`: it means "a very long wait", and
+/// whoever uses it bounds it (`auth::lock_wait`).
+fn retry_after_seconds(value: &str) -> Option<u64> {
+    let value = value.trim();
+    if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    Some(value.parse().unwrap_or(u64::MAX))
 }
 
 /// The most of an answer's body that is read.
@@ -214,6 +324,8 @@ pub(crate) mod testing {
     #[derive(Clone)]
     pub struct Reply {
         pub status: &'static str,
+        /// More header lines, each ending in CRLF.
+        pub headers: &'static str,
         pub body: String,
         pub delay: Duration,
     }
@@ -226,9 +338,15 @@ pub(crate) mod testing {
         pub fn status(status: &'static str, body: impl Into<String>) -> Self {
             Reply {
                 status,
+                headers: "",
                 body: body.into(),
                 delay: Duration::ZERO,
             }
+        }
+
+        pub fn with_headers(mut self, headers: &'static str) -> Self {
+            self.headers = headers;
+            self
         }
 
         pub fn after(mut self, delay: Duration) -> Self {
@@ -276,8 +394,9 @@ pub(crate) mod testing {
                             };
                             tokio::time::sleep(answer.delay).await;
                             let text = format!(
-                                "HTTP/1.1 {}\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{}",
+                                "HTTP/1.1 {}\r\ncontent-type: application/json\r\n{}content-length: {}\r\n\r\n{}",
                                 answer.status,
+                                answer.headers,
                                 answer.body.len(),
                                 answer.body
                             );
@@ -395,6 +514,20 @@ pub(crate) mod testing {
             .await
             .unwrap();
         assert_eq!(answer.body.len(), CAP);
+    }
+
+    /// A hearthAuthOnly domain on a server without the channel stops the
+    /// start, naming the domains; with the channel, or with no such
+    /// domain, the start goes on.
+    #[test]
+    fn hearth_only_domains_need_the_channel() {
+        let err = super::check_hearth_only_domains(["only.example.org", "b.example"], false)
+            .expect_err("must stop the start");
+        assert!(err.contains("only.example.org, b.example"), "{err}");
+        assert!(err.contains("INBUXA_HEARTH_URL"), "{err}");
+        assert!(super::check_hearth_only_domains(["only.example.org"], true).is_ok());
+        assert!(super::check_hearth_only_domains(std::iter::empty(), false).is_ok());
+        assert!(super::check_hearth_only_domains(std::iter::empty(), true).is_ok());
     }
 
     #[tokio::test]

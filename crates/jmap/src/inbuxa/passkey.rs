@@ -381,6 +381,11 @@ pub async fn set(
     let account_id = request.account_id.document_id();
     let mut response = SetResponse::from_request(&request, server.core.jmap.set_max_objects)?;
     let reached = reach(server, access_token, account_id).await?;
+    // Hearth Mail: an admin console session on a hearthAuthOnly domain
+    // registers no passkey for its own account (auth::hearth,
+    // is_hearth_console_session); renaming or removing one stays allowed
+    let own_closed = common::auth::hearth::is_hearth_console_session(access_token)
+        && access_token.is_account_id(account_id);
     let data = server.store();
     let settings = settings(server).await?;
     let rp_id = current_rp_id(server, &settings);
@@ -389,6 +394,16 @@ pub async fn set(
     for (client_id, value) in request.unwrap_create() {
         if let Err(error) = &reached {
             response.not_created.append(client_id, error.clone());
+            continue;
+        }
+        if own_closed {
+            response.not_created.append(
+                client_id,
+                SetError::forbidden().with_description(
+                    "On a domain that takes Hearth app passwords only, the console registers \
+                     no passkey for its own account",
+                ),
+            );
             continue;
         }
         let mut name = None;

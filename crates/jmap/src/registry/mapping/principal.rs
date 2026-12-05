@@ -190,6 +190,24 @@ pub async fn validate_account(
                 }
             }
 
+            // Hearth Mail: an admin console session on a hearthAuthOnly
+            // domain adds or changes no credential of its own account
+            // (auth::hearth, is_hearth_console_session); compared after the
+            // masked secrets above were put back, so a change to anything
+            // else that sends the account back as it was still passes
+            if common::auth::hearth::is_hearth_console_session(access_token)
+                && account.credentials != old_account.credentials
+                && is_own_account(server, access_token, old_account).await?
+            {
+                return Ok(Err(SetError::forbidden().with_description(
+                    "On a domain that takes Hearth app passwords only, the console changes no \
+                     credential of its own account",
+                )));
+            }
+            if adds_credentials_the_switch_honours(server, account, Some(old_account)).await? {
+                return Ok(Err(switch_refuses_credentials()));
+            }
+
             account.permissions != old_account.permissions || account.roles != old_account.roles
         }
         (Account::Group(account), AccountUpdate::Update(Account::Group(old_account))) => {
@@ -216,6 +234,9 @@ pub async fn validate_account(
                     return Ok(Err(err));
                 }
                 credential.set_credential_id(Id::from(index as u64));
+            }
+            if adds_credentials_the_switch_honours(server, account, None).await? {
+                return Ok(Err(switch_refuses_credentials()));
             }
 
             true
@@ -353,20 +374,78 @@ pub(crate) async fn validate_role(
             || old_role.disabled_permissions != role.disabled_permissions
             || old_role.role_ids != role.role_ids
     }) {
-        Ok(access_token
-            .can_grant_permissions(
+        // Hearth Mail: judged with the roles it includes, as whoever holds
+        // it gets them all: a harmless role that later includes the
+        // administrators' role would hand out every permission past the
+        // grant rule (a way around the console's ceiling, auth::hearth)
+        let included = role
+            .role_ids
+            .iter()
+            .map(|id| id.document_id())
+            .collect::<Vec<_>>();
+        let effective = server
+            .add_role_permissions(
                 PermissionsGroup {
                     enabled: Permissions::from_permission(role.enabled_permissions.as_slice()),
                     disabled: Permissions::from_permission(role.disabled_permissions.as_slice()),
                     merge: false,
-                }
-                .finalize(),
+                },
+                included,
             )
+            .await?
+            .finalize();
+        Ok(access_token
+            .can_grant_permissions(effective)
             .map(|_| ObjectResponse::default())
             .map_err(build_set_error))
     } else {
         Ok(Ok(ObjectResponse::default()))
     }
+}
+
+/// Hearth Mail: a change to the default roles (`x:Authentication`) is
+/// judged by the grant rule as a role's is: every account that takes the
+/// default gets those roles' permissions, nested roles included. Without
+/// it, whoever may change settings could hand everyone the
+/// administrators' role (a way around the console's ceiling on a
+/// hearthAuthOnly domain, auth::hearth). Unchanged lists aren't judged.
+pub(crate) async fn validate_default_roles(
+    server: &Server,
+    access_token: &AccessToken,
+    authentication: &registry::schema::structs::Authentication,
+    old: Option<&registry::schema::structs::Authentication>,
+) -> ValidationResult {
+    for (new, old) in [
+        (
+            &authentication.default_user_role_ids,
+            old.map(|old| &old.default_user_role_ids),
+        ),
+        (
+            &authentication.default_group_role_ids,
+            old.map(|old| &old.default_group_role_ids),
+        ),
+        (
+            &authentication.default_tenant_role_ids,
+            old.map(|old| &old.default_tenant_role_ids),
+        ),
+        (
+            &authentication.default_admin_role_ids,
+            old.map(|old| &old.default_admin_role_ids),
+        ),
+    ] {
+        if old.is_some_and(|old| old == new) {
+            continue;
+        }
+        let roles = new.iter().map(|id| id.document_id()).collect::<Vec<_>>();
+        let effective = server
+            .add_role_permissions(PermissionsGroup::default(), roles)
+            .await?
+            .finalize();
+        if let Err(missing) = access_token.can_grant_permissions(effective) {
+            return Ok(Err(build_set_error(missing)));
+        }
+    }
+    Ok(Ok(ObjectResponse::default()))
 }
 
 pub async fn validate_tenant_quota(
@@ -402,6 +481,78 @@ pub async fn schedule_account_destruction(
     server.notify_task_queue();
 
     Ok(())
+}
+
+/// Hearth Mail: whether the change gives `account` an app password or API
+/// key it didn't have (`old`: the account as stored, `None` for a new one)
+/// while the account is Hearth-checked: its own domain or an alias's takes
+/// Hearth app passwords only (auth::hearth). The switch honours this
+/// server's own credentials, so a new one would be a way to that mail
+/// without Hearth, whoever makes it.
+async fn adds_credentials_the_switch_honours(
+    server: &Server,
+    account: &registry::schema::structs::UserAccount,
+    old: Option<&registry::schema::structs::UserAccount>,
+) -> trc::Result<bool> {
+    let adds = account.credentials.values().any(|credential| {
+        matches!(
+            credential,
+            Credential::AppPassword(_) | Credential::ApiKey(_)
+        ) && old.is_none_or(|old| {
+            !old.credentials
+                .values()
+                .any(|known| same_secondary_credential(known, credential))
+        })
+    });
+    if !adds {
+        return Ok(false);
+    }
+    let domain_ids = std::iter::once(account.domain_id.document_id())
+        .chain(
+            account
+                .aliases
+                .values()
+                .filter(|alias| alias.enabled)
+                .map(|alias| alias.domain_id.document_id()),
+        )
+        .collect::<Vec<_>>();
+    server.is_hearth_checked_domains(domain_ids).await
+}
+
+/// Hearth Mail: whether two credentials are the same app password or API
+/// key: the same kind, number and secret. The number alone isn't enough:
+/// an array written back with a removed credential's number reused would
+/// pass a new secret off as an old one.
+fn same_secondary_credential(a: &Credential, b: &Credential) -> bool {
+    match (a, b) {
+        (Credential::AppPassword(a), Credential::AppPassword(b))
+        | (Credential::ApiKey(a), Credential::ApiKey(b)) => {
+            a.credential_id == b.credential_id && a.secret == b.secret
+        }
+        _ => false,
+    }
+}
+
+/// Hearth Mail: the refusal `adds_credentials_the_switch_honours` leads to.
+fn switch_refuses_credentials() -> SetError<Property> {
+    SetError::forbidden().with_description(
+        "The account is on a domain that takes Hearth app passwords only (hearthAuthOnly): \
+         no app password or API key is made for it here",
+    )
+}
+
+/// Hearth Mail: whether `account` (as stored) is the session's own account:
+/// the same name in the same domain as the account's own address.
+async fn is_own_account(
+    server: &Server,
+    access_token: &AccessToken,
+    account: &registry::schema::structs::UserAccount,
+) -> trc::Result<bool> {
+    let own = server.account(access_token.account_id()).await?;
+    Ok(own.addresses.first().is_some_and(|address| {
+        address.domain_id == account.domain_id.document_id()
+            && address.local_part.as_ref() == account.name.as_str()
+    }))
 }
 
 pub(crate) fn build_set_error(permissions: Vec<Permission>) -> SetError<Property> {

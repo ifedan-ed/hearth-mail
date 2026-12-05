@@ -19,7 +19,7 @@ use crate::registry::{
         map_bootstrap_error,
         principal::{
             AccountUpdate, build_set_error, schedule_account_destruction, validate_account,
-            validate_role, validate_tenant_quota,
+            validate_default_roles, validate_role, validate_tenant_quota,
         },
         public_key::validate_public_key,
         queued_message::queued_message_set,
@@ -142,6 +142,30 @@ impl RegistrySet for Server {
         session: &HttpSessionData,
         origin: SetOrigin,
     ) -> trc::Result<SetResponse<Registry>> {
+        // Hearth Mail: an admin console session on a hearthAuthOnly domain
+        // makes and changes no credential of its own account (without
+        // impersonation, these objects are only ever its own account's or
+        // a group's it belongs to); removing one stays allowed
+        if common::auth::hearth::is_hearth_console_session(access_token)
+            && matches!(
+                object_type,
+                ObjectType::AppPassword | ObjectType::ApiKey | ObjectType::AccountPassword
+            )
+            && (request
+                .create
+                .as_ref()
+                .is_some_and(|create| !create.is_empty())
+                || request
+                    .update
+                    .as_ref()
+                    .is_some_and(|update| !update.is_empty()))
+        {
+            return Err(trc::JmapEvent::Forbidden.into_err().details(
+                "On a domain that takes Hearth app passwords only, the console makes no \
+                 credential for its own account",
+            ));
+        }
+
         // Initial assertions
         if self.registry().is_bootstrap_mode() && !matches!(object_type, ObjectType::Bootstrap) {
             return Err(trc::JmapEvent::Forbidden.into_err().details(concat!(
@@ -521,6 +545,18 @@ impl RegistrySet for Server {
                         }
                         ObjectInner::Role(role) => {
                             validate_role(self, access_token, role, modification.as_role()).await?
+                        }
+                        // Hearth Mail: the default roles are granted to
+                        // every account that takes them, so a change is
+                        // judged by the grant rule like a role's
+                        ObjectInner::Authentication(authentication) => {
+                            validate_default_roles(
+                                self,
+                                access_token,
+                                authentication,
+                                modification.as_authentication(),
+                            )
+                            .await?
                         }
                         ObjectInner::PublicKey(key) => {
                             validate_public_key(&set, key, modification.as_public_key()).await?
@@ -1290,6 +1326,16 @@ impl Modification {
             Modification::Update { object, .. } => match &object.inner {
                 ObjectInner::Account(account) => AccountUpdate::Update(account),
                 _ => unreachable!(),
+            },
+        }
+    }
+
+    fn as_authentication(&self) -> Option<&registry::schema::structs::Authentication> {
+        match self {
+            Modification::Create { .. } => None,
+            Modification::Update { object, .. } => match &object.inner {
+                ObjectInner::Authentication(authentication) => Some(authentication),
+                _ => None,
             },
         }
     }

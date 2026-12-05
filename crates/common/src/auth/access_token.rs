@@ -302,6 +302,17 @@ impl Server {
                     }
                 }
 
+                // Hearth Mail: the mail-only scope a Hearth app password's
+                // session gets (auth::hearth)
+                credential_scopes.push(super::hearth::hearth_mail_scope(
+                    &credential_scopes[0].permissions,
+                ));
+                // and the console-only scope an administrator's console
+                // session gets on a hearthAuthOnly domain
+                credential_scopes.push(super::hearth::hearth_console_scope(
+                    &credential_scopes[0].permissions,
+                ));
+
                 // inbuxa: passkeys spec, PK-15: removing a passkey moves the
                 // credential version, as a password change does
                 let credential_version = inbuxa_features::passkey::credential_version(
@@ -332,6 +343,7 @@ impl Server {
                     shared_mailbox,
                     delegations: delegations.clone(),
                     revoked_tokens: Default::default(),
+                    hearth_checked: Some(self.inner.cache.hearth_checked.clone()),
                     revision,
                     revision_account,
                     credential_version,
@@ -387,6 +399,7 @@ impl Server {
                     shared_mailbox,
                     delegations: delegations.clone(),
                     revoked_tokens: Default::default(),
+                    hearth_checked: Some(self.inner.cache.hearth_checked.clone()),
                     revision,
                     revision_account,
                     credential_version: 0,
@@ -640,7 +653,20 @@ impl AccessToken {
     pub fn is_member(&self, account_id: u32) -> bool {
         self.inner.account_id == account_id
             || self.inner.member_of.contains(&account_id)
-            || self.has_permission(Permission::Impersonate)
+            || (self.has_permission(Permission::Impersonate) && !self.is_hearth_barred(account_id))
+    }
+
+    /// Hearth Mail: whether `account_id` is Hearth-checked (auth::hearth),
+    /// so out of reach of impersonation and fetch-any-blob: only the
+    /// account itself (with a Hearth app password) or a real member of it
+    /// opens it. The one rule's "any way to that mail goes through Hearth"
+    /// holds for administrators too; the recovery administrator, whose
+    /// token isn't built from an account, is the documented exception.
+    pub fn is_hearth_barred(&self, account_id: u32) -> bool {
+        self.inner
+            .hearth_checked
+            .as_ref()
+            .is_some_and(|checked| checked.load().accounts.contains(&account_id))
     }
 
     /// Hearth Mail: whether this token may put an uploaded blob into
@@ -794,6 +820,7 @@ impl AccessToken {
                     shared_mailbox: old_inner.shared_mailbox,
                     delegations: old_inner.delegations.clone(),
                     revoked_tokens: old_inner.revoked_tokens.clone(),
+                    hearth_checked: old_inner.hearth_checked.clone(),
                 };
 
                 access_token = AccessToken {
@@ -1100,6 +1127,7 @@ impl AccessToken {
                 shared_mailbox: false,
                 delegations: Default::default(),
                 revoked_tokens: Default::default(),
+                hearth_checked: None,
             }),
         }
     }
@@ -1168,6 +1196,7 @@ impl AccessTokenInner {
             shared_mailbox: false,
             delegations: Default::default(),
             revoked_tokens: Default::default(),
+            hearth_checked: None,
         }
     }
 
