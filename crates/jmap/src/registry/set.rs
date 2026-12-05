@@ -15,7 +15,7 @@ use crate::registry::{
         action::action_set,
         bootstrap::bootstrap_set,
         dkim::validate_dkim_signature,
-        domain::{domain_tasks_to_clear, validate_dns_server, validate_domain},
+        domain::{dns_removal_task, domain_tasks_to_clear, validate_dns_server, validate_domain},
         map_bootstrap_error,
         principal::{
             AccountUpdate, build_set_error, schedule_account_destruction, validate_account,
@@ -1060,7 +1060,7 @@ impl RegistrySet for Server {
                                 }
 
                                 // inbuxa: #327: a domain's queued tasks go with it
-                                if matches!(object.inner, ObjectInner::Domain(_)) {
+                                if let ObjectInner::Domain(domain) = &object.inner {
                                     let mut batch = BatchBuilder::new();
                                     let cleared = clear_queued_domain_tasks(
                                         set.server,
@@ -1073,11 +1073,25 @@ impl RegistrySet for Server {
                                         &mut batch,
                                     )
                                     .await?;
-                                    if !cleared.is_empty() {
+                                    // hearth: and the DNS records the server
+                                    // published for it are taken out of its
+                                    // zone. The domain is gone already: a
+                                    // provider that can't be reached never
+                                    // holds a removal up, the task tries
+                                    // again and shows what it left behind.
+                                    let removal = dns_removal_task(id, domain);
+                                    let removes = removal.is_some();
+                                    if let Some(removal) = removal {
+                                        batch.schedule_task(removal);
+                                    }
+                                    if !batch.is_empty() {
                                         set.server.store().write(batch.build_all()).await?;
                                         for id in cleared {
                                             set.server.remove_index_lock(id).await;
                                         }
+                                    }
+                                    if removes {
+                                        set.server.notify_task_queue();
                                     }
                                 }
 

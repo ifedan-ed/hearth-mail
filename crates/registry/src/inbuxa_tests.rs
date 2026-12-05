@@ -180,11 +180,14 @@ fn without_last_field<T: ObjectImpl>(object: &T, version: u8) -> Vec<u8> {
 
 /// `object` saved at `version`, before the fields pickled as `tail`.
 /// The MT-24 fields a domain saved before version 4 lacks, as they pickle
-/// when unset: no unverified names, no token.
+/// when unset: no unverified names, no token. The list of published DNS
+/// records, stored after them from version 5, is part of the tail too.
 fn verification_tail() -> Vec<u8> {
     let mut tail = Vec::new();
     Map::<String>::default().pickle(&mut tail);
     None::<String>.pickle(&mut tail);
+    crate::types::list::List::<crate::schema::structs::PublishedDnsRecord>::default()
+        .pickle(&mut tail);
     tail
 }
 
