@@ -13,6 +13,7 @@ pub mod build;
 pub mod dispatch;
 // inbuxa: K-C11: exports to and from S3
 pub mod inbuxa_transfer;
+pub mod kind; // Hearth Mail: which backend each store is, for the start-up check
 pub mod query;
 pub mod registry;
 pub mod search;

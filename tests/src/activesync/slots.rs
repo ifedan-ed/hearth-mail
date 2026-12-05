@@ -16,15 +16,15 @@ use activesync_proto::wbxml::{self, Element};
 
 /// Who signs in, and where (the test account's port, name and secret).
 #[derive(Clone, Copy)]
-struct Login {
-    port: u16,
-    name: &'static str,
-    secret: &'static str,
+pub(crate) struct Login {
+    pub port: u16,
+    pub name: &'static str,
+    pub secret: &'static str,
 }
 use std::time::Duration;
 
 /// One ActiveSync request as an iPhone sends it (plain query, 16.1).
-async fn post(
+pub(crate) async fn post(
     http: &reqwest::Client,
     login: Login,
     device: &str,
@@ -48,7 +48,7 @@ async fn post(
 }
 
 /// The Inbox's id in a FolderSync answer (the Add whose Type is 2).
-fn inbox_id(element: &Element) -> Option<String> {
+pub(crate) fn inbox_id(element: &Element) -> Option<String> {
     if element.tag.name() == "Add" {
         let field = |name: &str| {
             element

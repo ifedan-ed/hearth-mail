@@ -174,7 +174,9 @@ pub async fn sync(ctx: &Ctx<'_>, body: Body) -> Result<Reply> {
             (Some(watch), Some(deadline)) => watch.wait(deadline).await,
             _ => Woke::TimedOut,
         };
-        if woke == Woke::TimedOut {
+        // An ended subscription answers as a timeout does: nothing new,
+        // and the device asks again with a fresh sign-in
+        if matches!(woke, Woke::TimedOut | Woke::Closed) {
             return Ok(Reply::Empty);
         }
         // Something changed: look again with the device's state re-read

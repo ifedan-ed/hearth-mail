@@ -3,7 +3,7 @@
 # the DAV bridge on, against a throwaway cloud, as one of the ci scripts a
 # test machine's runner can start.
 #
-#   HEARTH_SRC=<a Hearth checkout> STORE=RocksDb ci/bridge-test.sh hearth
+#   HEARTH_SRC=<a Hearth checkout> STORE=PostgreSql ci/bridge-test.sh hearth
 #   ci/bridge-test.sh nextcloud server
 #
 # It only chooses the script: tools/activesync/test-bridge-hearth.sh and

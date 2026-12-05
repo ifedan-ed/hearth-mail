@@ -27,6 +27,9 @@ taken out. It is maintained on its own from that point.
   DNSSEC, DANE and DNS blocklists.
 - Many users, groups, shared mailboxes, domains and tenants; mailing lists
   and masked addresses.
+- Disk quotas for accounts and tenants. Mail from another server for a
+  mailbox that is already full is refused with a temporary code
+  (`452 4.2.2`), so the sender retries and nothing is lost.
 - Sign-in with passwords, app passwords, passkeys, OAuth and OpenID
   Connect providers.
 - Undelete for mail and Sieve scripts, legal holds, account locks with
@@ -107,7 +110,37 @@ Settings are read from `INBUXA_*` environment variables and from the store
 named in `/etc/inbuxa/config.json`. The first start without a store opens a
 setup page on port 8080.
 
+### Stores
+
+Hearth Mail is built, tested and run on PostgreSQL, with the data, the
+search index, the message bodies and the short-lived keys all in it. That
+is what the two examples set up and what every test runs on. The other SQL
+stores are supported too; everything else is not.
+
+| Store | Standing |
+|---|---|
+| PostgreSQL, for everything | Supported and tested |
+| MySQL or MariaDB, SQLite | Supported, not tested: the server says so at start |
+| RocksDB, FoundationDB | Not supported: a warning at start |
+| Search in Elasticsearch or Meilisearch | Not supported: a warning at start |
+| Message bodies on the file system, S3 or Azure, or sharded | Not supported: a warning at start |
+| Short-lived keys in Redis, or sharded | Not supported: a warning at start |
+| Read replicas, a cluster coordinator (NATS, Redis, Kafka, Zenoh) | Not supported: a warning at start |
+
+The release image has PostgreSQL, MySQL, SQLite, RocksDB, S3, Azure, Redis
+and NATS built in; FoundationDB, Kafka and Zenoh need a build of their own.
+
+One combination does not start: ActiveSync with a search store other than
+PostgreSQL or MySQL (so SQLite, RocksDB, FoundationDB, Elasticsearch or
+Meilisearch). There a message delivered just before a device's first sync
+of a folder can be missing from that sync. The server says so and exits.
+To run on such a store, turn ActiveSync off with `INBUXA_ACTIVESYNC=off`.
+
 Environment settings added by Hearth Mail:
+
+- `INBUXA_ACTIVESYNC` (`on` or `off`; on when unset): whether ActiveSync is
+  served. Off, its address is not found and Autodiscover does not offer
+  it.
 
 - `INBUXA_HEARTH_URL` and `INBUXA_HEARTH_KEY_FILE`: the channel to Hearth,
   for a server that belongs to a Hearth installation. The URL is Hearth's
@@ -257,9 +290,9 @@ Tests: while working, run only the tests of what changed, the crate's own
 and the integration suites that touch it, for example:
 
     ci/cargo.sh test -p activesync-proto -p activesync -p dav-client
-    STORE=RocksDb ci/cargo.sh test -p tests activesync -- --test-threads=1
-    HM_PG=1 STORE=PostgreSql ci/cargo.sh test -p tests activesync -- --test-threads=1   # the same on a throwaway PostgreSQL
-    HEARTH_SRC=<a Hearth checkout> STORE=RocksDb tools/activesync/test-bridge-hearth.sh   # ActiveSync with a throwaway Hearth
+    HM_PG=1 STORE=PostgreSql ci/cargo.sh test -p tests activesync -- --test-threads=1
+    STORE=RocksDb ci/cargo.sh test -p tests activesync -- --test-threads=1   # the same on RocksDB
+    HEARTH_SRC=<a Hearth checkout> STORE=PostgreSql tools/activesync/test-bridge-hearth.sh   # ActiveSync with a throwaway Hearth
     tools/activesync/test-bridge-nextcloud.sh server   # ActiveSync with a throwaway Nextcloud
 
 A release image is tested end to end on a throwaway test bed with its own

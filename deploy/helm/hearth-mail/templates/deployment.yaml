@@ -99,6 +99,7 @@ spec:
             - {name: INBUXA_CONSOLE_HEARTH_URL, value: {{ .Values.console.hearth.url | quote }}}
             - {name: INBUXA_CONSOLE_HEARTH_KEY_FILE, value: /run/secrets/hearth-console/{{ .Values.console.hearth.publicKeySecret.key }}}
             {{- end }}
+            - {name: INBUXA_ACTIVESYNC, value: {{ .Values.activesync | quote }}}
             {{- with .Values.httpBasicAuth }}
             - {name: INBUXA_HTTP_BASIC_AUTH, value: {{ . | quote }}}
             {{- end }}

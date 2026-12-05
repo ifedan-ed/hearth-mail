@@ -35,7 +35,7 @@
 #   NO_LOADWAIT=1   run without /usr/local/bin/loadwait, as ci/cargo.sh
 #
 # Example:
-#   HEARTH_SRC=/path/to/hearth STORE=RocksDb tools/activesync/test-bridge-hearth.sh
+#   HEARTH_SRC=/path/to/hearth STORE=PostgreSql tools/activesync/test-bridge-hearth.sh
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
