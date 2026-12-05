@@ -7,6 +7,9 @@
  */
 
 pub mod diagnose;
+// Hearth Mail: Hearth reading an account's own password hash, so the
+// password keeps working once Hearth checks mail passwords
+pub mod hearth_password;
 
 use crate::{
     api::diagnose::{DeliveryStage, parse_delivery_target, spawn_delivery_diagnose},
@@ -155,6 +158,12 @@ impl ManagementApi for Server {
                 access_token.enforce_permission(Permission::SysNetworkListenerGet)?;
                 let answer = common::reachability::report(self).await?;
                 Ok(JsonResponse::new(answer).no_cache().into_http_response())
+            }
+            // Hearth Mail: POST /api/hearth/account-password (any other
+            // method is answered there, 405, after the same private-network
+            // and channel checks)
+            "hearth" if path.get(1).copied() == Some("account-password") && path.len() == 2 => {
+                Box::pin(hearth_password::handle(self, req, session, body)).await
             }
             "account" => {
                 // Authenticate request

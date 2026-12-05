@@ -386,6 +386,64 @@ server started without the channel while a domain has it on stops at
 start, naming the domains, rather than refuse everyone there: start it
 with the channel, and turn the switch off first if the channel is to go.
 
+### Keeping account passwords: Hearth reads the stored hash
+
+Built (2026-12-05) for the day a domain's mail passwords move to Hearth
+(`hearthAuthOnly`). Each person's existing account password keeps
+working: Hearth reads the account password's stored hash once and keeps
+it as one ordinary Mail app password of the matching person, checked with
+the same algorithm. Nobody learns the password, and nothing changes here.
+
+    POST /api/hearth/account-password
+    Authorization: Bearer <Hearth's provisioning key>
+    {"account": "<the mailbox's own address>",
+     "externalId": "hearth:<instance>:<person>"}
+
+    200 {"account": "ann@example.org", "format": "argon2id",
+         "hash": "$argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>"}
+         (and "expiresAt": "<RFC 3339>" when the password has an expiry
+          still to come)
+    200 {"account": "ann@example.org", "format": "unsupported",
+         "reason": "format|second_factor|allowed_ips|expired|several"}
+    200 {"account": "ann@example.org", "format": "none"}
+    400 {"error": "bad_request"}     missing field, empty mark, not JSON, over 4 KiB
+    401 {"error": "unauthorized"}    no key, a wrong key, or a key that may not change accounts
+    403 {"error": "refused"}         see below; one answer for every reason
+    404 {"error": "not_found"}       no channel to Hearth, or a caller outside the private network
+    405 {"error": "method_not_allowed"}
+    503 {"error": "unavailable"}     the audit log could not be written; nothing handed out
+
+- Only Hearth's provisioning key reads it: an API key of a server-wide
+  administrator (no tenant) that may read and change accounts
+  (`sysAccountGet`, `sysAccountUpdate`). Such a key can already set a new
+  password, so the export gives it nothing new.
+- Only on a server with the channel to Hearth (`INBUXA_HEARTH_URL`,
+  `INBUXA_HEARTH_KEY_FILE`), and only from a private address (loopback,
+  RFC 1918, unique local, link local). Elsewhere the path is unknown. The
+  address is the one the listener settled on, after `X-Forwarded-For`
+  only when a trusted proxy is configured; the public proxy should not
+  pass `/api/hearth/` on.
+- Only for a person whose account carries exactly the mark asked for
+  (`externalId`, set by Hearth's provisioning or reconcile). No mark,
+  another mark (another person, another Hearth instance, the old
+  `hearth:<id>` form), a group, an alias or an unknown address: `403
+  refused`; the reason is in the audit log only.
+- Only the account's own password, never an app password or API key
+  (those named "Hearth" are provisioning's own, and Hearth makes its own
+  again).
+- Only Argon2id in the form this server writes (`$argon2id$...`, PHC with
+  salt and hash). Anything else, plain text included, is `unsupported`
+  with `reason: "format"` and no secret. A password with a one-time code,
+  an address restriction, an expiry already passed, or a second account
+  password is `unsupported` too (an app password could not keep those);
+  Hearth lists such accounts for its administrator.
+- Read only: the account, its credentials and its caches are not changed.
+- Every call that passes the key is in the audit log (`export`, on the
+  account), with the mark and the format, never the hash; an export whose
+  record can't be written is not made. The answer is `no-store` and goes
+  out as a binary body, which the HTTP trace prints as `[binary data]`:
+  no log line holds the hash.
+
 ### Web clients and push
 
 - Tidings signs in with OAuth (client `tidings-cloud-example-org`) and keeps
