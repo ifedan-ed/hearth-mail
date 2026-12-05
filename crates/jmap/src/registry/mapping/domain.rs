@@ -158,6 +158,7 @@ pub(crate) async fn validate_domain(
                 }),
                 on_success_renew_certificate: true,
                 status: TaskStatus::now(),
+                ..Default::default()
             }));
         } else {
             tasks.push(Task::AcmeRenewal(TaskDomainManagement {
@@ -254,6 +255,30 @@ fn acme_records_outdated(domain: &Domain, old_domain: Option<&Domain>) -> bool {
         || old.subject_alternative_names.is_empty() != new.subject_alternative_names.is_empty()
 }
 
+/// hearth: the task that cleans up after a removed domain: it takes the
+/// records the server published for the domain out of its zone
+/// (docs/decisions.md, 2026-12-05). `None` when there is nothing to remove
+/// or no way to: a domain that published nothing, or one whose DNS is kept
+/// by hand, which has no provider account; its records stay in the zone
+/// and are the administrator's. The task carries everything it needs,
+/// because the domain is gone when it runs.
+pub(crate) fn dns_removal_task(domain_id: Id, domain: &Domain) -> Option<Task> {
+    let DnsManagement::Automatic(dns) = &domain.dns_management else {
+        return None;
+    };
+    (!domain.published_records.is_empty()).then(|| {
+        Task::DnsManagement(TaskDnsManagement {
+            domain_id,
+            remove_records: domain.published_records.clone(),
+            domain_name: Some(domain.name.clone()),
+            dns_server_id: Some(dns.dns_server_id),
+            origin: dns.origin.clone(),
+            status: TaskStatus::now(),
+            ..Default::default()
+        })
+    })
+}
+
 // Keep task planning independent of registry I/O so update transitions can be
 // checked without contacting a DNS provider or starting a task manager.
 fn schedule_dns_tasks(domain: &Domain, old_domain: Option<&Domain>, tasks: &mut Vec<Task>) -> bool {
@@ -303,6 +328,7 @@ fn schedule_dns_tasks(domain: &Domain, old_domain: Option<&Domain>, tasks: &mut 
                 update_records,
                 on_success_renew_certificate,
                 status: TaskStatus::now(),
+                ..Default::default()
             }));
         }
     }
@@ -459,6 +485,73 @@ mod tests {
             &domain("example.net", 1, &["mail"]),
             Some(&old)
         ));
+    }
+
+    fn published(dns_management: DnsManagement) -> Domain {
+        Domain {
+            name: "example.org".to_string(),
+            dns_management,
+            published_records: registry::types::list::List::from(vec![
+                registry::schema::structs::PublishedDnsRecord::new(
+                    "example.org",
+                    "TXT",
+                    "v=spf1 mx -all",
+                ),
+            ]),
+            ..Default::default()
+        }
+    }
+
+    // Removing a domain takes the records the server published for it out
+    // of its zone: the task carries them, with what the domain no longer
+    // exists to tell
+    #[test]
+    fn removing_a_domain_queues_the_removal_of_its_published_records() {
+        let domain = published(DnsManagement::Automatic(DnsManagementProperties {
+            dns_server_id: Id::from(3u64),
+            origin: Some("org".to_string()),
+            ..Default::default()
+        }));
+        let Some(Task::DnsManagement(task)) = dns_removal_task(Id::from(7u64), &domain) else {
+            panic!("no removal task");
+        };
+        assert_eq!(task.domain_id, Id::from(7u64));
+        assert_eq!(task.remove_records, domain.published_records);
+        assert_eq!(task.domain_name.as_deref(), Some("example.org"));
+        assert_eq!(task.dns_server_id, Some(Id::from(3u64)));
+        assert_eq!(task.origin.as_deref(), Some("org"));
+        assert!(task.update_records.is_empty());
+        assert!(!task.on_success_renew_certificate);
+    }
+
+    // Kept by hand, a domain has no provider account to remove through:
+    // its records stay in the zone. A domain that published nothing has
+    // nothing to remove.
+    #[test]
+    fn a_manual_or_unpublished_domain_queues_no_removal() {
+        assert_eq!(
+            dns_removal_task(Id::from(7u64), &published(DnsManagement::Manual)),
+            None
+        );
+        assert_eq!(
+            dns_removal_task(Id::from(7u64), &automatic(&[DnsRecordType::Spf])),
+            None
+        );
+    }
+
+    // Switching a domain to Manual deletes nothing: the DNS tasks still
+    // queued for it go, no removal is queued, and the list stays with it
+    #[test]
+    fn switching_to_manual_queues_no_removal() {
+        let old = published(DnsManagement::Automatic(Default::default()));
+        let new = published(DnsManagement::Manual);
+        let (tasks, _) = plan(Some(&old), &new);
+        assert!(tasks.is_empty(), "{tasks:?}");
+        assert_eq!(
+            domain_tasks_to_clear(&new, &old, &tasks),
+            vec![TaskType::DnsManagement]
+        );
+        assert_eq!(new.published_records, old.published_records);
     }
 
     fn automatic(records: &[DnsRecordType]) -> Domain {

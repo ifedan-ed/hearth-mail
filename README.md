@@ -34,7 +34,17 @@ taken out. It is maintained on its own from that point.
   Connect providers.
 - Undelete for mail and Sieve scripts, legal holds, account locks with
   delegates, mail rules and data loss prevention, an audit log.
-- Automatic certificates (ACME) and DNS records for its domains.
+- Automatic certificates (ACME) and DNS records for its domains: the
+  server publishes a domain's records at its DNS provider and keeps the
+  list of what it published (`publishedRecords` of a domain in the
+  management API).
+  - Removing a domain removes exactly those records from the zone: other
+    values at the same names stay, and so does a record someone changed
+    since. A provider that cannot be reached does not hold the removal
+    up; the clean-up is tried again and reports what it left.
+  - Switching a domain back to manual DNS leaves its records in place.
+  - Credentials the provider refuses, or a zone it does not have, fail
+    the publish at the first answer, with a short reason.
 - A management API, used by the admin console and by scripts.
 - An admin console with its own sign-in, or signed in through Hearth
   for a server that is part of a Hearth installation.
@@ -204,6 +214,7 @@ and the integration suites that touch it, for example:
 
     ci/cargo.sh test -p activesync-proto -p activesync -p dav-client
     STORE=RocksDb ci/cargo.sh test -p tests activesync -- --test-threads=1
+    HM_PG=1 STORE=PostgreSql ci/cargo.sh test -p tests activesync -- --test-threads=1   # the same on a throwaway PostgreSQL
     HEARTH_SRC=<a Hearth checkout> STORE=RocksDb tools/activesync/test-bridge-hearth.sh   # ActiveSync with a throwaway Hearth
     tools/activesync/test-bridge-nextcloud.sh server   # ActiveSync with a throwaway Nextcloud
 
@@ -216,7 +227,8 @@ concurrent clients:
 
     PYTHON=/path/to/venv/bin/python tools/hearth/e2e/all.sh hearth-mail:<commit>
 
-The full suite (every crate's unit tests and the integration suites) runs
+The integration suites run on RocksDB and on PostgreSQL. The full suite
+(every crate's unit tests and the integration suites) runs
 on GitHub Actions, on demand and before a release or a switch of a live
 server; every push there runs formatting, clippy, the build and the
 changed crates' tests. docs/building.md has the details, and how the public

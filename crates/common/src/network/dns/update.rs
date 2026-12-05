@@ -1336,8 +1336,7 @@ impl DnsUpdater {
             .collect::<Vec<_>>();
 
         match self
-            .updater
-            .remove_from_rrset(name, record_type, records, origin)
+            .remove_rrset_values(origin, name, record_type, records)
             .await
         {
             Ok(_) => Ok(()),
@@ -1353,6 +1352,23 @@ impl DnsUpdater {
                 Err(err.to_string())
             }
         }
+    }
+
+    /// hearth: takes exactly these values out of an RRSet and leaves every
+    /// other value at the name, with the provider's error as it came, so a
+    /// caller can tell a failure that may pass from one that won't (the
+    /// caller logs it). A value that is no longer there is not an error.
+    pub async fn remove_rrset_values(
+        &self,
+        origin: &str,
+        name: &str,
+        record_type: DnsRecordType,
+        records: Vec<DnsRecord>,
+    ) -> dns_update::Result<()> {
+        check_zone(origin, name).map_err(dns_update::Error::Client)?;
+        self.updater
+            .remove_from_rrset(name, record_type, records, origin)
+            .await
     }
 
     /// inbuxa: where the DNS-01 record for `challenge_name` is written, after
