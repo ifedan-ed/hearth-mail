@@ -16,7 +16,7 @@
 #
 # The bed's containers and ports have fixed names (hmproof-*), so one bed
 # per machine: this stops (exit 4) when one is already up. The proof
-# folder is HM_PROOF_DIR, by default .proof in the checkout; it is removed
+# folder is HM_PROOF_DIR, by default .proof in the checkout; it is emptied
 # at the end. The image is left alone.
 #
 # Examples:
@@ -60,10 +60,12 @@ docker run --rm --init --name "hearth-mail-e2e-$$" --network host \
   "$driver" bash -c "$inner" e2e "$@"
 status=$?
 
-# Whatever a stopped run left: the bed by its exact names, and the proof
-# folder, whose files belong to root and to the server's user
+# Whatever a stopped run left: the bed by its exact names, and what is in
+# the proof folder, whose files belong to root and to the server's user.
+# The folder itself stays: a runner may give it as a mount point of its
+# own (mailrun's job folder), which cannot be removed from inside.
 docker rm -f hmproof-admin hmproof-server hmproof-pg hmproof-dns hmproof-sink hmproof-hearth >/dev/null 2>&1
 docker network rm hmproof >/dev/null 2>&1
-docker run --rm -v "$(dirname "$dir"):/parent" "$driver" rm -rf "/parent/$(basename "$dir")"
+docker run --rm -v "$dir:/proof" "$driver" find /proof -mindepth 1 -delete
 echo "ci/e2e.sh: $image: $([ $status = 0 ] && echo PASS || echo FAIL)"
 exit $status
