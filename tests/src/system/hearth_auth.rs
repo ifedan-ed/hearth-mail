@@ -2619,3 +2619,85 @@ pub async fn hearth_auth_tests_impersonation_never_reaches_a_switched_mailbox() 
         test.temp_dir.delete();
     }
 }
+
+/// A queued message is that mail too: fetch-any-blob, by the queue's
+/// hash-only blob id, doesn't open one sent by a Hearth-checked account
+/// (signed in, its own address as the return path). Shown possible
+/// before the switch, with the queue paused so the message stays.
+#[tokio::test(flavor = "multi_thread")]
+pub async fn hearth_auth_tests_queued_mail_of_a_switched_account() {
+    let (mut test, _hearth, channel) = with_channel("hearth_auth_tests_queued").await;
+    let admin = test.account(ADMIN);
+    admin
+        .create_user_account(ANN, ANN_STORED, "Ann Archer", &[], vec![])
+        .await;
+    admin
+        .create_user_account(BOB, BOB_STORED, "Bob Baker", &[], vec![])
+        .await;
+    let only_domain: Id = admin.find_or_create_domain("only.example.org").await;
+    let admin_id = test.account(ADMIN).id_string().to_string();
+    test.server
+        .inner
+        .ipc
+        .queue_tx
+        .send(common::ipc::QueueEvent::Paused(true))
+        .await
+        .unwrap();
+
+    // Bob sends to Ann with his stored password, before the switch
+    let mut session = submission(&test).await;
+    session.auth_plain(BOB, BOB_STORED, "235 2.7.0").await;
+    session
+        .send_message(
+            BOB,
+            &[ANN],
+            "From: bob@only.example.org\r\nTo: ann@example.com\r\nSubject: Queued\r\n\r\nA line.\r\n",
+            "250",
+        )
+        .await;
+    let (_, queued) = jmap_call(
+        ADMIN,
+        ADMIN_STORED,
+        REGISTRY,
+        "x:QueuedMessage/get",
+        json!({"ids": null}),
+    )
+    .await
+    .unwrap();
+    let blob = queued["list"][0]["blobId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("a queued message: {queued}"))
+        .to_string();
+    let download = || async {
+        HttpRequest::with_credentials(8899, ADMIN, ADMIN_STORED)
+            .send_full(
+                Method::GET,
+                &format!("/jmap/download/{admin_id}/{blob}/m.eml"),
+                None,
+                None,
+            )
+            .await
+    };
+    let before = download().await;
+    assert_eq!(before.status, 200, "{}", before.body);
+    assert!(before.body.contains("Subject: Queued"));
+
+    // On: the same download is refused
+    set_hearth_only(&mut test, &channel, only_domain, true).await;
+    let after = download().await;
+    assert_ne!(after.status, 200, "{}", after.body);
+    assert!(!after.body.contains("Subject: Queued"));
+
+    test.server
+        .inner
+        .ipc
+        .queue_tx
+        .send(common::ipc::QueueEvent::Paused(false))
+        .await
+        .unwrap();
+    println!("hearth_auth_tests_queued_mail_of_a_switched_account: ok");
+
+    if test.is_reset() {
+        test.temp_dir.delete();
+    }
+}

@@ -346,15 +346,17 @@ account" below is one with its own address or an alias there:
   mail server all the same: the console can turn the domain's switch off,
   and set up server-wide objects such as journals, legal holds and system
   Sieve scripts. Moving an account's own domain, disabling or removing its
-  alias on the switched domain, or adding an account from another domain
-  as a member of a group there likewise ends the switch for that mailbox:
-  they are trusted administrators' actions, and the audit log records
-  them.
+  alias on the switched domain, adding an account from another domain as
+  a member of a group there, exporting a legal hold that covers the
+  mailbox, or locking the account with a delegate likewise reach that
+  mail without Hearth: they are trusted administrators' actions, and the
+  audit log records them.
 - Impersonation and fetching any blob never reach an account the switch
   covers, whoever holds them (an administrator of another domain too):
-  over JMAP, IMAP and downloads alike, only the account itself or a real
-  member of it opens it. The recovery administrator is the one
-  exception.
+  over JMAP, IMAP and downloads alike, its mailbox, its blobs and the
+  queued messages it sent or that are addressed to it open only to the
+  account itself or a real member of it. The recovery administrator is
+  the one exception.
 - An OAuth token for an account on such a domain is checked when it is
   used, whenever it was issued: the console's token of an administrator
   gets the console session above, every other token is refused. A
