@@ -56,7 +56,14 @@ async fn the_channel_ignores_proxies_from_the_environment() {
     let (proxy, proxy_hits) = listener(r#"{"known":[]}"#).await;
     // SAFETY: this binary's only test sets them, before any request
     unsafe {
-        for name in ["HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"] {
+        for name in [
+            "HTTP_PROXY",
+            "http_proxy",
+            "HTTPS_PROXY",
+            "https_proxy",
+            "ALL_PROXY",
+            "all_proxy",
+        ] {
             std::env::set_var(name, &proxy);
         }
         std::env::remove_var("NO_PROXY");
@@ -74,5 +81,9 @@ async fn the_channel_ignores_proxies_from_the_environment() {
         "the answer must come from Hearth itself"
     );
     assert_eq!(hearth_hits.load(Ordering::SeqCst), 1);
-    assert_eq!(proxy_hits.load(Ordering::SeqCst), 0, "nothing through the proxy");
+    assert_eq!(
+        proxy_hits.load(Ordering::SeqCst),
+        0,
+        "nothing through the proxy"
+    );
 }
