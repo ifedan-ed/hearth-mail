@@ -280,6 +280,21 @@ impl Server {
         let CacheInvalidationBuilder { changes, push_ends } = changes;
         let result = self.invalidate_cached(changes).await;
 
+        // Hearth Mail: a failure above may leave an old token cached for
+        // some of these accounts, so a client that reconnects below could
+        // subscribe again with the groups it lost (until the token is
+        // dropped). Said once per call, not once per account.
+        if let Err(err) = &result
+            && !push_ends.is_empty()
+        {
+            trc::error!(
+                err.clone()
+                    .details("Push ended while cached tokens may be stale")
+                    .ctx(trc::Key::Total, push_ends.len())
+                    .caused_by(trc::location!())
+            );
+        }
+
         // Hearth Mail: after the tokens are gone everywhere, so a client
         // that reconnects signs in with its current groups; and even when
         // the invalidation above failed part way, so an error there never

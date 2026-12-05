@@ -14,10 +14,17 @@
 //!   that doesn't exist.
 //! - A person who leaves a group, or whose account is removed, stops
 //!   hearing of the group's changes on push streams opened before: an
-//!   EventSource, a WebSocket, an IMAP IDLE and an ActiveSync Ping end at
-//!   once, an IMAP connection opened before idles without the group, and a
-//!   new stream covers only what they may reach now. Web Push is in the
-//!   JMAP suite (core::push_subscription), where its stand-in endpoint is.
+//!   EventSource, a WebSocket, an IMAP IDLE, an ActiveSync Ping and a
+//!   waiting ActiveSync Sync end at once, an IMAP connection opened before
+//!   idles without the group, and a new stream covers only what they may
+//!   reach now. Web Push is in the JMAP suite (core::push_subscription),
+//!   where its stand-in endpoint is.
+//!
+//! Nothing outside the server shows when a Ping or a Sync has begun
+//! waiting. One that had not when the trigger came waits with a fresh
+//! subscription, which is right; so the tests make another group change
+//! (a spare group joined or left: every change of groups ends the person's
+//! push) until it answers, rather than sleeping and hoping.
 
 use crate::{
     activesync::slots::{Login, inbox_id, post},
@@ -42,7 +49,7 @@ use registry::schema::{
 };
 use serde_json::{Value, json};
 use std::time::Duration;
-use tokio::sync::mpsc;
+use tokio::{sync::mpsc, task::JoinHandle};
 use types::id::Id;
 
 const USING: &[&str] = &[
@@ -97,9 +104,13 @@ pub async fn jmap_push_access_tests() {
     let team = admin
         .create_group_account("team@example.com", "Team", &[])
         .await;
+    let spare = admin
+        .create_group_account("spare@example.com", "Spare", &[])
+        .await;
     set_member(&admin, &listener, &team, true).await;
 
-    push_after_leaving(&admin, &listener, &team).await;
+    push_after_leaving(&admin, &listener, &team, &spare).await;
+    sync_wait_ends(&admin, &listener, &spare).await;
 
     test.insert_account(admin);
     if test.is_reset() {
@@ -345,7 +356,7 @@ async fn uploads_by_delegate(admin: &Account, delegate: &Account, locked: &Accou
 /// group's changes until the listener leaves; then each one ends at once,
 /// a connection opened before idles without the group, and a new stream
 /// covers the listener's own account only.
-async fn push_after_leaving(admin: &Account, listener: &Account, team: &Account) {
+async fn push_after_leaving(admin: &Account, listener: &Account, team: &Account, spare: &Account) {
     println!("Running push access tests...");
     let client = listener.jmap_client().await;
     let mut event_source = watch_event_source(&client).await;
@@ -376,7 +387,7 @@ async fn push_after_leaving(admin: &Account, listener: &Account, team: &Account)
     signed_in
         .authenticate(listener.name(), listener.secret())
         .await;
-    let ping = start_ping(listener).await;
+    let mut ping = start_ping(listener).await;
 
     set_member(admin, listener, team, false).await;
 
@@ -398,13 +409,16 @@ async fn push_after_leaving(admin: &Account, listener: &Account, team: &Account)
     }
     // The Ping answers at once ("no changes", status 1) instead of looking
     // at its folders in a loop until its heartbeat runs out
-    match tokio::time::timeout(QUIET, ping).await {
-        Ok(Ok(status)) if status.as_deref() == Some("1") => {}
-        Ok(answer) => failures.push(format!("the Ping answered {answer:?}")),
-        Err(_) => failures.push("the ActiveSync Ping did not answer after leaving".to_string()),
+    match answers_after_trigger(&mut ping, admin, listener, spare, false).await {
+        Some((200, Some(status))) if status == "1" => {}
+        Some(answer) => failures.push(format!("the Ping answered {answer:?}")),
+        None => failures.push("the ActiveSync Ping did not answer after leaving".to_string()),
     }
 
-    // The connection signed in before idles now without the group
+    // The connection signed in before idles now without the group: changes
+    // in the group first, then one in the listener's own account. The own
+    // change must be reported (so the IDLE is live and has had its chance to
+    // report the group's), and nothing of the group's before it.
     signed_in.send("IDLE").await;
     signed_in
         .assert_read(Type::Continuation, ResponseType::Ok)
@@ -417,10 +431,34 @@ async fn push_after_leaving(admin: &Account, listener: &Account, team: &Account)
     .await;
     assert!(response["created"]["m"].is_object(), "{response}");
     import_into(admin, team, "After leaving").await;
-    let (lines, closed) = signed_in.read_for(QUIET).await;
-    if !lines.is_empty() || closed {
+    let response = call(
+        listener,
+        "Mailbox/set",
+        json!({"accountId": listener.id_string(), "create": {"m": {"name": "Mine now"}}}),
+    )
+    .await;
+    assert!(response["created"]["m"].is_object(), "{response}");
+    let (lines, own_reported) = signed_in
+        .read_until(QUIET * 4, |line| line.contains("Mine now"))
+        .await;
+    if !own_reported {
         failures.push(format!(
-            "IMAP IDLE opened after leaving reports the group: {lines:?} (closed {closed})"
+            "IMAP IDLE opened after leaving did not report the listener's own change: {lines:?}"
+        ));
+    }
+    // The group's new folder, or a STATUS of one of its folders, means the
+    // IDLE still covers the group. Its old folders may be listed as gone
+    // (\NonExistent): that is the connection learning it lost them.
+    let group_lines = lines
+        .iter()
+        .filter(|line| {
+            line.contains("After leaving")
+                || (line.starts_with("* STATUS") && line.contains(team.name()))
+        })
+        .collect::<Vec<_>>();
+    if !group_lines.is_empty() {
+        failures.push(format!(
+            "IMAP IDLE opened after leaving reports the group: {group_lines:?}"
         ));
     }
     signed_in.send_raw("DONE\r\n").await;
@@ -444,21 +482,133 @@ async fn push_after_leaving(admin: &Account, listener: &Account, team: &Account)
     );
 }
 
-/// A removed person's open stream ends with the account.
+/// A removed person's open streams end with the account: an EventSource,
+/// an IMAP IDLE and an ActiveSync Ping.
 async fn push_after_removal(admin: &Account, gone: Account) {
     println!("Running push tests for a removed account...");
+    // The Ping first, so it has the most time to begin waiting
+    let mut ping = start_ping(&gone).await;
+    let mut idling = ImapConnection::connect(b"A1 ").await;
+    idling.authenticate(gone.name(), gone.secret()).await;
+    idling.send("IDLE").await;
+    // The continuation is written after the IDLE subscribed
+    idling
+        .assert_read(Type::Continuation, ResponseType::Ok)
+        .await;
     let client = gone.jmap_client().await;
     let mut event_source = watch_event_source(&client).await;
+
     admin.destroy_account(gone).await;
-    assert!(
-        closes(&mut event_source).await,
-        "EventSource still open after its account was removed"
-    );
+
+    let mut failures = Vec::new();
+    if !closes(&mut event_source).await {
+        failures.push("EventSource still open after its account was removed".to_string());
+    }
+    let (lines, closed) = idling.read_for(QUIET).await;
+    if !closed || !lines.iter().any(|line| line.starts_with("* BYE")) {
+        failures.push(format!("IMAP IDLE did not end with its account: {lines:?}"));
+    }
+    // A Ping that was waiting answers "no changes" (status 1). One that had
+    // not begun waiting is refused when it subscribes for an account that
+    // no longer exists, which ends it as promptly. The account is gone, so
+    // the trigger can't be made again: both are taken, nothing else is.
+    match tokio::time::timeout(QUIET, &mut ping).await {
+        Ok(Ok((200, Some(status)))) if status == "1" => {}
+        Ok(Ok((http, _))) if http != 200 => {
+            println!("the Ping had not begun waiting; it was refused ({http})")
+        }
+        Ok(answer) => failures.push(format!(
+            "the Ping answered {answer:?} after its account was removed"
+        )),
+        Err(_) => failures.push("the ActiveSync Ping did not answer after removal".to_string()),
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
 }
 
-/// Starts an ActiveSync Ping on the Inbox with a two-minute heartbeat, and
-/// waits until it is waiting. The task gives the answer's Status.
-async fn start_ping(account: &Account) -> tokio::task::JoinHandle<Option<String>> {
+/// A Sync that waits for changes (`Wait`) answers at once, with nothing,
+/// when the person's push ends (a change of groups), instead of waiting
+/// out its time.
+async fn sync_wait_ends(admin: &Account, person: &Account, spare: &Account) {
+    println!("Running ActiveSync Sync wait tests...");
+    let (http, login) = activesync_login(person);
+    let inbox = folder_sync(&http, login, "ApplACCESS2").await;
+    // Sync the Inbox up to date, so the waiting Sync has nothing to send
+    let mut key = "0".to_string();
+    for round in 0.. {
+        assert!(round < 20, "the Inbox never synced up to date");
+        let (status, body) = sync_inbox(&http, login, &key, &inbox, None).await;
+        assert_eq!(status, 200, "Sync");
+        if body.is_empty() {
+            break;
+        }
+        let answer = wbxml::decode(&body).expect("Sync answer");
+        key = sync_key_of(&answer)
+            .unwrap_or_else(|| panic!("no SyncKey in {}", wbxml::to_xml(&answer)));
+    }
+
+    let mut task = tokio::spawn(async move {
+        let (status, body) = sync_inbox(&http, login, &key, &inbox, Some(1)).await;
+        (
+            status,
+            (!body.is_empty()).then(|| "an answer with content".to_string()),
+        )
+    });
+    // It waits: an empty answer now would be one that ignored Wait, and
+    // would pass the check below without showing anything
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(
+        !task.is_finished(),
+        "the Sync answered before anything changed: {:?}",
+        task.await
+    );
+    // The trigger: the person joins a group
+    set_member(admin, person, spare, true).await;
+    match answers_after_trigger(&mut task, admin, person, spare, true).await {
+        // Nothing new: an empty answer, as at the end of the wait
+        Some((200, None)) => {}
+        Some(answer) => panic!("the waiting Sync answered {answer:?}"),
+        None => panic!("the waiting Sync did not answer when its subscription ended"),
+    }
+    set_member(admin, person, spare, false).await;
+}
+
+/// Waits for a Ping or a waiting Sync to answer after its trigger (a change
+/// of the person's groups, made by the caller). Neither shows outside the
+/// server when it has begun waiting, and one that had not when the trigger
+/// came waits on with a fresh subscription; so up to three more changes of
+/// groups are made, the spare group (of which the person is a member when
+/// `in_spare`) left or joined in turn, each ending the person's push again.
+/// The spare membership is as before at the end. `None`: no answer after
+/// all of them.
+async fn answers_after_trigger<T>(
+    task: &mut JoinHandle<T>,
+    admin: &Account,
+    person: &Account,
+    spare: &Account,
+    in_spare: bool,
+) -> Option<T> {
+    let mut member = in_spare;
+    let mut answer = None;
+    for attempt in 0..4 {
+        if attempt > 0 {
+            println!("not answered yet: changing the groups again ({attempt})");
+            member = !member;
+            set_member(admin, person, spare, member).await;
+        }
+        if let Ok(result) = tokio::time::timeout(QUIET, &mut *task).await {
+            answer = Some(result.expect("the request's task"));
+            break;
+        }
+    }
+    if member != in_spare {
+        set_member(admin, person, spare, in_spare).await;
+    }
+    answer
+}
+
+/// The account's ActiveSync sign-in, and an HTTP client that waits long
+/// enough for a Ping or Sync.
+fn activesync_login(account: &Account) -> (reqwest::Client, Login) {
     let login = Login {
         port: account.http_listener_port,
         name: account.name(),
@@ -469,32 +619,72 @@ async fn start_ping(account: &Account) -> tokio::task::JoinHandle<Option<String>
         .timeout(Duration::from_secs(180))
         .build()
         .expect("client");
+    (http, login)
+}
+
+/// A first FolderSync from `device`: the Inbox's id.
+async fn folder_sync(http: &reqwest::Client, login: Login, device: &str) -> String {
     let res = post(
-        &http,
+        http,
         login,
-        "ApplACCESS1",
+        device,
         "FolderSync",
         r#"<FolderSync xmlns="FolderHierarchy:"><SyncKey>0</SyncKey></FolderSync>"#,
     )
     .await;
     assert_eq!(res.status(), 200, "FolderSync");
     let answer = wbxml::decode(&res.bytes().await.expect("body")).expect("FolderSync answer");
-    let inbox = inbox_id(&answer).expect("the Inbox in FolderSync");
+    inbox_id(&answer).expect("the Inbox in FolderSync")
+}
+
+/// A Sync of the Inbox from device ApplACCESS2, waiting `wait` minutes for
+/// changes when given: the HTTP status and the body (empty: nothing new).
+async fn sync_inbox(
+    http: &reqwest::Client,
+    login: Login,
+    key: &str,
+    inbox: &str,
+    wait: Option<u32>,
+) -> (u16, Vec<u8>) {
+    let wait = wait.map_or(String::new(), |minutes| format!("<Wait>{minutes}</Wait>"));
+    let res = post(
+        http,
+        login,
+        "ApplACCESS2",
+        "Sync",
+        &format!(
+            r#"<Sync xmlns="AirSync:"><Collections><Collection><SyncKey>{key}</SyncKey><CollectionId>{inbox}</CollectionId><WindowSize>100</WindowSize></Collection></Collections>{wait}</Sync>"#
+        ),
+    )
+    .await;
+    let status = res.status().as_u16();
+    (status, res.bytes().await.expect("body").to_vec())
+}
+
+/// Starts an ActiveSync Ping on the Inbox with a two-minute heartbeat. The
+/// task gives the HTTP status and the answer's Status. Whether it has begun
+/// waiting is not known here (see `answers_after_trigger`).
+async fn start_ping(account: &Account) -> JoinHandle<(u16, Option<String>)> {
+    let (http, login) = activesync_login(account);
+    let inbox = folder_sync(&http, login, "ApplACCESS1").await;
     let ping = format!(
         r#"<Ping xmlns="Ping:"><HeartbeatInterval>120</HeartbeatInterval><Folders><Folder><Id>{inbox}</Id><Class>Email</Class></Folder></Folders></Ping>"#
     );
-    let task = tokio::spawn(async move {
+    tokio::spawn(async move {
         let res = post(&http, login, "ApplACCESS1", "Ping", &ping).await;
-        let body = res.bytes().await.ok()?;
-        status_of(&wbxml::decode(&body).ok()?)
-    });
-    // Long enough for the Ping to begin waiting; not answered yet
-    tokio::time::sleep(Duration::from_millis(1500)).await;
-    assert!(
-        !task.is_finished(),
-        "the Ping answered before anything changed"
-    );
-    task
+        let status = res.status().as_u16();
+        let body = res.bytes().await.unwrap_or_default();
+        let answer = wbxml::decode(&body).ok();
+        (status, answer.as_ref().and_then(status_of))
+    })
+}
+
+/// The first SyncKey in a Sync answer.
+fn sync_key_of(element: &wbxml::Element) -> Option<String> {
+    if element.tag.name() == "SyncKey" {
+        return element.as_str().map(str::to_string);
+    }
+    element.children().iter().find_map(sync_key_of)
 }
 
 /// The first Status in an ActiveSync answer.

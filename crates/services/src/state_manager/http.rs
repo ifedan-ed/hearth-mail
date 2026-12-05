@@ -50,6 +50,16 @@ struct EmailPushObject {
 }
 
 impl PushRegistration {
+    /// Hearth Mail: the queued notifications, cut to the accounts this
+    /// subscription covers now, so that nothing (an email push object
+    /// least of all) is built for an account its owner lost after it was
+    /// queued.
+    pub(crate) fn take_batch(&mut self) -> PushBatch {
+        let mut batch = std::mem::take(&mut self.pending);
+        batch.retain_accounts(&self.member_account_ids);
+        batch
+    }
+
     pub fn send(
         &mut self,
         id: Id,
@@ -60,8 +70,7 @@ impl PushRegistration {
     ) {
         let subscription = self.server.clone();
         let push_client = push_client.clone();
-        let mut batch = std::mem::take(&mut self.pending);
-        batch.retain_accounts(&self.member_account_ids);
+        let batch = self.take_batch();
 
         self.in_flight = true;
         self.last_request = Instant::now();

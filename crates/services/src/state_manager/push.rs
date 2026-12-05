@@ -196,13 +196,50 @@ pub fn spawn_push_manager(inner: Arc<Inner>) -> mpsc::Sender<Event> {
                         let (subscriptions, member_account_ids) =
                             match load_push_subscriptions(&server, account_id).await {
                                 Ok(subscriptions) => subscriptions,
-                                // Hearth Mail: an account that can't be read
-                                // (removed, or a store error) keeps nothing:
-                                // its old registrations may name groups it no
-                                // longer has
-                                Err(err) => {
-                                    trc::error!(err.caused_by(trc::location!()));
+                                // Hearth Mail: a removed account keeps
+                                // nothing; its events never come again
+                                Err(err) if is_account_gone(&err) => {
                                     (PushSubscriptions::default(), vec![account_id])
+                                }
+                                // Hearth Mail: a store error. Dropping
+                                // everything would silence the person's own
+                                // Web Push until the next reload; keeping
+                                // everything could send a group's mail to
+                                // someone who just left it. So the
+                                // registrations stay for their own account
+                                // only. Nothing retries here: the next
+                                // PushServerUpdate for the account (any
+                                // PushSubscription/set, a group change) or a
+                                // restart loads them again in full.
+                                Err(err) => {
+                                    trc::error!(err.caused_by(trc::location!()).details(
+                                        "Push subscriptions kept for the own account only"
+                                    ));
+                                    let expired = keep_own_account_only(
+                                        &mut push_servers,
+                                        &mut account_push_ids,
+                                        account_id,
+                                    );
+                                    if !expired.is_empty()
+                                        && server
+                                            .inner
+                                            .ipc
+                                            .push_tx
+                                            .clone()
+                                            .send(PushEvent::PushServerRegister {
+                                                activate: vec![],
+                                                expired,
+                                            })
+                                            .await
+                                            .is_err()
+                                    {
+                                        trc::event!(
+                                            Server(ServerEvent::ThreadError),
+                                            Details = "Error sending state change.",
+                                            CausedBy = trc::location!()
+                                        );
+                                    }
+                                    continue;
                                 }
                             };
                         let old_account_push_ids = account_push_ids
@@ -653,10 +690,42 @@ fn forget_left_accounts(
     emptied
 }
 
+/// Hearth Mail: whether a failed load means the account is gone (removed),
+/// rather than a store error. `access_token` refuses an unknown account with
+/// `Unauthorized`, as local delivery reads it too.
+fn is_account_gone(err: &trc::Error) -> bool {
+    err.matches(trc::EventType::Security(trc::SecurityEvent::Unauthorized))
+}
+
+/// Hearth Mail: what a store error while loading `account_id`'s
+/// subscriptions leaves of its registrations: they stay listed under its own
+/// account, so its own Web Push goes on, and come off every other account,
+/// whose membership can't be confirmed now; each registration's account list
+/// is cut to the owner too, so a batch already queued for a group is dropped
+/// when it is sent (`PushRegistration::take_batch`). Returns the accounts left
+/// with no subscription at all.
+fn keep_own_account_only(
+    push_servers: &mut AHashMap<Id, PushRegistration>,
+    account_push_ids: &mut AHashMap<u32, AHashSet<Id>>,
+    account_id: u32,
+) -> Vec<u32> {
+    let emptied = forget_left_accounts(push_servers, account_push_ids, account_id, &[account_id]);
+    for (_, registration) in push_servers
+        .iter_mut()
+        .filter(|(id, _)| id.document_id() == account_id)
+    {
+        registration
+            .member_account_ids
+            .retain(|member| *member == account_id);
+    }
+    emptied
+}
+
 #[cfg(test)]
 mod tests {
-    use super::forget_left_accounts;
+    use super::{forget_left_accounts, keep_own_account_only};
     use crate::state_manager::{PushBatch, PushRegistration};
+    use common::ipc::{EmailPush, PushNotification};
     use std::{sync::Arc, time::Instant};
     use store::ahash::{AHashMap, AHashSet};
     use types::id::Id;
@@ -699,5 +768,54 @@ mod tests {
         assert_eq!(emptied, vec![11]);
         assert!(!account_push_ids.contains_key(&11));
         assert_eq!(account_push_ids[&1], AHashSet::from_iter([mine]));
+    }
+
+    /// A reload of account 1 that fails with a store error: its subscription
+    /// stays for account 1 and leaves group 10, which still has account 2's,
+    /// and group 11, which has nobody else's. Group 10's new mail is not
+    /// routed to it, and an email push for group 10 queued before is dropped
+    /// when the batch is sent; account 1's own is kept.
+    #[test]
+    fn a_failed_reload_keeps_the_own_account_only() {
+        let mine = Id::from_parts(7, 1);
+        let other = Id::from_parts(8, 2);
+        let mut push_servers = AHashMap::from_iter([
+            (mine, registration(vec![1, 10, 11])),
+            (other, registration(vec![2, 10])),
+        ]);
+        let mut account_push_ids: AHashMap<u32, AHashSet<Id>> = AHashMap::from_iter([
+            (1, AHashSet::from_iter([mine])),
+            (2, AHashSet::from_iter([other])),
+            (10, AHashSet::from_iter([mine, other])),
+            (11, AHashSet::from_iter([mine])),
+        ]);
+        let email_push = |account_id| {
+            PushNotification::EmailPush(EmailPush {
+                account_id,
+                email_id: 3,
+                change_id: 3,
+            })
+        };
+        let registration = push_servers.get_mut(&mine).unwrap();
+        registration.pending.push(email_push(10));
+        registration.pending.push(email_push(1));
+
+        let emptied = keep_own_account_only(&mut push_servers, &mut account_push_ids, 1);
+        assert_eq!(emptied, vec![11]);
+        assert_eq!(account_push_ids[&1], AHashSet::from_iter([mine]));
+        assert_eq!(account_push_ids[&10], AHashSet::from_iter([other]));
+        assert!(!account_push_ids.contains_key(&11));
+        let registration = push_servers.get_mut(&mine).expect("own subscription kept");
+        assert_eq!(registration.member_account_ids, vec![1]);
+        let sent = registration.take_batch();
+        let accounts = sent
+            .notifications
+            .iter()
+            .map(|n| n.account_id())
+            .collect::<Vec<_>>();
+        assert_eq!(accounts, vec![1], "no email push built for group 10");
+
+        // Account 2's subscription is not touched
+        assert_eq!(push_servers[&other].member_account_ids, vec![2, 10]);
     }
 }
