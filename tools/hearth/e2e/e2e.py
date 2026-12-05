@@ -465,8 +465,10 @@ def contacts_checks(users):
     def spam_from(sender, label):
         """Sends a signed (DMARC pass) message that scores as spam; returns
         (refusal, the copy in the Inbox, the copy in Junk)."""
+        # The pattern goes in the body: the filter looks for it there, so in
+        # the subject the message scored as ham and Hearth was never asked
         tag = f'{label} {secrets.token_hex(4)}'
-        msg = signed(message(sender, erin[0], f'{tag} {GTUBE}'))
+        msg = signed(message(sender, erin[0], tag, f'A note about the plan.\n{GTUBE}\n'))
         err = deliver_25(sender, erin[0], msg)
         found = wait_for(lambda: imap_find(erin[:2], tag) or imap_find(erin[:2], tag, 'Junk Mail'), 30)
         return err, imap_find(erin[:2], tag), imap_find(erin[:2], tag, 'Junk Mail') if found else None

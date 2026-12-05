@@ -18,6 +18,15 @@ pub enum DavError {
     /// An `If-Match` or `If-None-Match` condition failed (412): the item
     /// changed (or already exists) on the server.
     PreconditionFailed,
+    /// A write was refused because another resource of the collection
+    /// already has the item's UID (the `no-uid-conflict` precondition,
+    /// RFC 4791 section 5.3.2.1 and RFC 6352 section 6.3.2.1). `existing`
+    /// is that resource when the server names it; the caller writes there
+    /// instead.
+    UidConflict {
+        /// The resource that holds the UID, when the server says which.
+        existing: Option<reqwest::Url>,
+    },
     /// The sync token given to `sync-collection` is unknown or expired
     /// (RFC 6578 section 3.2, the `DAV:valid-sync-token` precondition). The
     /// caller starts again from an empty token.
@@ -46,6 +55,14 @@ impl fmt::Display for DavError {
             Self::AuthRefused => f.write_str("the DAV server refused the credentials"),
             Self::NotFound => f.write_str("not found on the DAV server"),
             Self::PreconditionFailed => f.write_str("the item changed on the DAV server"),
+            Self::UidConflict {
+                existing: Some(url),
+            } => {
+                write!(f, "the DAV server already has this UID at {url}")
+            }
+            Self::UidConflict { existing: None } => {
+                f.write_str("the DAV server already has this UID under another name")
+            }
             Self::InvalidSyncToken => f.write_str("the sync token is no longer valid"),
             Self::TooLarge { limit } => write!(f, "the DAV response is over {limit} bytes"),
             Self::Timeout => f.write_str("the DAV server did not answer in time"),

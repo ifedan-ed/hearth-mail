@@ -1,0 +1,35 @@
+# Added to docker-compose.yml when phones get calendars, contacts, tasks
+# and notes from Hearth through ActiveSync's DAV bridge (README,
+# "Exchange ActiveSync"; docs/activesync.md, "the DAV bridge"):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dav.yml up -d
+#
+# The mail server joins the Docker network Hearth is on and reaches it
+# there by its service name, over plain http: the passwords it passes on
+# never leave that network, and the server itself refuses to connect to
+# an address that is not private (INBUXA_DAV_PRIVATE_NETWORK).
+#
+# For a cloud reached over the internet instead (https), set
+# HEARTH_MAIL_DAV_URL to its address and INBUXA_DAV_PRIVATE_NETWORK to
+# "false" below; for Nextcloud also INBUXA_DAV_MISSING_FOLDERS to "create"
+# (its own calendars hold events only).
+services:
+  server:
+    environment:
+      # Hearth's DAV root on the shared network.
+      INBUXA_DAV_URL: ${HEARTH_MAIL_DAV_URL:?set HEARTH_MAIL_DAV_URL in .env, e.g. http://hearth:8080/remote.php/dav}
+      # Phones sign in to Hearth with the password they gave the mail
+      # server: a Hearth app password of the Mail scope.
+      INBUXA_DAV_AUTH: passthrough
+      # Hearth sends meeting invitations and answers; the bridge sends none.
+      INBUXA_DAV_SCHEDULING: server
+      # Hearth lists a to-do list and its Notes itself; nothing is made.
+      INBUXA_DAV_MISSING_FOLDERS: leave
+      INBUXA_DAV_PRIVATE_NETWORK: "true"
+    networks: [default, dns, hearth]
+
+networks:
+  # The network Hearth's own compose project made.
+  hearth:
+    external: true
+    name: ${HEARTH_MAIL_HEARTH_NETWORK:?set HEARTH_MAIL_HEARTH_NETWORK in .env, the Docker network Hearth is on}

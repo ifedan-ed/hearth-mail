@@ -58,6 +58,24 @@ without it, stops the server at its start with the reason in
 away, say), set `own`, start without the second file, and sign in with
 the administrator's password.
 
+## Calendars and contacts on phones, from Hearth
+
+A phone set up with an Exchange account gets mail from this server and
+calendars, contacts, tasks and notes from Hearth, through the server's DAV
+bridge. `docker-compose.dav.yml` turns it on for a Hearth on the same
+Docker host:
+
+    docker compose -f docker-compose.yml -f docker-compose.dav.yml up -d
+
+Set `HEARTH_MAIL_DAV_URL` (`http://hearth:8080/remote.php/dav`: Hearth's
+service name and port on its network) and `HEARTH_MAIL_HEARTH_NETWORK`
+(that network's name, from `docker network ls`) in `.env`. The file sets
+the rest: the phone's own password signs in to Hearth, Hearth sends
+meeting invitations and answers, no calendar is made in Hearth, and the
+server connects to Hearth at private addresses only. A setting missing or
+misspelt stops the server at its start with the reason. The file's head
+says what to change for a cloud reached over the internet, or Nextcloud.
+
 ## Why Unbound
 
 A mail server needs a DNS resolver that does three things the usual ones
