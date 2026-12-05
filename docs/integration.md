@@ -72,7 +72,10 @@ The channel
   logged (it isn't in `Debug`, and HTTP errors are reported without the
   request). Hearth answers 401 to a wrong key and logs the caller.
 - One HTTP client for the whole channel, its connections kept open, so a
-  request costs one round trip. Redirects are not followed.
+  request costs one round trip. Redirects are not followed, and proxies
+  named in the environment (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`) are
+  not used: every request carries the key. An answer is read up to
+  64 KiB; a longer one is refused as a failure.
 - Code: crates/common/src/hearth (mod.rs the transport, settings.rs the
   two settings and their refusals, one file per question asked). The
   channel is made once at start (`hearth::install_from_env` in
