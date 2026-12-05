@@ -220,8 +220,9 @@ key:
   account's disk quota (`maxDiskQuota`) included. Group accounts ignore
   it.
 
-A value outside the range is refused (`notUpdated`, type
-`validationFailed`, property `maxDailyRecipients` or `quotas`). Over the
+A value outside the range is refused: `notUpdated`, type
+`validationFailed`, its `validationErrors` naming `maxDailyRecipients`
+(or `quotas`) with the minimum 1 or the maximum 1000000. Over the
 limit, a message is refused whole and none of its recipients count: SMTP
 answers `550 5.4.5 Daily sending limit reached (500 recipients a day);
 try again later`, JMAP's `EmailSubmission/set` a SetError of type

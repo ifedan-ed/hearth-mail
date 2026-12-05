@@ -10,6 +10,11 @@ $HM_PROOF_DIR/e2e-users.json). For LOAD_SECONDS (default 60), at once:
   UID FETCH of the newest 50 headers, SEARCH UNSEEN, NOOP;
 - LOAD_JMAP (10) JMAP clients looping Email/query plus Email/get of 50.
 
+The senders together send far more than the daily sending limit (500
+recipients a day per account), so for the run each account gets its own
+limit of 1,000,000 (its quota maxDailyRecipients), taken off again after;
+e2e.py's send-limit section proves the limit itself.
+
 Every client connects from one address (the test bed's gateway), as an
 office or a carrier's NAT does; the server ships no per-address limit, so
 nothing is switched off for the run. The HTTP limit per person (1,000
@@ -42,7 +47,8 @@ SENDERS = int(os.environ.get('LOAD_SENDERS', '10'))
 IMAPS = int(os.environ.get('LOAD_IMAP', '20'))
 JMAPS = int(os.environ.get('LOAD_JMAP', '10'))
 
-users = {k: tuple(v[:2]) for k, v in json.load(open(f'{DIR}/e2e-users.json')).items()}
+accounts = json.load(open(f'{DIR}/e2e-users.json'))
+users = {k: tuple(v[:2]) for k, v in accounts.items()}
 names = sorted(users)
 lock = threading.Lock()
 timings = {}
@@ -173,7 +179,31 @@ def jmap_client(i):
             errors.append(f'jmap {i}: {err!r}')
 
 
+def own_send_limits(limit):
+    """Sets (or with None removes) every sender's own daily sending limit,
+    through the management API as an administrator."""
+    admin = open(f'{DIR}/admin').read().strip()
+    auth = 'Basic ' + base64.b64encode(admin.encode()).decode()
+    update = {v[2]: {'quotas/maxDailyRecipients': limit} for v in accounts.values()}
+    body = {'using': ['urn:ietf:params:jmap:core', 'urn:inbuxa:jmap:registry'],
+            'methodCalls': [['x:Account/set', {'update': update}, '0']]}
+    req = urllib.request.Request('http://127.0.0.1:28080/jmap/', data=json.dumps(body).encode(),
+                                 headers={'Authorization': auth, 'Content-Type': 'application/json'})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        answer = json.loads(r.read())['methodResponses'][0][1]
+    if set(answer.get('updated') or {}) != set(update):
+        raise SystemExit(f'setting the senders\' own sending limits: {json.dumps(answer)[:400]}')
+
+
 def main():
+    own_send_limits(1_000_000)
+    try:
+        run()
+    finally:
+        own_send_limits(None)
+
+
+def run():
     threads = [threading.Thread(target=sender, args=(i,)) for i in range(SENDERS)]
     threads += [threading.Thread(target=imap_client, args=(i,)) for i in range(IMAPS)]
     threads += [threading.Thread(target=jmap_client, args=(i,)) for i in range(JMAPS)]

@@ -32,9 +32,10 @@ use crate::{
 use common::auth::send_limit::{BUCKET_SECS, SendAllowance};
 use jmap_proto::error::set::SetErrorType;
 use registry::schema::{
-    prelude::ObjectType,
+    prelude::{ObjectType, Property},
     structs::{Email, Expression, MtaStageAuth},
 };
+use registry::types::error::ValidationError;
 use reqwest::Method;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
@@ -168,11 +169,9 @@ pub async fn send_limit_tests_settings() {
             )
             .await;
         assert_eq!(error.type_, SetErrorType::ValidationFailed);
-        assert_eq!(
-            error.properties.as_deref(),
-            Some(&["maxDailyRecipients".to_string()][..]),
-            "{value}: {:?}",
-            error.description
+        assert!(
+            names_out_of_range(&error.validation_errors, Property::MaxDailyRecipients),
+            "{value}: {error:?}"
         );
         let error = admin
             .registry_update_object_expect_err(
@@ -182,11 +181,9 @@ pub async fn send_limit_tests_settings() {
             )
             .await;
         assert_eq!(error.type_, SetErrorType::ValidationFailed);
-        assert_eq!(
-            error.properties.as_deref(),
-            Some(&["quotas".to_string()][..]),
-            "{value}: {:?}",
-            error.description
+        assert!(
+            names_out_of_range(&error.validation_errors, Property::Quotas),
+            "{value}: {error:?}"
         );
     }
 
@@ -461,6 +458,17 @@ async fn call(user: &str, calls: Value) -> Value {
         .await;
     assert_eq!(response.status, 200, "{}", response.body);
     serde_json::from_str::<Value>(&response.body).unwrap()["methodResponses"].clone()
+}
+
+/// Whether the refusal names `property` as below 1 or above 1,000,000.
+fn names_out_of_range(errors: &[ValidationError], property: Property) -> bool {
+    errors.iter().any(|error| match error {
+        ValidationError::MinValue { property: p, required } => *p == property && *required == 1,
+        ValidationError::MaxValue { property: p, required } => {
+            *p == property && *required == 1_000_000
+        }
+        _ => false,
+    })
 }
 
 fn assert_over_quota(error: &Value, limit: u32) {
