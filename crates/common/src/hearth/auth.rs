@@ -754,8 +754,7 @@ mod tests {
             ("retry-after: 120\r\n", 120),
         ] {
             let hearth = StandIn::start(move |_| {
-                Reply::status("429 Too Many Requests", r#"{"error":"locked"}"#)
-                    .with_headers(header)
+                Reply::status("429 Too Many Requests", r#"{"error":"locked"}"#).with_headers(header)
             })
             .await;
             let channel = hearth.channel();

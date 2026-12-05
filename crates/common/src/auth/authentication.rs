@@ -246,7 +246,10 @@ impl Server {
                     if self.is_hearth_auth_only(&username).await? {
                         Err(trc::AuthEvent::Failed
                             .into_err()
-                            .ctx(trc::Key::AccountName, username.auth_as().address().to_string())
+                            .ctx(
+                                trc::Key::AccountName,
+                                username.auth_as().address().to_string(),
+                            )
                             .ctx(trc::Key::SpanId, req.session_id)
                             .reason(
                                 "The master's domain takes Hearth app passwords only \
