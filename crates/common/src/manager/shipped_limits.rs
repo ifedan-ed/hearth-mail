@@ -41,7 +41,9 @@ use registry::{
     schema::{
         enums::MtaInboundThrottleKey,
         prelude::Object,
-        structs::{Email, Expression, Http, Jmap, MtaInboundThrottle, MtaStageData, Rate, Security},
+        structs::{
+            Email, Expression, Http, Jmap, MtaInboundThrottle, MtaStageData, Rate, Security,
+        },
     },
     types::{duration::Duration, map::Map},
 };
@@ -105,8 +107,14 @@ const SESSION_MESSAGES: &str = "100";
 fn drop_old_jmap_concurrency(jmap: &mut Jmap) -> Vec<&'static str> {
     let mut changed = Vec::new();
     for (field, name) in [
-        (&mut jmap.max_concurrent_requests, "JMAP maxConcurrentRequests 4, now none"),
-        (&mut jmap.max_concurrent_uploads, "JMAP maxConcurrentUploads 4, now none"),
+        (
+            &mut jmap.max_concurrent_requests,
+            "JMAP maxConcurrentRequests 4, now none",
+        ),
+        (
+            &mut jmap.max_concurrent_uploads,
+            "JMAP maxConcurrentUploads 4, now none",
+        ),
     ] {
         if *field == Some(OLD_JMAP_CONCURRENCY) {
             *field = None;
@@ -177,6 +185,63 @@ fn moved(what: &str) {
         Details = "Moved a default earlier versions shipped to this version's",
         Reason = what.to_string(),
     );
+}
+
+/// The two inbound throttles earlier versions created on a new store,
+/// exactly as they were written.
+pub(crate) fn old_shipped_throttles() -> [MtaInboundThrottle; 2] {
+    [
+        MtaInboundThrottle {
+            description: "Sender IP throttle".to_string(),
+            enable: true,
+            key: Map::new(vec![MtaInboundThrottleKey::RemoteIp]),
+            rate: Rate {
+                count: 5,
+                period: Duration::from_millis(1000),
+            },
+            ..Default::default()
+        },
+        MtaInboundThrottle {
+            description: "Sender address to recipient throttle".to_string(),
+            enable: true,
+            key: Map::new(vec![
+                MtaInboundThrottleKey::SenderDomain,
+                MtaInboundThrottleKey::Rcpt,
+            ]),
+            rate: Rate {
+                count: 25,
+                period: Duration::from_millis(60 * 60 * 1000),
+            },
+            ..Default::default()
+        },
+    ]
+}
+
+/// The old shipped `x:Http` `rateLimitAnonymous`: 100 a minute.
+pub(crate) fn old_anonymous_http_rate() -> Rate {
+    Rate {
+        count: 100,
+        period: Duration::from_millis(60 * 1000),
+    }
+}
+
+/// The old shipped `x:Security` `abuseBanRate`: 35 a day.
+pub(crate) fn old_abuse_ban_rate() -> Rate {
+    Rate {
+        count: 35,
+        period: Duration::from_millis(24 * 60 * 60 * 1000),
+    }
+}
+
+/// Clears `rate` when it holds exactly the old shipped value. Says whether
+/// it did.
+fn clear_if_shipped(rate: &mut Option<Rate>, shipped: &Rate) -> bool {
+    if rate.as_ref() == Some(shipped) {
+        *rate = None;
+        true
+    } else {
+        false
+    }
 }
 
 /// Runs the step on a store that has not had it. Called on every normal
@@ -364,12 +429,11 @@ mod tests {
         // The shipped 10 with a condition of the administrator's stays
         let mut conditional = MtaStageData::default();
         conditional.max_messages.else_ = OLD_SESSION_MESSAGES.to_string();
-        conditional.max_messages.match_ = registry::types::list::List::from_iter([
-            registry::schema::structs::ExpressionMatch {
+        conditional.max_messages.match_ =
+            registry::types::list::List::from_iter([registry::schema::structs::ExpressionMatch {
                 if_: "local_port == 25".to_string(),
                 then: "50".to_string(),
-            },
-        ]);
+            }]);
         assert!(!raise_old_session_messages(&mut conditional));
     }
 
