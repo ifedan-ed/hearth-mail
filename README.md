@@ -18,9 +18,9 @@ taken out. It is maintained on its own from that point.
 - DKIM, SPF, DMARC and ARC checks and signing; DMARC and TLS reports, sent
   and received.
 - Sieve filters and vacation replies, managed over ManageSieve or JMAP.
-- A spam filter with rules, DNS blocklists and a learned model. Mail from
-  a sender in the recipient's contacts (in Nextcloud or Hearth) can skip
-  the spam folder.
+- A spam filter with rules, DNS blocklists and a learned model. With
+  Hearth, mail from a sender in the recipient's contacts skips the spam
+  folder.
 - Meeting invitations are tagged with the `$itip` keyword, so any client
   can list them (IMAP `SEARCH KEYWORD $itip`, JMAP `hasKeyword`).
 - Its own validating DNS resolver in the Compose and Helm examples, for
@@ -91,7 +91,9 @@ admin console and Unbound as the server's DNS resolver:
 
 - Docker Compose: deploy/compose. Its README takes a new machine from
   nothing to a running server with its first domain and mailboxes.
-- Kubernetes: the Helm chart in deploy/helm/hearth-mail (deploy/helm/README.md).
+- Kubernetes: the Helm chart in deploy/helm/hearth-mail (deploy/helm/README.md):
+  one replica, everything in PostgreSQL, optional Prometheus metrics with a
+  ServiceMonitor, and optional NetworkPolicies.
 
 The container image runs as user 2000 and works with a read-only root:
 
@@ -107,12 +109,25 @@ setup page on port 8080.
 
 Environment settings added by Hearth Mail:
 
-- `INBUXA_CONTACTS_LOOKUP_URL` and `INBUXA_CONTACTS_LOOKUP_SECRET` (or
-  `INBUXA_CONTACTS_LOOKUP_SECRET_FILE`): where the spam filter asks whether
-  a sender is in the recipient's contacts. Both or neither. With Nextcloud
-  this is the Tidings app's `/apps/tidings/api/contacts/known`
-  (docs/integration.md, section 1b). The spam settings' "Trust contacts"
-  switch turns the check off.
+- `INBUXA_HEARTH_URL` and `INBUXA_HEARTH_KEY_FILE`: the channel to Hearth,
+  for a server that belongs to a Hearth installation. The URL is Hearth's
+  internal listener, the base only (`http://hearth:8081`); the file holds
+  the key both sides share (Hearth's `MAIL_SERVICE_KEY_FILE`), at least 32
+  characters. Both or neither: with one alone, a URL with a path, or a
+  short or unreadable key, the server stops as it starts and says why.
+  Without them the server runs on its own and asks Hearth nothing. The
+  channel connects to Hearth directly, never through a proxy from
+  `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`.
+  - The spam filter asks over it whether a sender is in the recipient's
+    contacts (Hearth's address books, "Other contacts" and directory), and
+    mail from a known sender skips the spam folder. Answers are kept five
+    minutes; a lookup waits at most 300 ms, and one that fails counts as
+    "not known" and is logged (`spam.contacts-lookup-error`). The spam
+    settings' "Trust contacts" switch turns the check off; "Learn ham from
+    contacts" trains the filter on such mail.
+  - `INBUXA_CONTACTS_LOOKUP_URL`, `INBUXA_CONTACTS_LOOKUP_SECRET` and
+    `INBUXA_CONTACTS_LOOKUP_SECRET_FILE` are gone: the channel replaced
+    them. A server that still has one set stops as it starts and names it.
 
 - The DAV bridge, for ActiveSync's calendars, contacts, tasks and notes.
   Without `INBUXA_DAV_URL` it is off and ActiveSync serves mail only. With
@@ -223,6 +238,8 @@ passwords, discovery, the ActiveSync device replays and a load of
 concurrent clients:
 
     PYTHON=/path/to/venv/bin/python tools/hearth/e2e/all.sh hearth-mail:<commit>
+    ci/e2e.sh hearth-mail:<commit>      # the same, where you are not root
+    ci/e2e.sh build                     # the same on an image built from the checkout
 
 The integration suites run on RocksDB and on PostgreSQL. The full suite
 (every crate's unit tests and the integration suites) runs

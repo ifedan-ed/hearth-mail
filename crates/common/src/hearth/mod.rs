@@ -1,0 +1,406 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Hearth Mail
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+//! The channel to Hearth: the one place this server calls out to the
+//! suite it belongs to.
+//!
+//! Hearth keeps the people, their contacts and their app passwords, and
+//! serves a small internal API for the mail server on a listener of its
+//! own (`/internal/mail/*`, never on its public port). Every request
+//! carries the shared key as a bearer token. This module holds the
+//! transport (one HTTP client, the base URL, the key); what is asked over
+//! it lives beside it, one file per question:
+//!
+//! - [`contacts`]: "is this sender in the recipient's contacts?", for the
+//!   spam filter.
+//!
+//! The channel is optional. Without its two settings ([`settings`]) the
+//! server runs as a plain mail server and nothing here is used.
+//!
+//! The key is never logged: it is not in `Debug`, and errors from the
+//! HTTP client are reported without the request they belong to.
+
+pub mod contacts;
+pub mod settings;
+
+use reqwest::Url;
+use settings::HearthSettings;
+use std::{
+    sync::{Arc, OnceLock},
+    time::Duration,
+};
+
+/// The channel the server started with, kept for its whole life: the
+/// settings come from the environment, so they can't change while it
+/// runs, and a settings reload must keep the caches it holds.
+static INSTALLED: OnceLock<Option<Arc<HearthChannel>>> = OnceLock::new();
+
+/// Reads the channel's settings as the server starts and keeps the
+/// channel for [`installed`]. `Err` is the reason the start must stop.
+/// Calling it again changes nothing.
+pub fn install_from_env() -> Result<(), String> {
+    let channel = match HearthSettings::from_env()? {
+        Some(settings) => Some(Arc::new(HearthChannel::new(settings)?)),
+        None => None,
+    };
+    INSTALLED.get_or_init(|| channel);
+    Ok(())
+}
+
+/// The channel the server started with; `None` when it isn't configured
+/// (or in a process that never read the settings, such as a test).
+pub fn installed() -> Option<Arc<HearthChannel>> {
+    INSTALLED.get().cloned().flatten()
+}
+
+/// One answer from Hearth: the status and the body, for the caller to
+/// read as its endpoint defines.
+pub(crate) struct Answer {
+    pub status: u16,
+    pub body: Vec<u8>,
+}
+
+impl Answer {
+    /// The body as the JSON shape `T`, or why it isn't.
+    pub fn json<'x, T: serde::Deserialize<'x>>(&'x self) -> Result<T, String> {
+        serde_json::from_slice(&self.body).map_err(|err| format!("unreadable answer: {err}"))
+    }
+}
+
+pub struct HearthChannel {
+    base: Url,
+    key: String,
+    client: reqwest::Client,
+    contacts: contacts::KnownCache,
+}
+
+impl std::fmt::Debug for HearthChannel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Never the key
+        f.debug_struct("HearthChannel")
+            .field("base", &self.base.as_str())
+            .finish_non_exhaustive()
+    }
+}
+
+impl HearthChannel {
+    /// A channel to the Hearth at `settings.base`.
+    pub fn new(settings: HearthSettings) -> Result<Self, String> {
+        // One client for everything asked of Hearth, so its connections
+        // are kept open and reused: a lookup then costs one round trip on
+        // an open connection, not a connect. Each request sets its own
+        // time limit; nothing here follows redirects, since Hearth's
+        // internal API never sends one and a key must not follow one.
+        let client = reqwest::Client::builder()
+            .user_agent(concat!(types::brand!(), " hearth channel"))
+            .redirect(reqwest::redirect::Policy::none())
+            .pool_idle_timeout(Duration::from_secs(90))
+            // Straight to Hearth, never through a proxy: reqwest otherwise
+            // takes HTTP_PROXY, HTTPS_PROXY and ALL_PROXY from the
+            // environment (hyper-util's Matcher::from_system, read
+            // whatever the crate's features), and every request carries
+            // the key, and soon people's passwords
+            .no_proxy()
+            .build()
+            .map_err(|err| format!("Failed to build the Hearth channel's client: {err}"))?;
+        Ok(Self {
+            base: settings.base,
+            key: settings.key,
+            client,
+            contacts: contacts::KnownCache::new(),
+        })
+    }
+
+    /// The Hearth this talks to, for logs.
+    pub fn url(&self) -> &str {
+        self.base.as_str()
+    }
+
+    /// `GET {base}/internal/mail/{endpoint}?{query}`, given up after
+    /// `timeout` (connecting included).
+    pub(crate) async fn get(
+        &self,
+        endpoint: &str,
+        query: &[(&str, &str)],
+        timeout: Duration,
+    ) -> Result<Answer, String> {
+        let mut url = self.endpoint(endpoint)?;
+        url.query_pairs_mut().extend_pairs(query);
+        self.send(self.client.get(url), timeout).await
+    }
+
+    fn endpoint(&self, endpoint: &str) -> Result<Url, String> {
+        self.base
+            .join(&format!("internal/mail/{endpoint}"))
+            .map_err(|err| format!("bad endpoint {endpoint}: {err}"))
+    }
+
+    async fn send(
+        &self,
+        request: reqwest::RequestBuilder,
+        timeout: Duration,
+    ) -> Result<Answer, String> {
+        let mut response = request
+            .bearer_auth(&self.key)
+            .timeout(timeout)
+            .send()
+            .await
+            .map_err(describe)?;
+        let status = response.status().as_u16();
+        // Hearth's answers are a few hundred bytes; read at most
+        // MAX_ANSWER, so a wrong URL (a big page) or a broken peer can't
+        // make the server buffer whatever it sends
+        if response
+            .content_length()
+            .is_some_and(|len| len > MAX_ANSWER as u64)
+        {
+            return Err(too_large());
+        }
+        let mut body = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(describe)? {
+            if body.len() + chunk.len() > MAX_ANSWER {
+                return Err(too_large());
+            }
+            body.extend_from_slice(&chunk);
+        }
+        Ok(Answer { status, body })
+    }
+}
+
+/// The most of an answer's body that is read.
+const MAX_ANSWER: usize = 64 * 1024;
+
+fn too_large() -> String {
+    format!("answer larger than {} KiB", MAX_ANSWER / 1024)
+}
+
+/// An HTTP client error in words, without the URL: that names the
+/// account and addresses asked about, which don't belong in every log
+/// line, and the base is logged beside it anyway.
+fn describe(err: reqwest::Error) -> String {
+    let err = err.without_url();
+    if err.is_timeout() {
+        "timed out".to_string()
+    } else if err.is_connect() {
+        format!("can't connect: {err}")
+    } else {
+        err.to_string()
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod testing {
+    //! A stand-in for Hearth's internal listener for this crate's tests:
+    //! a tiny HTTP server that records what it was asked and answers as
+    //! told.
+
+    use super::{HearthChannel, settings::HearthSettings};
+    use std::{
+        sync::{Arc, Mutex},
+        time::Duration,
+    };
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+    };
+
+    /// The key the stand-in accepts.
+    pub const KEY: &str = "test-key-0123456789abcdef0123456789";
+
+    /// What the stand-in answers a request that carries the right key.
+    #[derive(Clone)]
+    pub struct Reply {
+        pub status: &'static str,
+        pub body: String,
+        pub delay: Duration,
+    }
+
+    impl Reply {
+        pub fn ok(body: impl Into<String>) -> Self {
+            Self::status("200 OK", body)
+        }
+
+        pub fn status(status: &'static str, body: impl Into<String>) -> Self {
+            Reply {
+                status,
+                body: body.into(),
+                delay: Duration::ZERO,
+            }
+        }
+
+        pub fn after(mut self, delay: Duration) -> Self {
+            self.delay = delay;
+            self
+        }
+    }
+
+    /// The running stand-in: where it listens and every request it got
+    /// (the request line, headers and body as sent).
+    pub struct StandIn {
+        pub base: String,
+        pub requests: Arc<Mutex<Vec<String>>>,
+    }
+
+    impl StandIn {
+        /// Starts a stand-in that answers each request with what `reply`
+        /// makes of it. A request without the right key gets Hearth's 401
+        /// and `reply` isn't asked.
+        pub async fn start(reply: impl Fn(&str) -> Reply + Send + Sync + 'static) -> Self {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let base = format!("http://{}", listener.local_addr().unwrap());
+            let requests = Arc::new(Mutex::new(Vec::new()));
+            let seen = requests.clone();
+            let reply = Arc::new(reply);
+            tokio::spawn(async move {
+                loop {
+                    let Ok((mut socket, _)) = listener.accept().await else {
+                        return;
+                    };
+                    let seen = seen.clone();
+                    let reply = reply.clone();
+                    tokio::spawn(async move {
+                        // Connections are kept open, as Hearth keeps them,
+                        // so a second request costs no connect
+                        while let Some(request) = read_request(&mut socket).await {
+                            seen.lock().unwrap().push(request.clone());
+                            let authorized = request.lines().any(|line| {
+                                line.eq_ignore_ascii_case(&format!("authorization: Bearer {KEY}"))
+                            });
+                            let answer = if authorized {
+                                (*reply)(&request)
+                            } else {
+                                Reply::status("401 Unauthorized", r#"{"error":"unauthorized"}"#)
+                            };
+                            tokio::time::sleep(answer.delay).await;
+                            let text = format!(
+                                "HTTP/1.1 {}\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{}",
+                                answer.status,
+                                answer.body.len(),
+                                answer.body
+                            );
+                            if socket.write_all(text.as_bytes()).await.is_err() {
+                                return;
+                            }
+                        }
+                    });
+                }
+            });
+            StandIn { base, requests }
+        }
+
+        /// How many requests arrived so far.
+        pub fn hits(&self) -> usize {
+            self.requests.lock().unwrap().len()
+        }
+
+        /// The first line of the last request, such as
+        /// `GET /internal/mail/contacts/known?account=... HTTP/1.1`.
+        pub fn last_request_line(&self) -> String {
+            self.requests
+                .lock()
+                .unwrap()
+                .last()
+                .and_then(|request| request.lines().next().map(str::to_string))
+                .unwrap_or_default()
+        }
+
+        /// A channel to this stand-in with the key it accepts.
+        pub fn channel(&self) -> HearthChannel {
+            channel(&self.base, KEY)
+        }
+    }
+
+    /// Reads one request (its head, and the body `content-length`
+    /// announces) from `socket`; `None` when the client closed it.
+    async fn read_request(socket: &mut tokio::net::TcpStream) -> Option<String> {
+        let mut bytes = Vec::new();
+        let mut buf = [0u8; 4096];
+        loop {
+            if let Some(head_end) = bytes.windows(4).position(|w| w == b"\r\n\r\n") {
+                let head = String::from_utf8_lossy(&bytes[..head_end]).to_lowercase();
+                let body_len = head
+                    .lines()
+                    .find_map(|line| line.strip_prefix("content-length:"))
+                    .and_then(|len| len.trim().parse::<usize>().ok())
+                    .unwrap_or(0);
+                if bytes.len() >= head_end + 4 + body_len {
+                    return Some(String::from_utf8_lossy(&bytes).to_string());
+                }
+            }
+            match socket.read(&mut buf).await {
+                Ok(n) if n > 0 => bytes.extend_from_slice(&buf[..n]),
+                _ => return None,
+            }
+        }
+    }
+
+    /// A channel to `base` using `key`.
+    pub fn channel(base: &str, key: &str) -> HearthChannel {
+        HearthChannel::new(HearthSettings {
+            base: base.parse().unwrap(),
+            key: key.to_string(),
+        })
+        .unwrap()
+    }
+
+    /// A body bigger than the cap, announced (content-length) or not
+    /// (read until the peer closes): refused, never buffered whole.
+    #[tokio::test]
+    async fn an_answer_over_the_cap_is_refused() {
+        // The contract's cap, written out: the test holds the code to it
+        const CAP: usize = 64 * 1024;
+        let big = "x".repeat(CAP + 1);
+        let announced = StandIn::start(move |_| Reply::ok(big.clone())).await;
+        let err = announced
+            .channel()
+            .get("contacts/known", &[], Duration::from_secs(2))
+            .await
+            .err()
+            .expect("refused");
+        assert!(err.contains("larger than 64 KiB"), "{err}");
+
+        // No length: the body runs until the connection closes
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 4096];
+            let _ = socket.read(&mut buf).await;
+            let _ = socket
+                .write_all(b"HTTP/1.1 200 OK\r\nconnection: close\r\n\r\n")
+                .await;
+            let chunk = vec![b'x'; 16 * 1024];
+            for _ in 0..8 {
+                if socket.write_all(&chunk).await.is_err() {
+                    return;
+                }
+            }
+        });
+        let err = channel(&base, KEY)
+            .get("contacts/known", &[], Duration::from_secs(2))
+            .await
+            .err()
+            .expect("refused");
+        assert!(err.contains("larger than 64 KiB"), "{err}");
+
+        // At the cap is fine
+        let fits = "x".repeat(CAP);
+        let at_cap = StandIn::start(move |_| Reply::ok(fits.clone())).await;
+        let answer = at_cap
+            .channel()
+            .get("contacts/known", &[], Duration::from_secs(2))
+            .await
+            .unwrap();
+        assert_eq!(answer.body.len(), CAP);
+    }
+
+    #[tokio::test]
+    async fn debug_never_shows_the_key() {
+        let shown = format!("{:?}", channel("http://127.0.0.1:9", KEY));
+        assert!(shown.contains("http://127.0.0.1:9/"), "{shown}");
+        assert!(!shown.contains(KEY), "{shown}");
+    }
+}

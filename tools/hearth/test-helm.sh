@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Test the Helm chart (deploy/helm/hearth-mail) on a throwaway kind cluster,
-# then remove the cluster and the downloaded tools:
+# after the render checks of tools/hearth/test-helm-render.sh, then remove
+# the cluster and the downloaded tools:
 #
 #   HM_IMAGE=hearth-mail:<commit> tools/hearth/test-helm.sh
 #
@@ -71,14 +72,9 @@ H="$work/helm"
 pass "tools: kind $KIND_VERSION, kubectl $KUBECTL_VERSION, helm $HELM_VERSION (checksums verified)"
 
 # ------------------------------------------------- lint and template ----
-"$H" lint deploy/helm/hearth-mail --strict \
-  --set image.tag=t,hostname=mail.example.org,publicUrl=https://mail.example.org,postgres.host=pg,postgres.passwordSecret.name=pg,unbound.clusterDnsIp=10.96.0.10 >/dev/null
-pass "helm lint --strict"
-if "$H" template x deploy/helm/hearth-mail --set unbound.clusterDnsIp=10.96.0.10 >/dev/null 2>&1; then
-  fail "template without the required values is refused"
-else
-  pass "template without the required values is refused"
-fi
+# The cluster-free checks: lint, schema validation, what the render holds.
+HELM="$H" tools/hearth/test-helm-render.sh
+pass "render checks (tools/hearth/test-helm-render.sh)"
 
 # ---------------------------------------------------- cluster, images ----
 t0=$(date +%s)
