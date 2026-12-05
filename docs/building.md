@@ -97,9 +97,8 @@ job, no Docker socket in jobs).
 - build-unit: the server build and the library tests.
 - integration: the integration suites that need nothing but the store,
   on PostgreSQL (a `postgres` service of the job; all but automation,
-  directory, cluster and, until its upstream failure is understood,
-  imap). Changed from RocksDB on 2026-12-04 and not yet run on the
-  runner.
+  directory and cluster). Changed from RocksDB on 2026-12-04 and not yet
+  run on the runner.
 
 The jobs run in hearth-mail-builder:3, which dind can't build. Load it after
 every change of the builder (and after dind's images are wiped):
