@@ -178,9 +178,7 @@ pub fn judge(stores: &StoresInUse, activesync: bool) -> Verdict {
     match stores.search {
         // In the data store itself: said once, above
         SearchKind::Store(kind) if kind == stores.data => {}
-        SearchKind::Store(kind) => verdict
-            .warnings
-            .extend(store_warning("search store", kind)),
+        SearchKind::Store(kind) => verdict.warnings.extend(store_warning("search store", kind)),
         other => verdict
             .warnings
             .push(untested("search store", search_name(other))),
