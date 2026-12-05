@@ -29,9 +29,10 @@ What it checks, one line each:
 - Big messages: a 30 MB attachment survives submission, IMAP and JMAP
   byte for byte; a message over the 100 MB SMTP limit is refused.
 - Quotas: JMAP Quota/get and IMAP GETQUOTAROOT report the limit and the
-  use, also when the account is over it; mail to a full mailbox is held in
-  the queue (temporary failure), not stored; IMAP APPEND over quota gets
-  NO [OVERQUOTA].
+  use, also when the account is over it; mail to a full mailbox is refused
+  at RCPT with 452 4.2.2 (temporary: the sender retries); mail that would
+  push a mailbox with room over its quota is taken and held in the queue,
+  not stored; IMAP APPEND over quota gets NO [OVERQUOTA].
 - Search: IMAP SEARCH and JMAP text search find a word in the body of one
   message among 2,000.
 - Push: JMAP over WebSocket reports a delivery.
@@ -632,24 +633,50 @@ def quota_checks(admin, users):
     text = b' '.join(x if isinstance(x, bytes) else b' '.join(x) for x in data[1] if x).decode()
     check(f'STORAGE {octets[0]["used"] // 1024 if octets else 0} {40 * 1024}' in text,
           'quota: IMAP GETQUOTAROOT reports the same limit (40960 KiB)', text)
-    # frank holds the 30 MB message and is over his 40 MB: a 15 MB message
-    # from outside is accepted in the session (the recipient check doesn't
-    # look at quotas, as upstream), then held in the queue with a temporary
-    # "mailbox full" and retried, never stored over the limit. The sender
-    # gets a delay notice after a day and a bounce when it expires.
-    subject = f'Over quota {secrets.token_hex(4)}'
-    msg = message('pat@example.net', frank[0], subject)
-    msg.add_attachment(os.urandom(11 * 1024 * 1024), maintype='application', subtype='octet-stream',
-                       filename='x.bin')
-    err = deliver_25('pat@example.net', frank[0], signed(msg))
-    time.sleep(3)
-    queued = registry(admin, 'x:QueuedMessage/query', {})[1].get('ids', [])
-    held = []
-    if queued:
+    # frank holds the 30 MB message and is over his 40 MB: mail from
+    # outside is refused when he is named as the recipient, with a
+    # temporary code, so the sending server learns at once and retries.
+    # Nothing is stored and nothing waits in our queue.
+    def held_for_frank():
+        queued = registry(admin, 'x:QueuedMessage/query', {})[1].get('ids', [])
+        if not queued:
+            return []
         got = registry(admin, 'x:QueuedMessage/get', {'ids': queued})[1].get('list', [])
-        held = [q for q in got if frank[0] in json.dumps(q)]
+        return [q for q in got if frank[0] in json.dumps(q)]
+
+    def big(subject):
+        msg = message('pat@example.net', frank[0], subject)
+        msg.add_attachment(os.urandom(11 * 1024 * 1024), maintype='application', subtype='octet-stream',
+                           filename='x.bin')
+        return signed(msg)
+
+    subject = f'Over quota {secrets.token_hex(4)}'
+    started = time.time()
+    err = deliver_25('pat@example.net', frank[0], big(subject))
+    took = time.time() - started
+    refusal = ''
+    if isinstance(err, smtplib.SMTPRecipientsRefused):
+        code, text = err.recipients.get(frank[0], (0, b''))
+        refusal = f'{code} {text.decode(errors="replace")}'
+    time.sleep(3)
+    check(refusal.startswith('452 4.2.2') and not imap_find(frank[:2], subject) and not held_for_frank(),
+          'quota: mail to a full mailbox is refused at RCPT with 452 4.2.2, not stored, not queued',
+          f'session: {err}; stored: {bool(imap_find(frank[:2], subject))}; queued: {len(held_for_frank())}')
+    note(f'the refused session took {took:.2f} s')
+    # With room left (5 MB) the recipient is taken: the size isn't known
+    # at RCPT. The 15 MB message then doesn't fit, is held in the queue
+    # with a temporary "mailbox full" and retried, never stored over the
+    # limit. The sender gets a delay notice after a day and a bounce when
+    # it expires.
+    used = octets[0].get('used', 0) if octets else 0
+    registry(admin, 'x:Account/set', {'update': {frank[2]: {'quotas': {'maxDiskQuota': used + 5 * 1024 * 1024}}}})
+    time.sleep(2)
+    subject = f'Would not fit {secrets.token_hex(4)}'
+    err = deliver_25('pat@example.net', frank[0], big(subject))
+    time.sleep(3)
+    held = held_for_frank()
     check(err is None and not imap_find(frank[:2], subject) and held,
-          'quota: mail to a full mailbox is not stored and stays in the queue (temporary failure)',
+          'quota: mail that would push a mailbox over its quota is taken, not stored, and stays in the queue',
           f'session: {err}; stored: {bool(imap_find(frank[:2], subject))}; queued: {len(held)}')
     for q in held:
         registry(admin, 'x:QueuedMessage/set', {'destroy': [q['id']]})
