@@ -73,8 +73,10 @@ search store (RocksDB, FoundationDB, SQLite, an external search engine) it
 goes through the search index, which a background task fills shortly
 after delivery: a message that arrives in that moment can be left out of
 the device's first listing, and the device gets it only after a resync.
-Run ActiveSync with PostgreSQL or MySQL as the search store; the tests on
-RocksDB wait for the index after each delivery.
+So the server does not start with ActiveSync on and such a search store:
+it says why and exits. `INBUXA_ACTIVESYNC=off` turns ActiveSync off (its
+address is then not found and Autodiscover does not offer it), and the
+server starts on those stores. The gap itself is not fixed.
 
 ### Calendars, contacts, tasks, notes: the DAV bridge
 
@@ -295,14 +297,14 @@ follow-up.
 ## Running the tests
 
     ci/cargo.sh test -p activesync-proto -p activesync -p dav-client
-    STORE=RocksDb ci/cargo.sh test -p tests activesync -- --test-threads=1
+    HM_PG=1 STORE=PostgreSql ci/cargo.sh test -p tests activesync -- --test-threads=1
     tools/activesync/test-dav-nextcloud.sh      # the DAV client, throwaway Nextcloud
     # the replays with the bridge on, against a throwaway Hearth built
     # from a Hearth checkout, and against a throwaway Nextcloud
-    HEARTH_SRC=<checkout> STORE=RocksDb tools/activesync/test-bridge-hearth.sh
+    HEARTH_SRC=<checkout> STORE=PostgreSql tools/activesync/test-bridge-hearth.sh
     tools/activesync/test-bridge-nextcloud.sh server
     # the same two as ci scripts, for a test machine's runner
-    HEARTH_SRC=<checkout> STORE=RocksDb ci/bridge-test.sh hearth
+    HEARTH_SRC=<checkout> STORE=PostgreSql ci/bridge-test.sh hearth
     ci/bridge-test.sh nextcloud server
 
 ## Steps

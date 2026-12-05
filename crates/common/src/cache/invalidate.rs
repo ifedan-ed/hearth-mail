@@ -29,6 +29,14 @@ pub struct CacheInvalidationBuilder {
     /// way). Their accounts' sessions are dropped (`invalidate_caches`),
     /// which needs the registry, so only the ids are noted here.
     hearth_switched_domains: AHashSet<u32>,
+    /// Hearth Mail: accounts whose groups changed. Their push subscriptions
+    /// (JMAP event streams and WebSockets, IMAP IDLE, ActiveSync Ping) were
+    /// opened for the groups they had then and are ended, so a person who
+    /// left a group stops hearing of its changes (docs/decisions.md,
+    /// 2026-12-05). Only a change of groups: nothing else alters the
+    /// accounts a subscription covers (its own and its groups, never shares
+    /// or delegations), so other token changes leave the streams open.
+    push_ends: AHashSet<u32>,
 }
 
 impl CacheInvalidationBuilder {
@@ -74,6 +82,10 @@ impl CacheInvalidationBuilder {
                     || permissions_changed
                 {
                     self.invalidate(CacheInvalidation::AccessToken(id));
+                }
+
+                if groups_changed {
+                    self.push_ends.insert(id);
                 }
 
                 if was_renamed {}
@@ -207,9 +219,13 @@ impl CacheInvalidationBuilder {
     pub fn process_delete(&mut self, id: Id, object: &Object) {
         let id = id.document_id();
         match &object.inner {
-            ObjectInner::Account(_) => {
+            ObjectInner::Account(account) => {
                 self.invalidate(CacheInvalidation::AccessToken(id));
                 self.invalidate(CacheInvalidation::Account(id));
+                // Hearth Mail: a removed person's streams end with it
+                if matches!(account, Account::User(_)) {
+                    self.push_ends.insert(id);
+                }
             }
             ObjectInner::Domain(_) => {
                 self.invalidate(CacheInvalidation::Domain(id));
@@ -278,9 +294,47 @@ impl CacheInvalidationBuilder {
 impl Server {
     pub async fn invalidate_caches(&self, changes: CacheInvalidationBuilder) -> trc::Result<()> {
         let CacheInvalidationBuilder {
-            mut changes,
+            changes,
+            push_ends,
             hearth_switched_domains,
         } = changes;
+        let result = self
+            .invalidate_cached(changes, hearth_switched_domains)
+            .await;
+
+        // Hearth Mail: a failure above may leave an old token cached for
+        // some of these accounts, so a client that reconnects below could
+        // subscribe again with the groups it lost (until the token is
+        // dropped). Said once per call, not once per account.
+        if let Err(err) = &result
+            && !push_ends.is_empty()
+        {
+            trc::error!(
+                err.clone()
+                    .details("Push ended while cached tokens may be stale")
+                    .ctx(trc::Key::Total, push_ends.len())
+                    .caused_by(trc::location!())
+            );
+        }
+
+        // Hearth Mail: after the tokens are gone everywhere, so a client
+        // that reconnects signs in with its current groups; and even when
+        // the invalidation above failed part way, so an error there never
+        // leaves a stream open on groups it lost
+        for account_id in push_ends {
+            self.end_push_sessions(account_id).await;
+        }
+        result
+    }
+
+    /// Drops the changed objects from the caches here and on every node,
+    /// with what depends on them (a role's holders, a tenant's people, and
+    /// the accounts of a domain whose hearthAuthOnly was switched).
+    async fn invalidate_cached(
+        &self,
+        mut changes: AHashSet<CacheInvalidation>,
+        hearth_switched_domains: AHashSet<u32>,
+    ) -> trc::Result<()> {
         if changes.is_empty() && hearth_switched_domains.is_empty() {
             return Ok(());
         }
@@ -506,5 +560,58 @@ impl From<CacheInvalidation> for CacheInvalidationBuilder {
         let mut builder = CacheInvalidationBuilder::default();
         builder.invalidate(invalidation);
         builder
+    }
+}
+
+/// Hearth Mail: which account changes end the account's push subscriptions.
+#[cfg(test)]
+mod push_end_tests {
+    use super::*;
+    use registry::{
+        schema::structs::{Credential, PasswordCredential, UserAccount},
+        types::{list::List, map::Map},
+    };
+
+    fn user(groups: &[u64], secret: &str) -> Object {
+        Account::User(UserAccount {
+            member_group_ids: Map::new(groups.iter().map(|id| Id::new(*id)).collect()),
+            credentials: List::from_iter([Credential::Password(PasswordCredential {
+                secret: secret.to_string(),
+                ..Default::default()
+            })]),
+            ..Default::default()
+        })
+        .into()
+    }
+
+    fn push_ends(current: &Object, new: &Object) -> Vec<u32> {
+        let mut builder = CacheInvalidationBuilder::default();
+        builder.process_update(Id::new(7), current, new);
+        builder.push_ends.into_iter().collect()
+    }
+
+    #[test]
+    fn leaving_or_joining_a_group_ends_push() {
+        assert_eq!(push_ends(&user(&[20], "a"), &user(&[], "a")), vec![7]);
+        assert_eq!(push_ends(&user(&[], "a"), &user(&[20], "a")), vec![7]);
+    }
+
+    #[test]
+    fn removing_a_person_ends_push() {
+        let mut builder = CacheInvalidationBuilder::default();
+        builder.process_delete(Id::new(7), &user(&[20], "a"));
+        assert_eq!(builder.push_ends.into_iter().collect::<Vec<_>>(), vec![7]);
+
+        // A group has no streams of its own to end
+        let mut builder = CacheInvalidationBuilder::default();
+        builder.process_delete(Id::new(20), &Account::Group(Default::default()).into());
+        assert!(builder.push_ends.is_empty());
+    }
+
+    #[test]
+    fn other_token_changes_keep_push_open() {
+        // A new password changes the token but not the accounts a
+        // subscription covers
+        assert!(push_ends(&user(&[20], "a"), &user(&[20], "b")).is_empty());
     }
 }

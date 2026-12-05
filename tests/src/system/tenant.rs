@@ -707,6 +707,40 @@ pub async fn test(test: &mut TestServer) {
     assert_eq!(admin.download_any_blob(&outside).await.status, 200);
     assert_eq!(admin.download_any_blob(&inside).await.status, 200);
 
+    // Hearth Mail: nobody uploads into an account across a tenant's edge,
+    // its administrator included (impersonation stops at the tenant)
+    for (from, to, what) in [
+        (
+            &p_admin,
+            &s_user,
+            "a tenant's administrator into a server-level account",
+        ),
+        (
+            &p_user,
+            &s_user,
+            "a tenant's user into a server-level account",
+        ),
+        (
+            &s_user,
+            &p_user,
+            "a server-level user into a tenant's account",
+        ),
+    ] {
+        let response = from
+            .http_post_raw(
+                &format!("{}/jmap/upload/{}/", from.base_url(), to.id_string()),
+                "application/octet-stream",
+                b"across the tenant".to_vec(),
+            )
+            .await;
+        assert_eq!(
+            response.status,
+            403,
+            "{what}: {}",
+            String::from_utf8_lossy(&response.body)
+        );
+    }
+
     // A download type that can't be a header value: the default, not a panic
     let response = p_user
         .http_get_raw(
@@ -958,6 +992,27 @@ pub async fn test(test: &mut TestServer) {
         "test 13: {reason}"
     );
     assert_eq!(admin.tenant_usage(d_id).await, two, "test 13");
+
+    // Hearth Mail: a tenant with no room at all (its use has reached the
+    // quota) is refused when the recipient is named, with a temporary code,
+    // instead of being taken and held (docs/decisions.md, 2026-12-04).
+    admin
+        .set_tenant_quota(d_id, TenantStorageQuota::MaxDiskQuota, two as u64)
+        .await;
+    lmtp.mail_from("someone@remote.example.org", 2).await;
+    let refused = lmtp.rcpt_to("d3@d.example.org", 4).await;
+    assert!(
+        refused[0].starts_with("452 4.3.1"),
+        "a full tenant's recipient: {refused:?}"
+    );
+    lmtp.rset().await;
+    admin
+        .set_tenant_quota(
+            d_id,
+            TenantStorageQuota::MaxDiskQuota,
+            (two + one / 2) as u64,
+        )
+        .await;
 
     // MT-5: only the recipient's tenant administrator sees it in the queue
     assert_eq!(
