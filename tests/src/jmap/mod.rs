@@ -19,6 +19,7 @@ use registry::{
     types::list::List,
 };
 
+pub mod account_access; // Hearth Mail
 pub mod compliance;
 pub mod core;
 pub mod mail;

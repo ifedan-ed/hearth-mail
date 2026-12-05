@@ -643,6 +643,21 @@ impl AccessToken {
             || self.has_permission(Permission::Impersonate)
     }
 
+    /// Hearth Mail: whether this token may put an uploaded blob into
+    /// `account_id` (`POST /jmap/upload/{accountId}/`, and the same rule as
+    /// the `Blob/upload` and `Blob/copy` methods ask for): the account is the
+    /// token's own, a group it belongs to now, or reached by impersonation.
+    ///
+    /// A share or a lock delegation is not enough, at any level of rights:
+    /// an upload is a temporary blob that only the account's members can read
+    /// back (`has_access_blob`), so in another account it would serve nobody
+    /// but that account, while it spends that account's upload quota. A
+    /// sharee or a delegate uploads into its own account and imports or
+    /// attaches from there, which the target's own checks then judge.
+    pub fn may_upload_to(&self, account_id: u32) -> bool {
+        self.is_member(account_id)
+    }
+
     /// inbuxa: AU-1.6: whether the whole account is the token's without
     /// impersonation: its own, or a group's it belongs to. A share doesn't
     /// count. It grants some folders or calendars, not the account, and an
@@ -1258,5 +1273,101 @@ fn hash_credential_permissions(hasher: &mut AHasher, permissions: &structs::Cred
             3u8.hash(hasher);
             permissions.permissions.as_slice().hash(hasher);
         }
+    }
+}
+
+/// Hearth Mail: the rule for uploads into an account (`may_upload_to`),
+/// against every way a token can reach another account.
+#[cfg(test)]
+mod upload_rule_tests {
+    use super::*;
+    use crate::auth::Delegation;
+    use inbuxa_features::lock::{Access, Kind};
+
+    const OWN: u32 = 10;
+    const GROUP: u32 = 20;
+    const OTHER: u32 = 30;
+
+    /// A token of account `OWN` with the given groups, shares and
+    /// delegations, and no permissions unless `impersonate`.
+    fn token(
+        member_of: &[u32],
+        access_to: &[(u32, Collection)],
+        delegations: &[(u32, Access)],
+        impersonate: bool,
+    ) -> AccessToken {
+        let mut permissions = Permissions::new();
+        if impersonate {
+            permissions.set(Permission::Impersonate as usize);
+        }
+        AccessToken::new_maybe_invalid(Arc::new(AccessTokenInner {
+            account_id: OWN,
+            member_of: member_of.iter().copied().collect(),
+            access_to: access_to
+                .iter()
+                .map(|(account_id, collection)| AccessTo {
+                    account_id: *account_id,
+                    collections: Bitmap::from_iter([*collection]),
+                })
+                .collect(),
+            delegations: delegations
+                .iter()
+                .map(|(account_id, access)| Delegation {
+                    account_id: *account_id,
+                    access: *access,
+                    send_as: true,
+                    until: None,
+                    kind: Kind::Lock,
+                })
+                .collect(),
+            scopes: Box::new([AccessScope::new(permissions, u32::MAX)]),
+            ..Default::default()
+        }))
+    }
+
+    #[test]
+    fn own_account_and_current_groups_may_upload() {
+        let token = token(&[GROUP], &[], &[], false);
+        assert!(token.may_upload_to(OWN));
+        assert!(token.may_upload_to(GROUP));
+        assert!(!token.may_upload_to(OTHER));
+    }
+
+    #[test]
+    fn a_former_group_member_may_not_upload() {
+        // The token rebuilt after the person left the group
+        assert!(!token(&[], &[], &[], false).may_upload_to(GROUP));
+    }
+
+    #[test]
+    fn a_share_is_never_enough() {
+        // Mail shares of the other account, the most a share can give
+        let token = token(
+            &[],
+            &[(OTHER, Collection::Mailbox), (OTHER, Collection::Email)],
+            &[],
+            false,
+        );
+        assert!(token.has_access(OTHER, Collection::Email));
+        assert!(!token.may_upload_to(OTHER));
+    }
+
+    #[test]
+    fn a_delegation_is_never_enough() {
+        for access in [Access::Read, Access::Organize, Access::Full] {
+            let token = token(
+                &[],
+                &[(OTHER, Collection::Mailbox), (OTHER, Collection::Email)],
+                &[(OTHER, access)],
+                false,
+            );
+            assert!(!token.may_upload_to(OTHER), "{access:?}");
+        }
+    }
+
+    #[test]
+    fn impersonation_may_upload_anywhere() {
+        // Administrators acting for an account, as every JMAP method allows
+        assert!(token(&[], &[], &[], true).may_upload_to(OTHER));
     }
 }

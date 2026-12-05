@@ -124,7 +124,10 @@ impl<T: SessionStream> Session<T> {
                             data.write_changes(&mailbox, has_mailbox_changes, has_email_changes, use_vanished, is_uidonly, is_rev2, is_utf8).await?;
                         }
                     } else {
-                        self.write_bytes(&b"* BYE Server shutting down.\r\n"[..]).await.ok();
+                        // Hearth Mail: the server ended the subscription:
+                        // it is stopping, or the account's groups or
+                        // standing changed; the client signs in again
+                        self.write_bytes(&b"* BYE Session ended, please reconnect.\r\n"[..]).await.ok();
                         return Err(trc::NetworkEvent::Closed.into_err().details("IDLE channel closed.").id(request.tag));
                     }
                 }
