@@ -126,6 +126,9 @@ impl TestServer {
         }
     }
 
+    /// Panics at the caller's line: this is called many times in a suite,
+    /// and "which of them saw an event" is the first thing to know.
+    #[track_caller]
     pub fn assert_no_events(&mut self) {
         if let Some(event) = self
             .queue_events

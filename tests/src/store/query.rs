@@ -138,6 +138,9 @@ pub async fn test(test: &TestServer) {
     println!("Running URL word search tests...");
     test_url_word_search(store.clone()).await;
 
+    println!("Running header value search tests...");
+    test_header_value_search(store.clone()).await;
+
     // Large document insert test
     println!("Running large document insert tests...");
     let mut large_text = String::with_capacity(20 * 1024 * 1024);
@@ -605,7 +608,26 @@ fn has_negated_text(filters: &[SearchFilter]) -> bool {
 }
 
 async fn test_sort(store: SearchStore, fields: &AHashMap<u32, String>, mask: &RoaringBitmap) {
-    let is_reversed = store.is_postgres();
+    // PostgreSQL sorts text by the database's collation. Under a
+    // linguistic one (glibc's en_US.UTF-8: spaces and punctuation count
+    // little, "zinc oxide" comes after "zinc, glass") the third case
+    // below has another order than under byte order, which the other
+    // stores use. This used to be decided by "the store is PostgreSQL",
+    // which is wrong for the postgres:16-alpine image the suites and the
+    // deployment examples run: musl has no linguistic collation, so its
+    // en_US.utf8 sorts by bytes (measured 2026-12-05). Ask the database.
+    let is_reversed = match &store {
+        SearchStore::Store(db) if store.is_postgres() => db
+            .sql_query::<store::Rows>("SELECT ('a' < 'B')::text", vec![])
+            .await
+            .unwrap()
+            .rows
+            .into_iter()
+            .next()
+            .and_then(|row| row.values.into_iter().next())
+            .is_some_and(|value| value.to_str() == "true"),
+        _ => false,
+    };
 
     let tests = [
         (
@@ -1143,6 +1165,86 @@ async fn test_address_search(store: SearchStore) {
         .await
         .unwrap();
     assert_eq!(ids, vec![0, 1, 2, 3, 4]);
+
+    store
+        .unindex(
+            SearchQuery::new(SearchIndex::Email)
+                .with_filter(SearchFilter::eq(SearchField::AccountId, ACCOUNT_ID)),
+        )
+        .await
+        .unwrap();
+}
+
+// A text looked for inside a header's value finds the header whatever
+// punctuation and letter case the text is typed with: the message indexer
+// stores a header as its lowercase words. PostgreSQL put the text into one
+// LIKE as typed and found nothing for "custom-value-12345". The stores
+// with an index of their own and PostgreSQL must agree; MySQL has the same
+// LIKE and is left out until it is fixed and run.
+async fn test_header_value_search(store: SearchStore) {
+    if store.is_mysql() {
+        return;
+    }
+    const ACCOUNT_ID: u32 = 9;
+    // As the indexer stores them: lowercase words
+    let headers = [
+        ("x-custom-header", "custom value 12345"),
+        ("x-custom-header", "another value 678"),
+        ("x-other", "custom value 12345"),
+    ];
+
+    let mut documents = Vec::new();
+    let mut mask = RoaringBitmap::new();
+    for (document_id, (name, value)) in headers.iter().enumerate() {
+        let mut document = IndexDocument::new(SearchIndex::Email)
+            .with_account_id(ACCOUNT_ID)
+            .with_document_id(document_id as u32);
+        document.insert_key_value(EmailSearchField::Headers, name, value);
+        document.index_unsigned(EmailSearchField::ReceivedAt, document_id as u64);
+        documents.push(document);
+        mask.insert(document_id as u32);
+    }
+    store.index(documents).await.unwrap();
+    if let SearchStore::ElasticSearch(store) = &store {
+        store.refresh_index(SearchIndex::Email).await.unwrap();
+    }
+
+    for (name, text, expected) in [
+        ("x-custom-header", "custom-value-12345", vec![0u32]),
+        ("x-custom-header", "Custom Value", vec![0]),
+        ("x-custom-header", "VALUE", vec![0, 1]),
+        ("x-custom-header", "value.678", vec![1]),
+        ("x-other", "12345", vec![2]),
+        ("x-custom-header", "custom-value-999", vec![]),
+        ("x-missing", "value", vec![]),
+        // the header alone
+        ("x-custom-header", "", vec![0, 1]),
+    ] {
+        let ids = store
+            .query_account(
+                SearchQuery::new(SearchIndex::Email)
+                    .with_filters(vec![
+                        SearchFilter::eq(SearchField::AccountId, ACCOUNT_ID),
+                        SearchFilter::cond(
+                            EmailSearchField::Headers,
+                            if text.is_empty() {
+                                SearchOperator::Equal
+                            } else {
+                                SearchOperator::Contains
+                            },
+                            SearchValue::KeyValues(VecMap::from_iter([(
+                                name.to_string(),
+                                text.to_string(),
+                            )])),
+                        ),
+                    ])
+                    .with_comparator(SearchComparator::ascending(EmailSearchField::ReceivedAt))
+                    .with_mask(mask.clone()),
+            )
+            .await
+            .unwrap();
+        assert_eq!(ids, expected, "{name:?} {text:?}");
+    }
 
     store
         .unindex(
