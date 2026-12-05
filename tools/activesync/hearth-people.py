@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """The suite's people on a throwaway Hearth, as they would set themselves up.
 
-For each of ann and bob (made before by `hearth user create`): signs in,
-makes an app password of the Mail scope (what a phone's mail app signs in
-with, and the only kind Hearth shows its Notes to) and writes it to OUT as
-ACTIVESYNC_<WHO>_SECRET=... (mode 600; an env file for the suite's run).
-For ann it also makes the notebook "Phone notes" with a page "Trip" that
-holds more than text (a heading and a list), for the replay's refused edit.
+For each of ann and bob (made before by `hearth user create`, with their
+native Hearth Mail mailbox): signs in, makes an app password of the Mail
+scope (what a phone's mail account signs in with; Hearth makes one only
+for a person with a native mailbox, on a Hearth with the channel to Hearth
+Mail on) and writes it to OUT as ACTIVESYNC_<WHO>_SECRET=... (mode 600; an
+env file for the suite's run). Checks that Hearth names the native
+mailbox as the name to type beside it.
 
     hearth-people.py URL PUBLIC_URL PASSWORDS_FILE OUT
 
@@ -53,38 +54,15 @@ class Browser:
         self.call("POST", "/auth/confirm", {"password": password})
 
 
-def text(words, **marks):
-    node = {"type": "text", "text": words}
-    if marks:
-        node["marks"] = [{"type": name} for name in marks]
-    return node
-
-
-# A page that is more than plain paragraphs: Hearth never lets a phone
-# overwrite it.
-TRIP = {
-    "type": "doc",
-    "content": [
-        {"type": "heading", "attrs": {"level": 2}, "content": [text("Trip")]},
-        {"type": "paragraph", "content": [text("Pack "), text("bags", bold=True), text(".")]},
-        {
-            "type": "bulletList",
-            "content": [{"type": "listItem", "content": [{"type": "paragraph", "content": [text("Passport")]}]}],
-        },
-    ],
-}
-
 lines = []
 for line in open(passwords_file):
     name, password = line.split()
     browser = Browser()
     browser.sign_in(name, password)
     made = browser.call("POST", "/me/app-passwords", {"name": "ActiveSync replay", "scope": "mail"})
+    if made.get("loginName") != f"{name}@example.com":
+        sys.exit(f"{name}: Hearth names {made.get('loginName')!r} to sign in with, not the native mailbox")
     lines.append(f"ACTIVESYNC_{name.upper()}_SECRET={made['secret']}")
-    if name == "ann":
-        notebook = browser.call("POST", "/notes/notebooks", {"name": "Phone notes"})
-        section = notebook["sections"][0]["id"]
-        browser.call("POST", f"/notes/sections/{section}/pages", {"title": "Trip", "doc": TRIP})
 
 fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 with os.fdopen(fd, "w") as handle:
