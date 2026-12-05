@@ -8,15 +8,23 @@
 //! decline an invitation, from its mail or from the calendar.
 //!
 //! The event goes into the account's default calendar in the cloud with the
-//! account's answer (its `PARTSTAT`), through the DAV bridge. In 16.x, when
-//! the device asks (`SendResponse`), the server also sends the iTIP REPLY
-//! (RFC 5546) to the organizer; in 14.1 the device sends it itself, as the
+//! account's answer (its `PARTSTAT`), through the DAV bridge. When the
+//! cloud already keeps the invitation under a name of its own (Hearth and
+//! Nextcloud file an invitation from one of their own people themselves),
+//! that copy is the one answered: [`store_answer`].
+//!
+//! Who tells the organizer is `INBUXA_DAV_SCHEDULING`
+//! ([`crate::bridge::Scheduling`]). With `server` the cloud does, on seeing
+//! the answer written, and nothing is sent from here. With `client`, in
+//! 16.x and when the device asks (`SendResponse`), the server sends the
+//! iTIP REPLY (RFC 5546) itself; in 14.1 the device sends its own, as the
 //! specification has it. An invitation answered from the mail goes to
 //! Deleted Items, as Exchange does.
 
 use super::send;
 use crate::{
     Ctx, Reply,
+    bridge::{DavSettings, Scheduling},
     dav::DavFolder,
     error::{Error, Result},
     folders::{self, kind},
@@ -26,7 +34,7 @@ use activesync_proto::{
     items::{Context, meeting},
     wbxml::{Element, codepages::meetingresponse as mr},
 };
-use dav_client::{CollectionKind, Condition, DavClient, DavError, Url};
+use dav_client::{CollectionKind, Condition, DavClient, DavError, Resource, Url};
 use jmap::blob::download::BlobDownload;
 use serde_json::json;
 use types::blob::BlobId;
@@ -82,12 +90,12 @@ async fn respond_one(ctx: &Ctx<'_>, item: &Element) -> Result<(&'static str, Opt
     let device = ctx.device().await?;
 
     // The default calendar, which takes the answered event.
-    let Some((calendar_folder, calendar_href)) = device
+    let Some(calendar_href) = device
         .hierarchy
         .folders
-        .iter()
-        .find(|(_, entry)| entry.kind == kind::CALENDAR)
-        .and_then(|(id, entry)| Some((id.clone(), entry.href.clone()?)))
+        .values()
+        .find(|entry| entry.kind == kind::CALENDAR)
+        .and_then(|entry| entry.href.clone())
     else {
         return Ok((status::MAILBOX, None));
     };
@@ -133,28 +141,38 @@ async fn respond_one(ctx: &Ctx<'_>, item: &Element) -> Result<(&'static str, Opt
         .flatten()
         .ok_or_else(|| Error::Internal("the invitation has no UID".into()))?;
     let collection = Url::parse(&calendar_href).map_err(|err| Error::Internal(err.to_string()))?;
-    let name: String = uid
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '-' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    let href = collection
-        .join(&format!("{name}.ics"))
-        .map_err(|err| Error::Internal(err.to_string()))?;
-    let etag = store_answer(&client, &href, &invitation, response, instance, &conv).await?;
+    let stored = store_answer(
+        &client,
+        &collection,
+        &uid,
+        &invitation,
+        response,
+        instance,
+        &conv,
+    )
+    .await?;
 
     // Tell the device's calendar folder it already has the event, under the
-    // id the answer names.
+    // id the answer names. The folder is the one the copy is in: the
+    // default calendar, unless the cloud keeps it in another.
+    let href = stored.href.to_string();
+    let holder = device
+        .hierarchy
+        .folders
+        .iter()
+        .filter(|(_, entry)| matches!(entry.kind, kind::CALENDAR | kind::USER_CALENDAR))
+        .find(|(_, entry)| {
+            entry
+                .href
+                .as_deref()
+                .is_some_and(|folder| href.starts_with(folder))
+        })
+        .map(|(id, _)| id.clone());
     let mut calendar_id = None;
     if response != meeting::Response::Declined
-        && let Some(mut state) = ctx.collection::<DavFolder>(&calendar_folder).await?
+        && let Some(holder) = holder
+        && let Some(mut state) = ctx.collection::<DavFolder>(&holder).await?
     {
-        let href = href.to_string();
         let id = match state.data.have.iter().find(|(_, (h, _))| *h == href) {
             Some((id, _)) => id.clone(),
             None => {
@@ -162,14 +180,24 @@ async fn respond_one(ctx: &Ctx<'_>, item: &Element) -> Result<(&'static str, Opt
                 state.data.next_id.to_string()
             }
         };
-        state.data.have.insert(id.clone(), (href.clone(), etag));
+        state
+            .data
+            .have
+            .insert(id.clone(), (href.clone(), stored.etag));
         state.data.pending.retain(|pending| *pending != href);
-        ctx.save_collection(&calendar_folder, &state).await?;
+        ctx.save_collection(&holder, &state).await?;
         calendar_id = Some(id);
     }
 
-    // 16.x: the server sends the answer when asked.
-    if ctx.version.is_16() && item.child(mr::SEND_RESPONSE).is_some() {
+    // The answer to the organizer, when it is this server's to send.
+    let scheduling = DavSettings::get().map(|settings| settings.scheduling);
+    if scheduling.is_some_and(|scheduling| {
+        bridge_sends_reply(
+            scheduling,
+            ctx.version.is_16(),
+            item.child(mr::SEND_RESPONSE).is_some(),
+        )
+    }) {
         let reply = meeting::reply(&invitation, response, instance, None, &conv)
             .map_err(|err| Error::Internal(err.to_string()))?;
         if let Some(mime) = reply_message(&reply, addresses.first(), response) {
@@ -183,32 +211,131 @@ async fn respond_one(ctx: &Ctx<'_>, item: &Element) -> Result<(&'static str, Opt
     Ok((status::OK, calendar_id))
 }
 
-/// Writes the account's copy of the event with its answer: over the copy
-/// already there (`If-Match`), or as a new one.
+/// Whether this server sends the iTIP REPLY for an answer. Never when the
+/// cloud schedules: it sends one REPLY on seeing the answer written, and a
+/// second from here would reach the organizer too. Otherwise only for a
+/// 16.x device that asked: a 14.1 device sends its own.
+fn bridge_sends_reply(scheduling: Scheduling, is_16: bool, asked: bool) -> bool {
+    scheduling == Scheduling::Client && is_16 && asked
+}
+
+/// The name the bridge gives an answered invitation that the calendar
+/// doesn't hold yet: its UID, with what a path can't carry replaced.
+fn answer_name(uid: &str) -> String {
+    let name: String = uid
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    format!("{name}.ics")
+}
+
+/// Where the answered event is in the cloud.
+#[derive(Debug)]
+struct Stored {
+    href: Url,
+    etag: String,
+}
+
+/// Writes the account's copy of the event with its answer and says where
+/// it is.
+///
+/// The copy is looked for at the bridge's own name for it
+/// ([`answer_name`]): found, it is answered there (`If-Match`). Not found,
+/// the invitation is put there with the answer. The cloud may refuse that
+/// because it already keeps the event under another name: an invitation
+/// from one of its own people, which it filed itself (Hearth: 403
+/// `no-uid-conflict` naming the copy; Nextcloud: 400, naming nothing). Then
+/// that copy is the one answered, at the address the refusal gives or, when
+/// it gives none, found by its UID. Answering the cloud's own copy is also
+/// what makes a scheduling cloud tell the organizer.
 async fn store_answer(
     client: &DavClient,
-    href: &Url,
+    calendar: &Url,
+    uid: &str,
     invitation: &str,
     response: meeting::Response,
     instance: Option<&str>,
     conv: &Context<'_>,
-) -> Result<String> {
-    let existing = match client.get(href).await {
-        Ok(resource) => Some(resource),
-        Err(DavError::NotFound) => None,
-        Err(err) => return Err(Error::Internal(err.to_string())),
-    };
-    let stored = existing.as_ref().map_or(invitation, |r| r.data.as_str());
-    let text = meeting::respond(stored, response, instance, conv)
+) -> Result<Stored> {
+    let internal = |err: DavError| Error::Internal(err.to_string());
+    let href = calendar
+        .join(&answer_name(uid))
         .map_err(|err| Error::Internal(err.to_string()))?;
-    let condition = match existing.as_ref().and_then(|r| r.etag.as_deref()) {
-        Some(etag) => Condition::Update(etag),
-        None => Condition::Create,
-    };
-    client
-        .put(href, CollectionKind::Calendar, text, condition)
+    match client.get(&href).await {
+        Ok(copy) => return answer_copy(client, copy, response, instance, conv).await,
+        Err(DavError::NotFound) => {}
+        Err(err) => return Err(internal(err)),
+    }
+    let text = meeting::respond(invitation, response, instance, conv)
+        .map_err(|err| Error::Internal(err.to_string()))?;
+    let refusal = match client
+        .put(&href, CollectionKind::Calendar, text, Condition::Create)
         .await
-        .map_err(|err| Error::Internal(err.to_string()))
+    {
+        Ok(etag) => return Ok(Stored { href, etag }),
+        Err(err) => err,
+    };
+    let copy = match &refusal {
+        DavError::UidConflict {
+            existing: Some(existing),
+        } => Some(client.get(existing).await.map_err(internal)?),
+        // A refusal that may mean the same without saying where.
+        DavError::UidConflict { existing: None } | DavError::Status(400 | 403 | 409) => client
+            .events_by_uid(calendar, uid)
+            .await
+            .map_err(internal)?
+            .into_iter()
+            .find(|found| {
+                activesync_proto::items::calendar::uid(&found.data)
+                    .ok()
+                    .flatten()
+                    .as_deref()
+                    == Some(uid)
+            }),
+        _ => None,
+    };
+    match copy {
+        Some(copy) => answer_copy(client, copy, response, instance, conv).await,
+        // Refused for another reason: that reason is the error.
+        None => Err(internal(refusal)),
+    }
+}
+
+/// Answers the copy the cloud holds, keeping everything else it has.
+async fn answer_copy(
+    client: &DavClient,
+    copy: Resource,
+    response: meeting::Response,
+    instance: Option<&str>,
+    conv: &Context<'_>,
+) -> Result<Stored> {
+    let text = meeting::respond(&copy.data, response, instance, conv)
+        .map_err(|err| Error::Internal(err.to_string()))?;
+    // Without an ETag there is no telling whether the copy changed since
+    // it was read; it is not overwritten blindly.
+    let etag = copy
+        .etag
+        .as_deref()
+        .ok_or_else(|| Error::Internal("the cloud's copy of the event has no ETag".into()))?;
+    let etag = client
+        .put(
+            &copy.href,
+            CollectionKind::Calendar,
+            text,
+            Condition::Update(etag),
+        )
+        .await
+        .map_err(|err| Error::Internal(err.to_string()))?;
+    Ok(Stored {
+        href: copy.href,
+        etag,
+    })
 }
 
 /// The `text/calendar` part of an invitation mail.
@@ -326,6 +453,9 @@ async fn move_to_trash(ctx: &Ctx<'_>, folder_id: &str, email_id: &str) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dav_stand_in::{Answer, StandIn};
+    use activesync_proto::request::Version;
+    use dav_client::{Credentials, Limits};
 
     #[test]
     fn organizer_and_calendar_part() {
@@ -338,5 +468,196 @@ mod tests {
             { "type": "multipart/alternative", "subParts": [{ "type": "text/calendar", "blobId": "c" }] }
         ]});
         assert_eq!(find_calendar_part(&structure), Some("c"));
+    }
+
+    #[test]
+    fn only_a_cloud_that_does_not_schedule_gets_the_bridges_reply() {
+        // The cloud schedules: never, whatever the device asks.
+        for (is_16, asked) in [(true, true), (true, false), (false, true), (false, false)] {
+            assert!(!bridge_sends_reply(Scheduling::Server, is_16, asked));
+        }
+        // The cloud only stores: for a 16.x device that asked.
+        assert!(bridge_sends_reply(Scheduling::Client, true, true));
+        assert!(!bridge_sends_reply(Scheduling::Client, true, false));
+        assert!(!bridge_sends_reply(Scheduling::Client, false, true));
+    }
+
+    const UID: &str = "team-sync@example.org";
+    const CALENDAR: &str = "/remote.php/dav/calendars/ann/personal/";
+    /// Where the bridge itself would put the answered invitation.
+    const OWN: &str = "/remote.php/dav/calendars/ann/personal/team-sync_example_org.ics";
+    /// Where the cloud filed it.
+    const FILED: &str = "/remote.php/dav/calendars/ann/personal/0a1b2c3d4e5f.ics";
+
+    fn invitation(method: &str, extra: &str) -> String {
+        format!(
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:test\r\n{method}BEGIN:VEVENT\r\n\
+             UID:{UID}\r\nDTSTAMP:20261123T100000Z\r\nDTSTART:20261202T090000Z\r\n\
+             DTEND:20261202T100000Z\r\nSUMMARY:Team sync\r\n{extra}\
+             ORGANIZER;CN=Bob:mailto:bob@example.com\r\n\
+             ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:ann@example.com\r\n\
+             SEQUENCE:0\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        )
+    }
+
+    /// Answers the invitation against `server` as ann, accepting.
+    async fn accept(server: &StandIn) -> Result<Stored> {
+        let client = DavClient::new(
+            &server.url("/remote.php/dav"),
+            Credentials {
+                user: "ann@example.com".into(),
+                password: "app password".into(),
+            },
+            Limits::default(),
+        )
+        .expect("a client");
+        let addresses = ["ann@example.com".to_string()];
+        let conv = Context {
+            version: Version::V16_1,
+            zone: chrono_tz::UTC,
+            now: chrono::Utc::now(),
+            addresses: &addresses,
+            name: Some("Ann"),
+            body: Default::default(),
+        };
+        let calendar = Url::parse(&server.url(CALENDAR)).expect("a URL");
+        store_answer(
+            &client,
+            &calendar,
+            UID,
+            &invitation("METHOD:REQUEST\r\n", ""),
+            meeting::Response::Accepted,
+            None,
+            &conv,
+        )
+        .await
+    }
+
+    fn sent(server: &StandIn) -> Vec<String> {
+        server
+            .requests()
+            .iter()
+            .map(|request| format!("{} {}", request.method, request.path))
+            .collect()
+    }
+
+    /// The copy the cloud filed, as it stores it (a field of its own kept).
+    fn filed_copy() -> Answer {
+        Answer::new(200, &invitation("", "X-CLOUD-FIELD:kept\r\n")).header("ETag", "\"filed-1\"")
+    }
+
+    #[tokio::test]
+    async fn an_invitation_the_cloud_does_not_hold_is_put_under_its_uid() {
+        let server = StandIn::start(|request| match request.method.as_str() {
+            "GET" => Answer::new(404, ""),
+            "PUT" => Answer::new(201, "").header("ETag", "\"new\""),
+            _ => Answer::new(405, ""),
+        })
+        .await;
+        let stored = accept(&server).await.expect("stored");
+        assert_eq!(stored.href.path(), OWN);
+        assert_eq!(stored.etag, "\"new\"");
+        assert_eq!(sent(&server), [format!("GET {OWN}"), format!("PUT {OWN}")]);
+        let put = &server.requests()[1];
+        assert_eq!(put.header("if-none-match"), Some("*"));
+        assert!(put.body.contains("PARTSTAT=ACCEPTED"), "{}", put.body);
+        // A calendar object has no METHOD, and the bridge never claims the
+        // scheduling for itself: the cloud is free to send the REPLY.
+        assert!(!put.body.contains("METHOD"), "{}", put.body);
+        assert!(!put.body.contains("SCHEDULE-AGENT"), "{}", put.body);
+    }
+
+    #[tokio::test]
+    async fn hearths_own_copy_is_answered_where_the_refusal_says() {
+        // Hearth filed the invitation itself: the bridge's name is free,
+        // but the UID is taken, and the refusal names the copy.
+        let server = StandIn::start(|request| match (request.method.as_str(), request.path.as_str()) {
+            ("GET", OWN) => Answer::new(404, ""),
+            ("PUT", OWN) => Answer::new(
+                403,
+                &format!(
+                    r#"<d:error xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav"><cal:no-uid-conflict><d:href>{FILED}</d:href></cal:no-uid-conflict></d:error>"#
+                ),
+            ),
+            ("GET", FILED) => filed_copy(),
+            ("PUT", FILED) if request.header("if-match") == Some("\"filed-1\"") => {
+                Answer::new(204, "").header("ETag", "\"filed-2\"")
+            }
+            _ => Answer::new(500, ""),
+        })
+        .await;
+        let stored = accept(&server).await.expect("the copy is answered");
+        assert_eq!(stored.href.path(), FILED);
+        assert_eq!(stored.etag, "\"filed-2\"");
+        assert_eq!(
+            sent(&server),
+            [
+                format!("GET {OWN}"),
+                format!("PUT {OWN}"),
+                format!("GET {FILED}"),
+                format!("PUT {FILED}")
+            ]
+        );
+        let put = &server.requests()[3];
+        assert!(put.body.contains("PARTSTAT=ACCEPTED"), "{}", put.body);
+        // The cloud's copy is what is written back, not the mail's.
+        assert!(put.body.contains("X-CLOUD-FIELD:kept"), "{}", put.body);
+    }
+
+    #[tokio::test]
+    async fn nextclouds_own_copy_is_found_by_its_uid() {
+        // Nextcloud refuses with 400 and names nothing; its copy is found
+        // with one calendar-query (another event's UID merely contains
+        // this one and is passed over).
+        let server = StandIn::start(|request| match (request.method.as_str(), request.path.as_str()) {
+            ("GET", OWN) => Answer::new(404, ""),
+            ("PUT", OWN) => Answer::new(
+                400,
+                r#"<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns"><s:exception>Sabre\DAV\Exception\BadRequest</s:exception><s:message>Calendar object with uid already exists in this calendar collection.</s:message></d:error>"#,
+            ),
+            ("REPORT", CALENDAR) => {
+                let other = invitation("", "").replace(UID, &format!("x-{UID}"));
+                Answer::multistatus(&format!(
+                    r#"<d:multistatus xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav"><d:response><d:href>{CALENDAR}other.ics</d:href><d:propstat><d:prop><d:getetag>"o"</d:getetag><cal:calendar-data>{other}</cal:calendar-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response><d:response><d:href>{FILED}</d:href><d:propstat><d:prop><d:getetag>"filed-1"</d:getetag><cal:calendar-data>{}</cal:calendar-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>"#,
+                    invitation("", "X-CLOUD-FIELD:kept\r\n")
+                ))
+            }
+            ("PUT", FILED) if request.header("if-match") == Some("\"filed-1\"") => {
+                Answer::new(204, "").header("ETag", "\"filed-2\"")
+            }
+            _ => Answer::new(500, ""),
+        })
+        .await;
+        let stored = accept(&server).await.expect("the copy is answered");
+        assert_eq!(stored.href.path(), FILED);
+        assert_eq!(
+            sent(&server),
+            [
+                format!("GET {OWN}"),
+                format!("PUT {OWN}"),
+                format!("REPORT {CALENDAR}"),
+                format!("PUT {FILED}")
+            ]
+        );
+        let query = &server.requests()[2];
+        assert!(query.body.contains("calendar-query") && query.body.contains(UID));
+        assert!(server.requests()[3].body.contains("X-CLOUD-FIELD:kept"));
+    }
+
+    #[tokio::test]
+    async fn a_refusal_for_another_reason_stays_an_error() {
+        let server = StandIn::start(|request| match request.method.as_str() {
+            "GET" => Answer::new(404, ""),
+            "PUT" => Answer::new(
+                403,
+                r#"<d:error xmlns:d="DAV:"><d:need-privileges/></d:error>"#,
+            ),
+            // No event with that UID.
+            "REPORT" => Answer::multistatus(r#"<d:multistatus xmlns:d="DAV:"/>"#),
+            _ => Answer::new(500, ""),
+        })
+        .await;
+        let err = accept(&server).await.expect_err("refused");
+        assert!(err.to_string().contains("403"), "{err}");
     }
 }

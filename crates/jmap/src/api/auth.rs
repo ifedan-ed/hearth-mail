@@ -404,8 +404,9 @@ impl JmapAuthorization for AccessToken {
                                 .details("You are not authorized to accept security items"))
                         }
                     }
-                    // inbuxa: DL-15: a create runs the check; the handler
-                    // refuses the rest
+                    // inbuxa: DL-15: a create runs the check, a destroy
+                    // removes a stopped node's report; the handler refuses
+                    // the rest
                     SetRequestMethod::DeliverabilityReport(s) => validate_set(
                         s,
                         self,
