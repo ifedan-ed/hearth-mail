@@ -1248,21 +1248,15 @@ pub async fn hearth_auth_tests() {
         assert!(err.matches(trc::EventType::Auth(trc::AuthEvent::Failed)));
     }
     assert!(banned, "Hearth's refusals must end in a ban");
-    // And so does a wrong stored password while Hearth is away: guessing
-    // the passwords held here is never free
+    // A Hearth that can't be asked never counts, even after a stored
+    // password was refused (hearth_auth_tests_an_outage_bans_nobody)
     hearth.set(Mode::Down);
-    let mut banned = false;
-    for _ in 0..8 {
+    for attempt in 0..8 {
         let err = sign_in(&server, "carl@example.com", "a guess", "10.9.9.3")
             .await
             .unwrap_err();
-        if is_ban(&err) {
-            banned = true;
-            break;
-        }
-        assert!(is_unavailable(&err), "{err:?}");
+        assert!(is_unavailable(&err), "attempt {attempt}: {err:?}");
     }
-    assert!(banned, "wrong stored passwords must end in a ban");
     hearth.set(Mode::Up);
 
     // 11. Speed, with the real cache time: 1,000 sign-ins Hearth must be
@@ -2695,6 +2689,83 @@ pub async fn hearth_auth_tests_queued_mail_of_a_switched_account() {
         .await
         .unwrap();
     println!("hearth_auth_tests_queued_mail_of_a_switched_account: ok");
+
+    if test.is_reset() {
+        test.temp_dir.delete();
+    }
+}
+
+/// An outage of Hearth bans nobody: with the channel down, twenty sign-ins
+/// from one address (a login with a stored password, given another
+/// password, as an app password would be; and a login nobody has) are
+/// each a try-later on every protocol, never a ban, with the ban set to
+/// three failures a minute. With Hearth back, wrong passwords from that
+/// same address still end in a ban.
+#[tokio::test(flavor = "multi_thread")]
+pub async fn hearth_auth_tests_an_outage_bans_nobody() {
+    let (mut test, hearth, channel) = with_channel("hearth_auth_tests_outage").await;
+    let admin = test.account(ADMIN);
+    admin
+        .create_user_account(ANN, ANN_STORED, "Ann Archer", &[], vec![])
+        .await;
+    admin
+        .registry_update_setting(
+            structs::Security {
+                auth_ban_rate: Some(structs::Rate {
+                    count: 3,
+                    period: registry::types::duration::Duration::from_millis(60_000),
+                }),
+                ..Default::default()
+            },
+            &[Property::AuthBanRate],
+        )
+        .await;
+    admin.reload_settings().await;
+    install(&mut test, Some(channel.clone()));
+    let server = test.server.clone();
+
+    hearth.set(Mode::Down);
+    for attempt in 0..20 {
+        let login = if attempt % 2 == 0 {
+            ANN
+        } else {
+            "nobody@example.com"
+        };
+        let err = sign_in(&server, login, &format!("hearth-{attempt}"), "10.20.0.1")
+            .await
+            .unwrap_err();
+        assert!(
+            is_unavailable(&err) && !is_ban(&err),
+            "attempt {attempt}: {err:?}"
+        );
+    }
+    // The protocols' try-later replies, from a client on this host
+    let line = imap(ANN, "hearth-imap-outage").await;
+    assert!(line.contains("NO [UNAVAILABLE]"), "{line}");
+    let mut session = submission(&test).await;
+    session
+        .auth_plain(ANN, "hearth-smtp-outage", "454 4.7.0")
+        .await;
+    assert_eq!(jmap(ANN, "hearth-jmap-outage").await.status, 503);
+
+    // Hearth back: its "no" counts, and the same address is banned
+    hearth.set(Mode::Up);
+    let mut banned = false;
+    for _ in 0..8 {
+        let err = sign_in(&server, ANN, "a wrong guess", "10.20.0.1")
+            .await
+            .unwrap_err();
+        if is_ban(&err) {
+            banned = true;
+            break;
+        }
+        assert!(
+            err.matches(trc::EventType::Auth(trc::AuthEvent::Failed)),
+            "{err:?}"
+        );
+    }
+    assert!(banned, "wrong passwords still end in a ban");
+    println!("hearth_auth_tests_an_outage_bans_nobody: ok");
 
     if test.is_reset() {
         test.temp_dir.delete();

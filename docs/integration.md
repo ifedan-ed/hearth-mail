@@ -307,9 +307,12 @@ client's IPv4 address, or its IPv6 /64, as Hearth counts it: the same
 login from another network is asked as usual, so one address guessing at
 a login doesn't shut the person's phones out elsewhere. At most 64
 sign-ins wait for Hearth at once; the next is the temporary failure at
-once. A wrong stored password that was refused in step 2 is
-still counted, and audited as a failed sign-in, when Hearth then can't be
-asked, so guessing the passwords held here is never free. Nothing is a
+once. A Hearth that can't be asked (unreachable, too slow, a 5xx, its
+key refused) never counts toward the ban, even after a stored password
+was refused in step 2: that password may be a good app password, and an
+outage or a restart of Hearth must not ban the addresses of the mail
+programs signing in meanwhile, many behind one NAT. The price: wrong
+stored passwords tried during an outage aren't counted either. Nothing is a
 fallback: Hearth being away never signs anyone in, and never makes a
 stored password work on a `hearthAuthOnly` domain.
 
