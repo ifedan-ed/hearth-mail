@@ -1,6 +1,20 @@
 #!/bin/bash
-# ci/e2e.sh IMAGE [SECTION...] - the end-to-end run against a built image,
-# on a machine where the caller is not root.
+# ci/e2e.sh IMAGE|build [SECTION...|rule] - the end-to-end run against a
+# Hearth Mail image, on a machine where the caller is not root.
+#
+#   ci/e2e.sh hearth-mail:<tag>              the whole bed (all.sh)
+#   ci/e2e.sh hearth-mail:<tag> SECTION...   smoke.py and those e2e.py sections
+#                                            (outbound, inbound, contacts, ...)
+#   ci/e2e.sh hearth-mail:<tag> rule         only the start-up store rule
+#                                            (tools/hearth/store-rule.sh, where
+#                                            the checkout has it)
+#   ci/e2e.sh build [...]                    the same on an image built from
+#                                            this checkout first
+#
+# `build`: ci/build-image.sh makes hearth-mail:<12 chars of the commit>
+# (HM_REVISION names the commit where the checkout is a copy without .git);
+# that image is removed at the end unless HM_E2E_KEEP_IMAGE=1. A named
+# image is left alone.
 #
 # tools/hearth/e2e/all.sh (the test bed up, smoke.py, e2e.py, the ActiveSync
 # replays, load.py, the bed down) expects to be root: it hands the server's
@@ -11,27 +25,42 @@
 # mounted at the paths they have on the host, because the bed's own
 # `docker run -v` lines name host paths.
 #
-# With SECTION names (e2e.py's: outbound, inbound, contacts, ...) only
-# smoke.py and those sections run.
-#
 # The bed's containers and ports have fixed names (hmproof-*), so one bed
 # per machine: this stops (exit 4) when one is already up. The proof
 # folder is HM_PROOF_DIR, by default .proof in the checkout; it is emptied
-# at the end. The image is left alone.
+# at the end.
 #
 # Examples:
-#   ci/build-image.sh && ci/e2e.sh hearth-mail:$(git rev-parse --short=12 HEAD)
+#   ci/e2e.sh build
 #   ci/e2e.sh hearth-mail:0123456789ab inbound contacts
+#   HM_REVISION=<commit> ci/e2e.sh build rule
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-image="${1:?usage: ci/e2e.sh IMAGE [SECTION...]}"; shift
+image="${1:?usage: ci/e2e.sh IMAGE|build [SECTION...|rule]}"; shift
 dir="${HM_PROOF_DIR:-$root/.proof}"
 driver=hearth-mail-e2e-driver:1
 
-docker image inspect "$image" >/dev/null 2>&1 || { echo "ci/e2e.sh: no image $image here (ci/build-image.sh builds it)" >&2; exit 2; }
+# Checked before a build, so a busy machine is told in seconds, not after
+# twenty minutes of compiling
 if docker ps -a --format '{{.Names}}' | grep -q '^hmproof-'; then
   echo "ci/e2e.sh: a test bed is already up on this machine (hmproof-*); not started" >&2
   exit 4
+fi
+if [ "$image" = build ]; then
+  rev="${HM_REVISION:-$(git -C "$root" rev-parse HEAD)}" || exit 2
+  image="hearth-mail:${rev:0:12}"
+  (cd "$root" && HM_REVISION="$rev" ci/build-image.sh "$image" 2>&1 | tail -4)
+  docker image inspect "$image" >/dev/null 2>&1 || { echo "ci/e2e.sh: the build made no image $image" >&2; exit 1; }
+  [ "${HM_E2E_KEEP_IMAGE:-}" = 1 ] || trap 'docker image rm "$image" >/dev/null 2>&1' EXIT
+fi
+docker image inspect "$image" >/dev/null 2>&1 || { echo "ci/e2e.sh: no image $image here (ci/build-image.sh builds it)" >&2; exit 2; }
+
+# The store rule needs no bed: three throwaway starts of the image
+if [ "${1:-}" = rule ]; then
+  [ $# -eq 1 ] || { echo "ci/e2e.sh: rule takes no sections" >&2; exit 2; }
+  [ -x "$root/tools/hearth/store-rule.sh" ] || { echo "ci/e2e.sh: this checkout has no tools/hearth/store-rule.sh" >&2; exit 2; }
+  "$root/tools/hearth/store-rule.sh" "$image"
+  exit $?
 fi
 docker image inspect "$driver" >/dev/null 2>&1 || docker build -q -t "$driver" - >/dev/null <<'DOCKERFILE' || exit 1
 FROM docker:27-cli AS cli

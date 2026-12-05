@@ -119,7 +119,10 @@ reach a real domain or the host's own mail server.
 - ci/e2e.sh IMAGE runs all.sh where the caller is not root or has no such
   venv (a build machine): in one driver container that has the packages,
   as root, with the host's Docker socket. Named sections of e2e.py after
-  the image run only smoke.py and those.
+  the image run only smoke.py and those; `rule` runs only the start-up
+  store rule. `build` in place of IMAGE builds the image from the checkout
+  first (HM_REVISION where there is no .git) and removes it afterwards:
+  the one command for a test machine.
 
 Results are recorded in docs/progress.md.
 

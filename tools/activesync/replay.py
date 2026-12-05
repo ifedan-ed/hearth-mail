@@ -308,11 +308,29 @@ def base64_query(device, command, params):
     return base64.b64encode(bytes(out)).decode()
 
 
+# The last receivedAt (whole seconds) given to a delivered message, for the
+# whole run, not per script: one script's last delivery (iphone.txt's
+# "Second message", from a timer) and the next script's first one
+# (android.txt's "Android test") can fall in the same second, and with equal
+# times the folder's newest-first order is no longer the order of delivery,
+# which the scripts expect. A lock, because !deliver-later delivers from a
+# timer thread.
+_received_lock = threading.Lock()
+_last_received = 0
+
+
+def next_received_at():
+    """A receivedAt one second or more after every earlier one."""
+    global _last_received
+    with _received_lock:
+        _last_received = max(int(time.time()), _last_received + 1)
+        return _last_received
+
+
 class Replay:
     def __init__(self, base, account):
         self.base = base.rstrip('/')
         self.account = account
-        self.next_received = 0
         self.steps = 0
 
     # -- helpers the scripts use ------------------------------------------
@@ -330,8 +348,7 @@ class Replay:
                                   {'Content-Type': 'message/rfc822'}, self.account)
         blob = json.loads(body)['blobId']
         inbox = self.jmap([['Mailbox/query', {'accountId': acct, 'filter': {'role': 'inbox'}}, 'q']])[0][1]['ids'][0]
-        now = max(int(time.time()), self.next_received + 1)
-        self.next_received = now
+        now = next_received_at()
         r = self.jmap([['Email/import', {'accountId': acct, 'emails': {'m': {
             'blobId': blob, 'mailboxIds': {inbox: True},
             'receivedAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now))}}}, 'i']])
