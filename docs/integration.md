@@ -325,9 +325,11 @@ password or an OAuth token is no way to mail on such a domain:
 - The console's session there has the account's permissions without the
   mail ones and without the ways around them: no impersonation, no
   reading a stored blob by its hash, and no API key or app password made
-  for oneself. An administrator on such a domain can still manage
-  accounts, domains, the queue and the server's settings in the console,
-  but reads and sends mail only with a Hearth app password.
+  for oneself. An administrator on such a domain can still see accounts,
+  domains and the queue in the console, but can't change or create an
+  account there (whoever changes an account must hold all its
+  permissions, mail ones included), and reads and sends mail only with a
+  Hearth app password.
 - An OAuth token for an account on such a domain is checked when it is
   used, whenever it was issued: the console's token of an administrator
   gets the console session above, every other token is refused. A

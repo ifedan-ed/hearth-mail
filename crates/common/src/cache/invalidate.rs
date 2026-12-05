@@ -297,8 +297,7 @@ impl Server {
             for account_id in self
                 .registry()
                 .query::<Vec<Id>>(
-                    RegistryQuery::new(ObjectType::Account)
-                        .equal(Property::DomainId, *domain_id),
+                    RegistryQuery::new(ObjectType::Account).equal(Property::DomainId, *domain_id),
                 )
                 .await?
             {
