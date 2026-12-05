@@ -61,7 +61,8 @@ directory::directory_tests` (containers, a coordinator).
 - The cluster suites that need only a shared store run on PostgreSQL
   with no coordinator: `HM_PG=1 STORE=PostgreSql ci/cargo.sh test -p tests
   --locked -- --test-threads=1 cluster::live_roles cluster::front_reports
-  cluster::task_roles`.
+  cluster::task_roles`. cluster::broadcast needs a coordinator, and
+  cluster::stress fails there (a mailbox count) and is not part of it.
 - The tests of the PostgreSQL store alone (`postgres_query_timeout`,
   `postgres_readiness`, `postgres_gin_fastupdate`) are built into every
   run and do nothing, with a line saying so, unless `STORE=PostgreSql`.
