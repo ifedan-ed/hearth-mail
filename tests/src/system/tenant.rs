@@ -707,6 +707,40 @@ pub async fn test(test: &mut TestServer) {
     assert_eq!(admin.download_any_blob(&outside).await.status, 200);
     assert_eq!(admin.download_any_blob(&inside).await.status, 200);
 
+    // Hearth Mail: nobody uploads into an account across a tenant's edge,
+    // its administrator included (impersonation stops at the tenant)
+    for (from, to, what) in [
+        (
+            &p_admin,
+            &s_user,
+            "a tenant's administrator into a server-level account",
+        ),
+        (
+            &p_user,
+            &s_user,
+            "a tenant's user into a server-level account",
+        ),
+        (
+            &s_user,
+            &p_user,
+            "a server-level user into a tenant's account",
+        ),
+    ] {
+        let response = from
+            .http_post_raw(
+                &format!("{}/jmap/upload/{}/", from.base_url(), to.id_string()),
+                "application/octet-stream",
+                b"across the tenant".to_vec(),
+            )
+            .await;
+        assert_eq!(
+            response.status,
+            403,
+            "{what}: {}",
+            String::from_utf8_lossy(&response.body)
+        );
+    }
+
     // A download type that can't be a header value: the default, not a panic
     let response = p_user
         .http_get_raw(

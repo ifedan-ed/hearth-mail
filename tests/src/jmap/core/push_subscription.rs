@@ -402,11 +402,202 @@ pub async fn test(test: &TestServer) {
     );
     client.push_subscription_destroy(&local_id).await.unwrap();
 
+    // Hearth Mail: nothing more reaches a push server about a group its
+    // owner has left, mail content included
+    left_group_gets_no_web_push(test, &mut event_rx, &p256dh, &auth).await;
+
     // Test the EmailPush object builder (filters and size limits) directly
     test_email_push_object(test).await;
 
     test.destroy_all_mailboxes(account).await;
     test.assert_is_empty().await;
+}
+
+/// Hearth Mail: a Web Push subscription with emailPush for a group posts
+/// the group's new mail while its owner is a member, nothing about the
+/// group once the owner has left (while the owner's own changes still
+/// come), and the group's mail again once the owner joins again. Before,
+/// the push manager kept the groups it loaded the subscription with and
+/// posted the group's mail (subject, sender) on.
+async fn left_group_gets_no_web_push(
+    test: &TestServer,
+    event_rx: &mut mpsc::Receiver<PushMessage>,
+    p256dh: &str,
+    auth: &str,
+) {
+    let account = test.account("robert@example.com");
+    let admin = test.account("admin@example.com");
+    let sales = test.account("sales@example.com");
+    let set_member = |member: bool| async move {
+        admin
+            .registry_update_object(
+                ObjectType::Account,
+                account.id(),
+                json!({"memberGroupIds": {sales.id_string(): member}}),
+            )
+            .await;
+    };
+    set_member(true).await;
+
+    // Mail delivered to the group's address lands in its Inbox
+    let deliver_to_group = |subject: &'static str| async move {
+        let mut lmtp = SmtpConnection::connect().await;
+        lmtp.ingest(
+            "sender@example.com",
+            &["sales@example.com"],
+            &format!(
+                "From: Sender <sender@example.com>\r\nTo: sales@example.com\r\n\
+                 Subject: {subject}\r\n\r\nGroup mail.\r\n"
+            ),
+        )
+        .await;
+        lmtp.quit().await;
+    };
+
+    let create = account
+        .jmap_request(
+            &[
+                "urn:ietf:params:jmap:core",
+                "urn:ietf:params:jmap:emailpush",
+            ],
+            json!([[
+                "PushSubscription/set",
+                {
+                    "create": {
+                        "i0": {
+                            "deviceClientId": "group",
+                            "url": "https://127.0.0.1:19000/push?skip_checks=true",
+                            "keys": { "p256dh": p256dh, "auth": auth },
+                            "types": ["Mailbox"],
+                            "emailPush": {
+                                (sales.id_string()): {
+                                    "properties": ["from", "subject", "id"]
+                                }
+                            }
+                        }
+                    }
+                },
+                "0"
+            ]]),
+        )
+        .await;
+    let group_push_id = create.created_id(0);
+    let verification = expect_push(event_rx).await.unwrap_verification();
+    assert_eq!(verification.push_subscription_id, group_push_id.to_string());
+    account
+        .jmap_request(
+            &["urn:ietf:params:jmap:core"],
+            json!([[
+                "PushSubscription/set",
+                { "update": { (group_push_id.to_string()): { "verificationCode": verification.verification_code } } },
+                "0"
+            ]]),
+        )
+        .await;
+
+    // Control: a member gets the group's mail
+    deliver_to_group("Group mail while a member").await;
+    let mut got_email_push = false;
+    while let Ok(Some(message)) =
+        tokio::time::timeout(Duration::from_millis(1500), event_rx.recv()).await
+    {
+        if let PushMessage::PushObject(PushObject::EmailPush { account_id, .. }) = message {
+            assert_eq!(account_id, sales.id());
+            got_email_push = true;
+        }
+    }
+    assert!(got_email_push, "no emailPush for the group while a member");
+
+    // After leaving: nothing about the group is posted at all. The group's
+    // mail comes first, then a change in the owner's own account; that one
+    // must be posted, so the push manager has had its chance to post the
+    // group's mail too (no passing by a slow machine's silence)
+    set_member(false).await;
+    deliver_to_group("Group mail after leaving").await;
+    let response = account
+        .jmap_request(
+            &["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"],
+            json!([[
+                "Mailbox/set",
+                {
+                    "accountId": account.id_string(),
+                    "create": { "i0": { "name": "Own after leaving" } }
+                },
+                "0"
+            ]]),
+        )
+        .await;
+    response.created_id(0);
+    let names = |message: &PushMessage, id: Id| match message {
+        PushMessage::PushObject(PushObject::EmailPush { account_id, .. }) => *account_id == id,
+        PushMessage::PushObject(PushObject::StateChange { changed }) => changed.contains_key(&id),
+        PushMessage::Verification(_) => false,
+    };
+    let mut posted = Vec::new();
+    let mut own_posted = false;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while let Ok(Some(message)) = tokio::time::timeout_at(deadline, event_rx.recv()).await {
+        own_posted = names(&message, account.id());
+        if names(&message, sales.id()) {
+            posted.push(format!("{message:?}"));
+        }
+        if own_posted {
+            break;
+        }
+    }
+    assert!(
+        posted.is_empty(),
+        "posted to the push server about the group after leaving it: {posted:?}"
+    );
+    assert!(
+        own_posted,
+        "the owner's own change was not posted after leaving"
+    );
+
+    // Joining again: the group's mail is posted again once the subscription
+    // is loaded with the group. The reload and the delivery race (the
+    // group's events are routed here only after the reload), so a delivery
+    // that came too early is followed by another
+    set_member(true).await;
+    let mut group_mail_posted = false;
+    for attempt in 0..4 {
+        deliver_to_group(if attempt == 0 {
+            "Group mail after joining again"
+        } else {
+            "Group mail after joining again, once more"
+        })
+        .await;
+        while let Ok(Some(message)) =
+            tokio::time::timeout(Duration::from_millis(1500), event_rx.recv()).await
+        {
+            if let PushMessage::PushObject(PushObject::EmailPush { account_id, .. }) = message {
+                assert_eq!(account_id, sales.id());
+                group_mail_posted = true;
+            }
+        }
+        if group_mail_posted {
+            break;
+        }
+    }
+    assert!(
+        group_mail_posted,
+        "no emailPush for the group after joining it again"
+    );
+    set_member(false).await;
+
+    account
+        .jmap_request(
+            &["urn:ietf:params:jmap:core"],
+            json!([[
+                "PushSubscription/set",
+                { "destroy": [group_push_id.to_string()] },
+                "0"
+            ]]),
+        )
+        .await;
+    admin
+        .destroy_all_mailboxes_for_account(sales.id().document_id())
+        .await;
 }
 
 async fn test_email_push_object(test: &TestServer) {

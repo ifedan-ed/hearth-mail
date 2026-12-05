@@ -15,11 +15,16 @@ use std::time::{Duration, Instant};
 use types::type_state::DataType;
 use utils::map::bitmap::Bitmap;
 
-/// Something changed, or the time is up.
+/// Something changed, the time is up, or the subscription was ended.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Woke {
     Changed,
     TimedOut,
+    /// The server ended the subscription: the account's groups changed,
+    /// it was locked, signed out everywhere, or the server is stopping.
+    /// Waiting again would return at once, so the caller answers now and
+    /// the device asks again with a fresh sign-in.
+    Closed,
 }
 
 /// A subscription to the account's mail changes.
@@ -59,8 +64,8 @@ impl Watch {
                 while self.rx.try_recv().is_ok() {}
                 Woke::Changed
             }
-            // The push manager went away (shutdown): as a timeout.
-            Ok(None) | Err(_) => Woke::TimedOut,
+            Ok(None) => Woke::Closed,
+            Err(_) => Woke::TimedOut,
         }
     }
 }

@@ -18,6 +18,25 @@ use std::future::Future;
 use trc::AddContext;
 use types::id::Id;
 
+/// Hearth Mail: refuses an upload into an account the token may not put
+/// blobs in (`AccessToken::may_upload_to`). It is checked before the body is
+/// read and again where the blob is written, so no caller can skip it.
+///
+/// The refusal is the HTTP API's "Forbidden" (403, `SecurityEvent::
+/// Unauthorized`) with its fixed text, the same for an account that exists
+/// and one that doesn't, so the upload address can't be used to probe ids.
+/// The id asked for is in the log only.
+pub fn assert_may_upload(access_token: &AccessToken, account_id: Id) -> trc::Result<()> {
+    if access_token.may_upload_to(account_id.document_id()) {
+        Ok(())
+    } else {
+        Err(trc::SecurityEvent::Unauthorized
+            .into_err()
+            .account_id(access_token.account_id())
+            .details(format!("Upload into account {account_id} refused")))
+    }
+}
+
 #[cfg(feature = "test_mode")]
 pub static DISABLE_UPLOAD_QUOTA: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(true);
@@ -203,6 +222,15 @@ impl BlobUpload for Server {
         data: &[u8],
         access_token: &AccessToken,
     ) -> trc::Result<UploadResponse> {
+        // Hearth Mail: the account in the address must be one the caller may
+        // write to; before, any signed-in account could fill another's
+        // upload quota (docs/decisions.md, 2026-12-05)
+        assert_may_upload(access_token, account_id)?;
+        // An administrator's upload into an account through impersonation is
+        // recorded as a method call reaching that account is (AU-1.6)
+        self.audit_foreign_access(access_token, account_id.document_id(), false)
+            .await;
+
         // Limit concurrent uploads
         let _in_flight = self
             .is_upload_allowed(access_token)
