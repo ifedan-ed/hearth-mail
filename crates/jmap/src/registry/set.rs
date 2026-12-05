@@ -151,8 +151,14 @@ impl RegistrySet for Server {
                 object_type,
                 ObjectType::AppPassword | ObjectType::ApiKey | ObjectType::AccountPassword
             )
-            && (request.create.as_ref().is_some_and(|create| !create.is_empty())
-                || request.update.as_ref().is_some_and(|update| !update.is_empty()))
+            && (request
+                .create
+                .as_ref()
+                .is_some_and(|create| !create.is_empty())
+                || request
+                    .update
+                    .as_ref()
+                    .is_some_and(|update| !update.is_empty()))
         {
             return Err(trc::JmapEvent::Forbidden.into_err().details(
                 "On a domain that takes Hearth app passwords only, the console makes no \
