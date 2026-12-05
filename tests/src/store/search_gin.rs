@@ -17,6 +17,9 @@ const SCHEMA: &str = "gin_fastupdate_test";
 
 #[tokio::test(flavor = "multi_thread")]
 pub async fn postgres_gin_fastupdate() {
+    if !crate::utils::storage::run_is_on_postgres("postgres_gin_fastupdate") {
+        return;
+    }
     println!("Running PostgreSQL GIN fastupdate test...");
 
     // Work in a schema of our own so the shared search tables are untouched

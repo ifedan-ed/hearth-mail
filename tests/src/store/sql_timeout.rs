@@ -48,6 +48,21 @@ pub async fn test(test: &TestServer) {
             .await
             .expect("Failed to populate the statement timeout store");
     }
+    // Statistics for what was just loaded. The scan below runs under a
+    // 10 ms statement timeout and goes on after each timeout from the last
+    // row it got, so the first rows must come at once, from the index in
+    // key order. A table filled a moment ago has no statistics: PostgreSQL
+    // then guesses that the range holds a few rows, reads them all and
+    // sorts before it returns the first, and the scan timed out with
+    // nothing to go on from. It only passed while every suite shared one
+    // schema, whose tables autovacuum had analysed during earlier suites.
+    // A live table has statistics from autovacuum.
+    for query in backend.analyze_queries() {
+        admin
+            .sql_query::<usize>(&query, vec![])
+            .await
+            .expect("Failed to analyse the statement timeout store");
+    }
     backend.set_timeout(&admin, true).await;
 
     let slow = Store::build(backend.data_store(true).await)
@@ -282,6 +297,21 @@ impl Backend {
                     .await
                     .unwrap();
             }
+        }
+    }
+
+    /// The statements that refresh the planner's statistics of the two
+    /// tables the test fills (PostgreSQL; MariaDB's InnoDB counts rows as
+    /// they are written).
+    fn analyze_queries(&self) -> Vec<String> {
+        match self {
+            #[cfg(feature = "postgres")]
+            Backend::Postgres => [SUBSPACE_PROPERTY, SUBSPACE_COUNTER]
+                .into_iter()
+                .map(|subspace| format!("ANALYZE {}", store::subspace_name(subspace)))
+                .collect(),
+            #[cfg(feature = "mysql")]
+            Backend::MariaDb => Vec::new(),
         }
     }
 

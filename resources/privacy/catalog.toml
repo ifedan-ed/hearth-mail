@@ -1759,6 +1759,10 @@ default = "none"
 [object."x:PublicTextValue"]
 default = "none"
 
+# DNS records the server published for a domain: public zone data
+[object."x:PublishedDnsRecord"]
+default = "none"
+
 [object."x:QueueExpiryAttempts"]
 default = "none"
 

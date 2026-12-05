@@ -33,6 +33,32 @@ use registry::{
 };
 use std::time::{Duration, Instant};
 
+/// How long the test's DNS records stay in the resolver's cache. It was
+/// five seconds, which the suite used half of on a fast store; with the
+/// waits of `start_of_second` and PostgreSQL's slower steps the records of
+/// the first steps could run out before the steps that read them.
+const RECORD_TTL: Duration = Duration::from_secs(60);
+
+/// Waits, when needed, for a wall-clock second that has just begun.
+///
+/// The failure reports are limited to one a second (`[1, 1s]` below), and
+/// the limiter counts in buckets of whole seconds of the clock. Each
+/// "second report is rate limited" step sends its two messages one after
+/// the other, and when the clock's second changed between them the second
+/// report went out too: "Expected empty queue but got Refresh". On
+/// RocksDB the pair takes a few milliseconds and that was rare; on
+/// PostgreSQL every step is slower and it failed in two of four runs
+/// (2026-12-05). Starting each pair early in a second keeps both in it.
+async fn start_of_second() {
+    let into_second = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .subsec_millis() as u64;
+    if into_second > 100 {
+        tokio::time::sleep(Duration::from_millis(1010 - into_second)).await;
+    }
+}
+
 #[tokio::test]
 async fn dmarc() {
     let mut test = TestServerBuilder::new("smtp_dmarc_test")
@@ -163,17 +189,17 @@ async fn dmarc() {
     test.server.txt_add(
         "mx.example.com",
         Spf::parse(b"v=spf1 ip4:10.0.0.1 ip4:10.0.0.2 -all").unwrap(),
-        Instant::now() + Duration::from_secs(5),
+        Instant::now() + RECORD_TTL,
     );
     test.server.txt_add(
         "example.com",
         Spf::parse(b"v=spf1 ip4:10.0.0.1 -all ra=spf-failures rr=e:f:s:n").unwrap(),
-        Instant::now() + Duration::from_secs(5),
+        Instant::now() + RECORD_TTL,
     );
     test.server.txt_add(
         "foobar.com",
         Spf::parse(b"v=spf1 ip4:10.0.0.1 -all").unwrap(),
-        Instant::now() + Duration::from_secs(5),
+        Instant::now() + RECORD_TTL,
     );
     test.server.txt_add(
         "ed._domainkey.example.com",
@@ -185,7 +211,7 @@ async fn dmarc() {
             .as_bytes(),
         )
         .unwrap(),
-        Instant::now() + Duration::from_secs(5),
+        Instant::now() + RECORD_TTL,
     );
     test.server.txt_add(
         "default._domainkey.example.com",
@@ -200,12 +226,12 @@ async fn dmarc() {
             .as_bytes(),
         )
         .unwrap(),
-        Instant::now() + Duration::from_secs(5),
+        Instant::now() + RECORD_TTL,
     );
     test.server.txt_add(
         "_report._domainkey.example.com",
         DomainKeyReport::parse(b"ra=dkim-failures; rp=100; rr=d:o:p:s:u:v:x;").unwrap(),
-        Instant::now() + Duration::from_secs(5),
+        Instant::now() + RECORD_TTL,
     );
     test.server.txt_add(
         "_dmarc.example.com",
@@ -218,7 +244,7 @@ async fn dmarc() {
             .as_bytes(),
         )
         .unwrap(),
-        Instant::now() + Duration::from_secs(5),
+        Instant::now() + RECORD_TTL,
     );
 
     // SPF must pass
@@ -227,6 +253,7 @@ async fn dmarc() {
     session.data.remote_ip = session.data.remote_ip_str.parse().unwrap();
     session.eval_session_params().await;
     session.ehlo("mx.example.com").await;
+    start_of_second().await;
     session.mail_from("bill@example.com", "550 5.7.23").await;
 
     // Expect SPF auth failure report
@@ -251,6 +278,7 @@ async fn dmarc() {
     session.data.remote_ip_str = "10.0.0.1".into();
     session.data.remote_ip = session.data.remote_ip_str.parse().unwrap();
     session.eval_session_params().await;
+    start_of_second().await;
     session
         .send_message(
             "bill@example.com",
@@ -300,8 +328,9 @@ async fn dmarc() {
     test.server.txt_add(
         "test.net",
         Spf::parse(b"v=spf1 -all").unwrap(),
-        Instant::now() + Duration::from_secs(5),
+        Instant::now() + RECORD_TTL,
     );
+    start_of_second().await;
     session
         .send_message(
             "joe@test.net",
@@ -374,7 +403,7 @@ async fn dmarc() {
             .as_bytes(),
         )
         .unwrap(),
-        Instant::now() + Duration::from_secs(5),
+        Instant::now() + RECORD_TTL,
     );
     test.server.txt_add(
         "ed._domainkey.example.com",
@@ -386,12 +415,12 @@ async fn dmarc() {
             .as_bytes(),
         )
         .unwrap(),
-        Instant::now() + Duration::from_secs(5),
+        Instant::now() + RECORD_TTL,
     );
     test.server.txt_add(
         "_report._domainkey.example.com",
         DomainKeyReport::parse(b"ra=dkim-failures; rp=0; rr=d:o:p:s:u:v:x;").unwrap(),
-        Instant::now() + Duration::from_secs(5),
+        Instant::now() + RECORD_TTL,
     );
     session
         .send_message(
@@ -428,7 +457,7 @@ async fn dmarc() {
     test.server.txt_add(
         "xn--eebajf.xn--9dbq2a",
         Spf::parse(b"v=spf1 ip4:10.0.0.1 -all").unwrap(),
-        Instant::now() + Duration::from_secs(5),
+        Instant::now() + RECORD_TTL,
     );
     test.server.txt_add(
         "_dmarc.xn--eebajf.xn--9dbq2a",
@@ -440,7 +469,7 @@ async fn dmarc() {
             .as_bytes(),
         )
         .unwrap(),
-        Instant::now() + Duration::from_secs(5),
+        Instant::now() + RECORD_TTL,
     );
     session
         .send_message(
@@ -474,7 +503,7 @@ async fn dmarc() {
     test.server.txt_add(
         "_dmarc.tmp._dns_error.test",
         Dmarc::parse(b"v=DMARC1; p=reject; psd=n").unwrap(),
-        Instant::now() + Duration::from_secs(5),
+        Instant::now() + RECORD_TTL,
     );
     session
         .send_message(
@@ -490,12 +519,12 @@ async fn dmarc() {
     test.server.txt_add(
         "test.net",
         Spf::parse(b"v=spf1 -all").unwrap(),
-        Instant::now() + Duration::from_secs(5),
+        Instant::now() + RECORD_TTL,
     );
     test.server.txt_add(
         "_dmarc.example.com",
         Dmarc::parse(b"v=DMARC1; p=reject; aspf=s; adkim=s;").unwrap(),
-        Instant::now() + Duration::from_secs(5),
+        Instant::now() + RECORD_TTL,
     );
     session
         .send_message(
@@ -546,7 +575,7 @@ async fn dmarc() {
     test.server.txt_add(
         "big._domainkey.example.com",
         DomainKey::parse(format!("v=DKIM1; k=ed25519; p={ED_PUBLIC}").as_bytes()).unwrap(),
-        Instant::now() + Duration::from_secs(5),
+        Instant::now() + RECORD_TTL,
     );
     for (extra_headers, bogus_signatures, expected) in [
         (125, 0, "250"),

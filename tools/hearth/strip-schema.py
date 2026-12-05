@@ -17,6 +17,9 @@ What goes:
     Their slots stay in the stored objects (pickled by position), only the
     console stops showing them.
 
+What is added: the server-set properties Hearth Mail gave stored objects
+(ADDED_OBJECTS, ADDED_FIELDS), described but on no form.
+
 Usage: tools/hearth/strip-schema.py [--base REV] [--check]
   --base   the commit the features were removed from (default: the
            recorded upstream base, v27.1-rc.39); the schema is built from
@@ -70,6 +73,46 @@ DESCRIPTIONS = {
     ('x:SpamClassifier', 'learnHamFromCard'):
         "Learn as ham the messages let through because the sender is in the recipient's "
         'contacts (see trustContacts).',
+}
+
+# What Hearth Mail added to stored objects (docs/decisions.md, 2026-12-05,
+# "DNS records the server published"): set by the server and read through
+# the API. They are described here so the schema matches what x:Domain/get
+# and x:Task/get return; no form lists them, so the console's pages are as
+# they were.
+SERVER_SET_STRING = {'type': {'type': 'string', 'format': 'string'}, 'update': 'serverSet'}
+ADDED_OBJECTS = {
+    'x:PublishedDnsRecord': {
+        'name': dict(SERVER_SET_STRING, description='Owner name of the record, lower case, without '
+                                                    'a trailing dot'),
+        'recordType': dict(SERVER_SET_STRING, description='DNS record type, such as TXT, MX, CNAME '
+                                                          'or SRV'),
+        'value': dict(SERVER_SET_STRING, description='Value of the record as a zone file shows it'),
+    },
+}
+PUBLISHED_LIST = {'type': 'objectList', 'objectName': 'x:PublishedDnsRecord'}
+NULLABLE_STRING = {'type': 'string', 'format': 'string', 'nullable': True}
+ADDED_FIELDS = {
+    ('x:Domain', 'publishedRecords'): {
+        'description': 'DNS records the server itself published for this domain through its DNS '
+                       'provider. Removing the domain removes exactly these from the zone; '
+                       'switching DNS management to manual leaves them in place. Set by the server.',
+        'type': PUBLISHED_LIST, 'update': 'serverSet'},
+    ('x:TaskDnsManagement', 'removeRecords'): {
+        'description': 'Published DNS records still to be removed from the zone of a domain that '
+                       'was removed. Empty on a task that publishes. On a failed task, the records '
+                       'left in the zone. Set by the server.',
+        'type': PUBLISHED_LIST, 'update': 'serverSet'},
+    ('x:TaskDnsManagement', 'domainName'): {
+        'description': 'Name of the removed domain whose published DNS records this task removes',
+        'type': NULLABLE_STRING, 'update': 'serverSet'},
+    ('x:TaskDnsManagement', 'dnsServerId'): {
+        'description': 'DNS provider account the removed domain published through',
+        'type': {'type': 'objectId', 'objectName': 'x:DnsServer', 'nullable': True},
+        'update': 'serverSet'},
+    ('x:TaskDnsManagement', 'origin'): {
+        'description': 'DNS zone of the removed domain, when it is not the domain name itself',
+        'type': NULLABLE_STRING, 'update': 'serverSet'},
 }
 
 
@@ -151,6 +194,11 @@ def strip(schema, gone):
             form['sections'] = [s for s in form.get('sections', []) if s.get('fields')]
     for (obj, prop), text in DESCRIPTIONS.items():
         schema['fields'][obj]['properties'][prop]['description'] = text
+    for name, properties in ADDED_OBJECTS.items():
+        schema['schemas'][name] = {'type': 'single', 'schemaName': name}
+        schema['fields'][name] = {'properties': properties}
+    for (obj, prop), field in ADDED_FIELDS.items():
+        schema['fields'][obj]['properties'][prop] = field
     # Defaults keyed by a removed enum value (the CalDAV, CardDAV and WebDAV
     # service entries of x:SystemSettings)
     for fields in schema['fields'].values():
