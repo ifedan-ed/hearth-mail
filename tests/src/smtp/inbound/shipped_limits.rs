@@ -1,0 +1,367 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Hearth Mail
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+//! No limit that refuses ordinary use ships (docs/decisions.md,
+//! 2026-12-05): a new store has no inbound throttle, many sessions from one
+//! address are all accepted on port 25 and on submission, a store from an
+//! earlier version loses exactly what that version shipped and nothing an
+//! administrator made, a throttle an administrator makes still works and
+//! says so with 421, and a full listener answers each protocol's "try
+//! again later" instead of closing without a word.
+
+use crate::utils::server::{TestServer, TestServerBuilder};
+use common::manager::defaults::BootstrapDefaults;
+use registry::{
+    schema::{
+        enums::{MtaInboundThrottleKey, NetworkListenerProtocol},
+        prelude::SocketAddr,
+        structs::{Http, MtaInboundThrottle, NetworkListener, Rate, Security},
+    },
+    types::{duration::Duration as RegistryDuration, map::Map},
+};
+use std::{
+    str::FromStr,
+    time::{Duration, Instant},
+};
+use store::registry::{
+    bootstrap::Bootstrap,
+    write::{RegistryWrite, RegistryWriteResult},
+};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    net::TcpStream,
+};
+use types::id::Id;
+
+/// Sessions opened at once from one address, on each SMTP port: four times
+/// the old shipped throttle's five a second.
+const SESSIONS: usize = 20;
+
+#[tokio::test]
+async fn no_shipped_session_limits() {
+    let (smtp, submission) = (19625, 19687);
+    let mut test = TestServerBuilder::new("smtp_no_shipped_limits")
+        .await
+        .with_http_listener(19062)
+        .await
+        .with_listener(NetworkListenerProtocol::Smtp, "smtp", smtp, false)
+        .await
+        .with_listener(
+            NetworkListenerProtocol::Smtp,
+            "submission",
+            submission,
+            false,
+        )
+        .await
+        .disable_services()
+        .build()
+        .await;
+
+    // A new store has no inbound throttle, no per-address HTTP limit
+    // without a sign-in and no ban for refused recipients; the failed
+    // sign-in ban stays
+    assert_eq!(throttles(&test).await, Vec::<String>::new());
+    let network = &test.server.core.network;
+    assert_eq!(network.http.rate_anonymous, None);
+    assert_eq!(network.security.rcpt_fail_rate, None);
+    assert!(network.security.auth_fail_rate.is_some());
+
+    // Many sessions at once from one address are all accepted, on port 25
+    // and on submission
+    for port in [smtp, submission] {
+        let started = Instant::now();
+        let sessions = futures::future::join_all((0..SESSIONS).map(|_| ehlo_quit(port))).await;
+        let refused: Vec<_> = sessions.iter().filter(|s| s.is_err()).collect();
+        assert!(
+            refused.is_empty(),
+            "port {port}: {} of {SESSIONS} sessions refused: {refused:?}",
+            refused.len()
+        );
+        println!(
+            "port {port}: {SESSIONS} sessions from one address accepted in {} ms",
+            started.elapsed().as_millis()
+        );
+    }
+
+    // A throttle an administrator makes still works, and the session it
+    // refuses is told so before the connection closes
+    let admin = test.account("admin");
+    admin
+        .registry_create_object(MtaInboundThrottle {
+            description: "Two a second".into(),
+            enable: true,
+            key: Map::new(vec![MtaInboundThrottleKey::RemoteIp]),
+            rate: Rate {
+                count: 2,
+                period: 1000u64.into(),
+            },
+            ..Default::default()
+        })
+        .await;
+    admin.reload_settings().await;
+    test.reload_core();
+    for port in [smtp, submission] {
+        at_window_start().await;
+        let mut greetings = Vec::new();
+        for _ in 0..3 {
+            let (_, greeting) = first_line(port).await;
+            greetings.push(greeting);
+        }
+        assert!(greetings[0].starts_with("220 "), "{greetings:?}");
+        assert!(greetings[1].starts_with("220 "), "{greetings:?}");
+        assert!(
+            greetings[2].starts_with("421 4.7.0 ") && greetings[2].contains("try again later"),
+            "port {port}: {greetings:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn old_shipped_limits_removed_once() {
+    // A store an earlier version set up: its two shipped throttles and its
+    // two singleton limits, beside a throttle an administrator made and
+    // one of the shipped ones an administrator changed
+    let [ip, sender] = old_shipped_throttles();
+    let office = MtaInboundThrottle {
+        description: "Office throttle".into(),
+        rate: Rate {
+            count: 50,
+            period: RegistryDuration::from_millis(1000),
+        },
+        ..ip.clone()
+    };
+    let mut changed = ip.clone();
+    changed.rate.count = 10;
+    let mut builder = TestServerBuilder::new("smtp_old_shipped_limits")
+        .await
+        .with_http_listener(19063)
+        .await
+        .disable_services();
+    for throttle in [ip.clone(), sender, office.clone(), changed.clone()] {
+        builder = builder.with_object(throttle).await;
+    }
+    let test = builder
+        .with_object(Security {
+            abuse_ban_rate: Some(Rate {
+                count: 35,
+                period: RegistryDuration::from_millis(24 * 60 * 60 * 1000),
+            }),
+            ..Default::default()
+        })
+        .await
+        .with_object(Http {
+            rate_limit_anonymous: Some(Rate {
+                count: 100,
+                period: RegistryDuration::from_millis(60 * 1000),
+            }),
+            ..Default::default()
+        })
+        .await
+        .build()
+        .await;
+
+    // The first start of this version took out what was shipped, only that
+    let mut left = throttles(&test).await;
+    left.sort();
+    assert_eq!(
+        left,
+        vec![
+            "Office throttle 50/1000ms".to_string(),
+            "Sender IP throttle 10/1000ms".to_string()
+        ]
+    );
+    let registry = test.server.registry();
+    let security = registry
+        .object::<Security>(Id::singleton())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(security.abuse_ban_rate, None);
+    assert!(security.auth_ban_rate.is_some(), "the sign-in ban stays");
+    let http = registry
+        .object::<Http>(Id::singleton())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(http.rate_limit_anonymous, None);
+    assert!(http.rate_limit_authenticated.is_some());
+    assert_eq!(test.server.core.network.http.rate_anonymous, None);
+    assert_eq!(test.server.core.network.security.rcpt_fail_rate, None);
+
+    // Once only: a throttle an administrator makes later with the very
+    // values once shipped is theirs and stays through the next start
+    let made = registry
+        .write(RegistryWrite::insert(&ip.into()))
+        .await
+        .unwrap();
+    assert!(matches!(made, RegistryWriteResult::Success(_)), "{made}");
+    let mut bp = Bootstrap::new_uninitialized(registry.clone());
+    bp.insert_safe_defaults().await;
+    assert!(bp.errors.is_empty(), "{:?}", bp.errors);
+    assert_eq!(throttles(&test).await.len(), 3);
+}
+
+#[tokio::test]
+async fn full_listener_answers_try_later() {
+    let listeners = [
+        (NetworkListenerProtocol::Smtp, 19626, "421 4.3.2 "),
+        (NetworkListenerProtocol::Imap, 19643, "* BYE "),
+        (NetworkListenerProtocol::Pop3, 19610, "-ERR "),
+        (
+            NetworkListenerProtocol::ManageSieve,
+            19690,
+            "BYE (TRYLATER) ",
+        ),
+        (NetworkListenerProtocol::Http, 19680, "HTTP/1.1 503 "),
+    ];
+    let mut builder = TestServerBuilder::new("smtp_full_listener")
+        .await
+        .with_http_listener(19064)
+        .await
+        .disable_services();
+    for (protocol, port, _) in listeners {
+        builder = builder
+            .with_object(NetworkListener {
+                name: format!("one-{port}"),
+                bind: Map::new(vec![
+                    SocketAddr::from_str(&format!("0.0.0.0:{port}")).unwrap(),
+                ]),
+                protocol,
+                use_tls: false,
+                max_connections: Some(1),
+                ..Default::default()
+            })
+            .await;
+    }
+    let _test = builder.build().await;
+
+    for (protocol, port, answer) in listeners {
+        // The one connection the listener takes; for HTTP, which says
+        // nothing first, a moment for it to be accepted
+        let first = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        let (_, refused) = first_line(port).await;
+        assert!(
+            refused.starts_with(answer),
+            "{protocol:?} on {port}: {refused:?}"
+        );
+        // HTTP's first line is the status; the rest say it in words
+        assert!(
+            protocol == NetworkListenerProtocol::Http || refused.contains("try again later"),
+            "{protocol:?} on {port}: {refused:?}"
+        );
+        drop(first);
+    }
+}
+
+/// The two throttles earlier versions created on a new store, as written.
+fn old_shipped_throttles() -> [MtaInboundThrottle; 2] {
+    [
+        MtaInboundThrottle {
+            description: "Sender IP throttle".into(),
+            enable: true,
+            key: Map::new(vec![MtaInboundThrottleKey::RemoteIp]),
+            rate: Rate {
+                count: 5,
+                period: RegistryDuration::from_millis(1000),
+            },
+            ..Default::default()
+        },
+        MtaInboundThrottle {
+            description: "Sender address to recipient throttle".into(),
+            enable: true,
+            key: Map::new(vec![
+                MtaInboundThrottleKey::SenderDomain,
+                MtaInboundThrottleKey::Rcpt,
+            ]),
+            rate: Rate {
+                count: 25,
+                period: RegistryDuration::from_millis(60 * 60 * 1000),
+            },
+            ..Default::default()
+        },
+    ]
+}
+
+/// The stored inbound throttles, as "name count/period".
+async fn throttles(test: &TestServer) -> Vec<String> {
+    test.server
+        .registry()
+        .list::<MtaInboundThrottle>()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|t| {
+            format!(
+                "{} {}/{}ms",
+                t.object.description,
+                t.object.rate.count,
+                t.object.rate.period.into_inner().as_millis()
+            )
+        })
+        .collect()
+}
+
+/// Connects and reads the server's first line.
+async fn first_line(port: u16) -> (BufReader<TcpStream>, String) {
+    let stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let mut reader = BufReader::new(stream);
+    let mut line = String::new();
+    let _ = tokio::time::timeout(Duration::from_secs(10), reader.read_line(&mut line)).await;
+    (reader, line)
+}
+
+/// One whole SMTP session: greeting, EHLO, QUIT. The error is what went
+/// wrong, with the server's last words.
+async fn ehlo_quit(port: u16) -> Result<(), String> {
+    let (mut reader, greeting) = first_line(port).await;
+    if !greeting.starts_with("220 ") {
+        return Err(format!("greeting {greeting:?}"));
+    }
+    reader
+        .get_mut()
+        .write_all(b"EHLO client.example.org\r\n")
+        .await
+        .map_err(|e| e.to_string())?;
+    loop {
+        let mut line = String::new();
+        reader
+            .read_line(&mut line)
+            .await
+            .map_err(|e| e.to_string())?;
+        if line.starts_with("250 ") {
+            break;
+        }
+        if !line.starts_with("250-") {
+            return Err(format!("EHLO {line:?}"));
+        }
+    }
+    reader
+        .get_mut()
+        .write_all(b"QUIT\r\n")
+        .await
+        .map_err(|e| e.to_string())?;
+    let mut line = String::new();
+    reader
+        .read_line(&mut line)
+        .await
+        .map_err(|e| e.to_string())?;
+    if line.starts_with("221 ") {
+        Ok(())
+    } else {
+        Err(format!("QUIT {line:?}"))
+    }
+}
+
+/// Waits until just after a whole second: the limiter counts in windows
+/// aligned to the clock's seconds (see throttle.rs).
+async fn at_window_start() {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    let into_second = Duration::from_nanos(u64::from(now.subsec_nanos()));
+    tokio::time::sleep(Duration::from_secs(1) - into_second + Duration::from_millis(20)).await;
+}

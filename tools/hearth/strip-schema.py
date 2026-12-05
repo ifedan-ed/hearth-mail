@@ -17,6 +17,8 @@ What goes:
     Their slots stay in the stored objects (pickled by position), only the
     console stops showing them.
 
+What changes: defaults Hearth Mail no longer ships (DEFAULTS_REMOVED).
+
 What is added: the events Hearth Mail's own code logs (EVENTS), the
 descriptions that changed meaning (DESCRIPTIONS), and the server-set
 properties Hearth Mail gave stored objects (ADDED_OBJECTS, ADDED_FIELDS),
@@ -64,6 +66,13 @@ HIDDEN_FIELDS = {
     'x:DataRetention': {'expungeSchedulingInboxAfter'},
 }
 
+# Built-in defaults Hearth Mail no longer ships (docs/decisions.md,
+# 2026-12-05, "No shipped limits that refuse ordinary use"): the console
+# shows these fields empty, which is no limit, as the server now has.
+DEFAULTS_REMOVED = {
+    'x:Http': {'rateLimitAnonymous'},
+    'x:Security': {'abuseBanRate'},
+}
 
 # Descriptions that change meaning in Hearth Mail: the contacts are asked of
 # Hearth over the channel rather than read from address books kept here.
@@ -206,6 +215,9 @@ def strip(schema, gone):
                 section['fields'] = [f for f in section.get('fields', [])
                                      if f.get('name') not in props]
             form['sections'] = [s for s in form.get('sections', []) if s.get('fields')]
+    for obj, props in DEFAULTS_REMOVED.items():
+        for prop in props:
+            del schema['fields'][obj]['defaults'][prop]
     for (obj, prop), text in DESCRIPTIONS.items():
         schema['fields'][obj]['properties'][prop]['description'] = text
     events = schema['enums']['EventType']

@@ -41,9 +41,16 @@ impl SessionManager for SmtpSessionManager {
             params: SessionParameters::default(),
         };
 
-        // Enforce throttle
-        if session.is_allowed().await
-            && session.init_conn().await
+        // An administrator's connection throttle (none ships). A refused
+        // session is told so with the standard temporary answer, so the
+        // sender or mail program retries later instead of seeing a broken
+        // connection (RFC 5321, 3.8 and 4.2.3).
+        if !session.is_allowed().await {
+            session.refuse_throttled().await;
+            return;
+        }
+
+        if session.init_conn().await
             && session.handle_conn().await
             && session.instance.acceptor.is_tls()
             && let Ok(mut session) = session.into_tls().await
@@ -111,24 +118,16 @@ impl<T: SessionStream> Session<T> {
             return false;
         }
 
-        // Obtain hostname
-        self.hostname = self
-            .server
-            .eval_if::<String, _>(&config.hostname, self, self.data.session_id)
-            .await
-            .unwrap_or_default();
-        if self.hostname.is_empty() {
-            trc::event!(
-                Smtp(SmtpEvent::MissingLocalHostname),
-                SpanId = self.data.session_id,
-            );
-            self.hostname = "localhost".into();
-        }
+        self.resolve_hostname().await;
 
         // Obtain greeting
         let greeting = self
             .server
-            .eval_if::<String, _>(&config.greeting, self, self.data.session_id)
+            .eval_if::<String, _>(
+                &self.server.core.smtp.session.connect.greeting,
+                self,
+                self.data.session_id,
+            )
             .await
             .filter(|g| !g.is_empty())
             .map(|g| format!("220 {}\r\n", g))
@@ -141,6 +140,40 @@ impl<T: SessionStream> Session<T> {
         }
 
         true
+    }
+
+    /// Sets the name the server gives itself in this session's replies.
+    async fn resolve_hostname(&mut self) {
+        self.hostname = self
+            .server
+            .eval_if::<String, _>(
+                &self.server.core.smtp.session.connect.hostname,
+                self,
+                self.data.session_id,
+            )
+            .await
+            .unwrap_or_default();
+        if self.hostname.is_empty() {
+            trc::event!(
+                Smtp(SmtpEvent::MissingLocalHostname),
+                SpanId = self.data.session_id,
+            );
+            self.hostname = "localhost".into();
+        }
+    }
+
+    /// Hearth Mail: the answer to a session an inbound throttle refused at
+    /// connect, written before the connection closes. It was closed with no
+    /// word, which a sender takes for a network fault and a mail program
+    /// shows as a broken connection. 421 is the reply RFC 5321 gives for a
+    /// service that closes the channel; 4.7.0 says it is policy, temporary.
+    async fn refuse_throttled(&mut self) {
+        self.resolve_hostname().await;
+        let reply = format!(
+            "421 4.7.0 {} Too many connections, try again later.\r\n",
+            self.hostname
+        );
+        let _ = self.write(reply.as_bytes()).await;
     }
 
     pub async fn handle_conn(&mut self) -> bool {

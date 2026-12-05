@@ -131,42 +131,11 @@ async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
             .await?;
     }
 
-    if bp
-        .registry
-        .count_object(ObjectType::MtaInboundThrottle)
-        .await?
-        == 0
-    {
-        for object in [
-            MtaInboundThrottle {
-                description: "Sender IP throttle".to_string(),
-                enable: true,
-                key: Map::new(vec![MtaInboundThrottleKey::RemoteIp]),
-                rate: Rate {
-                    count: 5,
-                    period: Duration::from_millis(1000),
-                },
-                ..Default::default()
-            },
-            MtaInboundThrottle {
-                description: "Sender address to recipient throttle".to_string(),
-                enable: true,
-                key: Map::new(vec![
-                    MtaInboundThrottleKey::SenderDomain,
-                    MtaInboundThrottleKey::Rcpt,
-                ]),
-                rate: Rate {
-                    count: 25,
-                    period: Duration::from_millis(60 * 60 * 1000),
-                },
-                ..Default::default()
-            },
-        ] {
-            bp.registry
-                .write(RegistryWrite::insert(&object.into()))
-                .await?;
-        }
-    }
+    // Hearth Mail: no inbound throttle is created any more ("No unnecessary
+    // limits, even the incoming. Like Google and standards."; decisions.md,
+    // 2026-12-05). An administrator can still make them. A store an earlier
+    // version set up loses the ones it shipped, once, if still as shipped.
+    super::shipped_limits::remove_old_shipped_limits(bp).await?;
 
     if bp
         .registry

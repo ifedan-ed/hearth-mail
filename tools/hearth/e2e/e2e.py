@@ -38,6 +38,10 @@ What it checks, one line each:
 - App passwords: one made by the person signs in to IMAP and SMTP; the
   account password still works; a revoked one doesn't.
 - Discovery: Thunderbird autoconfig, Outlook POX Autodiscover.
+- Sessions: the server has no inbound throttle, and 40 SMTP sessions
+  opened at once from one address (an office, a carrier's NAT, a busy
+  sending server) are all accepted, on port 25 and on submission. The
+  other checks open their sessions as fast as they like, too.
 
 Exit status 0 when every check passed.
 """
@@ -55,6 +59,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from email import message_from_bytes, policy
 from email.message import EmailMessage
 
@@ -104,24 +109,6 @@ def server_log(seconds=90, lines=80):
             if any(word in line for word in KEEP_IN_LOG) and not any(word in line for word in NOISE_IN_LOG))
     for line in keep[-lines:]:
         note(f'server: {line[:400]}')
-
-
-# The server ships an inbound throttle of 5 SMTP sessions a second per
-# address (manager/defaults.rs, "Sender IP throttle"), and every session of
-# this run comes from one address, the bed's gateway. On a fast machine the
-# outbound and inbound checks opened more than that, and the next session
-# was dropped ("Connection unexpectedly closed"). The functional checks keep
-# the shipped throttle and stay under it; only load.py switches it off.
-SMTP_GAP = 0.25
-_last_smtp = [0.0]
-
-
-def smtp_pace():
-    """Waits until a new SMTP session keeps this run under 4 a second."""
-    wait = _last_smtp[0] + SMTP_GAP - time.monotonic()
-    if wait > 0:
-        time.sleep(wait)
-    _last_smtp[0] = time.monotonic()
 
 
 def note(text):
@@ -201,12 +188,10 @@ def imap_find(user, text, mailbox='INBOX', field='SUBJECT'):
 
 def submit(user, msg, port='submission'):
     if port == 'submissions':
-        smtp_pace()
         with smtplib.SMTP_SSL(HOST, PORTS['submissions'], context=tls(), timeout=300) as s:
             s.login(*user)
             s.send_message(msg)
     else:
-        smtp_pace()
         with smtplib.SMTP(HOST, PORTS['submission'], timeout=300) as s:
             s.starttls(context=tls())
             s.login(*user)
@@ -363,7 +348,6 @@ def vacation_checks(users):
     check('singleton' in (r[0][1].get('updated') or {}), 'JMAP VacationResponse/set turns the auto-reply on',
           json.dumps(r[0])[:300])
     subject = f'Vacation probe {secrets.token_hex(4)}'
-    smtp_pace()
     with smtplib.SMTP(HOST, PORTS['smtp'], timeout=30) as s:
         s.ehlo('client.example.net')
         s.send_message(signed(message('pat@example.net', gina[0], subject)),
@@ -389,7 +373,6 @@ def signed(msg):
 def deliver_25(frm, to, msg, helo='client.example.net'):
     """Sends as an outside server on port 25; returns None or the refusal."""
     try:
-        smtp_pace()
         with smtplib.SMTP(HOST, PORTS['smtp'], timeout=60) as s:
             s.ehlo(helo)
             if 'STARTTLS' in s.esmtp_features.get('starttls', 'STARTTLS').upper():
@@ -458,7 +441,6 @@ def inbound_checks(users):
     subject = f'Tampered {secrets.token_hex(4)}'
     msg = signed(message('pat@example.net', erin[0], subject, 'Original body.'))
     raw = msg.as_bytes(policy=policy.SMTP).replace(b'Original body.', b'Changed body.')
-    smtp_pace()
     with smtplib.SMTP(HOST, PORTS['smtp'], timeout=60) as s:
         s.ehlo('client.example.net')
         s.sendmail('pat@example.net', [erin[0]], raw)
@@ -792,6 +774,37 @@ def discovery_checks(users):
           f'{status} {body[:200]!r}')
 
 
+# ------------------------------------------------------------- sessions ----
+
+SESSIONS_AT_ONCE = 40
+
+
+def ehlo_quit(port):
+    """One SMTP session to EHLO and QUIT; None, or what went wrong."""
+    try:
+        with smtplib.SMTP(HOST, PORTS[port], timeout=60) as s:
+            code, _ = s.ehlo('client.example.net')
+            if code != 250:
+                return f'EHLO {code}'
+        return None
+    except (OSError, smtplib.SMTPException) as err:
+        return repr(err)[:200]
+
+
+def session_checks(admin):
+    throttles = registry(admin, 'x:MtaInboundThrottle/get', {'ids': None})[1]['list']
+    check(not throttles, 'sessions: no inbound throttle ships', throttles)
+    for port in ('smtp', 'submission'):
+        started = time.monotonic()
+        with ThreadPoolExecutor(max_workers=SESSIONS_AT_ONCE) as pool:
+            failures = [f for f in pool.map(lambda _: ehlo_quit(port), range(SESSIONS_AT_ONCE)) if f]
+        took = time.monotonic() - started
+        check(not failures,
+              f'sessions: {SESSIONS_AT_ONCE} SMTP sessions at once from one address all accepted '
+              f'on {port} ({took:.2f} s)',
+              f'{len(failures)} refused: {failures[:3]}')
+
+
 def main():
     admin = admin_creds()
     _, users = setup(admin)
@@ -805,6 +818,7 @@ def main():
         ('vacation', lambda: vacation_checks(users)),
         ('app passwords', lambda: app_password_checks(admin, users)),
         ('discovery', lambda: discovery_checks(users)),
+        ('sessions', lambda: session_checks(admin)),
         ('push', lambda: websocket_checks(users)),
         ('search', lambda: search_checks(users)),
         ('big', lambda: big_checks(users)),

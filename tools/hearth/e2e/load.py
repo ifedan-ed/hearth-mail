@@ -10,13 +10,11 @@ $HM_PROOF_DIR/e2e-users.json). For LOAD_SECONDS (default 60), at once:
   UID FETCH of the newest 50 headers, SEARCH UNSEEN, NOOP;
 - LOAD_JMAP (10) JMAP clients looping Email/query plus Email/get of 50.
 
-Every client connects from one address (the test bed's gateway), so the
-shipped inbound throttles (5 connections a second per address, 25
-messages an hour from a sender domain to one recipient) would refuse most
-of the mail: they are switched off for the run (administrator API) and
-back on afterwards. The HTTP limit (1,000 requests a minute per person)
-stays: a JMAP request it refuses (429) is counted as throttled, not as an
-error, and the client waits a second, as clients do.
+Every client connects from one address (the test bed's gateway), as an
+office or a carrier's NAT does; the server ships no per-address limit, so
+nothing is switched off for the run. The HTTP limit per person (1,000
+requests a minute) applies: a JMAP request it refuses (429) is counted as
+throttled, not as an error, and the client waits a second, as clients do.
 
 Then it checks that every accepted message was delivered (each one's
 subject found in its recipient's Inbox), that no client saw an error, and prints
@@ -175,33 +173,7 @@ def jmap_client(i):
             errors.append(f'jmap {i}: {err!r}')
 
 
-def admin_call(method, args):
-    admin = open(f'{DIR}/admin').read().strip().split(':', 1)
-    auth = 'Basic ' + base64.b64encode(f'{admin[0]}:{admin[1]}'.encode()).decode()
-    req = urllib.request.Request('http://127.0.0.1:28080/jmap/', data=json.dumps({
-        'using': ['urn:ietf:params:jmap:core', 'urn:inbuxa:jmap:registry'],
-        'methodCalls': [[method, args, '0']]}).encode(),
-        headers={'Authorization': auth, 'Content-Type': 'application/json'})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.loads(r.read())['methodResponses'][0][1]
-
-
-def throttles(enable):
-    """Switches the inbound SMTP throttles on or off."""
-    for t in admin_call('x:MtaInboundThrottle/get', {'ids': None})['list']:
-        admin_call('x:MtaInboundThrottle/set', {'update': {t['id']: {'enable': enable}}})
-
-
 def main():
-    throttles(False)
-    time.sleep(2)
-    try:
-        run()
-    finally:
-        throttles(True)
-
-
-def run():
     threads = [threading.Thread(target=sender, args=(i,)) for i in range(SENDERS)]
     threads += [threading.Thread(target=imap_client, args=(i,)) for i in range(IMAPS)]
     threads += [threading.Thread(target=jmap_client, args=(i,)) for i in range(JMAPS)]

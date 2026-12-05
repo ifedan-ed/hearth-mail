@@ -186,9 +186,15 @@ impl Listener {
                                                                                 (addr.source, local_addr)
                                                                             })
                                                                             .unwrap_or((remote_addr, local_addr));
-                                                    if let Some(session) = instance.build_session(stream, local_addr, remote_addr, &server) {
-                                                        // Spawn session
-                                                        manager.spawn(session, is_tls, enable_acme, span_start, span_end);
+                                                    match instance.build_session(stream, local_addr, remote_addr, &server) {
+                                                        Admission::Session(session) => {
+                                                            // Spawn session
+                                                            manager.spawn(session, is_tls, enable_acme, span_start, span_end);
+                                                        }
+                                                        Admission::Busy(stream) if !is_tls => {
+                                                            super::busy::refuse_busy(stream, instance.protocol).await;
+                                                        }
+                                                        Admission::Busy(_) | Admission::Blocked => {}
                                                     }
                                                 }
                                                 Err(err) => {
@@ -203,12 +209,22 @@ impl Listener {
                                                 }
                                             }
                                         });
-                                    } else if let Some(session) = instance.build_session(stream, local_addr, remote_addr, &server) {
-                                        // Set socket options
-                                        opts.apply(&session.stream);
+                                    } else {
+                                        match instance.build_session(stream, local_addr, remote_addr, &server) {
+                                            Admission::Session(session) => {
+                                                // Set socket options
+                                                opts.apply(&session.stream);
 
-                                        // Spawn session
-                                        manager.spawn(session, is_tls, enable_acme, span_start, span_end);
+                                                // Spawn session
+                                                manager.spawn(session, is_tls, enable_acme, span_start, span_end);
+                                            }
+                                            // Answered in a task of its own, so a
+                                            // slow reader never holds up accept
+                                            Admission::Busy(stream) if !is_tls => {
+                                                tokio::spawn(super::busy::refuse_busy(stream, instance.protocol));
+                                            }
+                                            Admission::Busy(_) | Admission::Blocked => {}
+                                        }
                                     }
                                 }
                                 Err(err) => {
@@ -262,6 +278,17 @@ impl Listener {
     }
 }
 
+/// What becomes of an accepted connection.
+enum Admission<T: SessionStream> {
+    /// It gets a session.
+    Session(SessionData<T>),
+    /// The listener is full: the stream is handed back so the client can be
+    /// told to try again later (`super::busy`).
+    Busy(T),
+    /// Its address is banned or blocked: closed without a word.
+    Blocked,
+}
+
 trait BuildSession {
     fn build_session<T: SessionStream>(
         &self,
@@ -269,7 +296,7 @@ trait BuildSession {
         local_addr: SocketAddr,
         remote_addr: SocketAddr,
         server: &Server,
-    ) -> Option<SessionData<T>>;
+    ) -> Admission<T>;
 }
 
 impl BuildSession for Arc<ServerInstance> {
@@ -279,7 +306,7 @@ impl BuildSession for Arc<ServerInstance> {
         local_addr: SocketAddr,
         remote_addr: SocketAddr,
         server: &Server,
-    ) -> Option<SessionData<T>> {
+    ) -> Admission<T> {
         // Convert mapped IPv6 addresses to IPv4
         let remote_ip = match remote_addr.ip() {
             IpAddr::V6(ip) => ip
@@ -299,10 +326,10 @@ impl BuildSession for Arc<ServerInstance> {
                 RemoteIp = remote_ip,
                 RemotePort = remote_port,
             );
-            None
+            Admission::Blocked
         } else if let LimiterResult::Allowed(in_flight) = self.limiter.is_allowed() {
             // Enforce concurrency
-            SessionData {
+            Admission::Session(SessionData {
                 stream,
                 in_flight,
                 local_ip: local_addr.ip(),
@@ -312,8 +339,7 @@ impl BuildSession for Arc<ServerInstance> {
                 remote_port,
                 protocol: self.protocol,
                 instance: self.clone(),
-            }
-            .into()
+            })
         } else {
             trc::event!(
                 Limit(trc::LimitEvent::ConcurrentConnection),
@@ -324,7 +350,7 @@ impl BuildSession for Arc<ServerInstance> {
                 Limit = self.limiter.max_concurrent(),
             );
 
-            None
+            Admission::Busy(stream)
         }
     }
 }
