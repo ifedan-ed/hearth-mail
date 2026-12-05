@@ -13,22 +13,26 @@
 //! again later" instead of closing without a word.
 
 use crate::utils::server::{TestServer, TestServerBuilder};
-use common::manager::defaults::BootstrapDefaults;
+use common::manager::{defaults::BootstrapDefaults, shipped_limits::DONE_KEY};
 use registry::{
     schema::{
         enums::{MtaInboundThrottleKey, NetworkListenerProtocol},
-        prelude::SocketAddr,
-        structs::{Http, MtaInboundThrottle, NetworkListener, Rate, Security},
+        prelude::{Object, ObjectType, SocketAddr},
+        structs::{Http, MtaInboundThrottle, NetworkListener, Rate, Security, Tracer},
     },
-    types::{duration::Duration as RegistryDuration, map::Map},
+    types::{EnumImpl, duration::Duration as RegistryDuration, map::Map},
 };
 use std::{
     str::FromStr,
     time::{Duration, Instant},
 };
-use store::registry::{
-    bootstrap::Bootstrap,
-    write::{RegistryWrite, RegistryWriteResult},
+use store::{
+    SUBSPACE_INBUXA,
+    registry::{
+        bootstrap::Bootstrap,
+        write::{RegistryWrite, RegistryWriteResult},
+    },
+    write::{AnyClass, BatchBuilder, RegistryClass, ValueClass},
 };
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
@@ -202,6 +206,72 @@ async fn old_shipped_limits_removed_once() {
     bp.insert_safe_defaults().await;
     assert!(bp.errors.is_empty(), "{:?}", bp.errors);
     assert_eq!(throttles(&test).await.len(), 3);
+}
+
+/// The removal can fail (a stored setting the registry no longer accepts
+/// back, a delete it refuses). That failure is reported and every default
+/// after it is still written: before, it ended the defaults there, on every
+/// start, so a new install would have had no roles, listeners or log.
+#[tokio::test]
+async fn a_failed_removal_holds_up_no_other_default() {
+    let test = TestServerBuilder::new("smtp_failed_limit_removal")
+        .await
+        .with_http_listener(19065)
+        .await
+        .disable_services()
+        .build()
+        .await;
+    let registry = test.server.registry();
+
+    // An earlier version's HTTP settings: the shipped anonymous limit
+    // beside a value the registry refuses when the step writes them back
+    // (a rate of 0 is below its minimum), stored as an old version could
+    // have, past today's checks
+    let http = Object::from(Http {
+        rate_limit_anonymous: Some(Rate {
+            count: 100,
+            period: RegistryDuration::from_millis(60 * 1000),
+        }),
+        rate_limit_authenticated: Some(Rate {
+            count: 0,
+            period: RegistryDuration::from_millis(60 * 1000),
+        }),
+        ..Default::default()
+    });
+    let mut batch = BatchBuilder::new();
+    batch
+        .set(
+            ValueClass::Registry(RegistryClass::Item {
+                object_id: ObjectType::Http.to_id(),
+                item_id: Id::singleton().id(),
+            }),
+            http.inner.to_pickled_vec(),
+        )
+        // The step has not run on this store yet
+        .clear(ValueClass::Any(AnyClass {
+            subspace: SUBSPACE_INBUXA,
+            key: DONE_KEY.to_vec(),
+        }));
+    test.server.store().write(batch.build_all()).await.unwrap();
+
+    // A default written after the step: the log, made when there is none
+    for tracer in registry.list::<Tracer>().await.unwrap() {
+        let removed = registry
+            .write(RegistryWrite::delete(tracer.id))
+            .await
+            .unwrap();
+        assert!(matches!(removed, RegistryWriteResult::Success(_)), "{removed}");
+    }
+    assert_eq!(registry.count_object(ObjectType::Tracer).await.unwrap(), 0);
+
+    let mut bp = Bootstrap::new_uninitialized(registry.clone());
+    bp.insert_safe_defaults().await;
+    assert_eq!(bp.errors.len(), 1, "the removal's failure: {:?}", bp.errors);
+    assert_eq!(
+        registry.count_object(ObjectType::Tracer).await.unwrap(),
+        1,
+        "the defaults after the failed step were written"
+    );
 }
 
 #[tokio::test]

@@ -127,7 +127,11 @@ it cannot take, since it would have to finish a TLS handshake first.
 An installation set up by an earlier version loses, once, at its first
 start of this one, the inbound throttles that version created and the two
 per-address limits above, each only if it is still exactly as shipped;
-anything an administrator made or changed stays.
+anything an administrator made or changed stays. Upgrade every node of a
+cluster before restarting any of them on the old version: an older
+version creates the two throttles again whenever there are none, and
+this one removes them only once. After going back to an older version
+and forward again, delete the two throttles by hand.
 
 ## Running
 
