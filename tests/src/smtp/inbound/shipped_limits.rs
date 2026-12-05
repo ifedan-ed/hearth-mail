@@ -17,7 +17,6 @@
 
 use crate::utils::server::{TestServer, TestServerBuilder};
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
-use rustls_pki_types::ServerName;
 use common::manager::{defaults::BootstrapDefaults, shipped_limits::DONE_KEY};
 use registry::{
     schema::{
@@ -30,6 +29,7 @@ use registry::{
     },
     types::{EnumImpl, duration::Duration as RegistryDuration, map::Map},
 };
+use rustls_pki_types::ServerName;
 use std::{
     str::FromStr,
     time::{Duration, Instant},
@@ -46,8 +46,8 @@ use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     net::TcpStream,
 };
-use utils::tls::build_tls_connector;
 use types::id::Id;
+use utils::tls::build_tls_connector;
 
 /// Sessions opened at once from one address, on each SMTP port: four times
 /// the old shipped throttle's five a second.
@@ -438,7 +438,8 @@ async fn fifty_jmap_requests_at_once() {
         .build()
         .await;
     let (name, secret) = ("jane@example.org", "jane's own secret, long enough");
-    test.create_user_account("admin", name, secret, &[], "Jane").await;
+    test.create_user_account("admin", name, secret, &[], "Jane")
+        .await;
     let auth = BASE64.encode(format!("{name}:{secret}"));
 
     let answers = futures::future::join_all((0..JMAP_AT_ONCE).map(|n| {
