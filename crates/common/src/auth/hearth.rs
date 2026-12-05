@@ -67,10 +67,12 @@
 //!   is told to try again and keeps its password. A lockout is kept here
 //!   for the wait Hearth named and answered without asking Hearth again;
 //!   the attempt that met it counts once as a failed sign-in, later ones
-//!   don't. A Hearth that can't be asked isn't the person's doing and
-//!   doesn't count. A wrong stored password that was refused in step 1
-//!   still counts, and is audited as a failed sign-in, so guessing stored
-//!   passwords isn't free while Hearth is away.
+//!   don't. A Hearth that can't be asked (unreachable, too slow, a 5xx)
+//!   isn't the person's doing and never counts, not even after a stored
+//!   password was refused in step 1: that password may be a good app
+//!   password, and an outage must not ban every client address (many
+//!   behind one NAT). Only Hearth's "no" and a lockout it just announced
+//!   count.
 //! - At most MAX_IN_FLIGHT sign-ins wait for Hearth at once; more are a
 //!   temporary failure at once (`common::hearth::auth`).
 //! - Signing in as someone else with a master password, the recovery
@@ -460,19 +462,21 @@ impl Server {
                     .reason("Hearth refused the credentials")
             })),
             // A lockout Hearth announced just now counts once toward the
-            // ban here (on a hearthAuthOnly domain no stored password was
-            // tried, so nothing else would); the same lockout answered
-            // from memory afterwards doesn't count again
+            // ban here; the same lockout answered from memory afterwards
+            // doesn't count again
             Verdict::Locked { retry_after, fresh } => Err(self
-                .hearth_unavailable(
-                    req,
-                    stored_refusal.is_some() || fresh,
-                    "Hearth's lockout applies",
-                )
+                .hearth_unavailable(req, fresh, "Hearth's lockout applies")
                 .await?
                 .ctx(trc::Key::Expires, retry_after)),
+            // A Hearth that can't be asked (unreachable, too slow, a 5xx,
+            // its key refused) never counts, whatever was tried before: the
+            // password may well be a good app password, and an outage or a
+            // restart of Hearth must not ban the addresses of every mail
+            // program that signs in meanwhile, many behind one NAT. The
+            // cost, said plainly in docs/integration.md: wrong stored
+            // passwords tried during an outage aren't counted either
             Verdict::Unavailable(reason) => Err(self
-                .hearth_unavailable(req, stored_refusal.is_some(), reason)
+                .hearth_unavailable(req, false, reason)
                 .await?
                 .ctx(trc::Key::Url, hearth.url().to_string())),
         }
