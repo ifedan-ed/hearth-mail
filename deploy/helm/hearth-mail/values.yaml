@@ -36,7 +36,9 @@ activesync: "on"
 # Calendars, contacts, tasks and notes on phones (ActiveSync), kept in the
 # cloud and reached through the DAV bridge. Off while url is empty. With a
 # url every other value is required; the example is Hearth in the same
-# cluster.
+# cluster. Required, with auth passthrough, scheduling server and
+# missingFolders leave, while any domain has hearthAuthOnly on: the server
+# refuses the switch and stops at its start without them.
 dav:
   # The cloud's DAV root, e.g.
   # http://hearth.hearth.svc.cluster.local:8080/remote.php/dav

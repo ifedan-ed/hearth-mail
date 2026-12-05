@@ -53,8 +53,10 @@
 //!    alias, adding members to a group there, exporting a legal hold, and
 //!    locking an account with a delegate. Switching it either way drops the cached HTTP
 //!    sign-ins of every account the rule covers (`cache::invalidate`), and
-//!    a server started without the channel while a domain has it on stops
-//!    (`hearth::check_hearth_only_domains`).
+//!    a server started without the channel, or without the DAV bridge
+//!    set for Hearth, while a domain has it on stops
+//!    (`hearth::check_hearth_only_domains`); the switch can't be turned
+//!    on without both either.
 //!
 //! Hearth is never a way around this server's own protections, and never
 //! a reason to accept anything:

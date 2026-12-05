@@ -96,14 +96,6 @@ async fn main() -> std::io::Result<()> {
         return Ok(());
     }
 
-    // Hearth Mail: the DAV bridge's settings are settled before anything
-    // listens. A missing or unreadable one stops the start with the reason:
-    // the bridge is never quietly off, or on with a value nobody chose.
-    if let Err(message) = activesync::bridge::DavSettings::check_at_start() {
-        eprintln!("Error: {message}");
-        std::process::exit(1);
-    }
-
     // Init services
     init.start_services().await;
     init.start_queue_manager();

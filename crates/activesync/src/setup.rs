@@ -18,7 +18,8 @@
 //! CardDAV accounts for it. It holds no password: the device asks once.
 //! It is unsigned, which iOS shows as "Unverified".
 
-use crate::bridge::{self, DavAuth, DavSettings};
+use crate::bridge;
+use common::dav_bridge::{DavAuth, DavSettings};
 use common::{Server, auth::AccessToken};
 use http_proto::{HttpResponse, HttpSessionData};
 use hyper::{Method, StatusCode};
