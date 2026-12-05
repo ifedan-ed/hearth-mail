@@ -283,7 +283,10 @@ sign-in pages) never asks Hearth.
    do. It never opens the management API, the registry, API keys, app
    passwords, the account's password or settings, or impersonation, even
    for an administrator. The audit log names it `hearthAppPassword`.
-4. With `hearthAuthOnly` on the account's domain, step 2 is skipped for
+4. With `hearthAuthOnly` on the account's own domain or on the domain of
+   one of its aliases (one rule for sign-ins, sessions and the cache
+   drop below; a login on such a domain that nobody has counts too),
+   step 2 is skipped for
    stored passwords and directories: only Hearth's answer counts.
 
 What each answer does:
@@ -319,7 +322,8 @@ Connections already open on IMAP stay open until they close, as with any
 password change.
 
 `hearthAuthOnly` also covers the server's own sign-ins, so a stored
-password or an OAuth token is no way to mail on such a domain:
+password or an OAuth token is no way to mail on such a domain. "Such an
+account" below is one with its own address or an alias there:
 
 - The OAuth sign-in page refuses a stored password or a passkey for every
   client except the admin console's built-in client (`inbuxa-admin`, whose
@@ -332,11 +336,16 @@ password or an OAuth token is no way to mail on such a domain:
   password or passkey or through Hearth (`INBUXA_CONSOLE_SIGNIN=hearth`).
   An administrator there still runs the server from the console: creates
   and changes accounts (what may be granted to them is judged by the
-  administrator's own permissions, as anywhere), resets other people's
-  passwords, sees domains and the queue. The console adds or changes no
-  credential of the administrator's own account (password, app password,
-  API key, passkey), and reads and sends no mail: that takes a Hearth app
-  password.
+  administrator's own permissions less impersonation, fetching any blob,
+  and reading journals or legal-hold exports, so no second account
+  becomes a way to others' mail), resets other people's passwords, sees
+  domains and the queue. The console adds or changes no credential of
+  the administrator's own account (password, app password, API key,
+  passkey), and reads and sends no mail itself: that takes a Hearth app
+  password. The console administrator is a trusted administrator of the
+  mail server all the same: the console can turn the domain's switch off,
+  and set up server-wide objects such as journals, legal holds and system
+  Sieve scripts.
 - An OAuth token for an account on such a domain is checked when it is
   used, whenever it was issued: the console's token of an administrator
   gets the console session above, every other token is refused. A
@@ -346,15 +355,19 @@ password or an OAuth token is no way to mail on such a domain:
 - HTTP Basic with a stored password on a path that isn't a mail
   program's is refused.
 - Signing in as someone else with a master password (`user%master`) is
-  refused when the master's own domain has the switch on.
+  refused when the account signed in as is such an account, whatever the
+  master's domain, and when the master is one. The recovery administrator
+  is the one exception.
+- No new app password or API key of this server is made for such an
+  account, by any session (`x:AppPassword`, `x:ApiKey`, or credentials
+  in `x:Account`).
 - Switching `hearthAuthOnly` either way drops the HTTP sign-ins cached
-  for the domain's accounts, so every HTTP session (JMAP, ActiveSync, the
+  for every account with its own address or an alias in the domain, so every HTTP session (JMAP, ActiveSync, the
   console) signs in again under the new rule on its next request. IMAP,
   POP3 and ManageSieve connections already open stay open until they
   close, as with any password change.
 - Not touched: app passwords made on this server and API keys made before
-  the switch, the recovery administrator, and a master on another domain
-  signing in as an account of this one.
+  the switch, and the recovery administrator.
 
 `hearthAuthOnly` can't be turned on while the channel to Hearth isn't set
 (the change is refused with the reason); turning it off always works. A

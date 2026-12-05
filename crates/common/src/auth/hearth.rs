@@ -28,18 +28,25 @@
 //!    do): an app password made for a phone never opens the management
 //!    API, API keys, the account's password or its settings, whoever the
 //!    account is. Its audit origin is `HearthAppPassword`.
-//! 3. With `hearthAuthOnly` on the domain (`x:Domain`), step 1 is left
-//!    out for stored passwords and directories, so only Hearth's answer
-//!    counts. That is the switch for the day everyone in a domain has an
-//!    app password. App passwords made on this server are untouched by
-//!    it: they are recognised by their form and were never the "old
-//!    password". Every other way in is closed to mail for the domain's
-//!    accounts: OAuth and external-directory (OIDC) tokens, and signing in
-//!    as someone else with the password of a master on such a domain; an
-//!    administrator's admin console stays, without mail and without the
-//!    ways around it (`hearth_console_scope`). Switching it either way
-//!    drops the domain's cached HTTP sign-ins (`cache::invalidate`), and a
-//!    server started without the channel while a domain has it on stops
+//! 3. With `hearthAuthOnly` on a domain (`x:Domain`), its accounts are
+//!    Hearth-checked: one rule (`is_account_hearth_auth_only`), an account
+//!    with its own address or an alias on such a domain. For them step 1
+//!    is left out for stored passwords and directories, so only Hearth's
+//!    answer counts. That is the switch for the day everyone in a domain
+//!    has an app password. App passwords and API keys made on this server
+//!    before the switch are untouched by it (they are recognised by their
+//!    form and were never the "old password"); none can be made for such
+//!    an account after it. OAuth and external-directory (OIDC) tokens of
+//!    such accounts are refused, and so is signing in as one of them, or
+//!    with the password of one of them, as master (`target%master`); the
+//!    recovery administrator stays the documented exception. An
+//!    administrator's admin console stays: it reads and sends no mail
+//!    itself, grants no permission that reads others' mail and adds no
+//!    credential to its own account (`hearth_console_scope`), and it is
+//!    still a trusted administrator of the mail server, who can turn the
+//!    domain's switch off. Switching it either way drops the cached HTTP
+//!    sign-ins of every account the rule covers (`cache::invalidate`), and
+//!    a server started without the channel while a domain has it on stops
 //!    (`hearth::check_hearth_only_domains`).
 //!
 //! Hearth is never a way around this server's own protections, and never
@@ -227,13 +234,11 @@ pub(crate) fn hearth_mail_scope(account: &Permissions) -> AccessScope {
 }
 
 /// What an admin-console session on a `hearthAuthOnly` domain loses beyond
-/// the mail permissions: each is a way to mail around the switch.
-/// `Impersonate` makes every account the session's own (its messages, its
-/// blobs, its settings), `FetchAnyBlob` reads any stored blob by its hash,
-/// and an API key or an app password made for oneself is a credential of
-/// this server's own, which the switch leaves untouched by design (so
-/// such keys made before the switch keep working, and none can be made
-/// from the console after it).
+/// the mail permissions. `Impersonate` makes every account the session's
+/// own (its messages, its blobs, its settings), `FetchAnyBlob` reads any
+/// stored blob by its hash, and an API key or an app password made for
+/// oneself is a credential of this server's own, which the switch leaves
+/// untouched by design.
 const HEARTH_CONSOLE_WITHHELD: &[Permission] = &[
     Permission::Impersonate,
     Permission::FetchAnyBlob,
@@ -241,12 +246,44 @@ const HEARTH_CONSOLE_WITHHELD: &[Permission] = &[
     Permission::SysAppPasswordCreate,
 ];
 
+/// What such a console session may never grant to an account (or require
+/// of an account it changes, by the rule that whoever changes an account
+/// holds all its permissions): the permissions that read other accounts'
+/// mail. Granted to a second account, they were a way back to mail around
+/// the switch (that account signing in as master, or reading journals).
+/// Mail permissions themselves may be granted: they reach only the
+/// grantee's own mailbox.
+pub(crate) const HEARTH_CONSOLE_UNGRANTABLE: &[Permission] = &[
+    Permission::Impersonate,
+    Permission::FetchAnyBlob,
+    Permission::SysJournalSearch,
+    Permission::SysJournalExport,
+    Permission::SysLegalHoldExport,
+];
+
+/// What a console session on a `hearthAuthOnly` domain may grant: the
+/// account's own (unscoped) permissions without HEARTH_CONSOLE_UNGRANTABLE
+/// (`AccessToken::can_grant_permissions`). sysApiKeyCreate and
+/// sysAppPasswordCreate stay grantable: every user holds them by default,
+/// so without them the console could change no ordinary account; such
+/// credentials for an account on a switched domain are refused anyway,
+/// whoever asks (registry, account and app-password writes).
+pub(crate) fn hearth_console_grant_ceiling(account: &Permissions) -> Permissions {
+    let mut ceiling = account.clone();
+    ceiling.clear_many(&Permissions::from_permission(HEARTH_CONSOLE_UNGRANTABLE));
+    ceiling
+}
+
 /// The scope of an admin-console session on a `hearthAuthOnly` domain: the
 /// account's own permissions without the mail ones and without
-/// HEARTH_CONSOLE_WITHHELD, so a console token (from a stored password or
-/// a passkey) never reads or sends mail there, directly or by a way
-/// around. Signing in itself stays, as the console needs it, and so does
-/// every permission that manages accounts, domains and settings.
+/// HEARTH_CONSOLE_WITHHELD. It reads and sends no mail itself and grants
+/// no way to read others' mail (HEARTH_CONSOLE_UNGRANTABLE), and it adds
+/// no credential to its own account. It is still a trusted administrator
+/// of the mail server: it keeps every permission that manages accounts,
+/// domains and settings, including turning the domain's switch off, and
+/// the server-wide objects (journals, legal holds, system Sieve scripts,
+/// the queue) that an administrator may set up. Signing in itself stays,
+/// as the console needs it.
 pub(crate) fn hearth_console_scope(account: &Permissions) -> AccessScope {
     let mut withheld = Permissions::from_permission(HEARTH_MAIL_PERMISSIONS);
     for kept in [
@@ -432,19 +469,43 @@ impl Server {
             })
     }
 
-    /// Whether the account belongs to a domain that takes Hearth app
-    /// passwords only: the domain of its own (first) address.
+    /// Whether the account is Hearth-checked: THE rule, used for every
+    /// sign-in, every session check and the cache drop when the switch
+    /// flips. An account is Hearth-checked when any address it signs in
+    /// with is on a `hearthAuthOnly` domain: its own address or one of its
+    /// (enabled) aliases. A session carries no login (an OAuth token, a
+    /// cached HTTP sign-in), so the rule is the account's, and it covers
+    /// every login the account has: an alias on a switched domain is not
+    /// a way to sign in with a stored password under another address.
     pub async fn is_account_hearth_auth_only(&self, account_id: u32) -> trc::Result<bool> {
-        let Some(account) = self.try_account(account_id).await? else {
-            return Ok(false);
-        };
-        match account.addresses.first() {
-            Some(own) => Ok(self
-                .domain_by_id(own.domain_id)
-                .await?
-                .is_some_and(|domain| domain.is_hearth_auth_only())),
+        match self.try_account(account_id).await? {
+            Some(account) => {
+                self.is_hearth_checked_domains(
+                    account.addresses.iter().map(|address| address.domain_id),
+                )
+                .await
+            }
             None => Ok(false),
         }
+    }
+
+    /// Whether any of the domains (by id) takes Hearth app passwords only.
+    /// Also for registry accounts that aren't in the account cache yet (an
+    /// account being created): their own domain and their aliases'.
+    pub async fn is_hearth_checked_domains(
+        &self,
+        domain_ids: impl IntoIterator<Item = u32>,
+    ) -> trc::Result<bool> {
+        for domain_id in domain_ids {
+            if self
+                .domain_by_id(domain_id)
+                .await?
+                .is_some_and(|domain| domain.is_hearth_auth_only())
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// What a session from one of the server's own sign-ins (a stored
@@ -479,14 +540,20 @@ impl Server {
             ))
     }
 
-    /// Whether the sign-in is to a domain that takes Hearth app passwords
-    /// only: the domain of the address signed in with, or the domain of
-    /// the account's own address when the login is one of its aliases in
-    /// another domain. An address this server doesn't know isn't one. For
-    /// a master-user login (`account%master`) it is the master's: the
-    /// password is the master's.
+    /// Whether a sign-in with the password of the login `username.auth_as()`
+    /// (for `account%master`, the master) is Hearth-checked.
     pub(super) async fn is_hearth_auth_only(&self, username: &UsernameParts) -> trc::Result<bool> {
-        let login = username.auth_as();
+        self.is_login_hearth_checked(username.auth_as()).await
+    }
+
+    /// Whether a login is Hearth-checked: its domain takes Hearth app
+    /// passwords only (so an address nobody has there is too), or it is an
+    /// address of an account that is (`is_account_hearth_auth_only`, the
+    /// one rule). A login this server knows nothing of isn't.
+    pub(super) async fn is_login_hearth_checked(
+        &self,
+        login: &super::authentication::Username,
+    ) -> trc::Result<bool> {
         let Some(domain) = login.domain() else {
             return Ok(false);
         };
@@ -496,16 +563,9 @@ impl Server {
         if domain.is_hearth_auth_only() {
             return Ok(true);
         }
-        let Some(account_id) = self.account_id_from_parts(login.local(), domain.id).await? else {
-            return Ok(false);
-        };
-        let account = self.account(account_id).await?;
-        match account.addresses.first() {
-            Some(own) if own.domain_id != domain.id => Ok(self
-                .domain_by_id(own.domain_id)
-                .await?
-                .is_some_and(|domain| domain.is_hearth_auth_only())),
-            _ => Ok(false),
+        match self.account_id_from_parts(login.local(), domain.id).await? {
+            Some(account_id) => self.is_account_hearth_auth_only(account_id).await,
+            None => Ok(false),
         }
     }
 

@@ -239,11 +239,17 @@ impl Server {
                 // password opens no mail and only an administrator's admin
                 // console (auth::hearth). App passwords made here are this
                 // server's own, as before. Signing in as someone else opens
-                // that person's mail with the master's own password, so a
-                // master whose domain has the switch on is refused: else
-                // an administrator there would read mail around the switch
+                // that person's mail with the master's own password, so it
+                // is refused when either side is Hearth-checked: the target
+                // (whatever the master's domain; else any master elsewhere
+                // reads a switched mailbox without Hearth) or the master
+                // (else an administrator there reads mail around the
+                // switch). The recovery administrator, above, stays the
+                // documented exception
                 if username.is_master() {
-                    if self.is_hearth_auth_only(&username).await? {
+                    if self.is_account_hearth_auth_only(token.account_id()).await?
+                        || self.is_hearth_auth_only(&username).await?
+                    {
                         Err(trc::AuthEvent::Failed
                             .into_err()
                             .ctx(
@@ -252,8 +258,9 @@ impl Server {
                             )
                             .ctx(trc::Key::SpanId, req.session_id)
                             .reason(
-                                "The master's domain takes Hearth app passwords only \
-                                 (hearthAuthOnly): signing in as someone else is closed",
+                                "The account signed in as, or the master, is on a domain \
+                                 that takes Hearth app passwords only (hearthAuthOnly): \
+                                 signing in as someone else is closed",
                             ))
                     } else {
                         Ok(token)

@@ -204,6 +204,9 @@ pub async fn validate_account(
                      credential of its own account",
                 )));
             }
+            if adds_credentials_the_switch_honours(server, account, Some(old_account)).await? {
+                return Ok(Err(switch_refuses_credentials()));
+            }
 
             account.permissions != old_account.permissions || account.roles != old_account.roles
         }
@@ -231,6 +234,9 @@ pub async fn validate_account(
                     return Ok(Err(err));
                 }
                 credential.set_credential_id(Id::from(index as u64));
+            }
+            if adds_credentials_the_switch_honours(server, account, None).await? {
+                return Ok(Err(switch_refuses_credentials()));
             }
 
             true
@@ -417,6 +423,51 @@ pub async fn schedule_account_destruction(
     server.notify_task_queue();
 
     Ok(())
+}
+
+/// Hearth Mail: whether the change gives `account` an app password or API
+/// key it didn't have (`old`: the account as stored, `None` for a new one)
+/// while the account is Hearth-checked: its own domain or an alias's takes
+/// Hearth app passwords only (auth::hearth). The switch honours this
+/// server's own credentials, so a new one would be a way to that mail
+/// without Hearth, whoever makes it.
+async fn adds_credentials_the_switch_honours(
+    server: &Server,
+    account: &registry::schema::structs::UserAccount,
+    old: Option<&registry::schema::structs::UserAccount>,
+) -> trc::Result<bool> {
+    let adds = account.credentials.values().any(|credential| {
+        matches!(
+            credential,
+            Credential::AppPassword(_) | Credential::ApiKey(_)
+        ) && old.is_none_or(|old| {
+            !old.credentials
+                .values()
+                .any(|known| known.credential_id() == credential.credential_id())
+        })
+    });
+    if !adds {
+        return Ok(false);
+    }
+    server
+        .is_hearth_checked_domains(
+            std::iter::once(account.domain_id.document_id()).chain(
+                account
+                    .aliases
+                    .values()
+                    .filter(|alias| alias.enabled)
+                    .map(|alias| alias.domain_id.document_id()),
+            ),
+        )
+        .await
+}
+
+/// Hearth Mail: the refusal `adds_credentials_the_switch_honours` leads to.
+fn switch_refuses_credentials() -> SetError<Property> {
+    SetError::forbidden().with_description(
+        "The account is on a domain that takes Hearth app passwords only (hearthAuthOnly): \
+         no app password or API key is made for it here",
+    )
 }
 
 /// Hearth Mail: whether `account` (as stored) is the session's own account:
