@@ -166,6 +166,16 @@ pub async fn store_blob_expire_all(store: &Store) {
 }
 
 pub async fn store_lookup_expire_all(store: &Store) {
+    // On the SQL stores a counter with an expiry keeps it in its own row
+    // and has no marker in the values (SL-10), so the scan of markers below
+    // never finds it: rate-limit and quota buckets stayed in the counters
+    // and every suite's "store is empty" check failed on PostgreSQL. Expire
+    // them the way the server's own purge does, with "now" at the end of
+    // time (the column is a signed 64-bit number).
+    if store.counters_keep_expiry() {
+        store.purge_expired_counters(i64::MAX as u64).await.unwrap();
+    }
+
     // Delete all temporary counters
     let from_key = ValueKey::from(ValueClass::InMemory(InMemoryClass::Key(vec![0u8])));
     let to_key = ValueKey::from(ValueClass::InMemory(InMemoryClass::Key(vec![u8::MAX; 10])));

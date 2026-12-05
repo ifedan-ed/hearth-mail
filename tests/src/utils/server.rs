@@ -98,13 +98,40 @@ pub struct TestServerBuilder {
 }
 
 impl TestServerBuilder {
+    /// A server with a data store of its own, named after the test.
     pub async fn new(test_name: &str) -> Self {
-        let reset = std::env::var("NO_INSERT").is_err();
-
-        Self::new_with_role(test_name, "mail.example.org".to_string(), None, reset).await
+        Self::new_in_store(test_name, test_name).await
     }
 
-    pub async fn new_with_role(
+    /// A server on the data store named `store`, with the usual host name
+    /// and no cluster role: what seeds a cluster's settings before its
+    /// nodes start ([`Self::new_cluster_node`]).
+    pub async fn new_in_store(store: &str, test_name: &str) -> Self {
+        let reset = std::env::var("NO_INSERT").is_err();
+
+        Self::new_cluster_node(
+            store,
+            test_name,
+            "mail.example.org".to_string(),
+            None,
+            reset,
+        )
+        .await
+    }
+
+    /// One node of a cluster. `store` names the data store and `test_name`
+    /// the node's own directory: servers given the same store name share
+    /// the store, every other server has its own.
+    ///
+    /// The store's name used to be nothing a test could choose. On disk
+    /// each server got the directory of its `test_name`; on PostgreSQL all
+    /// servers of a run got the one database, which the cluster suites
+    /// counted on and the suites with a sending and a receiving server
+    /// broke on. Now the name decides on PostgreSQL (a schema per name,
+    /// `storage::postgres_schema`). An embedded store cannot be opened by
+    /// two servers, so a cluster needs `STORE=PostgreSql`.
+    pub async fn new_cluster_node(
+        store: &str,
         test_name: &str,
         hostname: String,
         node_role: Option<String>,
@@ -116,7 +143,9 @@ impl TestServerBuilder {
             "Missing or invalid store type. Try ",
             "running `STORE=<store_type> cargo test`"
         ));
-        let data_store = build_data_store(&store_type, &path).await;
+        // The store's place: beside the node's directory, under its own name
+        let store_path = temp_dir.path.with_file_name(store);
+        let data_store = build_data_store(&store_type, &store_path.to_string_lossy()).await;
         let store = Store::build(data_store).await.unwrap();
 
         store.create_tables().await.unwrap();

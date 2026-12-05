@@ -17,6 +17,8 @@
 #     suites (STORE=PostgreSql) and runs cargo in its network namespace, so
 #     the suites find it on 127.0.0.1:5432 (TEST_POSTGRES_HOST); its data
 #     is in memory and it is removed, by its exact name, when cargo ends.
+#     HM_PG_STATS=1 also prints the statements PostgreSQL spent the most
+#     time on, with their call counts, before it is removed.
 #
 # Examples:
 #   ci/cargo.sh build -p inbuxa --locked
@@ -36,17 +38,43 @@ docker image inspect "$image" >/dev/null 2>&1 ||
 pg=()
 if [ "${HM_PG:-}" = 1 ]; then
   pg_name="hearth-mail-pg-$$"
+  # HM_PG_STATS=1: PostgreSQL counts every statement (pg_stat_statements),
+  # and the 40 it spent the most time on are printed when cargo ends (one
+  # line per statement text: each test store is a schema of its own). That
+  # is how a query run once per row in a loop shows up: by its call count.
+  pg_server=()
+  if [ "${HM_PG_STATS:-}" = 1 ]; then
+    pg_server=(-c shared_preload_libraries=pg_stat_statements -c pg_stat_statements.track=all)
+  fi
   docker run -d --rm --name "$pg_name" --shm-size 2g \
     -e POSTGRES_USER=stalwart -e POSTGRES_PASSWORD=stalwart -e POSTGRES_DB=stalwart \
     -e PGDATA=/dev/shm/pgdata \
-    docker.io/library/postgres:16-alpine >/dev/null
-  trap 'docker rm -f "$pg_name" >/dev/null 2>&1' EXIT
+    docker.io/library/postgres:16-alpine "${pg_server[@]}" >/dev/null
+  pg_end() {
+    if [ "${HM_PG_STATS:-}" = 1 ]; then
+      echo "ci/cargo.sh: PostgreSQL's statements by total time (ms)"
+      docker exec "$pg_name" psql -U stalwart -d stalwart -P pager=off -c "
+        SELECT sum(calls) AS calls, round(sum(total_exec_time)) AS total_ms,
+               round((sum(total_exec_time) / sum(calls))::numeric, 3) AS mean_ms,
+               sum(rows) AS rows,
+               left(regexp_replace(query, '\\s+', ' ', 'g'), 160) AS statement
+        FROM pg_stat_statements GROUP BY query ORDER BY 2 DESC LIMIT 40" || true
+    fi
+    # -v: the image declares a data volume, which Docker makes for every
+    # container though PGDATA is elsewhere; remove that (empty) anonymous
+    # volume with the container, whichever of --rm and this gets there first
+    docker rm -f -v "$pg_name" >/dev/null 2>&1
+  }
+  trap pg_end EXIT
   for _ in $(seq 60); do
     docker exec "$pg_name" pg_isready -q -h 127.0.0.1 -U stalwart -d stalwart && break
     sleep 1
   done
   docker exec "$pg_name" pg_isready -q -h 127.0.0.1 -U stalwart -d stalwart ||
     { echo "ci/cargo.sh: PostgreSQL did not start" >&2; exit 1; }
+  if [ "${HM_PG_STATS:-}" = 1 ]; then
+    docker exec "$pg_name" psql -U stalwart -d stalwart -qc "CREATE EXTENSION pg_stat_statements"
+  fi
   pg=(--network "container:$pg_name" -e TEST_POSTGRES_HOST=127.0.0.1)
 fi
 

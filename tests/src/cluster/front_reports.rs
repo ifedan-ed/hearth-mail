@@ -44,6 +44,9 @@ use store::{
 };
 use types::id::Id;
 
+/// The data store the seed and the nodes share (a schema on PostgreSQL).
+const STORE_NAME: &str = "front_reports";
+
 const FRONT_ROLE: &str = "front_reports_front";
 const MTA_ROLE: &str = "front_reports_mta";
 const DOMAIN: &str = "front-reports.example";
@@ -63,7 +66,7 @@ pub async fn front_node_report_tests() {
     );
 
     // A front role without outboundMta, an MTA role with it
-    let seed = TestServerBuilder::new("front_reports_seed").await;
+    let seed = TestServerBuilder::new_in_store(STORE_NAME, "front_reports_seed").await;
     seed.insert_object(role(FRONT_ROLE, &[ClusterTaskType::PushNotifications]))
         .await;
     seed.insert_object(role(MTA_ROLE, &[ClusterTaskType::OutboundMta]))
@@ -80,7 +83,8 @@ pub async fn front_node_report_tests() {
 
     // The front node receives mail from two sources: the events its SMTP
     // sessions hand the report scheduler
-    let front = TestServerBuilder::new_with_role(
+    let front = TestServerBuilder::new_cluster_node(
+        STORE_NAME,
         "front_reports_front",
         "front.front-reports.example".into(),
         Some(FRONT_ROLE.into()),
@@ -119,7 +123,8 @@ pub async fn front_node_report_tests() {
         TaskStatus::at(now() as i64 + 3600),
     )
     .await;
-    let mut mta = TestServerBuilder::new_with_role(
+    let mut mta = TestServerBuilder::new_cluster_node(
+        STORE_NAME,
         "front_reports_mta",
         "mta.front-reports.example".into(),
         Some(MTA_ROLE.into()),
