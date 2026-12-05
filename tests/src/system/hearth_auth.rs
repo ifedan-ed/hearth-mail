@@ -2558,8 +2558,13 @@ pub async fn hearth_auth_tests_impersonation_never_reaches_a_switched_mailbox() 
         ..Default::default()
     })
     .unwrap();
-    let made = jmap_bearer_call(&console, REGISTRY, "x:Role/set", json!({"create": {"r": role}}))
-        .await;
+    let made = jmap_bearer_call(
+        &console,
+        REGISTRY,
+        "x:Role/set",
+        json!({"create": {"r": role}}),
+    )
+    .await;
     let role_id = match &made {
         Ok((_, set)) => set["created"]["r"]["id"].as_str().map(str::to_string),
         Err(_) => None,

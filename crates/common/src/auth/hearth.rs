@@ -89,8 +89,8 @@ use crate::{
 use ahash::AHashSet;
 use arc_swap::ArcSwap;
 use inbuxa_features::audit::Via;
-use std::sync::Arc;
 use registry::schema::enums::Permission;
+use std::sync::Arc;
 
 /// The scope of a session a Hearth app password opens, among an account's
 /// credential scopes (`AccessTokenInner::scopes`): a number no stored
@@ -376,10 +376,13 @@ impl Server {
                 }
             }
         }
-        self.inner.cache.hearth_checked.store(Arc::new(HearthChecked {
-            domains: domain_ids,
-            accounts,
-        }));
+        self.inner
+            .cache
+            .hearth_checked
+            .store(Arc::new(HearthChecked {
+                domains: domain_ids,
+                accounts,
+            }));
         Ok(())
     }
 

@@ -189,8 +189,14 @@ pub async fn test(imap: &mut ImapConnection, imap_check: &mut ImapConnection) {
         })
         .await;
     assert!(both, "{lines:?}");
-    assert!(lines.iter().any(|line| line.starts_with("_p BAD")), "{lines:?}");
-    assert!(lines.iter().any(|line| line.starts_with("_x OK")), "{lines:?}");
+    assert!(
+        lines.iter().any(|line| line.starts_with("_p BAD")),
+        "{lines:?}"
+    );
+    assert!(
+        lines.iter().any(|line| line.starts_with("_x OK")),
+        "{lines:?}"
+    );
     assert!(
         lines.iter().any(|line| line.contains("* 1 FETCH (UID 1")),
         "{lines:?}"
