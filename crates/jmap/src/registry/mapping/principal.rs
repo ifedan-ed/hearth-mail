@@ -190,6 +190,21 @@ pub async fn validate_account(
                 }
             }
 
+            // Hearth Mail: an admin console session on a hearthAuthOnly
+            // domain adds or changes no credential of its own account
+            // (auth::hearth, is_hearth_console_session); compared after the
+            // masked secrets above were put back, so a change to anything
+            // else that sends the account back as it was still passes
+            if common::auth::hearth::is_hearth_console_session(access_token)
+                && account.credentials != old_account.credentials
+                && is_own_account(server, access_token, old_account).await?
+            {
+                return Ok(Err(SetError::forbidden().with_description(
+                    "On a domain that takes Hearth app passwords only, the console changes no \
+                     credential of its own account",
+                )));
+            }
+
             account.permissions != old_account.permissions || account.roles != old_account.roles
         }
         (Account::Group(account), AccountUpdate::Update(Account::Group(old_account))) => {
@@ -402,6 +417,20 @@ pub async fn schedule_account_destruction(
     server.notify_task_queue();
 
     Ok(())
+}
+
+/// Hearth Mail: whether `account` (as stored) is the session's own account:
+/// the same name in the same domain as the account's own address.
+async fn is_own_account(
+    server: &Server,
+    access_token: &AccessToken,
+    account: &registry::schema::structs::UserAccount,
+) -> trc::Result<bool> {
+    let own = server.account(access_token.account_id()).await?;
+    Ok(own.addresses.first().is_some_and(|address| {
+        address.domain_id == account.domain_id.document_id()
+            && address.local_part.as_ref() == account.name.as_str()
+    }))
 }
 
 pub(crate) fn build_set_error(permissions: Vec<Permission>) -> SetError<Property> {

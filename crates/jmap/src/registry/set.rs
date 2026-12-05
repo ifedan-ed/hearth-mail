@@ -142,6 +142,24 @@ impl RegistrySet for Server {
         session: &HttpSessionData,
         origin: SetOrigin,
     ) -> trc::Result<SetResponse<Registry>> {
+        // Hearth Mail: an admin console session on a hearthAuthOnly domain
+        // makes and changes no credential of its own account (without
+        // impersonation, these objects are only ever its own account's or
+        // a group's it belongs to); removing one stays allowed
+        if common::auth::hearth::is_hearth_console_session(access_token)
+            && matches!(
+                object_type,
+                ObjectType::AppPassword | ObjectType::ApiKey | ObjectType::AccountPassword
+            )
+            && (request.create.as_ref().is_some_and(|create| !create.is_empty())
+                || request.update.as_ref().is_some_and(|update| !update.is_empty()))
+        {
+            return Err(trc::JmapEvent::Forbidden.into_err().details(
+                "On a domain that takes Hearth app passwords only, the console makes no \
+                 credential for its own account",
+            ));
+        }
+
         // Initial assertions
         if self.registry().is_bootstrap_mode() && !matches!(object_type, ObjectType::Bootstrap) {
             return Err(trc::JmapEvent::Forbidden.into_err().details(concat!(

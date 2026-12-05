@@ -151,8 +151,9 @@ Environment settings added by Hearth Mail:
     and both work. On such a domain OAuth and external-directory tokens
     reach no mail either: the sign-in page takes a stored password or
     passkey only for an administrator's admin console, whose session there
-    has no mail, no impersonation and no new API keys or app passwords,
-    and can't change accounts. A master there can't sign in as someone else.
+    administers as usual but has no mail, no impersonation and adds no
+    credential (password, app password, API key, passkey) to the
+    administrator's own account, whichever way the console signed in. A master there can't sign in as someone else.
     App passwords made on this server are not affected. The switch can't
     be turned on without the channel to Hearth, and a server started
     without the channel while a domain has it on stops and names it.

@@ -1458,6 +1458,184 @@ fn superuser_blob_id(blob_id: &str) -> String {
     blob.to_string()
 }
 
+/// What an administrator's admin console session on a hearthAuthOnly
+/// domain (`console`, an access token, from either console sign-in) may
+/// and may not do. It reads the console's pages (its permission list,
+/// accounts, domains, the queue); it creates an account, renames one and
+/// resets another person's stored password (ordinary administration: the
+/// grant rule reads the administrator's own permissions, and that
+/// person's stored password still opens no mail on such a domain); it
+/// adds no credential to its own account by any registry object (app
+/// password, API key, its password, its account's credentials, a
+/// passkey); it reads no mail.
+async fn console_administers(test: &TestServer, console: &str, only_domain: Id) {
+    let server = test.server.clone();
+    let boss_id = test.account(BOSS).id_string().to_string();
+    let session = bearer(&server, console).await.unwrap();
+    assert!(has_no_mail(&session));
+    assert!(
+        server
+            .account_id_from_email(BOB, false)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    let bob_id = Id::from(
+        server
+            .account_id_from_email(BOB, false)
+            .await
+            .unwrap()
+            .unwrap(),
+    )
+    .to_string();
+
+    // The pages: the permissions it shows pages by, the account and
+    // domain lists and records, the queue
+    let (status, body) = get_bearer(console, "/api/account").await;
+    assert_eq!(status, 200, "{body}");
+    for shown in [
+        "sysAccountQuery",
+        "sysAccountGet",
+        "sysAccountCreate",
+        "sysAccountUpdate",
+        "sysDomainQuery",
+        "sysDomainGet",
+        "sysDomainUpdate",
+        "sysQueuedMessageQuery",
+    ] {
+        assert!(body.contains(&format!("\"{shown}\"")), "{shown}: {body}");
+    }
+    for hidden in [
+        "impersonate",
+        "fetchAnyBlob",
+        "sysApiKeyCreate",
+        "sysAppPasswordCreate",
+        "jmapEmailGet",
+    ] {
+        assert!(!body.contains(&format!("\"{hidden}\"")), "{hidden}: {body}");
+    }
+    for (method, arguments) in [
+        ("x:Account/query", json!({})),
+        ("x:Account/get", json!({"ids": [bob_id]})),
+        ("x:Domain/query", json!({})),
+        ("x:Domain/get", json!({"ids": [only_domain.to_string()]})),
+        ("x:QueuedMessage/query", json!({})),
+    ] {
+        let answer = jmap_bearer_call(console, REGISTRY, method, arguments).await;
+        assert!(
+            matches!(&answer, Ok((name, _)) if name == method),
+            "{method}: {answer:?}"
+        );
+    }
+
+    // Administration: a new account, a rename, another person's password
+    let mut carl = serde_json::to_value(structs::Account::User(structs::UserAccount {
+        name: "carl".to_string(),
+        domain_id: only_domain,
+        credentials: registry::types::list::List::from_iter([structs::Credential::Password(
+            structs::PasswordCredential {
+                secret: "carl stored + extra safety".to_string(),
+                ..Default::default()
+            },
+        )]),
+        ..Default::default()
+    }))
+    .unwrap();
+    crate::utils::registry::remove_server_set_props(ObjectType::Account, &mut carl);
+    let created = jmap_bearer_call(
+        console,
+        REGISTRY,
+        "x:Account/set",
+        json!({"create": {"c": carl}}),
+    )
+    .await;
+    let carl_id = match &created {
+        Ok((_, set)) => set["created"]["c"]["id"].as_str().map(str::to_string),
+        Err(_) => None,
+    }
+    .unwrap_or_else(|| panic!("an account is created: {created:?}"));
+    for (account_id, change) in [
+        (carl_id.as_str(), json!({"name": "carla"})),
+        (
+            bob_id.as_str(),
+            json!({"credentials/0/secret": "bob reset + extra safety"}),
+        ),
+    ] {
+        let changed = jmap_bearer_call(
+            console,
+            REGISTRY,
+            "x:Account/set",
+            json!({"update": {account_id: change}}),
+        )
+        .await;
+        assert!(
+            matches!(&changed, Ok((_, set)) if set["updated"].get(account_id).is_some()),
+            "{change}: {changed:?}"
+        );
+    }
+    // Bob's new stored password opens no mail on his domain
+    let line = imap(BOB, "bob reset + extra safety").await;
+    assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "{line}");
+
+    // No credential for its own account, by any object
+    for (method, arguments) in [
+        (
+            "x:AppPassword/set",
+            json!({"create": {"p": {"description": "from the console"}}}),
+        ),
+        (
+            "x:ApiKey/set",
+            json!({"create": {"k": {"description": "from the console"}}}),
+        ),
+        (
+            "x:AccountPassword/set",
+            json!({"update": {"singleton": {
+                "currentSecret": ADMIN_STORED, "secret": "boss new + extra safety"
+            }}}),
+        ),
+    ] {
+        let answer = jmap_bearer_call(console, REGISTRY, method, arguments).await;
+        assert!(
+            is_forbidden(&answer)
+                || matches!(&answer, Ok((_, set))
+                    if set["notUpdated"]["singleton"]["type"] == "forbidden"),
+            "{method}: {answer:?}"
+        );
+    }
+    let own = jmap_bearer_call(
+        console,
+        REGISTRY,
+        "x:Account/set",
+        json!({"update": {boss_id.clone(): {"credentials/0/secret": "boss new + extra safety"}}}),
+    )
+    .await;
+    assert!(
+        matches!(&own, Ok((_, set)) if set["notUpdated"][&boss_id]["type"] == "forbidden"),
+        "{own:?}"
+    );
+    let passkey = jmap_bearer_call(
+        console,
+        &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
+        "inbuxa:Passkey/set",
+        json!({"accountId": boss_id, "create": {"phone": {"name": "Phone"}}}),
+    )
+    .await;
+    assert!(
+        matches!(&passkey, Ok((_, set)) if set["notCreated"]["phone"]["type"] == "forbidden"),
+        "{passkey:?}"
+    );
+    // Its own password is unchanged: it still signs the console in
+    assert!(
+        page_sign_in(&server, BOSS, ADMIN_STORED, true)
+            .await
+            .is_ok()
+    );
+
+    // No mail by the session
+    let mailboxes = jmap_bearer_call(console, MAIL, "Mailbox/get", json!({"accountId": boss_id})).await;
+    assert!(is_forbidden(&mailboxes), "{mailboxes:?}");
+}
+
 /// Switching hearthAuthOnly drops the HTTP sign-ins cached for the
 /// domain's accounts: a JMAP client that signed in with a stored password
 /// before the switch is refused on its very next request, not up to an
@@ -1531,9 +1709,9 @@ pub async fn hearth_auth_tests_switch_drops_cached_http_sign_ins() {
 /// to mail around the switch: it can't make an app password or API key
 /// for itself, can't download a message (by its account or by its hash),
 /// and has no impersonation; and signing in as someone else with that
-/// administrator's password is refused. The console's own pages (the
-/// account's permissions, accounts, domains, the queue) still read with
-/// its session. Each refusal is shown possible
+/// administrator's password is refused. As the console it still reads
+/// and administers (`console_administers`), and an ordinary user's console
+/// sign-in is refused as before. Each refusal is shown possible
 /// first, with the stored password of an administrator in another domain.
 #[tokio::test(flavor = "multi_thread")]
 pub async fn hearth_auth_tests_console_has_no_way_to_mail() {
@@ -1542,6 +1720,9 @@ pub async fn hearth_auth_tests_console_has_no_way_to_mail() {
     let admin = test.account(ADMIN);
     let ann = admin
         .create_user_account(ANN, ANN_STORED, "Ann Archer", &[], vec![])
+        .await;
+    admin
+        .create_user_account(BOB, BOB_STORED, "Bob Baker", &[], vec![])
         .await;
     let only_domain: Id = admin.find_or_create_domain("only.example.org").await;
     let boss = test.create_admin_account(BOSS).await;
@@ -1638,45 +1819,11 @@ pub async fn hearth_auth_tests_console_has_no_way_to_mail() {
             .contains(" OK ")
     );
 
-    // The console's ordinary pages: the permissions it shows pages by,
-    // the account and domain lists and records, and the queue. (Changing
-    // or creating an account is refused to this session: whoever changes
-    // an account must hold all its permissions, mail ones included, an
-    // open question in docs/decisions.md)
-    let (status, body) = get_bearer(&console, "/api/account").await;
-    assert_eq!(status, 200, "{body}");
-    for shown in [
-        "sysAccountQuery",
-        "sysAccountGet",
-        "sysAccountUpdate",
-        "sysDomainQuery",
-        "sysDomainGet",
-        "sysDomainUpdate",
-        "sysQueuedMessageQuery",
-    ] {
-        assert!(body.contains(&format!("\"{shown}\"")), "{shown}: {body}");
-    }
-    for hidden in [
-        "impersonate",
-        "fetchAnyBlob",
-        "sysApiKeyCreate",
-        "jmapEmailGet",
-    ] {
-        assert!(!body.contains(&format!("\"{hidden}\"")), "{hidden}: {body}");
-    }
-    for (method, arguments) in [
-        ("x:Account/query", json!({})),
-        ("x:Account/get", json!({"ids": [ann_id]})),
-        ("x:Domain/query", json!({})),
-        ("x:Domain/get", json!({"ids": [only_domain.to_string()]})),
-        ("x:QueuedMessage/query", json!({})),
-    ] {
-        let answer = jmap_bearer_call(&console, REGISTRY, method, arguments).await;
-        assert!(
-            matches!(&answer, Ok((name, _)) if name == method),
-            "{method}: {answer:?}"
-        );
-    }
+    // What it may and may not do as the console
+    console_administers(&test, &console, only_domain).await;
+    // An ordinary user's console sign-in is refused as before
+    let page = oauth_sign_in(CONSOLE_CLIENT, CALLBACK, BOB, BOB_STORED).await;
+    assert_ne!(page["type"], "authenticated", "{page}");
     println!("hearth_auth_tests_console_has_no_way_to_mail: ok");
 
     if test.is_reset() {
@@ -1952,6 +2099,89 @@ pub async fn hearth_auth_tests_waiting_sign_ins_are_capped() {
         .await
         .expect("room again, no ban");
     println!("hearth_auth_tests_waiting_sign_ins_are_capped: ok");
+
+    if test.is_reset() {
+        test.temp_dir.delete();
+    }
+}
+
+/// The console's access token from Hearth's signed assertion naming
+/// `acct` (INBUXA_CONSOLE_SIGNIN=hearth), as the console gets it: `None`
+/// when the server issues no code for it.
+async fn hearth_console_token(
+    signer: &crate::system::console_signin::Signer,
+    acct: &str,
+    jti: &str,
+) -> Option<String> {
+    use crate::system::console_signin as cs;
+    let assertion = signer.sign(&cs::with(cs::claims(jti), "acct", json!(acct)));
+    let answer = cs::authorize(CONSOLE_CLIENT, CALLBACK, &[("hearth_assertion", &assertion)]).await;
+    if answer.status != 302 {
+        return None;
+    }
+    let back = reqwest::Url::parse(&answer.location).ok()?;
+    let code = back
+        .query_pairs()
+        .find(|(name, _)| name == "code")?
+        .1
+        .into_owned();
+    let token = cs::exchange(CONSOLE_CLIENT, &code).await;
+    token["access_token"].as_str().map(str::to_string)
+}
+
+/// The admin console signed in through Hearth (a one-use assertion, not a
+/// stored password) on a hearthAuthOnly domain: the same session as the
+/// password console there, so it reads and administers, makes no
+/// credential for its own account and reads no mail
+/// (`console_administers`); an ordinary user named by an assertion gets
+/// no console.
+#[tokio::test(flavor = "multi_thread")]
+pub async fn hearth_auth_tests_hearth_console_on_a_hearth_only_domain() {
+    use crate::system::console_signin as cs;
+    let (mut test, _hearth, channel) =
+        with_channel("hearth_auth_tests_hearth_console_on_a_hearth_only_domain").await;
+    let admin = test.account(ADMIN);
+    admin
+        .create_user_account(BOB, BOB_STORED, "Bob Baker", &[], vec![])
+        .await;
+    let only_domain: Id = admin.find_or_create_domain("only.example.org").await;
+    let boss = test.create_admin_account(BOSS).await;
+    test.insert_account(boss);
+    register_console(&test).await;
+    set_hearth_only(&mut test, &channel, only_domain, true).await;
+
+    // The console signs in through Hearth
+    let signer = cs::Signer::new();
+    let key_file = format!("{}/hearth-console.pub", test.tmp_dir());
+    std::fs::write(&key_file, signer.public_pem()).unwrap();
+    cs::settings(
+        &test,
+        &[
+            (cs::MODE, Some("hearth")),
+            (cs::ADMIN_URL, Some(CONSOLE)),
+            (cs::HEARTH_URL, Some(cs::ISSUER)),
+            (cs::KEY_FILE, Some(&key_file)),
+        ],
+    )
+    .await;
+    install(&mut test, Some(channel.clone()));
+
+    let console = hearth_console_token(&signer, BOSS, "boss-0000000000000001")
+        .await
+        .expect("Hearth's assertion signs the administrator in");
+    console_administers(&test, &console, only_domain).await;
+    // An ordinary user named by an assertion: no console session
+    if let Some(token) = hearth_console_token(&signer, BOB, "bob-00000000000000001").await {
+        assert!(bearer(&test.server, &token).await.is_err());
+    }
+
+    // Back to the console's own sign-in for whatever runs next
+    cs::settings(
+        &test,
+        &[cs::MODE, cs::ADMIN_URL, cs::HEARTH_URL, cs::KEY_FILE].map(|name| (name, None)),
+    )
+    .await;
+    println!("hearth_auth_tests_hearth_console_on_a_hearth_only_domain: ok");
 
     if test.is_reset() {
         test.temp_dir.delete();

@@ -265,6 +265,18 @@ pub(crate) fn hearth_console_scope(account: &Permissions) -> AccessScope {
     AccessScope::new(permissions, HEARTH_CONSOLE_SCOPE)
 }
 
+/// Whether a session is an administrator's admin console on a
+/// `hearthAuthOnly` domain (HEARTH_CONSOLE_SCOPE). Such a session
+/// administers as the account may (what it may grant to others is judged
+/// by the account's own permissions, `AccessToken::can_grant_permissions`),
+/// but adds or changes no credential of its own account: a password, app
+/// password, API key or passkey made from it would be a way back to mail
+/// (or to a fuller console) around the switch. The registry's writes ask
+/// this before such a change.
+pub fn is_hearth_console_session(token: &AccessToken) -> bool {
+    token.credential_id() == Some(HEARTH_CONSOLE_SCOPE)
+}
+
 impl Server {
     /// A mail program's sign-in with a user name and password, on a
     /// server with the channel to Hearth: the order the module describes.

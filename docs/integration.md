@@ -325,11 +325,15 @@ password or an OAuth token is no way to mail on such a domain:
 - The console's session there has the account's permissions without the
   mail ones and without the ways around them: no impersonation, no
   reading a stored blob by its hash, and no API key or app password made
-  for oneself. An administrator on such a domain can still see accounts,
-  domains and the queue in the console, but can't change or create an
-  account there (whoever changes an account must hold all its
-  permissions, mail ones included), and reads and sends mail only with a
-  Hearth app password.
+  for oneself. This is the same whether the console signed in with a
+  password or passkey or through Hearth (`INBUXA_CONSOLE_SIGNIN=hearth`).
+  An administrator there still runs the server from the console: creates
+  and changes accounts (what may be granted to them is judged by the
+  administrator's own permissions, as anywhere), resets other people's
+  passwords, sees domains and the queue. The console adds or changes no
+  credential of the administrator's own account (password, app password,
+  API key, passkey), and reads and sends no mail: that takes a Hearth app
+  password.
 - An OAuth token for an account on such a domain is checked when it is
   used, whenever it was issued: the console's token of an administrator
   gets the console session above, every other token is refused. A

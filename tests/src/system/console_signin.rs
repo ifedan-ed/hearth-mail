@@ -36,7 +36,7 @@ use ring::{
 };
 use serde_json::{Value, json};
 
-const ISSUER: &str = "https://hearth.example.org";
+pub(crate) const ISSUER: &str = "https://hearth.example.org";
 const CONSOLE: &str = "https://console.example.org";
 const CALLBACK: &str = "https://console.example.org/oauth/callback";
 const APP_REDIRECT: &str = "com.example.app:/cb";
@@ -46,16 +46,16 @@ const PKCE_VERIFIER: &str = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 const PKCE_CHALLENGE: &str = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 
 /// A signing key as Hearth holds one.
-struct Signer(Ed25519KeyPair);
+pub(crate) struct Signer(Ed25519KeyPair);
 
 impl Signer {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let pkcs8 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
         Signer(Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap())
     }
 
     /// The public key as `openssl pkey -pubout` writes it.
-    fn public_pem(&self) -> String {
+    pub(crate) fn public_pem(&self) -> String {
         let mut der = vec![
             0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00,
         ];
@@ -67,7 +67,7 @@ impl Signer {
     }
 
     /// A compact JWS (EdDSA) of the claims.
-    fn sign(&self, claims: &Value) -> String {
+    pub(crate) fn sign(&self, claims: &Value) -> String {
         let input = format!(
             "{}.{}",
             URL_SAFE_NO_PAD.encode(br#"{"alg":"EdDSA","typ":"JWT"}"#),
@@ -86,7 +86,7 @@ fn now() -> u64 {
 }
 
 /// Claims as Hearth makes them, each test changing what it needs.
-fn claims(jti: &str) -> Value {
+pub(crate) fn claims(jti: &str) -> Value {
     let now = now();
     json!({
         "iss": ISSUER, "aud": [CONSOLE], "sub": "7", "name": "ada", "acct": ADMIN,
@@ -103,12 +103,12 @@ fn http() -> reqwest::Client {
 }
 
 /// What `GET /login` answered: the status and where it sends the browser.
-struct Answer {
-    status: u16,
-    location: String,
+pub(crate) struct Answer {
+    pub(crate) status: u16,
+    pub(crate) location: String,
 }
 
-async fn authorize(client_id: &str, redirect: &str, extra: &[(&str, &str)]) -> Answer {
+pub(crate) async fn authorize(client_id: &str, redirect: &str, extra: &[(&str, &str)]) -> Answer {
     let mut query = vec![
         ("response_type", "code"),
         ("client_id", client_id),
@@ -148,7 +148,7 @@ async fn password_sign_in(client_id: &str, redirect: &str) -> Value {
 }
 
 /// Exchanges a code as the console does: the token endpoint's answer.
-async fn exchange(client_id: &str, code: &str) -> Value {
+pub(crate) async fn exchange(client_id: &str, code: &str) -> Value {
     http()
         .post("https://127.0.0.1:8899/auth/token")
         .form(&[
@@ -203,7 +203,7 @@ async fn refresh(client_id: &str, refresh_token: &str) -> (u16, Value) {
 
 /// Sets (or, with None, removes) the settings and builds the running
 /// settings again, as a restart with them would.
-async fn settings(test: &TestServer, values: &[(&str, Option<&str>)]) {
+pub(crate) async fn settings(test: &TestServer, values: &[(&str, Option<&str>)]) {
     for (name, value) in values {
         // SAFETY: the integration suite runs one test at a time
         // (--test-threads=1), and only this test reads these
@@ -223,10 +223,10 @@ async fn settings(test: &TestServer, values: &[(&str, Option<&str>)]) {
     assert!(result.replaced_core, "{:?}", result.errors);
 }
 
-const MODE: &str = "INBUXA_CONSOLE_SIGNIN";
-const ADMIN_URL: &str = "INBUXA_ADMIN_URL";
-const HEARTH_URL: &str = "INBUXA_CONSOLE_HEARTH_URL";
-const KEY_FILE: &str = "INBUXA_CONSOLE_HEARTH_KEY_FILE";
+pub(crate) const MODE: &str = "INBUXA_CONSOLE_SIGNIN";
+pub(crate) const ADMIN_URL: &str = "INBUXA_ADMIN_URL";
+pub(crate) const HEARTH_URL: &str = "INBUXA_CONSOLE_HEARTH_URL";
+pub(crate) const KEY_FILE: &str = "INBUXA_CONSOLE_HEARTH_KEY_FILE";
 /// The console's client as the server registers it for its address.
 const CONSOLE_CLIENT: &str = "inbuxa-admin";
 
@@ -455,7 +455,7 @@ pub async fn console_signin_tests() {
     }
 }
 
-fn with(mut claims: Value, name: &str, value: Value) -> Value {
+pub(crate) fn with(mut claims: Value, name: &str, value: Value) -> Value {
     claims[name] = value;
     claims
 }

@@ -204,7 +204,21 @@ impl AccessToken {
         &self,
         mut requested_permissions: Permissions,
     ) -> Result<(), Vec<Permission>> {
-        requested_permissions.difference(self.permissions_bits());
+        // Hearth Mail: an administrator's admin console on a hearthAuthOnly
+        // domain has a cut-down scope (no mail, no impersonation, no
+        // credentials for itself: auth::hearth). What it may grant to
+        // other accounts, or require of an account it changes, is judged
+        // by the account's own permissions, so the console still creates
+        // and changes accounts as the administrator may. This widens
+        // nothing the session itself can do (has_permission still reads
+        // the scope), and no session in any other scope is judged so;
+        // the ceiling is never above what the account holds
+        let ceiling = if crate::auth::hearth::is_hearth_console_session(self) {
+            self.account_permissions()
+        } else {
+            self.permissions_bits()
+        };
+        requested_permissions.difference(ceiling);
         // inbuxa: journaling, JR-18: whoever sets up journals may give
         // others (or, through a role, themselves) the reading of them,
         // which administrators don't hold by default; the role change is
