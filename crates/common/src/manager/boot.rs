@@ -150,6 +150,14 @@ impl BootManager {
             eprintln!("Error: {message}");
             std::process::exit(1);
         }
+        // Hearth Mail: the channel to Hearth is both of its settings or
+        // neither, and the settings it replaced are refused: a server that
+        // started without the channel its operator meant to set would
+        // quietly sign nobody in through Hearth and trust no contacts
+        if let Err(message) = crate::hearth::install_from_env() {
+            eprintln!("Error: {message}");
+            std::process::exit(1);
+        }
         // Hearth Mail: who signs the admin console in is settled before
         // anything listens, so a mistake never leaves the wrong sign-in open
         if let Err(message) = crate::auth::oauth::hearth_console::ConsoleSignIn::from_env() {
