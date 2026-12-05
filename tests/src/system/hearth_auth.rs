@@ -1577,6 +1577,51 @@ async fn console_administers(test: &TestServer, console: &str, only_domain: Id) 
         );
     }
 
+    // No second account becomes a way to others' mail: the console grants
+    // no impersonation (nor fetch-any-blob, journal or legal-hold reading),
+    // and so changes no account that holds it, such as the other domain's
+    // administrator (whose new password would sign in as master)
+    let mut helper = serde_json::to_value(structs::Account::User(structs::UserAccount {
+        name: "helper".to_string(),
+        domain_id: server.domain("example.com").await.unwrap().unwrap().id.into(),
+        credentials: registry::types::list::List::from_iter([structs::Credential::Password(
+            structs::PasswordCredential {
+                secret: "helper stored + extra safety".to_string(),
+                ..Default::default()
+            },
+        )]),
+        permissions: structs::Permissions::Merge(structs::PermissionsList {
+            disabled_permissions: Default::default(),
+            enabled_permissions: registry::types::map::Map::new(vec![Permission::Impersonate]),
+        }),
+        ..Default::default()
+    }))
+    .unwrap();
+    crate::utils::registry::remove_server_set_props(ObjectType::Account, &mut helper);
+    let refused = jmap_bearer_call(
+        console,
+        REGISTRY,
+        "x:Account/set",
+        json!({"create": {"h": helper}}),
+    )
+    .await;
+    assert!(
+        matches!(&refused, Ok((_, set)) if set["notCreated"]["h"]["type"] == "forbidden"),
+        "an account with impersonation: {refused:?}"
+    );
+    let admin_id = test.account(ADMIN).id_string().to_string();
+    let refused = jmap_bearer_call(
+        console,
+        REGISTRY,
+        "x:Account/set",
+        json!({"update": {admin_id.clone(): {"credentials/0/secret": "admin reset + extra safety"}}}),
+    )
+    .await;
+    assert!(
+        matches!(&refused, Ok((_, set)) if set["notUpdated"][&admin_id]["type"] == "forbidden"),
+        "the password of an impersonation holder: {refused:?}"
+    );
+
     // No credential for its own account, by any object
     for (method, arguments) in [
         (
@@ -1813,12 +1858,49 @@ pub async fn hearth_auth_tests_console_has_no_way_to_mail() {
             .await
             .is_err()
     );
-    // A master in another domain is not this switch's business
+    // Nor signing in as an account of the switched domain with the
+    // password of a master on another domain (Hearth is the only way to
+    // Bob's mail); as an account elsewhere, that master still may
+    let line = imap(&format!("{BOB}%{ADMIN}"), ADMIN_STORED).await;
+    assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "{line}");
     assert!(
         imap(&format!("{ANN}%{ADMIN}"), ADMIN_STORED)
             .await
             .contains(" OK ")
     );
+    // No app password or API key is made for Bob, by any session: not
+    // even by the other domain's administrator with a full session (the
+    // switch honours this server's own credentials). For Ann it still is
+    let bob_id = Id::from(
+        server
+            .account_id_from_email(BOB, false)
+            .await
+            .unwrap()
+            .unwrap(),
+    )
+    .to_string();
+    for (method, account, made) in [
+        ("x:AppPassword/set", bob_id.as_str(), false),
+        ("x:ApiKey/set", bob_id.as_str(), false),
+        ("x:AppPassword/set", ann_id.as_str(), true),
+    ] {
+        let answer = jmap_call(
+            ADMIN,
+            ADMIN_STORED,
+            REGISTRY,
+            method,
+            json!({"accountId": account, "create": {"n": {"description": "by ADMIN"}}}),
+        )
+        .await;
+        let created = matches!(&answer, Ok((_, set)) if set["created"]["n"].is_object());
+        assert_eq!(created, made, "{method} for {account}: {answer:?}");
+        if !made {
+            assert!(
+                matches!(&answer, Ok((_, set)) if set["notCreated"]["n"]["type"] == "forbidden"),
+                "{method} for {account}: {answer:?}"
+            );
+        }
+    }
 
     // What it may and may not do as the console
     console_administers(&test, &console, only_domain).await;
@@ -2190,6 +2272,72 @@ pub async fn hearth_auth_tests_hearth_console_on_a_hearth_only_domain() {
     )
     .await;
     println!("hearth_auth_tests_hearth_console_on_a_hearth_only_domain: ok");
+
+    if test.is_reset() {
+        test.temp_dir.delete();
+    }
+}
+
+/// An alias address.
+const DANA: &str = "dana@example.com";
+const DANA_ALIAS: &str = "dana@only.example.org";
+const DANA_STORED: &str = "dana stored + extra safety";
+
+/// One rule decides who is Hearth-checked, for sign-ins, sessions and the
+/// cache drop alike: an account with its own address or an alias on a
+/// hearthAuthOnly domain. Dana's own address is in an ordinary domain and
+/// her alias in the switched one: once it is on, her cached HTTP sign-in
+/// is dropped and her stored password opens nothing, by either address,
+/// on a mail program or on the server's own pages.
+#[tokio::test(flavor = "multi_thread")]
+pub async fn hearth_auth_tests_an_alias_on_a_switched_domain() {
+    let (mut test, _hearth, channel) =
+        with_channel("hearth_auth_tests_an_alias_on_a_switched_domain").await;
+    let admin = test.account(ADMIN);
+    admin
+        .create_user_account(DANA, DANA_STORED, "Dana Dale", &[DANA_ALIAS], vec![])
+        .await;
+    let only_domain: Id = admin.find_or_create_domain("only.example.org").await;
+    let cache_key = STANDARD.encode(format!("{DANA}:{DANA_STORED}"));
+    for _ in 0..2 {
+        assert_eq!(jmap(DANA, DANA_STORED).await.status, 200);
+    }
+    assert!(
+        test.server
+            .inner
+            .cache
+            .http_auth
+            .get(cache_key.as_str())
+            .is_some()
+    );
+    assert!(imap(DANA, DANA_STORED).await.contains(" OK "));
+
+    set_hearth_only(&mut test, &channel, only_domain, true).await;
+    let server = test.server.clone();
+    assert!(
+        test.server
+            .inner
+            .cache
+            .http_auth
+            .get(cache_key.as_str())
+            .is_none(),
+        "Dana's cached sign-in was dropped"
+    );
+    assert_eq!(jmap(DANA, DANA_STORED).await.status, 401);
+    for login in [DANA, DANA_ALIAS] {
+        let line = imap(login, DANA_STORED).await;
+        assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "{login}: {line}");
+        assert!(
+            page_sign_in(&server, login, DANA_STORED, false)
+                .await
+                .is_err(),
+            "{login}: the server's own pages"
+        );
+    }
+
+    set_hearth_only(&mut test, &channel, only_domain, false).await;
+    assert!(imap(DANA, DANA_STORED).await.contains(" OK "));
+    println!("hearth_auth_tests_an_alias_on_a_switched_domain: ok");
 
     if test.is_reset() {
         test.temp_dir.delete();

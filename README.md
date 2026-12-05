@@ -186,7 +186,9 @@ Environment settings added by Hearth Mail:
     passkey only for an administrator's admin console, whose session there
     administers as usual but has no mail, no impersonation and adds no
     credential (password, app password, API key, passkey) to the
-    administrator's own account, whichever way the console signed in. A master there can't sign in as someone else.
+    administrator's own account, whichever way the console signed in.
+    A console administrator is still trusted with the whole mail server
+    and can turn the switch off. A master there can't sign in as someone else.
     App passwords made on this server are not affected. The switch can't
     be turned on without the channel to Hearth, and a server started
     without the channel while a domain has it on stops and names it.

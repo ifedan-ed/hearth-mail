@@ -14,12 +14,11 @@ use crate::{
 use ahash::AHashSet;
 use registry::{
     schema::{
-        prelude::{Object, ObjectInner, ObjectType, Property},
+        prelude::{Object, ObjectInner, ObjectType},
         structs::{Account, EmailAlias},
     },
     types::id::ObjectId,
 };
-use store::registry::RegistryQuery;
 use types::id::Id;
 
 #[derive(Debug, Default)]
@@ -340,22 +339,24 @@ impl Server {
         }
 
         // Hearth Mail: hearthAuthOnly switched on a domain: every account
-        // whose own address is in it has its cached sessions dropped (the
+        // the switch's one rule covers through it (its own address or an
+        // alias there, auth::hearth) has its cached sessions dropped (the
         // HTTP sign-in cache with its access token), so the next request
-        // signs in again under the switch's rule. The accounts come from
-        // the registry's DomainId index; other nodes are told through the
-        // ordinary AccessToken invalidation below. IMAP, POP3 and
-        // ManageSieve connections already open are not touched: they last
-        // until they close (docs/integration.md)
+        // signs in again under the new rule. The accounts are the objects
+        // that name the domain (an account's own domain and its aliases'
+        // are links to it); other nodes are told through the ordinary
+        // AccessToken invalidation below. IMAP, POP3 and ManageSieve
+        // connections already open are not touched: they last until they
+        // close (docs/integration.md)
         for domain_id in &hearth_switched_domains {
-            for account_id in self
+            for linked in self
                 .registry()
-                .query::<Vec<Id>>(
-                    RegistryQuery::new(ObjectType::Account).equal(Property::DomainId, *domain_id),
-                )
+                .linked_objects(ObjectId::new(ObjectType::Domain, (*domain_id).into()))
                 .await?
             {
-                changes.insert(CacheInvalidation::AccessToken(account_id.document_id()));
+                if linked.object() == ObjectType::Account {
+                    changes.insert(CacheInvalidation::AccessToken(linked.id().document_id()));
+                }
             }
         }
 
