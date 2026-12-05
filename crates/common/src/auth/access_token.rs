@@ -657,11 +657,13 @@ impl AccessToken {
     }
 
     /// Hearth Mail: whether `account_id` is Hearth-checked (auth::hearth),
-    /// so out of reach of impersonation and fetch-any-blob: only the
-    /// account itself (with a Hearth app password) or a real member of it
-    /// opens it. The one rule's "any way to that mail goes through Hearth"
-    /// holds for administrators too; the recovery administrator, whose
-    /// token isn't built from an account, is the documented exception.
+    /// so out of reach of impersonation and fetch-any-blob: through those,
+    /// only the account itself (with a Hearth app password) or a real
+    /// member of it opens its mailbox and blobs. The recovery
+    /// administrator, whose token isn't built from an account, is the
+    /// exception. An administrator's own actions (a legal-hold export, a
+    /// lock with a delegate, the switch turned off) are other ways in,
+    /// trusted and audited (docs/integration.md).
     pub fn is_hearth_barred(&self, account_id: u32) -> bool {
         self.inner
             .hearth_checked
