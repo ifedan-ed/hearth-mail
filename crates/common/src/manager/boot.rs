@@ -306,6 +306,31 @@ impl BootManager {
         // Parse storage
         let storage = Storage::parse(&mut bootstrap).await;
 
+        // Hearth Mail: which stores this build supports (store_support).
+        // Only a server that is about to serve is judged: the one-shot
+        // commands, bootstrap mode and recovery mode must run on whatever
+        // store there is.
+        if import_export == StoreOp::None && !one_shot {
+            let activesync =
+                super::store_support::init_activesync().unwrap_or_else(|message| failed(&message));
+            if !bootstrap.registry.is_bootstrap_mode() && !bootstrap.registry.is_recovery_mode() {
+                let verdict = super::store_support::judge(
+                    &super::store_support::StoresInUse::of(&storage),
+                    activesync,
+                );
+                if let Some(refusal) = verdict.refusal {
+                    failed(&refusal);
+                }
+                // Logged once, with the other start-up warnings
+                for warning in verdict.warnings {
+                    bootstrap.build_warning(
+                        registry::schema::prelude::ObjectType::DataStore.singleton(),
+                        warning,
+                    );
+                }
+            }
+        }
+
         // Parse telemetry
         let telemetry = Telemetry::parse(&mut bootstrap, &storage).await;
 

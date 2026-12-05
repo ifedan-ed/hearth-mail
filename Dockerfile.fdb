@@ -1,5 +1,8 @@
 # syntax=docker/dockerfile:1
 
+# A FoundationDB build. Not built or tested by Hearth Mail (README, "Stores"):
+# kept from inbuxa as it was.
+
 FROM debian:trixie-slim AS chef
 ARG TARGETARCH
 ARG FDB_VERSION_RANGE="7.4"

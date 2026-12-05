@@ -1,6 +1,8 @@
 # Running the suites the plain regression doesn't reach
 
-Status: 2026-09-19.
+Status: 2026-09-19. Since 2026-12-04 Hearth Mail's plain run is on
+PostgreSQL (`HM_PG=1 STORE=PostgreSql ci/cargo.sh test -p tests`; README,
+"Stores"); the RocksDb runs below are inbuxa's, kept as they were.
 
 `cargo test -p tests` runs everything that needs nothing but a store on
 disk. The fork's own feature suites are `#[ignore]`d on top of that,
