@@ -44,6 +44,7 @@ import os
 import secrets
 import smtplib
 import ssl
+import subprocess
 import sys
 import time
 import urllib.error
@@ -70,7 +71,26 @@ def check(ok, what, detail=''):
     results.append(bool(ok))
     print(f"{'PASS' if ok else 'FAIL'}  {what}{('  -- ' + str(detail)) if detail and not ok else ''}",
           flush=True)
+    if not ok:
+        server_log()
     return ok
+
+
+def server_log(seconds=30, lines=60):
+    """After a failure: the server's own log of the last moments, which says
+    why a session was refused or dropped (the bed and its log are removed at
+    the end of the run). Routine lines are left out."""
+    try:
+        out = subprocess.run(['docker', 'logs', '--since', f'{seconds}s',
+                              os.environ.get('HM_PROOF_SERVER', 'hmproof-server')],
+                             capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as err:
+        note(f'server log: {err!r}')
+        return
+    keep = [line for line in (out.stdout + out.stderr).splitlines()
+            if 'smtp.' in line or 'WARN' in line or 'ERROR' in line or 'limit' in line or 'security.' in line]
+    for line in keep[-lines:]:
+        note(f'server: {line[:400]}')
 
 
 def note(text):
