@@ -303,8 +303,8 @@ impl BootManager {
         // commands, bootstrap mode and recovery mode must run on whatever
         // store there is.
         if import_export == StoreOp::None && !one_shot {
-            let activesync = super::store_support::init_activesync()
-                .unwrap_or_else(|message| failed(&message));
+            let activesync =
+                super::store_support::init_activesync().unwrap_or_else(|message| failed(&message));
             if !bootstrap.registry.is_bootstrap_mode() && !bootstrap.registry.is_recovery_mode() {
                 let verdict = super::store_support::judge(
                     &super::store_support::StoresInUse::of(&storage),
