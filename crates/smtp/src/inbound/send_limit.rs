@@ -30,7 +30,12 @@ impl<T: SessionStream> Session<T> {
         &mut self,
         recipients: usize,
     ) -> Result<Option<SendReservation>, Cow<'static, [u8]>> {
-        let Some(account) = self.data.authenticated_as.as_ref().map(|a| a.account.clone()) else {
+        let Some(account) = self
+            .data
+            .authenticated_as
+            .as_ref()
+            .map(|a| a.account.clone())
+        else {
             return Ok(None);
         };
         let recipients = u32::try_from(recipients).unwrap_or(u32::MAX);
@@ -78,9 +83,7 @@ impl<T: SessionStream> Session<T> {
 
 /// The refusal, worded as Gmail words its own, with the limit in it.
 pub fn daily_limit_reply(limit: u32) -> String {
-    format!(
-        "550 5.4.5 Daily sending limit reached ({limit} recipients a day); try again later\r\n"
-    )
+    format!("550 5.4.5 Daily sending limit reached ({limit} recipients a day); try again later\r\n")
 }
 
 /// The same refusal for a JMAP client, without the SMTP code.

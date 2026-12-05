@@ -994,10 +994,7 @@ impl<T: SessionStream> Session<T> {
 
         // Hearth Mail: the daily sending limit, last of the checks that
         // refuse, so only a message that is otherwise accepted is counted
-        let send_reservation = match self
-            .reserve_daily_recipients(submitted_recipients)
-            .await
-        {
+        let send_reservation = match self.reserve_daily_recipients(submitted_recipients).await {
             Ok(reservation) => reservation,
             Err(reply) => return reply,
         };
