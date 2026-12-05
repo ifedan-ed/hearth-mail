@@ -1868,39 +1868,6 @@ pub async fn hearth_auth_tests_console_has_no_way_to_mail() {
             .await
             .contains(" OK ")
     );
-    // No app password or API key is made for Bob, by any session: not
-    // even by the other domain's administrator with a full session (the
-    // switch honours this server's own credentials). For Ann it still is
-    let bob_id = Id::from(
-        server
-            .account_id_from_email(BOB, false)
-            .await
-            .unwrap()
-            .unwrap(),
-    )
-    .to_string();
-    for (method, account, made) in [
-        ("x:AppPassword/set", bob_id.as_str(), false),
-        ("x:ApiKey/set", bob_id.as_str(), false),
-        ("x:AppPassword/set", ann_id.as_str(), true),
-    ] {
-        let answer = jmap_call(
-            ADMIN,
-            ADMIN_STORED,
-            REGISTRY,
-            method,
-            json!({"accountId": account, "create": {"n": {"description": "by ADMIN"}}}),
-        )
-        .await;
-        let created = matches!(&answer, Ok((_, set)) if set["created"]["n"].is_object());
-        assert_eq!(created, made, "{method} for {account}: {answer:?}");
-        if !made {
-            assert!(
-                matches!(&answer, Ok((_, set)) if set["notCreated"]["n"]["type"] == "forbidden"),
-                "{method} for {account}: {answer:?}"
-            );
-        }
-    }
 
     // What it may and may not do as the console
     console_administers(&test, &console, only_domain).await;
@@ -2338,6 +2305,125 @@ pub async fn hearth_auth_tests_an_alias_on_a_switched_domain() {
     set_hearth_only(&mut test, &channel, only_domain, false).await;
     assert!(imap(DANA, DANA_STORED).await.contains(" OK "));
     println!("hearth_auth_tests_an_alias_on_a_switched_domain: ok");
+
+    if test.is_reset() {
+        test.temp_dir.delete();
+    }
+}
+
+/// The three links of the way around the switch the third review found,
+/// each checked on its own (all are reported, then the test fails): a
+/// console session on the switched domain gives a second account
+/// impersonation, or resets the password of one that has it (1); that
+/// account signs in as master to a switched mailbox (2); or it makes an
+/// app password or API key for a switched account (3).
+#[tokio::test(flavor = "multi_thread")]
+pub async fn hearth_auth_tests_no_way_around_through_another_account() {
+    let (mut test, _hearth, channel) =
+        with_channel("hearth_auth_tests_no_way_around_through_another_account").await;
+    let admin = test.account(ADMIN);
+    let ann = admin
+        .create_user_account(ANN, ANN_STORED, "Ann Archer", &[], vec![])
+        .await;
+    let bob = admin
+        .create_user_account(BOB, BOB_STORED, "Bob Baker", &[], vec![])
+        .await;
+    let only_domain: Id = admin.find_or_create_domain("only.example.org").await;
+    let boss = test.create_admin_account(BOSS).await;
+    test.insert_account(boss);
+    register_console(&test).await;
+    set_hearth_only(&mut test, &channel, only_domain, true).await;
+    let console = oauth_tokens(CONSOLE_CLIENT, CALLBACK, BOSS, ADMIN_STORED).await;
+    let console = console["access_token"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{console}"))
+        .to_string();
+    install(&mut test, Some(channel.clone()));
+    let mut failures = Vec::new();
+
+    // (1) The console grants impersonation to no one, and changes no
+    // account that has it
+    let example_com: Id = test.account(ADMIN).find_or_create_domain("example.com").await;
+    let mut helper = serde_json::to_value(structs::Account::User(structs::UserAccount {
+        name: "helper".to_string(),
+        domain_id: example_com,
+        credentials: registry::types::list::List::from_iter([structs::Credential::Password(
+            structs::PasswordCredential {
+                secret: "helper stored + extra safety".to_string(),
+                ..Default::default()
+            },
+        )]),
+        permissions: structs::Permissions::Merge(structs::PermissionsList {
+            disabled_permissions: Default::default(),
+            enabled_permissions: registry::types::map::Map::new(vec![Permission::Impersonate]),
+        }),
+        ..Default::default()
+    }))
+    .unwrap();
+    crate::utils::registry::remove_server_set_props(ObjectType::Account, &mut helper);
+    let answer = jmap_bearer_call(
+        &console,
+        REGISTRY,
+        "x:Account/set",
+        json!({"create": {"h": helper}}),
+    )
+    .await;
+    if !matches!(&answer, Ok((_, set)) if set["notCreated"]["h"]["type"] == "forbidden") {
+        failures.push(format!("(1) the console made an account with impersonation: {answer:?}"));
+    }
+    let admin_id = test.account(ADMIN).id_string().to_string();
+    let answer = jmap_bearer_call(
+        &console,
+        REGISTRY,
+        "x:Account/set",
+        json!({"update": {admin_id.clone(): {"credentials/0/secret": "admin reset + extra safety"}}}),
+    )
+    .await;
+    if !matches!(&answer, Ok((_, set)) if set["notUpdated"][&admin_id]["type"] == "forbidden") {
+        failures.push(format!(
+            "(1) the console reset an impersonation holder's password: {answer:?}"
+        ));
+    }
+
+    // (2) A master on another domain doesn't sign in as Bob
+    let line = imap(&format!("{BOB}%{ADMIN}"), ADMIN_STORED).await;
+    if !line.contains("NO [AUTHENTICATIONFAILED]") {
+        failures.push(format!("(2) a master signed in as Bob: {line}"));
+    }
+    // (as Ann, in the ordinary domain, it still does)
+    assert!(
+        imap(&format!("{ANN}%{ADMIN}"), ADMIN_STORED)
+            .await
+            .contains(" OK ")
+    );
+
+    // (3) No app password or API key for Bob, even from the other domain's
+    // administrator's full session; for Ann there still is
+    for (method, account, made) in [
+        ("x:AppPassword/set", bob.id_string(), false),
+        ("x:ApiKey/set", bob.id_string(), false),
+        ("x:AppPassword/set", ann.id_string(), true),
+    ] {
+        let answer = jmap_call(
+            ADMIN,
+            ADMIN_STORED,
+            REGISTRY,
+            method,
+            json!({"accountId": account, "create": {"n": {"description": "by ADMIN"}}}),
+        )
+        .await;
+        let created = matches!(&answer, Ok((_, set)) if set["created"]["n"].is_object());
+        if made {
+            assert!(created, "{method} for Ann: {answer:?}");
+        } else if created
+            || !matches!(&answer, Ok((_, set)) if set["notCreated"]["n"]["type"] == "forbidden")
+        {
+            failures.push(format!("(3) {method} for Bob: {answer:?}"));
+        }
+    }
+
+    assert!(failures.is_empty(), "{failures:#?}");
+    println!("hearth_auth_tests_no_way_around_through_another_account: ok");
 
     if test.is_reset() {
         test.temp_dir.delete();
