@@ -260,7 +260,10 @@ async fn a_failed_removal_holds_up_no_other_default() {
             .write(RegistryWrite::delete(tracer.id))
             .await
             .unwrap();
-        assert!(matches!(removed, RegistryWriteResult::Success(_)), "{removed}");
+        assert!(
+            matches!(removed, RegistryWriteResult::Success(_)),
+            "{removed}"
+        );
     }
     assert_eq!(registry.count_object(ObjectType::Tracer).await.unwrap(), 0);
 
