@@ -449,17 +449,16 @@ async fn adds_credentials_the_switch_honours(
     if !adds {
         return Ok(false);
     }
-    server
-        .is_hearth_checked_domains(
-            std::iter::once(account.domain_id.document_id()).chain(
-                account
-                    .aliases
-                    .values()
-                    .filter(|alias| alias.enabled)
-                    .map(|alias| alias.domain_id.document_id()),
-            ),
+    let domain_ids = std::iter::once(account.domain_id.document_id())
+        .chain(
+            account
+                .aliases
+                .values()
+                .filter(|alias| alias.enabled)
+                .map(|alias| alias.domain_id.document_id()),
         )
-        .await
+        .collect::<Vec<_>>();
+    server.is_hearth_checked_domains(domain_ids).await
 }
 
 /// Hearth Mail: the refusal `adds_credentials_the_switch_honours` leads to.
