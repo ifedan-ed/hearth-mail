@@ -83,6 +83,12 @@ reach a real domain or the host's own mail server.
 - all.sh IMAGE runs them in order. e2e.py and load.py need dkimpy, pynacl,
   dnspython and websockets (a venv named by `PYTHON`); the rest is the
   standard library.
+- ci/e2e.sh builds the image from the checkout and runs all.sh against
+  it, fetching those packages itself and removing the bed and the image
+  afterwards: the one command for a test machine.
+  `ci/e2e.sh rule` instead shows the start-up store rule on the image
+  (tools/hearth/store-rule.sh): RocksDB with ActiveSync on is refused,
+  with `INBUXA_ACTIVESYNC=off` it starts with a warning.
 
 Results are recorded in docs/progress.md.
 
