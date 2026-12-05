@@ -8,12 +8,15 @@
 //! (docs/decisions.md, 2026-12-04, has the table).
 //!
 //! Hearth Mail is built, tested and run on PostgreSQL: data, search, blobs
-//! and the in-memory store all in it. The code of the other backends is
-//! still here, but our tests do not run on them, so the server says so
-//! when it starts with one, once, by name. One combination is refused: a
-//! search store other than PostgreSQL or MySQL while ActiveSync is on,
-//! because there a message delivered just before a device's first sync of
-//! a folder can be missing from that sync (docs/activesync.md).
+//! and the in-memory store all in it. Supported: PostgreSQL, and the other
+//! SQL stores (MySQL or MariaDB, SQLite), which share most of its code but
+//! are not run by our tests. Not supported: every other backend (the maintainer,
+//! 2026-12-04: "Postgres and SQL support solid is ok. Less common harder
+//! to manage can be skipped."). Their code is still here, so the server
+//! says so when it starts with one, once, by name. One combination is
+//! refused: a search store other than PostgreSQL or MySQL while ActiveSync
+//! is on, because there a message delivered just before a device's first
+//! sync of a folder can be missing from that sync (docs/activesync.md).
 //!
 //! The rule is a pure function of the stores' kinds and the ActiveSync
 //! switch, so it is tested without opening a store. Bootstrap and
@@ -122,14 +125,14 @@ fn store_warning(part: &str, kind: StoreKind) -> Option<String> {
             kind.name()
         )),
         Cover::Untested => Some(format!(
-            "The {part} is {}, which is not tested by this build.",
+            "The {part} is {}, which is not supported: this build is not tested on it.",
             kind.name()
         )),
     }
 }
 
 fn untested(part: &str, name: &str) -> String {
-    format!("The {part} is {name}, which is not tested by this build.")
+    format!("The {part} is {name}, which is not supported: this build is not tested on it.")
 }
 
 /// Whether a search store answers a folder listing from what is stored
@@ -216,6 +219,11 @@ pub fn judge(stores: &StoresInUse, activesync: bool) -> Verdict {
 mod tests {
     use super::*;
 
+    /// The warning for a store this build does not support, after `what`.
+    fn unsupported(what: &str) -> String {
+        format!("{what}, which is not supported: this build is not tested on it.")
+    }
+
     /// Everything in one backend, as a new installation has it.
     fn all_in(kind: StoreKind) -> StoresInUse {
         StoresInUse {
@@ -283,9 +291,7 @@ mod tests {
             judge(&all_in(StoreKind::RocksDb), false),
             Verdict {
                 refusal: None,
-                warnings: vec![
-                    "The data store is RocksDB, which is not tested by this build.".into()
-                ],
+                warnings: vec![unsupported("The data store is RocksDB")],
             }
         );
         assert_eq!(
@@ -309,14 +315,13 @@ mod tests {
             Verdict {
                 refusal: None,
                 warnings: vec![
-                    "The data store is one with read replicas, which is not tested by this build."
-                        .into(),
+                    unsupported("The data store is one with read replicas"),
                     "The search store is MySQL: supported, but this build's tests run on \
                      PostgreSQL only."
                         .into(),
-                    "The blob store is S3, which is not tested by this build.".into(),
-                    "The in-memory store is Redis, which is not tested by this build.".into(),
-                    "The cluster coordinator is NATS, which is not tested by this build.".into(),
+                    unsupported("The blob store is S3"),
+                    unsupported("The in-memory store is Redis"),
+                    unsupported("The cluster coordinator is NATS"),
                 ],
             }
         );
@@ -327,7 +332,7 @@ mod tests {
         };
         assert_eq!(
             judge(&stores, true).warnings,
-            ["The blob store is the file system, which is not tested by this build."]
+            [unsupported("The blob store is the file system")]
         );
     }
 

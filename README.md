@@ -92,17 +92,18 @@ setup page on port 8080.
 
 Hearth Mail is built, tested and run on PostgreSQL, with the data, the
 search index, the message bodies and the short-lived keys all in it. That
-is what the two examples set up and what every test runs on.
+is what the two examples set up and what every test runs on. The other SQL
+stores are supported too; everything else is not.
 
 | Store | Standing |
 |---|---|
 | PostgreSQL, for everything | Supported and tested |
 | MySQL or MariaDB, SQLite | Supported, not tested: the server says so at start |
-| RocksDB, FoundationDB | Not tested: a warning at start |
-| Search in Elasticsearch or Meilisearch | Not tested: a warning at start |
-| Message bodies on the file system, S3 or Azure, or sharded | Not tested: a warning at start |
-| Short-lived keys in Redis, or sharded | Not tested: a warning at start |
-| Read replicas, a cluster coordinator (NATS, Redis, Kafka, Zenoh) | Not tested: a warning at start |
+| RocksDB, FoundationDB | Not supported: a warning at start |
+| Search in Elasticsearch or Meilisearch | Not supported: a warning at start |
+| Message bodies on the file system, S3 or Azure, or sharded | Not supported: a warning at start |
+| Short-lived keys in Redis, or sharded | Not supported: a warning at start |
+| Read replicas, a cluster coordinator (NATS, Redis, Kafka, Zenoh) | Not supported: a warning at start |
 
 The release image has PostgreSQL, MySQL, SQLite, RocksDB, S3, Azure, Redis
 and NATS built in; FoundationDB, Kafka and Zenoh need a build of their own.
