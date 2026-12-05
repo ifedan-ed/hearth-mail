@@ -33,6 +33,7 @@ Every build is `--locked`.
     python3 tools/hearth/strip-schema.py --check           # console schema
     python3 tools/fork/expr-schema.py --check
     python3 tools/fork/privacy-check.py
+    tools/hearth/test-helm-render.sh                       # Helm chart, no cluster
 
 The library tests need `--features smtp/test_mode`: the SMTP crate's tests
 use a mock resolver that only the test feature builds, and with the `tests`
@@ -104,8 +105,7 @@ reach a real domain or the host's own mail server.
 - e2e.py: outbound delivery through MX lookup with DKIM verified, bounces,
   vacation replies; inbound SPF, DKIM, DMARC and iprev, forged senders
   filed in Junk (never refused), the shipped sender-check settings; a 30 MB attachment through SMTP, IMAP and
-  JMAP and a refused 108 MB one; disk quotas (a full mailbox answers 452
-  at RCPT); search in 2,000 messages;
+  JMAP and a refused 108 MB one; disk quotas; search in 2,000 messages;
   JMAP WebSocket push; app passwords; autoconfig and Autodiscover.
 - tools/activesync/replay.py: the ActiveSync session files the `tests`
   crate replays in process (iPhone, Android, Outlook), sent to the running
@@ -116,9 +116,13 @@ reach a real domain or the host's own mail server.
 - all.sh IMAGE runs them in order. e2e.py and load.py need dkimpy, pynacl,
   dnspython and websockets (a venv named by `PYTHON`); the rest is the
   standard library.
-- ci/e2e.sh builds the image from the checkout and runs all.sh against
-  it, fetching those packages itself and removing the bed and the image
-  afterwards: the one command for a test machine.
+- ci/e2e.sh IMAGE runs all.sh where the caller is not root or has no such
+  venv (a build machine): in one driver container that has the packages,
+  as root, with the host's Docker socket. Named sections of e2e.py after
+  the image run only smoke.py and those; `rule` runs only the start-up
+  store rule. `build` in place of IMAGE builds the image from the checkout
+  first (HM_REVISION where there is no .git) and removes it afterwards:
+  the one command for a test machine.
 
 Results are recorded in docs/progress.md.
 
@@ -196,7 +200,10 @@ GitHub Actions (.github/workflows/ci.yml):
 - every push and pull request: formatting, the console schema, clippy, the
   server build, and the unit tests of the crates the change touches
   (ci/changed-crates.py; all of them when Cargo.toml, Cargo.lock, vendor/
-  or ci/ changed);
+  or ci/ changed); and in a job of its own the Helm chart's render checks
+  (tools/hearth/test-helm-render.sh: helm lint, kubeconform, what the
+  render must hold), which need the internet and so do not run on
+  Forgejo's runner (it only checks the script's syntax);
 - on demand (workflow_dispatch) and for a release tag: the whole
   workspace's unit tests and the integration suites.
 
