@@ -1195,6 +1195,20 @@ pub struct DnsManagementProperties {
     pub publish_records: Map<DnsRecordType>,
 }
 
+/// hearth: one DNS record the server published at a provider: the owner
+/// name (lower case, no trailing dot), the record type as DNS writes it
+/// ("TXT", "MX", ...) and the value in zone-file form.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PublishedDnsRecord {
+    #[serde(rename = "name")]
+    pub name: String,
+    #[serde(rename = "recordType")]
+    pub record_type: String,
+    #[serde(rename = "value")]
+    pub value: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "@type")]
 pub enum DnsResolver {
@@ -2623,6 +2637,11 @@ pub struct Domain {
     pub unverified_names: Map<String>,
     #[serde(rename = "verificationToken")]
     pub verification_token: Option<String>,
+    // hearth: the DNS records the server itself published for this domain
+    // (set by the server; stored from version 5). A removal of the domain
+    // takes exactly these out of the zone again.
+    #[serde(rename = "publishedRecords")]
+    pub published_records: List<PublishedDnsRecord>,
     #[serde(rename = "certificateManagement")]
     pub certificate_management: CertificateManagement,
     #[serde(rename = "dkimManagement")]
@@ -5490,6 +5509,18 @@ pub struct TaskDnsManagement {
     pub domain_id: Id,
     #[serde(rename = "status")]
     pub status: TaskStatus,
+    // hearth: set only on the task that cleans up after a removed domain
+    // (stored from Task version 1): the records still to take out of the
+    // zone, and what the domain no longer exists to tell: its name, its
+    // provider account and its zone.
+    #[serde(rename = "removeRecords")]
+    pub remove_records: List<PublishedDnsRecord>,
+    #[serde(rename = "domainName")]
+    pub domain_name: Option<String>,
+    #[serde(rename = "dnsServerId")]
+    pub dns_server_id: Option<Id>,
+    #[serde(rename = "origin")]
+    pub origin: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
