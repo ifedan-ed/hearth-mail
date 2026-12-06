@@ -585,18 +585,17 @@ pub async fn test() {
     crate::utils::containers::docker("start", "stalwart-test-keycloak");
     crate::utils::containers::ensure_keycloak().await;
 
-    // ... but bad tokens are, and they end in a ban
-    let mut banned = false;
-    for _ in 0..8 {
+    // Hearth Mail: and bad tokens don't either: a token can't be guessed,
+    // so refused ones count toward no block (common::auth::lockout)
+    for attempt in 0..8 {
         let err = bearer(&test, Some(JOHN), "not.a.token").await.unwrap_err();
-        if err.matches(trc::EventType::Security(
-            trc::SecurityEvent::AuthenticationBan,
-        )) {
-            banned = true;
-            break;
-        }
+        assert!(
+            !err.matches(trc::EventType::Security(
+                trc::SecurityEvent::AuthenticationBan
+            )),
+            "test 18: a refused token counted toward the block (attempt {attempt})"
+        );
     }
-    assert!(banned, "test 18: bad tokens must end in a ban");
 
     let _ = tenant_domain;
     test.temp_dir.delete();

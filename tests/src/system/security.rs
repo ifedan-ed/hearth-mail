@@ -7,7 +7,7 @@
  */
 
 use crate::{
-    system::authentication::validate_password_with_ip,
+    system::authentication::{validate_password_with_ip, validate_token_with_ip},
     utils::{
         http::HttpRequest, imap::ImapConnection, registry::UnwrapRegistryId, server::TestServer,
     },
@@ -21,7 +21,7 @@ use registry::{
     schema::{
         enums::BlockReason,
         prelude::{ObjectType, Property},
-        structs::{Action, BlockedIp, Http, Jmap},
+        structs::{Action, AllowedIp, BlockedIp, Http, Jmap},
     },
     types::ipmask::IpAddrOrMask,
 };
@@ -370,6 +370,73 @@ pub async fn test(test: &mut TestServer) {
         Vec::<Id>::new(),
         "the expired block's record is gone"
     );
+
+    // Hearth Mail: refused tokens never count toward the block, as failed
+    // passkeys don't: a token can't be guessed, and a client whose tokens
+    // of removed or revoked mailboxes are refused (Hearth among them) must
+    // not block its address
+    // (well-formed API keys of a real account whose credentials don't
+    // exist: refused as a wrong secret is, `auth.failed`)
+    for n in 0..25 {
+        let key = common::auth::credential::ApiKey::new(user_id.document_id(), 9000 + n).build();
+        validate_token_with_ip(&key, "10.0.0.7", false).await;
+    }
+    assert_eq!(
+        admin
+            .registry_query_ids(
+                ObjectType::BlockedIp,
+                [(Property::Address, "10.0.0.7")],
+                Vec::<&str>::new(),
+            )
+            .await,
+        Vec::<Id>::new(),
+        "refused tokens blocked the address"
+    );
+
+    // Hearth Mail: an allowed address (where a deployment puts Hearth's
+    // own) is never blocked, by 25 unknown logins either; the waits of the
+    // accounts it signs in to still apply
+    let allowed = admin
+        .registry_create_object(AllowedIp {
+            address: IpAddrOrMask::from_ip("10.0.0.8".parse().unwrap()),
+            reason: Some("Hearth".into()),
+            ..Default::default()
+        })
+        .await;
+    admin.reload_settings().await;
+    for n in 0..25 {
+        validate_password_with_ip(
+            &format!("removed-{n}@example.org"),
+            "wrong password",
+            "10.0.0.8",
+            false,
+        )
+        .await;
+    }
+    assert_eq!(
+        admin
+            .registry_query_ids(
+                ObjectType::BlockedIp,
+                [(Property::Address, "10.0.0.8")],
+                Vec::<&str>::new(),
+            )
+            .await,
+        Vec::<Id>::new(),
+        "an allowed address was blocked"
+    );
+    for _ in 0..4 {
+        validate_password_with_ip("removed-0@example.org", "wrong password", "10.0.0.8", false)
+            .await;
+    }
+    let (status, _) = sign_in_status("removed-0@example.org", "wrong password", "10.0.0.8").await;
+    assert_eq!(
+        status, 503,
+        "the account's wait applies to an allowed address"
+    );
+    admin
+        .registry_destroy(ObjectType::AllowedIp, [allowed])
+        .await;
+    admin.reload_settings().await;
 
     // inbuxa: behind a proxy the client is the last hop the proxies didn't
     // add. A blocked client can't pick another address by putting it first.
