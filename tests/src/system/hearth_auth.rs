@@ -1357,7 +1357,10 @@ pub async fn hearth_auth_tests() {
     // minutes and the earliest entries would run out before they are read
     // again (seen 2026-12-06: 127 asked again). How long an entry lasts
     // does not change what a lookup costs; running out is step 5's test.
-    install(&mut test, Some(hearth.channel(Duration::from_secs(60 * 60))));
+    install(
+        &mut test,
+        Some(hearth.channel(Duration::from_secs(60 * 60))),
+    );
     let server = test.server.clone();
     let secrets = (0..1000).map(|n| format!("speed-{n}")).collect::<Vec<_>>();
     let asked = hearth.asked();
