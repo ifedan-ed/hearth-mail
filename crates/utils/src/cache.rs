@@ -268,7 +268,8 @@ impl CacheItemWeight for hearth_mail_outbound_tls::Tlsa {
         self.entries
             .iter()
             .map(|entry| {
-                (entry.data.len() + std::mem::size_of::<hearth_mail_outbound_tls::TlsaEntry>()) as u64
+                (entry.data.len() + std::mem::size_of::<hearth_mail_outbound_tls::TlsaEntry>())
+                    as u64
             })
             .sum::<u64>()
             + std::mem::size_of::<hearth_mail_outbound_tls::Tlsa>() as u64

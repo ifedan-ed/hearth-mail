@@ -739,8 +739,10 @@ pub async fn undelete_tests() {
 pub async fn undelete_compat() {
     let admin = std::env::var("HEARTH_MAIL_COMPAT_ADMIN").expect("HEARTH_MAIL_COMPAT_ADMIN");
     let items: Vec<Value> = serde_json::from_slice(
-        &std::fs::read(std::env::var("HEARTH_MAIL_COMPAT_ARCHIVED").expect("HEARTH_MAIL_COMPAT_ARCHIVED"))
-            .expect("archived items file"),
+        &std::fs::read(
+            std::env::var("HEARTH_MAIL_COMPAT_ARCHIVED").expect("HEARTH_MAIL_COMPAT_ARCHIVED"),
+        )
+        .expect("archived items file"),
     )
     .expect("archived items JSON");
     assert!(

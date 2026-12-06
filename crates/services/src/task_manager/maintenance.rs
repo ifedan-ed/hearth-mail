@@ -415,7 +415,8 @@ async fn store_maintenance(
         }
         // Hearth Mail: MT-21: recompute every tenant's usage
         TaskStoreMaintenanceType::ResetTenantQuotas => {
-            for tenant_id in hearth_mail_features::tenancy::quota::all_tenants(server.registry()).await?
+            for tenant_id in
+                hearth_mail_features::tenancy::quota::all_tenants(server.registry()).await?
             {
                 recalculate_tenant_quota(server, tenant_id).await?;
             }
@@ -522,8 +523,9 @@ async fn recalculate_quota(server: &Server, account_id: u32) -> trc::Result<()> 
     }
 
     // Hearth Mail: UD-14: kept deleted items count too
-    quota += hearth_mail_features::undelete::data::counted_total(&server.core.storage.data, account_id)
-        .await? as i64;
+    quota +=
+        hearth_mail_features::undelete::data::counted_total(&server.core.storage.data, account_id)
+            .await? as i64;
 
     let mut batch = BatchBuilder::new();
     batch

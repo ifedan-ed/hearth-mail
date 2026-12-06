@@ -18,7 +18,9 @@ use hearth_mail_features::privacy::{Inventory, snapshot};
 use jmap_proto::{
     method::get::{GetRequest, GetResponse},
     object::{
-        hearth_mail_data_inventory::{DataInventory, DataInventoryProperty as P, DataInventoryValue},
+        hearth_mail_data_inventory::{
+            DataInventory, DataInventoryProperty as P, DataInventoryValue,
+        },
         hearth_mail_inventory_snapshot::{
             InventorySnapshot, InventorySnapshotProperty as S, InventorySnapshotValue,
         },

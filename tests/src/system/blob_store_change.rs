@@ -82,7 +82,12 @@ async fn call(account: &Account, method: &str, mut arguments: Value) -> (String,
 }
 
 async fn get(admin: &Account, id: &str) -> Value {
-    let (_, response) = call(admin, "hearth-mail:BlobStoreChange/get", json!({"ids": [id]})).await;
+    let (_, response) = call(
+        admin,
+        "hearth-mail:BlobStoreChange/get",
+        json!({"ids": [id]}),
+    )
+    .await;
     response["list"][0].clone()
 }
 
@@ -418,7 +423,12 @@ pub async fn test(test: &mut TestServer) {
     )
     .await;
     assert_eq!(response["destroyed"], json!([id]), "{response}");
-    let (_, response) = call(admin, "hearth-mail:BlobStoreChange/get", json!({"ids": [id]})).await;
+    let (_, response) = call(
+        admin,
+        "hearth-mail:BlobStoreChange/get",
+        json!({"ids": [id]}),
+    )
+    .await;
     assert_eq!(response["notFound"], json!([id]), "{response}");
 
     use_blob_store(test, current);

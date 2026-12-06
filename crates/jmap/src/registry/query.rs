@@ -125,22 +125,26 @@ impl RegistryQuery for Server {
             .and_then(|response| response.build()),
 
             // Hearth Mail: monitoring history (MON-17, MON-31)
-            ObjectType::Trace => crate::hearth_mail::telemetry::trace_query(RegistryQueryResponse {
-                server: self,
-                access_token,
-                object_type,
-                request,
-            })
-            .await
-            .and_then(|response| response.build()),
-            ObjectType::Metric => crate::hearth_mail::telemetry::metric_query(RegistryQueryResponse {
-                server: self,
-                access_token,
-                object_type,
-                request,
-            })
-            .await
-            .and_then(|response| response.build()),
+            ObjectType::Trace => {
+                crate::hearth_mail::telemetry::trace_query(RegistryQueryResponse {
+                    server: self,
+                    access_token,
+                    object_type,
+                    request,
+                })
+                .await
+                .and_then(|response| response.build())
+            }
+            ObjectType::Metric => {
+                crate::hearth_mail::telemetry::metric_query(RegistryQueryResponse {
+                    server: self,
+                    access_token,
+                    object_type,
+                    request,
+                })
+                .await
+                .and_then(|response| response.build())
+            }
             ObjectType::Log => log_query(RegistryQueryResponse {
                 server: self,
                 access_token,
@@ -151,24 +155,28 @@ impl RegistryQuery for Server {
             .and_then(|response| response.build()),
 
             // Hearth Mail: filters on type, archivedAt and text (undelete)
-            ObjectType::ArchivedItem => crate::hearth_mail::undelete::query(RegistryQueryResponse {
-                server: self,
-                access_token,
-                object_type,
-                request,
-            })
-            .await
-            .and_then(|response| response.build()),
+            ObjectType::ArchivedItem => {
+                crate::hearth_mail::undelete::query(RegistryQueryResponse {
+                    server: self,
+                    access_token,
+                    object_type,
+                    request,
+                })
+                .await
+                .and_then(|response| response.build())
+            }
 
             // Hearth Mail: filters on enabled, forDomain and text (masked email)
-            ObjectType::MaskedEmail => crate::hearth_mail::masked_email::query(RegistryQueryResponse {
-                server: self,
-                access_token,
-                object_type,
-                request,
-            })
-            .await
-            .and_then(|response| response.build()),
+            ObjectType::MaskedEmail => {
+                crate::hearth_mail::masked_email::query(RegistryQueryResponse {
+                    server: self,
+                    access_token,
+                    object_type,
+                    request,
+                })
+                .await
+                .and_then(|response| response.build())
+            }
 
             ObjectType::Action => Err(trc::JmapEvent::InvalidArguments
                 .into_err()

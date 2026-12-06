@@ -349,9 +349,11 @@ pub(crate) async fn query(mut req: RegistryQueryResponse<'_>) -> trc::Result<Que
 /// The state of an account's masks, for `/get` and `/changes` (a fork
 /// addition: upstream's `/get` has none).
 pub async fn state(server: &Server, account_id: u32) -> trc::Result<JmapState> {
-    let latest =
-        hearth_mail_features::masked_email::data::latest_change(&server.core.storage.data, account_id)
-            .await?;
+    let latest = hearth_mail_features::masked_email::data::latest_change(
+        &server.core.storage.data,
+        account_id,
+    )
+    .await?;
     Ok(if latest == 0 {
         JmapState::Initial
     } else {

@@ -278,7 +278,8 @@ mod tests {
     // still opens, the step drops them, and it opens again without them.
     #[tokio::test]
     async fn legacy_column_families_are_dropped() {
-        let dir = std::env::temp_dir().join(format!("hearth-mail-legacy-cf-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hearth-mail-legacy-cf-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         {
             let mut opts = Options::default();

@@ -310,7 +310,12 @@ pub async fn test(test: &mut TestServer) {
     assert_eq!(listed.len(), 2, "{listed:?}");
     assert_eq!(listed[0]["id"], json!(third), "newest first: {listed:?}");
     assert!(!path.exists(), "the oldest went");
-    let (_, response) = call(admin, "hearth-mail:StoreSnapshot/get", json!({"ids": [&id]})).await;
+    let (_, response) = call(
+        admin,
+        "hearth-mail:StoreSnapshot/get",
+        json!({"ids": [&id]}),
+    )
+    .await;
     assert_eq!(response["notFound"], json!([id]), "{response}");
     assert_eq!(
         std::fs::read_link(root.join("latest")).unwrap(),
@@ -431,7 +436,10 @@ pub async fn test(test: &mut TestServer) {
         .await;
     for (method, arguments) in [
         ("hearth-mail:StoreSnapshot/get", json!({"ids": null})),
-        ("hearth-mail:StoreSnapshot/set", json!({"create": {"x": {}}})),
+        (
+            "hearth-mail:StoreSnapshot/set",
+            json!({"create": {"x": {}}}),
+        ),
     ] {
         let (name, response) = call(&t_admin, method, arguments).await;
         assert_eq!(name, "error", "{method} by a tenant: {response}");

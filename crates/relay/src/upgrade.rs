@@ -237,7 +237,8 @@ pub(crate) mod tests {
     #[cfg(unix)]
     #[test]
     fn installs_what_runs() {
-        let dir = std::env::temp_dir().join(format!("hearth-mail-relay-upgrade-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hearth-mail-relay-upgrade-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let exe = dir.join("hearth-mail-relay");

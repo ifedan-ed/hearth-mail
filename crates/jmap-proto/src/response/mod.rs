@@ -78,7 +78,9 @@ pub enum GetResponseMethod {
     LogSettings(GetResponse<crate::object::hearth_mail_log_settings::LogSettings>),
     DlpSettings(GetResponse<crate::object::hearth_mail_dlp_settings::DlpSettings>),
     DataInventory(GetResponse<crate::object::hearth_mail_data_inventory::DataInventory>),
-    InventorySnapshot(GetResponse<crate::object::hearth_mail_inventory_snapshot::InventorySnapshot>),
+    InventorySnapshot(
+        GetResponse<crate::object::hearth_mail_inventory_snapshot::InventorySnapshot>,
+    ),
     AuditEvent(GetResponse<crate::object::hearth_mail_audit::AuditEvent>),
     AuditSettings(GetResponse<crate::object::hearth_mail_audit::AuditSettings>),
     AccountLock(GetResponse<crate::object::hearth_mail_account_lock::AccountLock>),
@@ -90,7 +92,9 @@ pub enum GetResponseMethod {
     BlobStoreChange(GetResponse<crate::object::hearth_mail_blob_store_change::BlobStoreChange>),
     Relay(GetResponse<crate::object::hearth_mail_relay::Relay>),
     RelayMessage(GetResponse<crate::object::hearth_mail_relay_message::RelayMessage>),
-    SecurityAcceptance(GetResponse<crate::object::hearth_mail_security_acceptance::SecurityAcceptance>),
+    SecurityAcceptance(
+        GetResponse<crate::object::hearth_mail_security_acceptance::SecurityAcceptance>,
+    ),
     // Hearth Mail: passkeys
     Passkey(GetResponse<crate::object::hearth_mail_passkey::Passkey>),
     DeliverabilityReport(
@@ -142,7 +146,9 @@ pub enum SetResponseMethod {
     Migration(Box<SetResponse<crate::object::hearth_mail_migration::Migration>>),
     StoreCheck(Box<SetResponse<crate::object::hearth_mail_store_check::StoreCheck>>),
     StoreSnapshot(Box<SetResponse<crate::object::hearth_mail_store_snapshot::StoreSnapshot>>),
-    BlobStoreChange(Box<SetResponse<crate::object::hearth_mail_blob_store_change::BlobStoreChange>>),
+    BlobStoreChange(
+        Box<SetResponse<crate::object::hearth_mail_blob_store_change::BlobStoreChange>>,
+    ),
     Relay(Box<SetResponse<crate::object::hearth_mail_relay::Relay>>),
     RelayMessage(Box<SetResponse<crate::object::hearth_mail_relay_message::RelayMessage>>),
     SecurityAcceptance(
@@ -154,16 +160,24 @@ pub enum SetResponseMethod {
         Box<SetResponse<crate::object::hearth_mail_deliverability_report::DeliverabilityReport>>,
     ),
     DeliverabilitySettings(
-        Box<SetResponse<crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>>,
+        Box<
+            SetResponse<crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>,
+        >,
     ),
     ReportExport(Box<SetResponse<crate::object::hearth_mail_report_export::ReportExport>>),
     ScheduledReport(Box<SetResponse<crate::object::hearth_mail_scheduled_report::ScheduledReport>>),
     ScheduledReportSettings(
-        Box<SetResponse<crate::object::hearth_mail_scheduled_report_settings::ScheduledReportSettings>>,
+        Box<
+            SetResponse<
+                crate::object::hearth_mail_scheduled_report_settings::ScheduledReportSettings,
+            >,
+        >,
     ),
     Journal(Box<SetResponse<crate::object::hearth_mail_journal::Journal>>),
     JournalExport(Box<SetResponse<crate::object::hearth_mail_journal_entry::JournalExport>>),
-    JournalVerification(Box<SetResponse<crate::object::hearth_mail_journal_entry::JournalVerification>>),
+    JournalVerification(
+        Box<SetResponse<crate::object::hearth_mail_journal_entry::JournalVerification>>,
+    ),
     HeldMessage(Box<SetResponse<crate::object::hearth_mail_held_message::HeldMessage>>),
     HoldExport(Box<SetResponse<crate::object::hearth_mail_hold_export::HoldExport>>),
     Explanation(Box<SetResponse<crate::object::hearth_mail_explanation::Explanation>>),
@@ -329,7 +343,9 @@ impl<'x> From<SetResponse<crate::object::fastmail_masked_email::FastmailMaskedEm
 impl<'x> From<GetResponse<crate::object::hearth_mail_protocol_policy::ProtocolPolicy>>
     for ResponseMethod<'x>
 {
-    fn from(value: GetResponse<crate::object::hearth_mail_protocol_policy::ProtocolPolicy>) -> Self {
+    fn from(
+        value: GetResponse<crate::object::hearth_mail_protocol_policy::ProtocolPolicy>,
+    ) -> Self {
         ResponseMethod::Get(GetResponseMethod::ProtocolPolicy(value))
     }
 }
@@ -337,7 +353,9 @@ impl<'x> From<GetResponse<crate::object::hearth_mail_protocol_policy::ProtocolPo
 impl<'x> From<SetResponse<crate::object::hearth_mail_protocol_policy::ProtocolPolicy>>
     for ResponseMethod<'x>
 {
-    fn from(value: SetResponse<crate::object::hearth_mail_protocol_policy::ProtocolPolicy>) -> Self {
+    fn from(
+        value: SetResponse<crate::object::hearth_mail_protocol_policy::ProtocolPolicy>,
+    ) -> Self {
         ResponseMethod::Set(SetResponseMethod::ProtocolPolicy(Box::new(value)))
     }
 }
@@ -378,13 +396,17 @@ impl<'x> From<SetResponse<crate::object::hearth_mail_sharing_policy::SharingPoli
     }
 }
 
-impl<'x> From<GetResponse<crate::object::hearth_mail_front_ends::FrontEnds>> for ResponseMethod<'x> {
+impl<'x> From<GetResponse<crate::object::hearth_mail_front_ends::FrontEnds>>
+    for ResponseMethod<'x>
+{
     fn from(value: GetResponse<crate::object::hearth_mail_front_ends::FrontEnds>) -> Self {
         ResponseMethod::Get(GetResponseMethod::FrontEnds(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::hearth_mail_front_ends::FrontEnds>> for ResponseMethod<'x> {
+impl<'x> From<SetResponse<crate::object::hearth_mail_front_ends::FrontEnds>>
+    for ResponseMethod<'x>
+{
     fn from(value: SetResponse<crate::object::hearth_mail_front_ends::FrontEnds>) -> Self {
         ResponseMethod::Set(SetResponseMethod::FrontEnds(Box::new(value)))
     }
@@ -396,13 +418,17 @@ impl<'x> From<GetResponse<crate::object::hearth_mail_ai_limits::AiLimits>> for R
     }
 }
 
-impl<'x> From<GetResponse<crate::object::hearth_mail_log_settings::LogSettings>> for ResponseMethod<'x> {
+impl<'x> From<GetResponse<crate::object::hearth_mail_log_settings::LogSettings>>
+    for ResponseMethod<'x>
+{
     fn from(value: GetResponse<crate::object::hearth_mail_log_settings::LogSettings>) -> Self {
         ResponseMethod::Get(GetResponseMethod::LogSettings(value))
     }
 }
 
-impl<'x> From<GetResponse<crate::object::hearth_mail_dlp_settings::DlpSettings>> for ResponseMethod<'x> {
+impl<'x> From<GetResponse<crate::object::hearth_mail_dlp_settings::DlpSettings>>
+    for ResponseMethod<'x>
+{
     fn from(value: GetResponse<crate::object::hearth_mail_dlp_settings::DlpSettings>) -> Self {
         ResponseMethod::Get(GetResponseMethod::DlpSettings(value))
     }
@@ -432,19 +458,25 @@ impl<'x> From<SetResponse<crate::object::hearth_mail_ai_limits::AiLimits>> for R
     }
 }
 
-impl<'x> From<SetResponse<crate::object::hearth_mail_log_settings::LogSettings>> for ResponseMethod<'x> {
+impl<'x> From<SetResponse<crate::object::hearth_mail_log_settings::LogSettings>>
+    for ResponseMethod<'x>
+{
     fn from(value: SetResponse<crate::object::hearth_mail_log_settings::LogSettings>) -> Self {
         ResponseMethod::Set(SetResponseMethod::LogSettings(Box::new(value)))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::hearth_mail_dlp_settings::DlpSettings>> for ResponseMethod<'x> {
+impl<'x> From<SetResponse<crate::object::hearth_mail_dlp_settings::DlpSettings>>
+    for ResponseMethod<'x>
+{
     fn from(value: SetResponse<crate::object::hearth_mail_dlp_settings::DlpSettings>) -> Self {
         ResponseMethod::Set(SetResponseMethod::DlpSettings(Box::new(value)))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::hearth_mail_explanation::Explanation>> for ResponseMethod<'x> {
+impl<'x> From<SetResponse<crate::object::hearth_mail_explanation::Explanation>>
+    for ResponseMethod<'x>
+{
     fn from(value: SetResponse<crate::object::hearth_mail_explanation::Explanation>) -> Self {
         ResponseMethod::Set(SetResponseMethod::Explanation(Box::new(value)))
     }
@@ -454,7 +486,9 @@ impl<'x> From<SetResponse<crate::object::hearth_mail_explanation::Explanation>> 
 impl<'x> From<GetResponse<crate::object::hearth_mail_deleted_account::DeletedAccount>>
     for ResponseMethod<'x>
 {
-    fn from(value: GetResponse<crate::object::hearth_mail_deleted_account::DeletedAccount>) -> Self {
+    fn from(
+        value: GetResponse<crate::object::hearth_mail_deleted_account::DeletedAccount>,
+    ) -> Self {
         ResponseMethod::Get(GetResponseMethod::DeletedAccount(value))
     }
 }
@@ -462,7 +496,9 @@ impl<'x> From<GetResponse<crate::object::hearth_mail_deleted_account::DeletedAcc
 impl<'x> From<SetResponse<crate::object::hearth_mail_deleted_account::DeletedAccount>>
     for ResponseMethod<'x>
 {
-    fn from(value: SetResponse<crate::object::hearth_mail_deleted_account::DeletedAccount>) -> Self {
+    fn from(
+        value: SetResponse<crate::object::hearth_mail_deleted_account::DeletedAccount>,
+    ) -> Self {
         ResponseMethod::Set(SetResponseMethod::DeletedAccount(Box::new(value)))
     }
 }
@@ -696,33 +732,43 @@ impl<'x> From<SetResponse<crate::object::hearth_mail_audit::AuditExport>> for Re
     }
 }
 
-impl<'x> From<SetResponse<crate::object::hearth_mail_audit::AuditVerification>> for ResponseMethod<'x> {
+impl<'x> From<SetResponse<crate::object::hearth_mail_audit::AuditVerification>>
+    for ResponseMethod<'x>
+{
     fn from(value: SetResponse<crate::object::hearth_mail_audit::AuditVerification>) -> Self {
         ResponseMethod::Set(SetResponseMethod::AuditVerification(Box::new(value)))
     }
 }
 
 // Hearth Mail: account lock with delegation
-impl<'x> From<GetResponse<crate::object::hearth_mail_account_lock::AccountLock>> for ResponseMethod<'x> {
+impl<'x> From<GetResponse<crate::object::hearth_mail_account_lock::AccountLock>>
+    for ResponseMethod<'x>
+{
     fn from(value: GetResponse<crate::object::hearth_mail_account_lock::AccountLock>) -> Self {
         ResponseMethod::Get(GetResponseMethod::AccountLock(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::hearth_mail_account_lock::AccountLock>> for ResponseMethod<'x> {
+impl<'x> From<SetResponse<crate::object::hearth_mail_account_lock::AccountLock>>
+    for ResponseMethod<'x>
+{
     fn from(value: SetResponse<crate::object::hearth_mail_account_lock::AccountLock>) -> Self {
         ResponseMethod::Set(SetResponseMethod::AccountLock(Box::new(value)))
     }
 }
 
 // Hearth Mail: legal hold
-impl<'x> From<GetResponse<crate::object::hearth_mail_held_message::HeldMessage>> for ResponseMethod<'x> {
+impl<'x> From<GetResponse<crate::object::hearth_mail_held_message::HeldMessage>>
+    for ResponseMethod<'x>
+{
     fn from(value: GetResponse<crate::object::hearth_mail_held_message::HeldMessage>) -> Self {
         ResponseMethod::Get(GetResponseMethod::HeldMessage(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::hearth_mail_held_message::HeldMessage>> for ResponseMethod<'x> {
+impl<'x> From<SetResponse<crate::object::hearth_mail_held_message::HeldMessage>>
+    for ResponseMethod<'x>
+{
     fn from(value: SetResponse<crate::object::hearth_mail_held_message::HeldMessage>) -> Self {
         ResponseMethod::Set(SetResponseMethod::HeldMessage(Box::new(value)))
     }
@@ -749,21 +795,27 @@ impl<'x> From<SetResponse<crate::object::hearth_mail_deliverability_report::Deli
     }
 }
 
-impl<'x> From<GetResponse<crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>>
+impl<'x>
+    From<GetResponse<crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>>
     for ResponseMethod<'x>
 {
     fn from(
-        value: GetResponse<crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>,
+        value: GetResponse<
+            crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings,
+        >,
     ) -> Self {
         ResponseMethod::Get(GetResponseMethod::DeliverabilitySettings(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>>
+impl<'x>
+    From<SetResponse<crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>>
     for ResponseMethod<'x>
 {
     fn from(
-        value: SetResponse<crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>,
+        value: SetResponse<
+            crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings,
+        >,
     ) -> Self {
         ResponseMethod::Set(SetResponseMethod::DeliverabilitySettings(Box::new(value)))
     }
@@ -786,7 +838,9 @@ impl<'x> From<SetResponse<crate::object::hearth_mail_report_export::ReportExport
 impl<'x> From<GetResponse<crate::object::hearth_mail_scheduled_report::ScheduledReport>>
     for ResponseMethod<'x>
 {
-    fn from(value: GetResponse<crate::object::hearth_mail_scheduled_report::ScheduledReport>) -> Self {
+    fn from(
+        value: GetResponse<crate::object::hearth_mail_scheduled_report::ScheduledReport>,
+    ) -> Self {
         ResponseMethod::Get(GetResponseMethod::ScheduledReport(value))
     }
 }
@@ -794,11 +848,14 @@ impl<'x> From<GetResponse<crate::object::hearth_mail_scheduled_report::Scheduled
 impl<'x> From<SetResponse<crate::object::hearth_mail_scheduled_report::ScheduledReport>>
     for ResponseMethod<'x>
 {
-    fn from(value: SetResponse<crate::object::hearth_mail_scheduled_report::ScheduledReport>) -> Self {
+    fn from(
+        value: SetResponse<crate::object::hearth_mail_scheduled_report::ScheduledReport>,
+    ) -> Self {
         ResponseMethod::Set(SetResponseMethod::ScheduledReport(Box::new(value)))
     }
 }
-impl<'x> From<GetResponse<crate::object::hearth_mail_scheduled_report_settings::ScheduledReportSettings>>
+impl<'x>
+    From<GetResponse<crate::object::hearth_mail_scheduled_report_settings::ScheduledReportSettings>>
     for ResponseMethod<'x>
 {
     fn from(
@@ -810,7 +867,8 @@ impl<'x> From<GetResponse<crate::object::hearth_mail_scheduled_report_settings::
     }
 }
 
-impl<'x> From<SetResponse<crate::object::hearth_mail_scheduled_report_settings::ScheduledReportSettings>>
+impl<'x>
+    From<SetResponse<crate::object::hearth_mail_scheduled_report_settings::ScheduledReportSettings>>
     for ResponseMethod<'x>
 {
     fn from(
@@ -869,13 +927,17 @@ impl<'x> From<SetResponse<crate::object::hearth_mail_migration::Migration>> for 
 }
 
 // Hearth Mail: checking the store's blobs
-impl<'x> From<GetResponse<crate::object::hearth_mail_store_check::StoreCheck>> for ResponseMethod<'x> {
+impl<'x> From<GetResponse<crate::object::hearth_mail_store_check::StoreCheck>>
+    for ResponseMethod<'x>
+{
     fn from(value: GetResponse<crate::object::hearth_mail_store_check::StoreCheck>) -> Self {
         ResponseMethod::Get(GetResponseMethod::StoreCheck(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::hearth_mail_store_check::StoreCheck>> for ResponseMethod<'x> {
+impl<'x> From<SetResponse<crate::object::hearth_mail_store_check::StoreCheck>>
+    for ResponseMethod<'x>
+{
     fn from(value: SetResponse<crate::object::hearth_mail_store_check::StoreCheck>) -> Self {
         ResponseMethod::Set(SetResponseMethod::StoreCheck(Box::new(value)))
     }
@@ -902,7 +964,9 @@ impl<'x> From<SetResponse<crate::object::hearth_mail_store_snapshot::StoreSnapsh
 impl<'x> From<GetResponse<crate::object::hearth_mail_blob_store_change::BlobStoreChange>>
     for ResponseMethod<'x>
 {
-    fn from(value: GetResponse<crate::object::hearth_mail_blob_store_change::BlobStoreChange>) -> Self {
+    fn from(
+        value: GetResponse<crate::object::hearth_mail_blob_store_change::BlobStoreChange>,
+    ) -> Self {
         ResponseMethod::Get(GetResponseMethod::BlobStoreChange(value))
     }
 }
@@ -910,7 +974,9 @@ impl<'x> From<GetResponse<crate::object::hearth_mail_blob_store_change::BlobStor
 impl<'x> From<SetResponse<crate::object::hearth_mail_blob_store_change::BlobStoreChange>>
     for ResponseMethod<'x>
 {
-    fn from(value: SetResponse<crate::object::hearth_mail_blob_store_change::BlobStoreChange>) -> Self {
+    fn from(
+        value: SetResponse<crate::object::hearth_mail_blob_store_change::BlobStoreChange>,
+    ) -> Self {
         ResponseMethod::Set(SetResponseMethod::BlobStoreChange(Box::new(value)))
     }
 }
@@ -963,7 +1029,9 @@ impl<'x> From<SetResponse<crate::object::hearth_mail_journal_entry::JournalExpor
 impl<'x> From<SetResponse<crate::object::hearth_mail_journal_entry::JournalVerification>>
     for ResponseMethod<'x>
 {
-    fn from(value: SetResponse<crate::object::hearth_mail_journal_entry::JournalVerification>) -> Self {
+    fn from(
+        value: SetResponse<crate::object::hearth_mail_journal_entry::JournalVerification>,
+    ) -> Self {
         ResponseMethod::Set(SetResponseMethod::JournalVerification(Box::new(value)))
     }
 }
@@ -980,26 +1048,34 @@ impl<'x> From<SetResponse<crate::object::hearth_mail_journal::Journal>> for Resp
     }
 }
 
-impl<'x> From<GetResponse<crate::object::hearth_mail_legal_hold::LegalHold>> for ResponseMethod<'x> {
+impl<'x> From<GetResponse<crate::object::hearth_mail_legal_hold::LegalHold>>
+    for ResponseMethod<'x>
+{
     fn from(value: GetResponse<crate::object::hearth_mail_legal_hold::LegalHold>) -> Self {
         ResponseMethod::Get(GetResponseMethod::LegalHold(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::hearth_mail_legal_hold::LegalHold>> for ResponseMethod<'x> {
+impl<'x> From<SetResponse<crate::object::hearth_mail_legal_hold::LegalHold>>
+    for ResponseMethod<'x>
+{
     fn from(value: SetResponse<crate::object::hearth_mail_legal_hold::LegalHold>) -> Self {
         ResponseMethod::Set(SetResponseMethod::LegalHold(Box::new(value)))
     }
 }
 
 // Hearth Mail: legal hold exports
-impl<'x> From<GetResponse<crate::object::hearth_mail_hold_export::HoldExport>> for ResponseMethod<'x> {
+impl<'x> From<GetResponse<crate::object::hearth_mail_hold_export::HoldExport>>
+    for ResponseMethod<'x>
+{
     fn from(value: GetResponse<crate::object::hearth_mail_hold_export::HoldExport>) -> Self {
         ResponseMethod::Get(GetResponseMethod::HoldExport(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::hearth_mail_hold_export::HoldExport>> for ResponseMethod<'x> {
+impl<'x> From<SetResponse<crate::object::hearth_mail_hold_export::HoldExport>>
+    for ResponseMethod<'x>
+{
     fn from(value: SetResponse<crate::object::hearth_mail_hold_export::HoldExport>) -> Self {
         ResponseMethod::Set(SetResponseMethod::HoldExport(Box::new(value)))
     }

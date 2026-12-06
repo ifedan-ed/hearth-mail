@@ -12,8 +12,8 @@
 #![warn(clippy::large_futures)]
 
 pub mod cache;
-pub mod identity;
 pub mod hearth_mail_lock; // Hearth Mail: account lock grants
+pub mod identity;
 pub mod known_accounts; // Hearth Mail: directory queries off
 pub mod mailbox;
 pub mod message;

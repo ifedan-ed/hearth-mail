@@ -693,7 +693,10 @@ pub async fn test(test: &mut TestServer) {
         "test 8, LH-8: kept with an expiry: {entry}"
     );
     let (_, response) = admin
-        .hold_call("hearth-mail:DeletedAccount/set", json!({"destroy": [held_id]}))
+        .hold_call(
+            "hearth-mail:DeletedAccount/set",
+            json!({"destroy": [held_id]}),
+        )
         .await;
     assert_eq!(
         response["notDestroyed"][held_id.as_str()]["type"],

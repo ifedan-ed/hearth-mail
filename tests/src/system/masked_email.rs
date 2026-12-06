@@ -425,8 +425,10 @@ pub async fn masked_email_compat() {
 
     let admin = std::env::var("HEARTH_MAIL_COMPAT_ADMIN").expect("HEARTH_MAIL_COMPAT_ADMIN");
     let masks: Vec<Value> = serde_json::from_slice(
-        &std::fs::read(std::env::var("HEARTH_MAIL_COMPAT_MASKS").expect("HEARTH_MAIL_COMPAT_MASKS"))
-            .expect("masks file"),
+        &std::fs::read(
+            std::env::var("HEARTH_MAIL_COMPAT_MASKS").expect("HEARTH_MAIL_COMPAT_MASKS"),
+        )
+        .expect("masks file"),
     )
     .expect("masks JSON");
     assert!(

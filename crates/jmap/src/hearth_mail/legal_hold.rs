@@ -136,12 +136,14 @@ pub async fn get(
         let account_id = account.document_id();
         let covering = match server.member_of(account_id).await {
             Some(member) => hold::covering(data, &member).await?,
-            None => match hearth_mail_features::undelete::data::kept_account(data, account_id).await? {
-                Some(kept) => {
-                    hold::covering(data, &common::hold::kept_member(account_id, &kept)).await?
+            None => {
+                match hearth_mail_features::undelete::data::kept_account(data, account_id).await? {
+                    Some(kept) => {
+                        hold::covering(data, &common::hold::kept_member(account_id, &kept)).await?
+                    }
+                    None => Vec::new(),
                 }
-                None => Vec::new(),
-            },
+            }
         };
         for current in covering {
             response

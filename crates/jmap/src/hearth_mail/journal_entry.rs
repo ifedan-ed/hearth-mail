@@ -19,7 +19,6 @@
 //! in a tenant reaches it.
 
 use common::{Server, auth::AccessToken};
-use http_proto::HttpSessionData;
 use hearth_mail_features::{
     audit::{Action, Outcome, Record, Target},
     journal::{
@@ -27,6 +26,7 @@ use hearth_mail_features::{
         entries::{self, ChainReport, Entry, EntryId, Filter, MAX_QUERY_LIMIT},
     },
 };
+use http_proto::HttpSessionData;
 use jmap_proto::{
     error::set::SetError,
     method::{

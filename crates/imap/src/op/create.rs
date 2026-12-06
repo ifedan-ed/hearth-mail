@@ -147,7 +147,8 @@ impl<T: SessionStream> SessionData<T> {
         // Hearth Mail: AL-7: a folder a delegate makes in a locked account gets
         // the lock's grants, so the delegate can see it
         if params.account_id != self.account_id
-            && let Err(err) = email::hearth_mail_lock::reconcile(&self.server, params.account_id).await
+            && let Err(err) =
+                email::hearth_mail_lock::reconcile(&self.server, params.account_id).await
         {
             trc::error!(err.details("Failed to grant a lock's delegates on a new folder"));
         }

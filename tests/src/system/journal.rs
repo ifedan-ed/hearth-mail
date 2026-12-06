@@ -695,7 +695,12 @@ pub async fn archive(test: &mut TestServer) {
     .await;
     assert_eq!(response["list"][0]["archiveFailures"]["count"], 0);
 
-    call(&admin, "hearth-mail:MailRule/set", json!({"destroy": [rule]})).await;
+    call(
+        &admin,
+        "hearth-mail:MailRule/set",
+        json!({"destroy": [rule]}),
+    )
+    .await;
     call(
         &admin,
         "hearth-mail:Journal/set",
@@ -809,7 +814,12 @@ pub async fn search(test: &mut TestServer) {
     .await;
     assert_eq!(response["total"], 2, "{response}");
     let ids = response["ids"].clone();
-    let (_, response) = call(&officer, "hearth-mail:JournalEntry/get", json!({"ids": ids})).await;
+    let (_, response) = call(
+        &officer,
+        "hearth-mail:JournalEntry/get",
+        json!({"ids": ids}),
+    )
+    .await;
     let list = response["list"].as_array().unwrap();
     assert_eq!(list.len(), 2, "{response}");
     assert_eq!(list[0]["subject"], "Budget final", "newest first");

@@ -177,12 +177,15 @@ async fn restore_item(server: &Server, task: &TaskRestoreArchivedItem) -> trc::R
             else {
                 return Ok(TaskResult::Success(vec![]));
             };
-            match crate::task_manager::hearth_mail_restore::restore_other(server, task, item_id, &item)
-                .await?
+            match crate::task_manager::hearth_mail_restore::restore_other(
+                server, task, item_id, &item,
+            )
+            .await?
             {
                 None => Ok(TaskResult::Success(vec![])),
                 Some(reason) => {
-                    crate::task_manager::hearth_mail_restore::not_restored(server, item_id, reason).await
+                    crate::task_manager::hearth_mail_restore::not_restored(server, item_id, reason)
+                        .await
                 }
             }
         }

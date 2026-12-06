@@ -187,7 +187,11 @@ mod tests {
             "target": {"@type": "S3", "bucket": "mail", "secretKey": "s3-secret",
                        "sessionToken": "s3-session"},
         });
-        let changes = patch("hearth-mail:BlobStoreChange", None, create.as_object().unwrap());
+        let changes = patch(
+            "hearth-mail:BlobStoreChange",
+            None,
+            create.as_object().unwrap(),
+        );
         assert_eq!(changes, vec![Change::redacted("target")]);
         let text = serde_json::to_string(&changes).unwrap();
         assert!(!text.contains("s3-secret") && !text.contains("s3-session"));

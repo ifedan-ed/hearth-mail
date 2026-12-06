@@ -11,7 +11,9 @@
 
 use super::relay::json_to_value;
 use common::{Server, auth::AccessToken};
-use hearth_mail_features::store_check::{self as model, Mode, Refusal, Status, StoreCheck as Stored};
+use hearth_mail_features::store_check::{
+    self as model, Mode, Refusal, Status, StoreCheck as Stored,
+};
 use jmap_proto::{
     error::set::SetError,
     method::{

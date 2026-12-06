@@ -141,7 +141,8 @@ fn main() -> ExitCode {
 fn join(paths: &Paths, token_text: &str) -> Result<(), String> {
     if Identity::load(paths).map_err(|e| e.to_string())?.is_some() {
         return Err(
-            "this relay already belongs to a downstream: run `hearth-mail-relay reset` first".into(),
+            "this relay already belongs to a downstream: run `hearth-mail-relay reset` first"
+                .into(),
         );
     }
     let token = JoinToken::decode(token_text, time::now()).map_err(|e| e.to_string())?;
@@ -228,7 +229,8 @@ fn run(paths: &Paths, link_listen: SocketAddr, link_allow_any: bool) -> Result<S
             }
             _ => {
                 return Err(
-                    "this relay hasn't joined a downstream: run `hearth-mail-relay join <token>`".into(),
+                    "this relay hasn't joined a downstream: run `hearth-mail-relay join <token>`"
+                        .into(),
                 );
             }
         },

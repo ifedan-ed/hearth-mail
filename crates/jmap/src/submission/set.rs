@@ -107,7 +107,8 @@ impl EmailSubmissionSet for Server {
                     // Hearth Mail: DLP (§2.6): the sender learns it's held
                     let held = match submission.queue_id {
                         Some(queue_id) => {
-                            hearth_mail_features::mailflow::held::is_held(self.store(), queue_id).await?
+                            hearth_mail_features::mailflow::held::is_held(self.store(), queue_id)
+                                .await?
                         }
                         None => false,
                     };
@@ -250,7 +251,8 @@ impl EmailSubmissionSet for Server {
                 // Hearth Mail: held for review: the review decides, not an unsend
                 // (dlp-and-mail-flow-rules spec, §2.6)
                 Some(email_submission::UndoStatus::Canceled)
-                    if hearth_mail_features::mailflow::held::is_held(self.store(), queue_id).await? =>
+                    if hearth_mail_features::mailflow::held::is_held(self.store(), queue_id)
+                        .await? =>
                 {
                     response.not_updated.append(
                         id,

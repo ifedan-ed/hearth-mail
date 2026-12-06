@@ -682,7 +682,8 @@ impl<T: SessionStream> Session<T> {
                         Result = "junk",
                         Reason = "Held by a relay, over the reject threshold: filed as Junk.",
                     );
-                    headers.extend_from_slice(b"X-Hearth-Mail-Relay: held, over reject threshold\r\n");
+                    headers
+                        .extend_from_slice(b"X-Hearth-Mail-Relay: held, over reject threshold\r\n");
                     for recipient in self.data.rcpt_to.iter_mut() {
                         recipient.flags = (recipient.flags & !RCPT_SPAM_MASK) | rcpt_spam_flag(100);
                     }

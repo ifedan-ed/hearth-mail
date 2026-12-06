@@ -479,10 +479,14 @@ pub async fn test(test: &mut TestServer) {
     let summary = |server: common::Server| {
         let section = section.clone();
         async move {
-            let files =
-                services::hearth_mail_scheduled_reports::export_files(&server, &section, to - 3600, to)
-                    .await
-                    .expect("the report builds");
+            let files = services::hearth_mail_scheduled_reports::export_files(
+                &server,
+                &section,
+                to - 3600,
+                to,
+            )
+            .await
+            .expect("the report builds");
             String::from_utf8(files[0].1.clone()).unwrap()
         }
     };

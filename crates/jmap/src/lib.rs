@@ -31,8 +31,8 @@ pub mod api;
 pub mod blob;
 pub mod changes;
 pub mod email;
-pub mod identity;
 pub mod hearth_mail; // Hearth Mail: the fork's own features
+pub mod identity;
 pub mod mailbox;
 pub mod principal;
 pub mod push;

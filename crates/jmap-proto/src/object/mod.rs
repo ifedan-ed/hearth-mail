@@ -16,7 +16,6 @@ pub mod blob;
 pub mod email;
 pub mod email_submission;
 pub mod fastmail_masked_email; // Hearth Mail: masked email
-pub mod identity;
 pub mod hearth_mail_account_lock; // Hearth Mail: account lock with delegation
 pub mod hearth_mail_ai_limits; // Hearth Mail: AI spam classification
 pub mod hearth_mail_audit; // Hearth Mail: the audit log
@@ -49,6 +48,7 @@ pub mod hearth_mail_sharing_policy; // Hearth Mail: MA-C, who may share mail
 pub mod hearth_mail_store_check; // Hearth Mail: checking the store's blobs
 pub mod hearth_mail_store_snapshot; // Hearth Mail: a snapshot of the store
 pub mod hearth_mail_tenant_protocol_policy; // Hearth Mail: legacy protocols off, per tenant
+pub mod identity;
 pub mod mailbox;
 pub mod principal;
 pub mod push_subscription;

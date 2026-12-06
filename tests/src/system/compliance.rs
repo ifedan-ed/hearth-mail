@@ -207,14 +207,24 @@ pub async fn test(test: &mut TestServer) {
         name, "hearth-mail:AuditEvent/query",
         "the tenant officer reads the audit log: {response}"
     );
-    let (name, response) = call(&t_officer, "hearth-mail:LegalHold/get", json!({"ids": null})).await;
+    let (name, response) = call(
+        &t_officer,
+        "hearth-mail:LegalHold/get",
+        json!({"ids": null}),
+    )
+    .await;
     assert_eq!(
         name, "error",
         "LH-13: the tenant officer read holds: {response}"
     );
 
     // The data inventory (§6): the officer reads it, facts not verdicts
-    let (name, response) = call(&officer, "hearth-mail:DataInventory/get", json!({"ids": null})).await;
+    let (name, response) = call(
+        &officer,
+        "hearth-mail:DataInventory/get",
+        json!({"ids": null}),
+    )
+    .await;
     assert_eq!(name, "hearth-mail:DataInventory/get", "{response}");
     let inventory = response["list"][0].clone();
     let ids: Vec<&str> = inventory["items"]
@@ -243,14 +253,24 @@ pub async fn test(test: &mut TestServer) {
             vec![],
         )
         .await;
-    let (name, _) = call(&plain, "hearth-mail:DataInventory/get", json!({"ids": null})).await;
+    let (name, _) = call(
+        &plain,
+        "hearth-mail:DataInventory/get",
+        json!({"ids": null}),
+    )
+    .await;
     assert_eq!(
         name, "error",
         "a user without sysComplianceGet read the inventory"
     );
 
     // A tenant's officer sees the tenant's slice, and no processors
-    let (_, response) = call(&t_officer, "hearth-mail:DataInventory/get", json!({"ids": null})).await;
+    let (_, response) = call(
+        &t_officer,
+        "hearth-mail:DataInventory/get",
+        json!({"ids": null}),
+    )
+    .await;
     let slice = &response["list"][0];
     assert!(
         slice["items"]
@@ -269,7 +289,12 @@ pub async fn test(test: &mut TestServer) {
     )
     .await;
     assert!(response["created"].get("w").is_some(), "{response}");
-    let (_, response) = call(&officer, "hearth-mail:DataInventory/get", json!({"ids": null})).await;
+    let (_, response) = call(
+        &officer,
+        "hearth-mail:DataInventory/get",
+        json!({"ids": null}),
+    )
+    .await;
     let inventory = &response["list"][0];
     assert!(
         inventory["processors"]
@@ -312,7 +337,12 @@ pub async fn test(test: &mut TestServer) {
     )
     .await;
     assert!(response["updated"].get("singleton").is_some(), "{response}");
-    let (_, response) = call(&officer, "hearth-mail:DataInventory/get", json!({"ids": null})).await;
+    let (_, response) = call(
+        &officer,
+        "hearth-mail:DataInventory/get",
+        json!({"ids": null}),
+    )
+    .await;
     let trace = response["list"][0]["items"]
         .as_array()
         .unwrap()
@@ -347,7 +377,12 @@ pub async fn test(test: &mut TestServer) {
     let enabled = |response: &Value| response["list"][0]["enable"].clone();
     let (_, response) = call(&admin, "x:SpamDnsblServer/get", json!({"ids": [msbl]})).await;
     assert_eq!(enabled(&response), json!(true));
-    let (_, response) = call(&officer, "hearth-mail:DataInventory/get", json!({"ids": null})).await;
+    let (_, response) = call(
+        &officer,
+        "hearth-mail:DataInventory/get",
+        json!({"ids": null}),
+    )
+    .await;
     assert!(
         response["list"][0]["processors"]
             .as_array()

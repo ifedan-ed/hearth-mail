@@ -37,9 +37,6 @@ use common::{
     network::{ServerInstance, TcpAcceptor, limiter::ConcurrencyLimiter},
 };
 use futures::{SinkExt, StreamExt};
-use http_body_util::{BodyExt, Full};
-use hyper::body::Bytes;
-use hyper_util::rt::TokioIo;
 use hearth_mail_features::{
     masked_email,
     relay::{
@@ -65,6 +62,9 @@ use hearth_mail_relay_proto::{
         RelayStatus, Reply, Verdict,
     },
 };
+use http_body_util::{BodyExt, Full};
+use hyper::body::Bytes;
+use hyper_util::rt::TokioIo;
 use registry::schema::{
     prelude::ObjectType,
     structs::{Domain, SubAddressing},

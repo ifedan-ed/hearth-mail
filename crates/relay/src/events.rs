@@ -207,7 +207,8 @@ mod tests {
 
     #[test]
     fn record_ack_reload() {
-        let dir = std::env::temp_dir().join(format!("hearth-mail-relay-events-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hearth-mail-relay-events-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("events.jsonl");
@@ -234,8 +235,10 @@ mod tests {
     #[test]
     fn full_list_isnt_rewritten_per_event() {
         use std::os::unix::fs::MetadataExt;
-        let dir =
-            std::env::temp_dir().join(format!("hearth-mail-relay-events-cap-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "hearth-mail-relay-events-cap-{}",
+            std::process::id()
+        ));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("events.jsonl");

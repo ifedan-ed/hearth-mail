@@ -287,8 +287,12 @@ impl MethodName {
             (MethodFunction::Set, MethodObject::StoreCheck) => "hearth-mail:StoreCheck/set",
             (MethodFunction::Get, MethodObject::StoreSnapshot) => "hearth-mail:StoreSnapshot/get",
             (MethodFunction::Set, MethodObject::StoreSnapshot) => "hearth-mail:StoreSnapshot/set",
-            (MethodFunction::Get, MethodObject::BlobStoreChange) => "hearth-mail:BlobStoreChange/get",
-            (MethodFunction::Set, MethodObject::BlobStoreChange) => "hearth-mail:BlobStoreChange/set",
+            (MethodFunction::Get, MethodObject::BlobStoreChange) => {
+                "hearth-mail:BlobStoreChange/get"
+            }
+            (MethodFunction::Set, MethodObject::BlobStoreChange) => {
+                "hearth-mail:BlobStoreChange/set"
+            }
             (MethodFunction::Get, MethodObject::Relay) => "hearth-mail:Relay/get",
             (MethodFunction::Set, MethodObject::Relay) => "hearth-mail:Relay/set",
             (MethodFunction::Get, MethodObject::RelayMessage) => "hearth-mail:RelayMessage/get",
@@ -316,8 +320,12 @@ impl MethodName {
             }
             (MethodFunction::Get, MethodObject::ReportExport) => "hearth-mail:ReportExport/get",
             (MethodFunction::Set, MethodObject::ReportExport) => "hearth-mail:ReportExport/set",
-            (MethodFunction::Get, MethodObject::ScheduledReport) => "hearth-mail:ScheduledReport/get",
-            (MethodFunction::Set, MethodObject::ScheduledReport) => "hearth-mail:ScheduledReport/set",
+            (MethodFunction::Get, MethodObject::ScheduledReport) => {
+                "hearth-mail:ScheduledReport/get"
+            }
+            (MethodFunction::Set, MethodObject::ScheduledReport) => {
+                "hearth-mail:ScheduledReport/set"
+            }
             (MethodFunction::Get, MethodObject::ScheduledReportSettings) => {
                 "hearth-mail:ScheduledReportSettings/get"
             }

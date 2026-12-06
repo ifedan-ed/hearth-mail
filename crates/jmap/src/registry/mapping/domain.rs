@@ -95,9 +95,13 @@ pub(crate) async fn validate_domain(
     }
 
     // Hearth Mail: MT-24: a tenant proves the names it adds
-    if let Err(err) =
-        crate::hearth_mail::domain_verification::check(set.server, set.access_token, domain, old_domain)
-            .await?
+    if let Err(err) = crate::hearth_mail::domain_verification::check(
+        set.server,
+        set.access_token,
+        domain,
+        old_domain,
+    )
+    .await?
     {
         return Ok(Err(err));
     }

@@ -1580,8 +1580,10 @@ async fn tenant_outbound_requests(admin: &Account, tenant: Id) {
 pub async fn tenant_compat() {
     let admin = std::env::var("HEARTH_MAIL_COMPAT_ADMIN").expect("HEARTH_MAIL_COMPAT_ADMIN");
     let expected: Value = serde_json::from_slice(
-        &std::fs::read(std::env::var("HEARTH_MAIL_COMPAT_EXPECTED").expect("HEARTH_MAIL_COMPAT_EXPECTED"))
-            .expect("expected file"),
+        &std::fs::read(
+            std::env::var("HEARTH_MAIL_COMPAT_EXPECTED").expect("HEARTH_MAIL_COMPAT_EXPECTED"),
+        )
+        .expect("expected file"),
     )
     .expect("expected JSON");
     assert!(

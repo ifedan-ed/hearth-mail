@@ -8,7 +8,9 @@
 //! A store at an older layout version is brought up to this build's
 //! `HEARTH_MAIL_STORE_VERSION` at boot, one step at a time, by one node.
 
-use common::{BuildServer, HEARTH_MAIL_STORE_VERSION, HEARTH_MAIL_STORE_VERSION_KEY, Inner, Server};
+use common::{
+    BuildServer, HEARTH_MAIL_STORE_VERSION, HEARTH_MAIL_STORE_VERSION_KEY, Inner, Server,
+};
 use registry::schema::enums::ClusterNodeStatus;
 use std::{
     sync::{
@@ -153,7 +155,11 @@ pub async fn upgrade_layout(
     new_install: bool,
     run: Run,
 ) -> trc::Result<Outcome> {
-    let version = store_version.unwrap_or(if new_install { HEARTH_MAIL_STORE_VERSION } else { 1 });
+    let version = store_version.unwrap_or(if new_install {
+        HEARTH_MAIL_STORE_VERSION
+    } else {
+        1
+    });
 
     let outcome = if version < HEARTH_MAIL_STORE_VERSION {
         run_steps_as(server, server.registry().node_id(), run).await?

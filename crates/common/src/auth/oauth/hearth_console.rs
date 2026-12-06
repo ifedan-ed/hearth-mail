@@ -205,9 +205,11 @@ impl ConsoleSignIn {
                 let (Some(admin_url), Some(hearth_url), Some(pem)) =
                     (admin_url, hearth_url, key_pem)
                 else {
-                    return Err("HEARTH_MAIL_CONSOLE_SIGNIN=hearth needs HEARTH_MAIL_ADMIN_URL, \
+                    return Err(
+                        "HEARTH_MAIL_CONSOLE_SIGNIN=hearth needs HEARTH_MAIL_ADMIN_URL, \
                          HEARTH_MAIL_CONSOLE_HEARTH_URL and HEARTH_MAIL_CONSOLE_HEARTH_KEY_FILE"
-                        .into());
+                            .into(),
+                    );
                 };
                 let key = DecodingKey::from_ed_pem(pem).map_err(|err| {
                     format!("HEARTH_MAIL_CONSOLE_HEARTH_KEY_FILE: not an Ed25519 public key: {err}")

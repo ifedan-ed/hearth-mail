@@ -337,7 +337,12 @@ pub async fn test(test: &mut TestServer, dir: PathBuf) {
             .is_some_and(|d| d.contains("closed")),
         "{response}"
     );
-    let (_, response) = call(admin, "hearth-mail:Migration/set", json!({"destroy": [&id]})).await;
+    let (_, response) = call(
+        admin,
+        "hearth-mail:Migration/set",
+        json!({"destroy": [&id]}),
+    )
+    .await;
     assert!(response["notDestroyed"].get(&id).is_some(), "{response}");
     update(admin, &slow, json!({"action": "close"})).await;
 
@@ -416,8 +421,8 @@ pub async fn migration_tests() {
         .build()
         .await;
     let dir = test.temp_dir.path.join("migrations");
-    let engine =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/migrations/fake-hearth-mail-migrate");
+    let engine = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("resources/migrations/fake-hearth-mail-migrate");
     // SAFETY: set before any run reads them, and only this test reads them
     unsafe {
         std::env::set_var("HEARTH_MAIL_MIGRATIONS_DIR", &dir);

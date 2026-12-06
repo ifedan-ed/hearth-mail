@@ -13,8 +13,8 @@ use std::time::SystemTime;
 pub mod analysis;
 pub mod dkim;
 pub mod dmarc;
-pub mod inbound;
 pub mod hearth_mail_send; // Hearth Mail: signed server-built mail (scheduled-reports spec, RP-14)
+pub mod inbound;
 pub mod index;
 pub mod scheduler;
 pub mod send;

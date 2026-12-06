@@ -71,7 +71,9 @@ impl Core {
         let sink = if store::hearth_mail_transfer::is_s3_url(&dest_text) {
             let transfer = store::hearth_mail_transfer::S3Transfer::open(&dest_text)
                 .unwrap_or_else(|err| failed(&format!("Export failed: {err}")));
-            Sink::S3(transfer.join(&store::hearth_mail_transfer::export_name(store::write::now())))
+            Sink::S3(transfer.join(&store::hearth_mail_transfer::export_name(
+                store::write::now(),
+            )))
         } else {
             Sink::Dir(params.dest.clone())
         };

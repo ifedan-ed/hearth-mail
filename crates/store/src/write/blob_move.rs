@@ -247,7 +247,8 @@ mod tests {
 
     #[tokio::test]
     async fn reads_through_and_keeps_what_it_found() {
-        let root = std::env::temp_dir().join(format!("hearth-mail-blob-move-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("hearth-mail-blob-move-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let old = fs_store(&root.join("old")).await;
         let new = fs_store(&root.join("new")).await;
@@ -316,7 +317,8 @@ mod tests {
 
     #[tokio::test]
     async fn deletes_follow_to_a_planned_store() {
-        let root = std::env::temp_dir().join(format!("hearth-mail-blob-plan-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("hearth-mail-blob-plan-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let current = fs_store(&root.join("current")).await;
         let planned = fs_store(&root.join("planned")).await;

@@ -523,8 +523,10 @@ mod tests {
     }
 
     fn dir(name: &str) -> PathBuf {
-        let d =
-            std::env::temp_dir().join(format!("hearth-mail-relay-spool-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!(
+            "hearth-mail-relay-spool-{name}-{}",
+            std::process::id()
+        ));
         let _ = fs::remove_dir_all(&d);
         d
     }

@@ -39,9 +39,9 @@ use common::{
         },
     },
 };
+use hearth_mail_features::audit::{Action, Outcome, Record, Target};
 use http_proto::{HttpRequest, HttpResponse, HttpSessionData, form_urlencoded};
 use hyper::StatusCode;
-use hearth_mail_features::audit::{Action, Outcome, Record, Target};
 use registry::schema::enums::Permission;
 use std::sync::Arc;
 use store::{dispatch::lookup::KeyValue, write::now};

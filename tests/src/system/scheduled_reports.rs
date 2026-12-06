@@ -48,7 +48,12 @@ async fn call(account: &Account, method: &str, mut arguments: Value) -> (String,
 }
 
 async fn reports(account: &Account) -> Vec<Value> {
-    let (_, response) = call(account, "hearth-mail:ScheduledReport/get", json!({"ids": null})).await;
+    let (_, response) = call(
+        account,
+        "hearth-mail:ScheduledReport/get",
+        json!({"ids": null}),
+    )
+    .await;
     response["list"].as_array().cloned().unwrap_or_default()
 }
 

@@ -746,21 +746,25 @@ impl RegistrySet for Server {
                         } => Some(object),
                         Modification::Create { object: None, .. } => None,
                     };
-                    if let Err(err) = hearth_mail_features::branding::writes::check(before, &new_object)
+                    if let Err(err) =
+                        hearth_mail_features::branding::writes::check(before, &new_object)
                     {
                         set.failed(modification, err);
                         continue 'outer;
                     }
 
                     // Hearth Mail: passkeys spec, PK-3: a usable relying-party id
-                    if let Err(err) = crate::hearth_mail::passkey::check_write(self, before, &new_object)
+                    if let Err(err) =
+                        crate::hearth_mail::passkey::check_write(self, before, &new_object)
                     {
                         set.failed(modification, err);
                         continue 'outer;
                     }
 
                     // Hearth Mail: AI-12, AI-18: the classifier and its models follow their rules
-                    match hearth_mail_features::ai::writes::check(self.registry(), &new_object).await? {
+                    match hearth_mail_features::ai::writes::check(self.registry(), &new_object)
+                        .await?
+                    {
                         Ok(()) => {}
                         Err(err) => {
                             set.failed(modification, err);
@@ -770,7 +774,8 @@ impl RegistrySet for Server {
 
                     // Hearth Mail: UD-16: a kept account's addresses stay its own
                     if let Some(err) =
-                        crate::hearth_mail::deleted_account::reserved(self, stored, &new_object).await?
+                        crate::hearth_mail::deleted_account::reserved(self, stored, &new_object)
+                            .await?
                     {
                         set.failed(modification, err);
                         continue 'outer;
@@ -888,7 +893,8 @@ impl RegistrySet for Server {
                             if let (ObjectInner::MaskedEmail(old), ObjectInner::MaskedEmail(new)) =
                                 (&object.inner, &new_object.inner)
                             {
-                                crate::hearth_mail::masked_email::updated(self, id, old, new).await?;
+                                crate::hearth_mail::masked_email::updated(self, id, old, new)
+                                    .await?;
                             }
                             if let (
                                 ObjectInner::Application(previous),
@@ -1133,7 +1139,8 @@ impl RegistrySet for Server {
 
                                 // Hearth Mail: ME-3
                                 if let ObjectInner::MaskedEmail(mask) = &object.inner {
-                                    crate::hearth_mail::masked_email::destroyed(self, id, mask).await?;
+                                    crate::hearth_mail::masked_email::destroyed(self, id, mask)
+                                        .await?;
                                 }
                                 // Hearth Mail: legacy-protocols, a tenant's switch goes with it
                                 if matches!(object.inner, ObjectInner::Tenant(_)) {
