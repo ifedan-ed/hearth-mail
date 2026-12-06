@@ -127,6 +127,15 @@ What else ships, each one a single setting in the admin console:
   for a known attack path (such as `/wp-admin`).
 - Per account: 1,000 HTTP requests a minute, 16 IMAP sessions at a time
   and 2,000 IMAP commands a minute.
+- Per account: a daily sending limit of 500 recipients in 24 hours, as
+  Gmail sets for its free accounts. Every recipient of every message the
+  account submits counts, over SMTP or JMAP, local ones included; a
+  message that would cross the limit is refused whole (SMTP `550 5.4.5`,
+  JMAP `overQuota`), and a recipient stops counting 24 to 25 hours after
+  it was sent. The default is `x:Email` `maxDailyRecipients` (the
+  console's Email defaults, Daily Recipients), an account's own is its
+  `maxDailyRecipients` quota, each from 1 to 1,000,000. The count is
+  kept in the store's counters, so every node of a cluster shares it.
 - Per message and session: 100 MB a message, 20 MB an attachment written
   in JMAP, 100 recipients a message, 100 messages per SMTP session, 5
   refused recipients before a session is ended.

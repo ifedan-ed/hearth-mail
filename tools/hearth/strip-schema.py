@@ -21,7 +21,8 @@ What changes: defaults Hearth Mail no longer ships (DEFAULTS_REMOVED) or
 ships with another value (DEFAULTS_CHANGED).
 
 What is added: the events Hearth Mail's own code logs (EVENTS), the
-settings it added to objects that stay (FIELDS), the descriptions that
+settings it added to objects that stay (FIELDS), the values it added to
+enums that stay (ENUM_VALUES), the descriptions that
 changed meaning (DESCRIPTIONS), and the server-set properties Hearth Mail
 gave stored objects (ADDED_OBJECTS, ADDED_FIELDS), described but on no form.
 
@@ -115,6 +116,12 @@ EVENTS = [
         'explanation': "Hearth could not be asked whether a sender is in the recipient's "
                        'contacts (unreachable, too slow, or it refused the key); the message '
                        'was scored without it.'}),
+    ('smtp.directory-no-answer', {
+        'name': 'smtp.daily-send-limit',
+        'label': 'Daily sending limit reached',
+        'explanation': 'A signed-in account submitted a message that would have taken it past '
+                       'its daily sending limit (recipients in 24 hours), so the message was '
+                       'refused whole.'}),
     ('auth.passkey-counter', {
         'name': 'auth.hearth-unavailable',
         'label': 'Sign-in could not be checked with Hearth',
@@ -133,15 +140,29 @@ EVENTS = [
 
 # Settings Hearth Mail added to objects that stay: the field as the console
 # reads it, its default (None for a switch that starts off, which the
-# schema leaves out), and where it goes on the object's form (after the
-# field named).
+# schema leaves out), the form it shows on and where (after the field
+# named).
 FIELDS = [
     ('x:Domain', 'hearthAuthOnly', {
         'description': 'Whether mail programs sign in to this domain\'s accounts with a Hearth '
                        'app password only. The passwords stored here are then refused for '
                        'them',
         'type': {'type': 'boolean'}, 'update': 'mutable'},
-     None, 'passkeysAllowed', 'Hearth App Passwords Only'),
+     None, 'x:Domain', 'passkeysAllowed', 'Hearth App Passwords Only'),
+    ('x:Email', 'maxDailyRecipients', {
+        'description': 'The default number of recipients an account may send to in 24 hours, '
+                       'counting every recipient of every message it submits. An account\'s '
+                       'own maxDailyRecipients quota takes its place',
+        'type': {'type': 'number', 'format': 'unsignedInteger', 'min': 1, 'max': 1000000},
+        'update': 'mutable'},
+     500, 'x:Email/EmailDefaults', 'maxSubmissions', 'Daily Recipients'),
+]
+
+# Values Hearth Mail added to enums that stay, each after the value named.
+ENUM_VALUES = [
+    ('StorageQuota', 'maxDiskQuota', {
+        'name': 'maxDailyRecipients',
+        'label': 'Maximum recipients a day (daily sending limit)'}),
 ]
 
 # What Hearth Mail added to stored objects (docs/decisions.md, 2026-12-05,
@@ -268,14 +289,18 @@ def strip(schema, gone):
         schema['fields'][obj]['defaults'][prop] = value
     for (obj, prop), text in DESCRIPTIONS.items():
         schema['fields'][obj]['properties'][prop]['description'] = text
-    for obj, prop, field, default, after, label in FIELDS:
+    for obj, prop, field, default, form, after, label in FIELDS:
         schema['fields'][obj]['properties'][prop] = field
         if default is not None:
             schema['fields'][obj].setdefault('defaults', {})[prop] = default
-        for section in schema['forms'][obj]['sections']:
+        for section in schema['forms'][form]['sections']:
             names = [f['name'] for f in section['fields']]
             if after in names:
                 section['fields'].insert(names.index(after) + 1, {'name': prop, 'label': label})
+    for name, after, value in ENUM_VALUES:
+        values = schema['enums'][name]
+        at = next(i for i, v in enumerate(values) if v['name'] == after)
+        values.insert(at + 1, value)
     events = schema['enums']['EventType']
     for after, event in EVENTS:
         at = next(i for i, e in enumerate(events) if e['name'] == after)

@@ -2732,6 +2732,10 @@ pub struct Email {
     pub max_masked_addresses: Option<u64>,
     #[serde(rename = "maxPublicKeys")]
     pub max_public_keys: Option<u64>,
+    // Hearth Mail: how many recipients an account may send to in 24
+    // hours, unless the account has its own (quotas.maxDailyRecipients)
+    #[serde(rename = "maxDailyRecipients")]
+    pub max_daily_recipients: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

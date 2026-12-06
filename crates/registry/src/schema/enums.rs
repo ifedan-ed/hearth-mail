@@ -2626,6 +2626,9 @@ pub enum StorageQuota {
     MaxApiKeys = 16,
     MaxPublicKeys = 17,
     MaxDiskQuota = 18,
+    // Hearth Mail: the account's own daily sending limit, in recipients
+    // (overrides x:Email maxDailyRecipients)
+    MaxDailyRecipients = 19,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
