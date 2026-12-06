@@ -282,9 +282,7 @@ impl SerializeResponse for trc::Error {
                 // or the account's wait after wrong passwords holds it back
                 trc::EventType::Auth(
                     trc::AuthEvent::HearthUnavailable | trc::AuthEvent::SignInWait,
-                ) => {
-                    Some(ResponseCode::TryLater.as_str())
-                }
+                ) => Some(ResponseCode::TryLater.as_str()),
                 _ => None,
             })
         {

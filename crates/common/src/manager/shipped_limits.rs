@@ -79,8 +79,13 @@ pub const AUTH_BAN_DONE_KEY: &[u8] = b"Ba";
 /// The block for spraying this version ships (an hour, after more than 20
 /// accounts an hour), and the failed sign-in ban shipped before it (no end
 /// or 30 days, after 100 wrong passwords a day).
-const AUTH_BAN_PERIOD: Duration = Duration::from_millis(60 * 60 * 1000);
-const OLD_NEW_INSTALL_AUTH_BAN_PERIOD: Duration = Duration::from_millis(30 * 24 * 60 * 60 * 1000);
+fn auth_ban_period() -> Duration {
+    Duration::from_millis(60 * 60 * 1000)
+}
+
+fn old_new_install_auth_ban_period() -> Duration {
+    Duration::from_millis(30 * 24 * 60 * 60 * 1000)
+}
 
 fn auth_ban_rate() -> Rate {
     Rate {
@@ -107,9 +112,9 @@ fn update_auth_ban(security: &mut Security) -> Vec<&'static str> {
     }
     if security
         .auth_ban_period
-        .is_none_or(|period| period == OLD_NEW_INSTALL_AUTH_BAN_PERIOD)
+        .is_none_or(|period| period == old_new_install_auth_ban_period())
     {
-        security.auth_ban_period = Some(AUTH_BAN_PERIOD);
+        security.auth_ban_period = Some(auth_ban_period());
         changed.push("failed sign-in ban: no end or 30 days, now 1 hour");
     }
     changed
@@ -439,21 +444,21 @@ mod tests {
     #[test]
     fn only_old_shipped_auth_bans_move() {
         let default = Security::default();
-        assert_eq!(default.auth_ban_period, Some(AUTH_BAN_PERIOD));
+        assert_eq!(default.auth_ban_period, Some(auth_ban_period()));
         assert_eq!(default.auth_ban_rate, Some(auth_ban_rate()));
-        for old in [None, Some(OLD_NEW_INSTALL_AUTH_BAN_PERIOD)] {
+        for old in [None, Some(old_new_install_auth_ban_period())] {
             let mut security = Security {
                 auth_ban_rate: Some(old_auth_ban_rate()),
                 auth_ban_period: old,
-                loiter_ban_period: Some(OLD_NEW_INSTALL_AUTH_BAN_PERIOD),
+                loiter_ban_period: Some(old_new_install_auth_ban_period()),
                 ..Default::default()
             };
             assert_eq!(update_auth_ban(&mut security).len(), 2);
             assert_eq!(security.auth_ban_rate, Some(auth_ban_rate()));
-            assert_eq!(security.auth_ban_period, Some(AUTH_BAN_PERIOD));
+            assert_eq!(security.auth_ban_period, Some(auth_ban_period()));
             assert_eq!(
                 security.loiter_ban_period,
-                Some(OLD_NEW_INSTALL_AUTH_BAN_PERIOD),
+                Some(old_new_install_auth_ban_period()),
                 "the other bans stay"
             );
         }

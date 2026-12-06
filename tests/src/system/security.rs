@@ -9,10 +9,7 @@
 use crate::{
     system::authentication::validate_password_with_ip,
     utils::{
-        http::HttpRequest,
-        imap::ImapConnection,
-        registry::UnwrapRegistryId,
-        server::TestServer,
+        http::HttpRequest, imap::ImapConnection, registry::UnwrapRegistryId, server::TestServer,
     },
 };
 use common::{auth::lockout::SignInGuard, ipc::RegistryChange};
@@ -150,9 +147,13 @@ pub async fn test(test: &mut TestServer) {
 
     // The waits grow: 1, 2, 4 minutes after the 4th, 5th and 6th wrong
     // password of a stranger
-    let guard = SignInGuard::begin(&test.server, "grows@example.org", "10.0.0.9".parse().unwrap())
-        .await
-        .unwrap();
+    let guard = SignInGuard::begin(
+        &test.server,
+        "grows@example.org",
+        "10.0.0.9".parse().unwrap(),
+    )
+    .await
+    .unwrap();
     let mut waits = Vec::new();
     for _ in 0..6 {
         guard.failed(&test.server).await.unwrap();
@@ -626,7 +627,10 @@ async fn spray(ip: &str, run: &str) {
     for n in 0..21 {
         let Ok(response) = client
             .get("https://127.0.0.1:8899/.well-known/jmap")
-            .basic_auth(format!("spray-{run}-{n}@example.org"), Some("wrong password"))
+            .basic_auth(
+                format!("spray-{run}-{n}@example.org"),
+                Some("wrong password"),
+            )
             .header("X-Forwarded-For", ip)
             .send()
             .await

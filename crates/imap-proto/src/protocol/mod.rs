@@ -725,9 +725,7 @@ impl SerializeResponse for trc::Error {
                 // password
                 trc::EventType::Auth(
                     trc::AuthEvent::HearthUnavailable | trc::AuthEvent::SignInWait,
-                ) => {
-                    Some(ResponseCode::Unavailable.as_str())
-                }
+                ) => Some(ResponseCode::Unavailable.as_str()),
                 trc::EventType::Auth(_) => Some(ResponseCode::AuthenticationFailed.as_str()),
                 trc::EventType::Security(_) => Some(ResponseCode::AuthorizationFailed.as_str()),
                 _ => None,
