@@ -171,8 +171,9 @@ impl ToRequestError for trc::Error {
                     err
                 }
                 // Hearth Mail: Hearth could not be asked about the sign-in,
-                // or holds it back: 503, with the wait Hearth asked for
-                trc::AuthEvent::HearthUnavailable => {
+                // or holds it back, or the account's wait after wrong
+                // passwords does: 503, with the wait
+                trc::AuthEvent::HearthUnavailable | trc::AuthEvent::SignInWait => {
                     let mut err = RequestError::unavailable();
                     if let Some(wait) = self.value(trc::Key::Expires).and_then(|v| v.to_uint()) {
                         err = err.with_retry_after(wait);

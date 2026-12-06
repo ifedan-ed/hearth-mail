@@ -158,6 +158,8 @@ pub const KV_PASSKEY_CEREMONY: u8 = 203;
 pub const KV_HEARTH_CONSOLE: u8 = 204;
 // Hearth Mail: ActiveSync device and folder state (crates/activesync)
 pub const KV_ACTIVESYNC: u8 = 210;
+// Hearth Mail: sign-in counts, waits and known devices (auth::lockout)
+pub const KV_SIGN_IN: u8 = 211;
 
 #[derive(Clone)]
 pub struct Server {

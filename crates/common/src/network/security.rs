@@ -7,7 +7,7 @@
  */
 
 use crate::{
-    KV_RATE_LIMIT_AUTH, KV_RATE_LIMIT_LOITER, KV_RATE_LIMIT_RCPT, KV_RATE_LIMIT_SCAN, Server,
+    KV_RATE_LIMIT_LOITER, KV_RATE_LIMIT_RCPT, KV_RATE_LIMIT_SCAN, Server,
     ipc::{BroadcastEvent, RegistryChange},
     network::ip_to_bytes,
 };
@@ -294,32 +294,6 @@ impl Server {
         Ok(false)
     }
 
-    pub async fn is_auth_fail2banned(&self, ip: IpAddr, login: Option<&str>) -> trc::Result<bool> {
-        if let Some(rate) = &self.core.network.security.auth_fail_rate {
-            let login = login.unwrap_or_default();
-            let is_allowed = self.is_ip_allowed(ip)
-                || (self
-                    .in_memory_store()
-                    .is_rate_allowed(KV_RATE_LIMIT_AUTH, &ip_to_bytes(&ip), rate, false)
-                    .await?
-                    .is_none()
-                    && (login.is_empty()
-                        || self
-                            .in_memory_store()
-                            .is_rate_allowed(KV_RATE_LIMIT_AUTH, login.as_bytes(), rate, false)
-                            .await?
-                            .is_none()));
-            if !is_allowed {
-                return self
-                    .block_ip(ip, BlockReason::AuthFailure)
-                    .await
-                    .map(|_| true);
-            }
-        }
-
-        Ok(false)
-    }
-
     pub async fn block_ip(&self, ip: IpAddr, reason: BlockReason) -> trc::Result<()> {
         // Add IP to blocked list
         let now = now();
@@ -392,10 +366,6 @@ impl Server {
         .await;
 
         Ok(())
-    }
-
-    pub fn has_auth_fail2ban(&self) -> bool {
-        self.core.network.security.auth_fail_rate.is_some()
     }
 
     pub fn is_ip_blocked(&self, ip: IpAddr) -> bool {

@@ -38,7 +38,9 @@
 //!   a stored password except an administrator's admin console, whose
 //!   token reaches no mail; a refresh token from before the switch brings
 //!   no mail back;
-//! - what counts toward the ban for repeated failures;
+//! - on a Hearth-checked domain no wrong password counts here: Hearth's
+//!   "no", however many accounts it is for, never blocks an address and
+//!   never makes an account wait (Hearth's own lockout does that);
 //! - the time a sign-in takes: 1,000 not yet cached, 1,000 cached, and a
 //!   stored password for comparison (printed).
 //!
@@ -559,6 +561,11 @@ fn is_ban(err: &trc::Error) -> bool {
 
 fn is_unavailable(err: &trc::Error) -> bool {
     err.matches(trc::EventType::Auth(trc::AuthEvent::HearthUnavailable))
+}
+
+/// The account's own wait after wrong passwords (common::auth::lockout).
+fn is_wait(err: &trc::Error) -> bool {
+    err.matches(trc::EventType::Auth(trc::AuthEvent::SignInWait))
 }
 
 /// p50, p95 and the longest of `times`, in milliseconds.
@@ -1091,7 +1098,7 @@ pub async fn hearth_auth_tests() {
     assert!(imap(BOBBY, "hearth-bobby").await.contains(" OK "));
     // Hearth's lockout is kept here for its wait: on this domain, where no
     // stored password is tried, a hundred guesses at Bob's login cost
-    // Hearth one request, and count once toward the ban
+    // Hearth one request, and count nothing here
     hearth.set(Mode::Locked);
     let asked = hearth.asked();
     for n in 0..100 {
@@ -1275,8 +1282,8 @@ pub async fn hearth_auth_tests() {
     let _ = bob;
     let admin = test.account(ADMIN);
 
-    // 10. What counts toward the ban for repeated failures (three in a
-    // minute here)
+    // 10. On a Hearth-checked domain nothing counts here, with the block
+    // for spraying set to more than three accounts in a minute
     admin
         .registry_update_setting(
             structs::Security {
@@ -1293,8 +1300,7 @@ pub async fn hearth_auth_tests() {
     let channel = hearth.channel(TTL);
     set_hearth_only(&mut test, &channel, only_domain, true).await;
     let server = test.server.clone();
-    // Hearth's lockout counts once when it is announced, and not again
-    // while it is answered here; an outage doesn't count at all
+    // Hearth's lockout and an outage are a try-later, and count nothing
     for mode in [Mode::Locked, Mode::Down] {
         hearth.set(mode);
         for attempt in 0..8 {
@@ -1306,20 +1312,29 @@ pub async fn hearth_auth_tests() {
         // The lockout's wait over before the next mode
         tokio::time::sleep(Duration::from_millis(2100)).await;
     }
-    // Hearth's refusal does, like a wrong password
+    // Hearth's "no" is the protocol's ordinary failure, every time: for
+    // one account eight times, and for eight different accounts of the
+    // domain from one address (spraying anywhere else), never a block
+    // and never a wait here (Hearth's own lockout counts per account)
     hearth.set(Mode::Up);
-    let mut banned = false;
-    for _ in 0..8 {
-        let err = sign_in(&server, BOB, "a guess", "10.9.9.2")
+    for n in 0..16 {
+        let login = if n < 8 {
+            BOB.to_string()
+        } else {
+            format!("person{n}@only.example.org")
+        };
+        let err = sign_in(&server, &login, "a guess", "10.9.9.2")
             .await
             .unwrap_err();
-        if is_ban(&err) {
-            banned = true;
-            break;
-        }
-        assert!(err.matches(trc::EventType::Auth(trc::AuthEvent::Failed)));
+        assert!(
+            err.matches(trc::EventType::Auth(trc::AuthEvent::Failed)),
+            "{login}, attempt {n}: {err:?}"
+        );
     }
-    assert!(banned, "Hearth's refusals must end in a ban");
+    assert!(
+        !server.is_ip_blocked("10.9.9.2".parse().unwrap()),
+        "a Hearth-checked domain's wrong passwords blocked the address"
+    );
     // A Hearth that can't be asked never counts, even after a stored
     // password was refused (hearth_auth_tests_an_outage_bans_nobody)
     hearth.set(Mode::Down);
@@ -2770,9 +2785,10 @@ pub async fn hearth_auth_tests_queued_mail_of_a_switched_account() {
 /// An outage of Hearth bans nobody: with the channel down, twenty sign-ins
 /// from one address (a login with a stored password, given another
 /// password, as an app password would be; and a login nobody has) are
-/// each a try-later on every protocol, never a ban, with the ban set to
-/// three failures a minute. With Hearth back, wrong passwords from that
-/// same address still end in a ban.
+/// each a try-later on every protocol, never a ban or a wait, with the
+/// block for spraying set to more than three accounts a minute. With
+/// Hearth back, wrong passwords for Ann (her domain is not Hearth-checked)
+/// count again: after three free ones her account waits.
 #[tokio::test(flavor = "multi_thread")]
 pub async fn hearth_auth_tests_an_outage_bans_nobody() {
     let (mut test, hearth, channel) = with_channel("hearth_auth_tests_outage").await;
@@ -2820,23 +2836,21 @@ pub async fn hearth_auth_tests_an_outage_bans_nobody() {
         .await;
     assert_eq!(jmap(ANN, "hearth-jmap-outage").await.status, 503);
 
-    // Hearth back: its "no" counts, and the same address is banned
+    // Hearth back: its "no" counts, and Ann's account waits
     hearth.set(Mode::Up);
-    let mut banned = false;
-    for _ in 0..8 {
+    for attempt in 0..4 {
         let err = sign_in(&server, ANN, "a wrong guess", "10.20.0.1")
             .await
             .unwrap_err();
-        if is_ban(&err) {
-            banned = true;
-            break;
-        }
         assert!(
             err.matches(trc::EventType::Auth(trc::AuthEvent::Failed)),
-            "{err:?}"
+            "attempt {attempt}: {err:?}"
         );
     }
-    assert!(banned, "wrong passwords still end in a ban");
+    let err = sign_in(&server, ANN, "a wrong guess", "10.20.0.1")
+        .await
+        .unwrap_err();
+    assert!(is_wait(&err) && !is_ban(&err), "{err:?}");
     println!("hearth_auth_tests_an_outage_bans_nobody: ok");
 
     if test.is_reset() {

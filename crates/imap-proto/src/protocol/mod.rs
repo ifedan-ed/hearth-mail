@@ -719,9 +719,13 @@ impl SerializeResponse for trc::Error {
                     Some(ResponseCode::OverQuota.as_str())
                 }
                 trc::EventType::Limit(_) => Some(ResponseCode::Limit.as_str()),
-                // Hearth Mail: Hearth could not be asked; RFC 5530's code for
-                // "try again later", so the client keeps the password
-                trc::EventType::Auth(trc::AuthEvent::HearthUnavailable) => {
+                // Hearth Mail: Hearth could not be asked, or the account's
+                // wait after wrong passwords holds the sign-in back; RFC
+                // 5530's code for "try again later", so the client keeps the
+                // password
+                trc::EventType::Auth(
+                    trc::AuthEvent::HearthUnavailable | trc::AuthEvent::SignInWait,
+                ) => {
                     Some(ResponseCode::Unavailable.as_str())
                 }
                 trc::EventType::Auth(_) => Some(ResponseCode::AuthenticationFailed.as_str()),
@@ -978,6 +982,10 @@ mod tests {
             (
                 trc::AuthEvent::HearthUnavailable.into_err().id("a4"),
                 "a4 NO [UNAVAILABLE] Sign-in is temporarily unavailable",
+            ),
+            (
+                trc::AuthEvent::SignInWait.into_err().id("a5"),
+                "a5 NO [UNAVAILABLE] Too many wrong passwords",
             ),
         ] {
             let response = error.serialize();

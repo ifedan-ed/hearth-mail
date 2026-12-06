@@ -81,11 +81,21 @@ DEFAULTS_REMOVED = {
 DEFAULTS_CHANGED = {
     ('x:Email', 'maxAttachmentSize'): 20000000,
     ('x:MtaStageData', 'maxMessages'): {'default': '100'},
+    ('x:Security', 'authBanPeriod'): '1h',
+    ('x:Security', 'authBanRate'): {'count': 20, 'period': '1h'},
 }
 
 # Descriptions that change meaning in Hearth Mail: the contacts are asked of
-# Hearth over the channel rather than read from address books kept here.
+# Hearth over the channel rather than read from address books kept here; an
+# address is blocked for spraying many accounts, not for one account's wrong
+# passwords (auth::lockout).
 DESCRIPTIONS = {
+    ('x:Security', 'authBanRate'):
+        'Block an address when more different accounts than this had a wrong password from '
+        'it within the period (spraying). Wrong passwords of one account make that account '
+        'wait instead, and never block the address.',
+    ('x:Security', 'authBanPeriod'):
+        'How long an address blocked for spraying stays blocked',
     ('x:SpamSettings', 'trustContacts'):
         "Never classify messages as spam if the sender is in the recipient's contacts. "
         'The contacts are asked of Hearth (INBUXA_HEARTH_URL and INBUXA_HEARTH_KEY_FILE); '
@@ -112,6 +122,13 @@ EVENTS = [
                        "Hearth could not be asked about it (unreachable, too slow, the channel's "
                        "key refused) or its own lockout held the sign-in back. The program was "
                        'told to try again; nobody was signed in.'}),
+    ('auth.hearth-unavailable', {
+        'name': 'auth.sign-in-wait',
+        'label': 'Sign-in held back after wrong passwords',
+        'explanation': 'An account had several wrong passwords from addresses it has not signed '
+                       'in from before, so new sign-ins from such addresses wait a while, '
+                       'longer after each further wrong one. The program was told to try '
+                       'again later.'}),
 ]
 
 # Settings Hearth Mail added to objects that stay: the field as the console

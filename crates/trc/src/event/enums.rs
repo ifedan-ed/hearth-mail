@@ -25,7 +25,7 @@
 // more than the highest id. Ids are stored (tracer settings, metric history),
 // so the calendar and WebDAV events Hearth Mail removed leave their ids
 // unused; the tests below allow such gaps and nothing else
-pub const TOTAL_EVENT_COUNT: usize = 667;
+pub const TOTAL_EVENT_COUNT: usize = 668;
 pub const TOTAL_METRIC_COUNT: usize = 372;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -141,6 +141,9 @@ pub enum AuthEvent {
     // about (unreachable, too slow) or that Hearth's own lockout holds back;
     // the client is told to try again, never signed in
     HearthUnavailable = 666,
+    // Hearth Mail: a sign-in held back by its account's growing wait after
+    // wrong passwords (auth::lockout); the client is told to try again
+    SignInWait = 667,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

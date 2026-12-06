@@ -20,6 +20,7 @@ use common::{
     auth::{
         AccessToken, Permissions,
         credential::{ApiKey, AppPassword},
+        lockout::SignInGuard,
         permissions::BuildPermissions,
     },
     cache::invalidate::CacheInvalidationBuilder,
@@ -242,14 +243,17 @@ pub(crate) async fn account_set(
                                     SecretVerificationResult::Valid => {}
                                     SecretVerificationResult::Invalid => {
                                         let account = set.server.account(set.account_id).await?;
-                                        if set.server.has_auth_fail2ban()
-                                            && set
-                                                .server
-                                                .is_auth_fail2banned(
-                                                    set.remote_ip,
-                                                    account.name().into(),
-                                                )
-                                                .await?
+                                        // Hearth Mail: a wrong current password
+                                        // counts as a wrong sign-in of the
+                                        // account (auth::lockout)
+                                        if SignInGuard::begin(
+                                            &set.server,
+                                            account.name(),
+                                            set.remote_ip,
+                                        )
+                                        .await?
+                                        .failed(&set.server)
+                                        .await?
                                         {
                                             return Err(trc::SecurityEvent::AuthenticationBan
                                                 .into_err()

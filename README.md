@@ -101,10 +101,27 @@ sending servers are never turned away by a default.
   machine is protected server-wide: requests run on one worker thread per
   CPU core and each listener takes 8,192 connections at a time.
 
-What does ship, each one a single setting in the admin console:
+Wrong passwords, as Gmail and Hearth handle them:
 
-- A ban of an address after 100 failed sign-ins a day (from it, or for
-  one account), 30 days on a new install.
+- An account waits after wrong passwords from addresses it has never
+  signed in from: three are free, then 1, 2, 4, 8 ... minutes after each
+  further one, at most `INBUXA_SIGNIN_MAX_WAIT_MINUTES` (60 by default,
+  1 to 1440). The mail program is told to try again later and keeps its
+  password. A right password ends the wait.
+- An address the account signed in from before (remembered 90 days) is
+  never held back by strangers' wrong passwords; it has ten free ones of
+  its own. One phone with an old password never shuts out the other
+  people behind its address.
+- An address is blocked only for spraying: more than 20 different
+  accounts with a wrong password from it within an hour block it for an
+  hour (`x:Security` `authBanRate` and `authBanPeriod`).
+- On a domain that takes Hearth app passwords only (`hearthAuthOnly`)
+  nothing is counted here: Hearth's own lockout counts per account, its
+  "no" is the protocol's ordinary failure and its wait a "try again
+  later". No wrong password there blocks an address.
+
+What else ships, each one a single setting in the admin console:
+
 - A ban after 150 SMTP sessions a day that outlive the session's time
   limit (10 minutes), and after 30 protocol errors a day or one request
   for a known attack path (such as `/wp-admin`).
@@ -139,6 +156,8 @@ once, a stored value that is exactly an earlier default moves to this
 version's: JMAP's 4 requests and 4 uploads at a time go, 50 MB
 attachments become 20 MB, 10 messages per SMTP session become 100. Any
 other value stays, and so does every other field of the same setting.
+The failed sign-in ban shipped before (100 wrong passwords a day, no end
+or 30 days) becomes the block for spraying above in the same way.
 
 ## Running
 
@@ -192,6 +211,9 @@ To run on such a store, turn ActiveSync off with `INBUXA_ACTIVESYNC=off`.
 
 Environment settings added by Hearth Mail:
 
+- `INBUXA_SIGNIN_MAX_WAIT_MINUTES` (1 to 1440, 60 when unset): the
+  longest an account waits after wrong passwords from addresses it never
+  signed in from (Limits, above). Any other value stops the start.
 - `INBUXA_ACTIVESYNC` (`on` or `off`; on when unset): whether ActiveSync is
   served. Off, its address is not found and Autodiscover does not offer
   it.
