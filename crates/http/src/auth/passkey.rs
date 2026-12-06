@@ -309,19 +309,12 @@ pub async fn sign_in(
             Ok(token)
         }
         Err(err) => {
-            if matches!(err.as_ref(), trc::EventType::Auth(trc::AuthEvent::Failed))
-                && server.has_auth_fail2ban()
-                && server.is_auth_fail2banned(session.remote_ip, None).await?
-            {
-                Err(trc::SecurityEvent::AuthenticationBan
-                    .into_err()
-                    .ctx(trc::Key::RemoteIp, session.remote_ip))
-            } else {
-                // PK-18: auth.failed, told apart from a password by its type
-                Err(err
-                    .ctx(trc::Key::RemoteIp, session.remote_ip)
-                    .ctx(trc::Key::Type, "passkey"))
-            }
+            // PK-18: auth.failed, told apart from a password by its type.
+            // Hearth Mail: not counted toward any wait or block: a passkey's
+            // signature cannot be guessed (auth::lockout)
+            Err(err
+                .ctx(trc::Key::RemoteIp, session.remote_ip)
+                .ctx(trc::Key::Type, "passkey"))
         }
     }
 }

@@ -153,6 +153,14 @@ async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
             error,
         });
     }
+    // Hearth Mail: the failed sign-in ban stored as shipped earlier (100 a
+    // day, no end or 30 days) becomes the block for spraying, once
+    if let Err(error) = super::shipped_limits::update_old_auth_ban(bp).await {
+        bp.errors.push(Error::Internal {
+            object_id: None,
+            error,
+        });
+    }
 
     if bp
         .registry
@@ -681,7 +689,9 @@ fn new_install_privacy_defaults(
 ) {
     const DAY: u64 = 24 * 60 * 60 * 1000;
     let ban_period = Some(Duration::from_millis(30 * DAY));
-    security.auth_ban_period = ban_period;
+    // Hearth Mail: the failed sign-in ban keeps the built-in hour, not 30
+    // days: everyone behind the banned address is locked out with it
+    // (decisions.md, 2026-12-06)
     security.abuse_ban_period = ban_period;
     security.loiter_ban_period = ban_period;
     security.scan_ban_period = ban_period;
@@ -704,15 +714,21 @@ mod tests {
             SpamPyzor::default(),
             DataRetention::default(),
         );
-        // What an install gets without them: bans that never lift, 180-day
-        // samples, Pyzor on, 30-day traces.
-        assert_eq!(security.auth_ban_period, None);
+        // What an install gets without them: other bans that never lift,
+        // 180-day samples, Pyzor on, 30-day traces; a sign-in ban of an hour.
+        assert_eq!(security.loiter_ban_period, None);
         assert!(pyzor.enable);
 
         new_install_privacy_defaults(&mut security, &mut classifier, &mut pyzor, &mut retention);
 
+        assert_eq!(
+            security
+                .auth_ban_period
+                .map(|p| p.into_inner().as_millis() as u64),
+            Some(60 * 60 * 1000),
+            "the failed sign-in ban stays an hour"
+        );
         for period in [
-            security.auth_ban_period,
             security.abuse_ban_period,
             security.loiter_ban_period,
             security.scan_ban_period,

@@ -73,6 +73,8 @@ impl EventType {
             b"auth.passkey-counter" => EventType::Auth(AuthEvent::PasskeyCounter),
             // Hearth Mail: a sign-in Hearth could not be asked about, or locked
             b"auth.hearth-unavailable" => EventType::Auth(AuthEvent::HearthUnavailable),
+            // Hearth Mail: an account's wait after wrong passwords
+            b"auth.sign-in-wait" => EventType::Auth(AuthEvent::SignInWait),
             b"auth.error" => EventType::Auth(AuthEvent::Error),
             b"auth.warning" => EventType::Auth(AuthEvent::Warning),
             b"auth.credential-expired" => EventType::Auth(AuthEvent::CredentialExpired),
@@ -731,6 +733,7 @@ impl EventType {
             // inbuxa: passkeys spec, PK-18
             EventType::Auth(AuthEvent::PasskeyCounter) => "auth.passkey-counter",
             EventType::Auth(AuthEvent::HearthUnavailable) => "auth.hearth-unavailable",
+            EventType::Auth(AuthEvent::SignInWait) => "auth.sign-in-wait",
             EventType::Auth(AuthEvent::Error) => "auth.error",
             EventType::Auth(AuthEvent::Warning) => "auth.warning",
             EventType::Auth(AuthEvent::CredentialExpired) => "auth.credential-expired",
@@ -1523,6 +1526,7 @@ impl EventType {
             // inbuxa: passkeys spec, PK-18
             EventType::Auth(AuthEvent::PasskeyCounter) => 664,
             EventType::Auth(AuthEvent::HearthUnavailable) => 666,
+            EventType::Auth(AuthEvent::SignInWait) => 667,
             EventType::Auth(AuthEvent::Error) => 34,
             EventType::Auth(AuthEvent::Warning) => 595,
             EventType::Auth(AuthEvent::CredentialExpired) => 276,
@@ -2179,6 +2183,7 @@ impl EventType {
             // inbuxa: passkeys spec, PK-18
             664 => Some(EventType::Auth(AuthEvent::PasskeyCounter)),
             666 => Some(EventType::Auth(AuthEvent::HearthUnavailable)),
+            667 => Some(EventType::Auth(AuthEvent::SignInWait)),
             34 => Some(EventType::Auth(AuthEvent::Error)),
             595 => Some(EventType::Auth(AuthEvent::Warning)),
             276 => Some(EventType::Auth(AuthEvent::CredentialExpired)),
@@ -2888,6 +2893,7 @@ impl EventType {
             EventType::Auth(AuthEvent::PasskeyCounter) => Level::Warn,
             // Hearth Mail: people can't sign in until it is fixed
             EventType::Auth(AuthEvent::HearthUnavailable) => Level::Warn,
+            EventType::Auth(AuthEvent::SignInWait) => Level::Info,
             EventType::Cluster(ClusterEvent::Startup) => Level::Info,
             EventType::Cluster(ClusterEvent::SubscriberStart) => Level::Info,
             EventType::Cluster(ClusterEvent::SubscriberStop) => Level::Info,
@@ -3273,6 +3279,7 @@ impl EventType {
             EventType::Auth(AuthEvent::HearthUnavailable) => {
                 "Sign-in could not be checked with Hearth"
             }
+            EventType::Auth(AuthEvent::SignInWait) => "Sign-in held back after wrong passwords",
             EventType::Auth(AuthEvent::Error) => "Authentication error",
             EventType::Auth(AuthEvent::Warning) => "Authentication warning",
             EventType::Auth(AuthEvent::CredentialExpired) => "Credential expired",
@@ -4039,6 +4046,9 @@ impl EventType {
             EventType::Auth(AuthEvent::HearthUnavailable) => {
                 "Sign-in is temporarily unavailable, try again later"
             }
+            EventType::Auth(AuthEvent::SignInWait) => {
+                "Too many wrong passwords for this account, try again later"
+            }
             EventType::Auth(AuthEvent::Error) => "Authentication error",
             EventType::Auth(AuthEvent::CredentialExpired) => "Credential expired",
             EventType::Imap(ImapEvent::ConnectionStart) => "IMAP error",
@@ -4379,6 +4389,7 @@ impl EventType {
             // inbuxa: passkeys spec, PK-18
             EventType::Auth(AuthEvent::PasskeyCounter),
             EventType::Auth(AuthEvent::HearthUnavailable),
+            EventType::Auth(AuthEvent::SignInWait),
             EventType::Auth(AuthEvent::Error),
             EventType::Auth(AuthEvent::Warning),
             EventType::Auth(AuthEvent::CredentialExpired),

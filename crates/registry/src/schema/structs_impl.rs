@@ -34959,11 +34959,17 @@ impl Default for Security {
             // 2026-12-05). An administrator can set one.
             abuse_ban_rate: None,
             abuse_ban_period: Default::default(),
+            // Hearth Mail: an address is blocked for spraying only: more
+            // than 20 different accounts with a wrong password from it in an
+            // hour (auth::lockout); wrong passwords of one account make that
+            // account wait instead (decisions.md, 2026-12-06)
             auth_ban_rate: Some(Rate {
-                count: 100u64,
-                period: Duration::from_millis(86400000),
+                count: 20u64,
+                period: Duration::from_millis(3600000),
             }),
-            auth_ban_period: Default::default(),
+            // Hearth Mail: a block for spraying lasts an hour, not for good
+            // (decisions.md, 2026-12-06)
+            auth_ban_period: Some(Duration::from_millis(60 * 60 * 1000)),
             loiter_ban_rate: Some(Rate {
                 count: 150u64,
                 period: Duration::from_millis(86400000),

@@ -418,6 +418,69 @@ async fn old_shipped_defaults_moved_once() {
     assert_eq!(jmap.max_concurrent_requests, Some(4));
 }
 
+/// A store from an earlier version whose failed sign-in ban is as shipped
+/// (100 wrong passwords a day; no end): the ban becomes the lockout's block
+/// for spraying (more than 20 accounts an hour, for an hour), once.
+#[tokio::test]
+async fn old_auth_ban_moved_once() {
+    let test = TestServerBuilder::new("old_auth_ban")
+        .await
+        .with_http_listener(19068)
+        .await
+        .disable_services()
+        .with_object(Security {
+            auth_ban_rate: Some(Rate {
+                count: 100,
+                period: RegistryDuration::from_millis(24 * 60 * 60 * 1000),
+            }),
+            auth_ban_period: None,
+            ..Default::default()
+        })
+        .await
+        .build()
+        .await;
+    let registry = test.server.registry();
+    let security = registry
+        .object::<Security>(Id::singleton())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        security.auth_ban_rate,
+        Some(Rate {
+            count: 20,
+            period: RegistryDuration::from_millis(60 * 60 * 1000),
+        })
+    );
+    assert_eq!(
+        security.auth_ban_period,
+        Some(RegistryDuration::from_millis(60 * 60 * 1000))
+    );
+
+    // Once only: an administrator who sets no end later keeps it
+    let forever = Security {
+        auth_ban_period: None,
+        ..security
+    };
+    let written = registry
+        .write(RegistryWrite::insert(&forever.into()))
+        .await
+        .unwrap();
+    assert!(
+        matches!(written, RegistryWriteResult::Success(_)),
+        "{written}"
+    );
+    let mut bp = Bootstrap::new_uninitialized(registry.clone());
+    bp.insert_safe_defaults().await;
+    assert!(bp.errors.is_empty(), "{:?}", bp.errors);
+    let security = registry
+        .object::<Security>(Id::singleton())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(security.auth_ban_period, None);
+}
+
 /// Requests one account has open at once: a phone, a mail program, web
 /// mail and Hearth share the account.
 const JMAP_AT_ONCE: usize = 50;

@@ -10,13 +10,12 @@ use crate::{
     system::authentication::validate_password_with_ip,
     utils::{
         http::HttpRequest,
-        imap::{ImapConnection, Type},
+        imap::ImapConnection,
         registry::UnwrapRegistryId,
         server::TestServer,
     },
 };
-use common::ipc::RegistryChange;
-use imap_proto::ResponseType;
+use common::{auth::lockout::SignInGuard, ipc::RegistryChange};
 use jmap_client::{
     client::{Client, Credentials},
     mailbox::{self},
@@ -106,23 +105,99 @@ pub async fn test(test: &mut TestServer) {
         Vec::<Id>::new()
     );
 
-    for _ in 0..98 {
+    // Hearth Mail: smart lockout (common::auth::lockout). One phone with an
+    // old password, however often it tries, never shuts out the other
+    // accounts behind its address: its own account waits, nobody else.
+    for _ in 0..105 {
         validate_password_with_ip("unknown@example.org", "wrong password", "127.0.0.1", false)
             .await;
     }
+    validate_password_with_ip(
+        "user@example.org",
+        "this is a very strong password",
+        "127.0.0.1",
+        true,
+    )
+    .await;
+    assert_eq!(
+        admin
+            .registry_query_ids(
+                ObjectType::BlockedIp,
+                Vec::<(&str, &str)>::new(),
+                Vec::<&str>::new()
+            )
+            .await,
+        Vec::<Id>::new(),
+        "one account's wrong passwords blocked the address"
+    );
+    // The account itself waits (the 4th wrong password from an address it
+    // never signed in from starts it), and is told to try later
+    let (status, retry_after) =
+        sign_in_status("unknown@example.org", "wrong password", "127.0.0.1").await;
+    assert_eq!(status, 503, "the waiting account is told to try later");
+    assert!(retry_after.is_some_and(|wait| wait > 0), "{retry_after:?}");
 
-    let mut imap = ImapConnection::connect(b"_x ").await;
-    imap.send("AUTHENTICATE PLAIN AGpvaG4AY2hpbWljaGFuZ2Fz")
+    // Valid sign-ins are never held back
+    for _ in 0..110 {
+        validate_password_with_ip(
+            "user@example.org",
+            "this is a very strong password",
+            "127.0.0.1",
+            true,
+        )
         .await;
-    imap.assert_read(Type::Tagged, ResponseType::No).await;
+    }
 
-    // There are already 100 failed login attempts for this IP address
-    // so the next one should be rejected, even if done over IMAP
-    imap.send("AUTHENTICATE PLAIN AGpvaG4AY2hpbWljaGFuZ2Fz")
-        .await;
-    imap.assert_disconnect().await;
+    // The waits grow: 1, 2, 4 minutes after the 4th, 5th and 6th wrong
+    // password of a stranger
+    let guard = SignInGuard::begin(&test.server, "grows@example.org", "10.0.0.9".parse().unwrap())
+        .await
+        .unwrap();
+    let mut waits = Vec::new();
+    for _ in 0..6 {
+        guard.failed(&test.server).await.unwrap();
+        waits.push(
+            guard
+                .check_wait(&test.server)
+                .await
+                .err()
+                .and_then(|err| err.value(trc::Key::Expires).and_then(|v| v.to_uint()))
+                .unwrap_or(0),
+        );
+    }
+    assert_eq!(&waits[..3], &[0, 0, 0], "{waits:?}");
+    for (wait, minutes) in waits[3..].iter().zip([1u64, 2, 4]) {
+        assert!(
+            (minutes * 60 - 2..=minutes * 60).contains(wait),
+            "{waits:?}"
+        );
+    }
 
-    // Make sure the IP address is blocked
+    // A known device gets in while its account waits for strangers:
+    // user@example.org signed in from 127.0.0.1 above, and a stranger at
+    // 10.0.0.5 makes it wait
+    for _ in 0..4 {
+        validate_password_with_ip("user@example.org", "an old password", "10.0.0.5", false).await;
+    }
+    let (status, _) = sign_in_status(
+        "user@example.org",
+        "this is a very strong password",
+        "10.0.0.5",
+    )
+    .await;
+    assert_eq!(status, 503, "the stranger waits, even with the password");
+    validate_password_with_ip(
+        "user@example.org",
+        "this is a very strong password",
+        "127.0.0.1",
+        true,
+    )
+    .await;
+
+    // Spraying blocks the address: more than 20 different accounts with a
+    // wrong password from it within the hour. A blocked client is turned
+    // away over IMAP too.
+    spray("127.0.0.1", "first").await;
     let blocked_id = test
         .server
         .registry()
@@ -133,7 +208,7 @@ pub async fn test(test: &mut TestServer) {
         )
         .await
         .unwrap()
-        .expect("Blocked IP should have been created after too many failed login attempts");
+        .expect("spraying blocks the address");
     let blocked_ip = test
         .server
         .registry()
@@ -142,7 +217,14 @@ pub async fn test(test: &mut TestServer) {
         .unwrap()
         .unwrap();
     assert_eq!(blocked_ip.reason, BlockReason::AuthFailure);
-
+    assert!(
+        blocked_ip.expires_at.is_some_and(|at| {
+            let left = at.timestamp() - store::write::now() as i64;
+            (3500..=3600).contains(&left)
+        }),
+        "the shipped block ends after an hour: {:?}",
+        blocked_ip.expires_at
+    );
     ImapConnection::connect(b"_y ")
         .await
         .assert_disconnect()
@@ -160,25 +242,14 @@ pub async fn test(test: &mut TestServer) {
         .await
         .unwrap();
 
-    // Valid authentication requests should not be rate limited
-    for _ in 0..110 {
-        validate_password_with_ip(
-            "user@example.org",
-            "this is a very strong password",
-            "127.0.0.1",
-            true,
-        )
-        .await;
-    }
-
-    // Set fail2ban expiration
+    // A shorter block, to see it end
     admin
         .registry_update_object(
             ObjectType::Security,
             Id::singleton(),
-            // inbuxa: five seconds, not one: the checks below make a hundred
-            // more requests before the ban is tested, and under load a
-            // one-second ban expired first
+            // inbuxa: five seconds, not one: the checks below make more
+            // requests before the block is tested, and under load a
+            // one-second block ended first
             json!({
                 Property::AuthBanPeriod: registry::types::duration::Duration::from_millis(5000)
             }),
@@ -186,10 +257,7 @@ pub async fn test(test: &mut TestServer) {
         .await;
     admin.reload_settings().await;
 
-    // Block IP 10.0.0.2
-    for _ in 0..105 {
-        validate_password_with_ip("unknown@example.org", "wrong password", "10.0.0.2", false).await;
-    }
+    spray("10.0.0.2", "second").await;
     validate_password_with_ip(
         "user@example.org",
         "this is a very strong password",
@@ -197,8 +265,6 @@ pub async fn test(test: &mut TestServer) {
         false,
     )
     .await;
-
-    // Check that the IP is blocked
     let blocked_ids = admin
         .registry_query_ids(
             ObjectType::BlockedIp,
@@ -211,7 +277,7 @@ pub async fn test(test: &mut TestServer) {
     assert_eq!(blocked_ip.reason, BlockReason::AuthFailure);
     assert!(blocked_ip.expires_at.is_some());
 
-    // After the ban period the ban should be lifted
+    // After the block the address is let in again
     tokio::time::sleep(Duration::from_secs(6)).await;
     validate_password_with_ip(
         "user@example.org",
@@ -221,12 +287,10 @@ pub async fn test(test: &mut TestServer) {
     )
     .await;
 
-    // inbuxa: an address that fails again after its ban ran out is banned
-    // again, although the expired ban is still remembered and its record
-    // not yet cleaned up
-    for _ in 0..105 {
-        validate_password_with_ip("unknown@example.org", "wrong password", "10.0.0.2", false).await;
-    }
+    // inbuxa: an address that sprays again after its block ran out is
+    // blocked again, although the expired block is still remembered and its
+    // record not yet cleaned up
+    spray("10.0.0.2", "third").await;
     validate_password_with_ip(
         "user@example.org",
         "this is a very strong password",
@@ -248,7 +312,7 @@ pub async fn test(test: &mut TestServer) {
             .await
             .expires_at
             .is_some_and(|at| at.timestamp() > store::write::now() as i64),
-        "the second ban's record runs from the second ban"
+        "the second block's record runs from the second block"
     );
     tokio::time::sleep(Duration::from_secs(6)).await;
     validate_password_with_ip(
@@ -260,7 +324,7 @@ pub async fn test(test: &mut TestServer) {
     .await;
 
     // inbuxa: personal-data catalog, D2: the daily clean-up removes the
-    // expired ban's record, without waiting for settings to reload
+    // expired block's record, without waiting for settings to reload
     test.server.purge_expired_blocked_ips().await.unwrap();
     assert_eq!(
         admin
@@ -271,20 +335,12 @@ pub async fn test(test: &mut TestServer) {
             )
             .await,
         Vec::<Id>::new(),
-        "the expired ban's record is gone"
+        "the expired block's record is gone"
     );
 
     // inbuxa: behind a proxy the client is the last hop the proxies didn't
-    // add. A banned client can't pick another address by putting it first.
-    for _ in 0..105 {
-        validate_password_with_ip(
-            "unknown@example.org",
-            "wrong password",
-            "203.0.113.7",
-            false,
-        )
-        .await;
-    }
+    // add. A blocked client can't pick another address by putting it first.
+    spray("203.0.113.7", "fourth").await;
     validate_password_with_ip(
         "user@example.org",
         "this is a very strong password",
@@ -302,7 +358,7 @@ pub async fn test(test: &mut TestServer) {
         )
         .await
         .unwrap()
-        .expect("the ban is on the address the proxy saw");
+        .expect("the block is on the address the proxy saw");
     test.server
         .registry()
         .write(RegistryWrite::delete(blocked_id))
@@ -556,4 +612,48 @@ pub async fn test(test: &mut TestServer) {
     admin.destroy_account(user).await;
 
     test.cleanup().await;
+}
+
+/// Hearth Mail: wrong passwords for up to 21 different accounts from one
+/// address, one more than the shipped spraying threshold, until the
+/// address is turned away (accounts it tried before count too); `run`
+/// keeps each call's accounts apart from the others'.
+async fn spray(ip: &str, run: &str) {
+    let client = reqwest::Client::builder()
+        .danger_accept_invalid_certs(true)
+        .build()
+        .unwrap();
+    for n in 0..21 {
+        let Ok(response) = client
+            .get("https://127.0.0.1:8899/.well-known/jmap")
+            .basic_auth(format!("spray-{run}-{n}@example.org"), Some("wrong password"))
+            .header("X-Forwarded-For", ip)
+            .send()
+            .await
+        else {
+            // The client's own address is blocked: the connection is closed
+            return;
+        };
+        assert!(!response.status().is_success());
+    }
+}
+
+/// Hearth Mail: a sign-in's status and its Retry-After, in seconds.
+async fn sign_in_status(username: &str, password: &str, ip: &str) -> (u16, Option<u64>) {
+    let response = reqwest::Client::builder()
+        .danger_accept_invalid_certs(true)
+        .build()
+        .unwrap()
+        .get("https://127.0.0.1:8899/.well-known/jmap")
+        .basic_auth(username, Some(password))
+        .header("X-Forwarded-For", ip)
+        .send()
+        .await
+        .unwrap();
+    let retry_after = response
+        .headers()
+        .get("retry-after")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse().ok());
+    (response.status().as_u16(), retry_after)
 }

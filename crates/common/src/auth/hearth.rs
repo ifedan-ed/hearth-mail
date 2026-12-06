@@ -62,19 +62,18 @@
 //! a reason to accept anything:
 //!
 //! - Hearth's "no" is an ordinary failed sign-in
-//!   (`AuthEvent::Failed`), so it counts toward the bans for repeated
-//!   failures like a wrong password.
+//!   (`AuthEvent::Failed`). On a Hearth-checked domain nothing counts it
+//!   here: Hearth's own lockout counts per account, and no wrong password
+//!   there ever blocks an address (auth::lockout). Elsewhere it counts
+//!   toward the account's wait like a wrong password.
 //! - Hearth's lockout (429) and a Hearth that can't be asked are a
 //!   temporary failure (`AuthEvent::HearthUnavailable`): the mail program
 //!   is told to try again and keeps its password. A lockout is kept here
-//!   for the wait Hearth named and answered without asking Hearth again;
-//!   the attempt that met it counts once as a failed sign-in, later ones
-//!   don't. A Hearth that can't be asked (unreachable, too slow, a 5xx)
-//!   isn't the person's doing and never counts, not even after a stored
-//!   password was refused in step 1: that password may be a good app
-//!   password, and an outage must not ban every client address (many
-//!   behind one NAT). Only Hearth's "no" and a lockout it just announced
-//!   count.
+//!   for the wait Hearth named and answered without asking Hearth again,
+//!   and is never counted here (Hearth counted it). A Hearth that can't be
+//!   asked (unreachable, too slow, a 5xx) isn't the person's doing and
+//!   never counts, not even after a stored password was refused in step 1:
+//!   that password may be a good app password.
 //! - At most MAX_IN_FLIGHT sign-ins wait for Hearth at once; more are a
 //!   temporary failure at once (`common::hearth::auth`).
 //! - Signing in as someone else with a master password, the recovery
@@ -463,9 +462,9 @@ impl Server {
                     .ctx(trc::Key::SpanId, req.session_id)
                     .reason("Hearth refused the credentials")
             })),
-            // A lockout Hearth announced just now counts once toward the
-            // ban here; the same lockout answered from memory afterwards
-            // doesn't count again
+            // A lockout Hearth announced just now is audited once as a
+            // failed sign-in; the same lockout answered from memory
+            // afterwards isn't
             Verdict::Locked { retry_after, fresh } => Err(self
                 .hearth_unavailable(req, fresh, "Hearth's lockout applies")
                 .await?
@@ -701,10 +700,8 @@ impl Server {
 
     /// The temporary failure a mail program gets when Hearth holds the
     /// sign-in back or can't be asked. `failed` says the attempt is a
-    /// failed one all the same (a password held here was tried and was
-    /// wrong, or Hearth's lockout was just announced): it is audited and
-    /// counted toward the ban for repeated failures (and the ban returned
-    /// when it is reached), as it would be without Hearth.
+    /// failed one all the same (Hearth's lockout was just announced): it is
+    /// audited, and not counted here, since Hearth counted it.
     async fn hearth_unavailable(
         &self,
         req: &AuthRequest,
@@ -715,20 +712,6 @@ impl Server {
             // The caller returns HearthUnavailable, which the sign-in's
             // own audit of failures (authenticate_with) doesn't record
             self.audit_sign_in_failed(req).await;
-        }
-        if failed
-            && self.has_auth_fail2ban()
-            && self
-                .is_auth_fail2banned(req.remote_ip, req.username())
-                .await?
-        {
-            return Err(trc::SecurityEvent::AuthenticationBan
-                .into_err()
-                .ctx(trc::Key::RemoteIp, req.remote_ip)
-                .ctx_opt(
-                    trc::Key::AccountName,
-                    req.username().map(|name| name.to_string()),
-                ));
         }
         Ok(trc::AuthEvent::HearthUnavailable
             .into_err()

@@ -187,7 +187,10 @@ impl SerializeResponse for trc::Error {
         // Hearth Mail: Hearth could not be asked about the sign-in; RFC
         // 3206's code for a temporary fault, so the client keeps the
         // password and tries again
-        if self.matches(trc::EventType::Auth(trc::AuthEvent::HearthUnavailable)) {
+        // (or the account's wait after wrong passwords holds it back)
+        if self.matches(trc::EventType::Auth(trc::AuthEvent::HearthUnavailable))
+            || self.matches(trc::EventType::Auth(trc::AuthEvent::SignInWait))
+        {
             buf.extend_from_slice(b"[SYS/TEMP] ");
         }
         buf.extend_from_slice(message.as_bytes());

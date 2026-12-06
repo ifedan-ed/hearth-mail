@@ -11,6 +11,7 @@ use crate::{
     auth::{
         AccessToken, AuthRequest, DomainCache,
         credential::{ApiKey, AppPassword},
+        lockout::SignInGuard,
         oauth::{GrantType, token::TOKEN_HEADER},
     },
     hearth::auth::SignInProtocol,
@@ -81,6 +82,12 @@ impl Server {
         protocol: Option<SignInProtocol>,
         console: bool,
     ) -> trc::Result<AccessToken> {
+        // Hearth Mail: the account's wait after wrong passwords holds a
+        // stranger back before the password is looked at (auth::lockout)
+        let guard = self.sign_in_guard(req).await?;
+        if let Some(guard) = &guard {
+            guard.check_wait(self).await?;
+        }
         match Box::pin(self.route_auth_request(req, protocol, console))
             .await
             // inbuxa: AL-2: a locked account fails as a wrong password does,
@@ -101,6 +108,9 @@ impl Server {
             Ok(token) => {
                 // inbuxa: AU-1.4, AU-1.5
                 self.audit_sign_in(req, &token).await;
+                if let Some(guard) = &guard {
+                    guard.succeeded(self).await?;
+                }
                 Ok(token)
             }
             Err(err) => {
@@ -122,11 +132,10 @@ impl Server {
                     err.as_ref(),
                     trc::EventType::Auth(trc::AuthEvent::Failed)
                         | trc::EventType::Security(trc::SecurityEvent::IpUnauthorized)
-                ) && self.has_auth_fail2ban()
-                    && self
-                        .is_auth_fail2banned(req.remote_ip, req.username())
-                        .await?
-                {
+                ) && match &guard {
+                    Some(guard) => guard.failed(self).await?,
+                    None => self.bad_token_is_spraying(req).await?,
+                } {
                     Err(trc::SecurityEvent::AuthenticationBan
                         .into_err()
                         .ctx(trc::Key::RemoteIp, req.remote_ip)
@@ -749,6 +758,42 @@ impl Server {
         }
     }
 
+    /// Hearth Mail: the lockout's guard of a sign-in with a login and a
+    /// password, by the login it is judged as (for `account%master`, the
+    /// master's). None for tokens, which can't be guessed, and for a login
+    /// Hearth checks, which Hearth counts itself (auth::lockout).
+    async fn sign_in_guard(&self, req: &AuthRequest) -> trc::Result<Option<SignInGuard>> {
+        let Credentials::Basic { username, .. } = &req.credentials else {
+            return Ok(None);
+        };
+        let mut parts = UsernameParts::new(username);
+        self.add_default_domain(&mut parts.account);
+        if let Some(master) = &mut parts.master_user {
+            self.add_default_domain(master);
+        }
+        if self.core.hearth.is_some() && self.is_hearth_auth_only(&parts).await? {
+            return Ok(None);
+        }
+        SignInGuard::begin(self, parts.auth_as().address(), req.remote_ip)
+            .await
+            .map(Some)
+    }
+
+    /// Hearth Mail: a refused token counts toward its address's block for
+    /// spraying, each token as a credential of its own (a token can't be
+    /// guessed, but a flood of made-up ones from one address is still
+    /// spraying).
+    async fn bad_token_is_spraying(&self, req: &AuthRequest) -> trc::Result<bool> {
+        let Credentials::Bearer { token, .. } = &req.credentials else {
+            return Ok(false);
+        };
+        let subject = format!(
+            "token:{:016x}",
+            store::xxhash_rust::xxh3::xxh3_64(token.as_bytes())
+        );
+        self.is_spraying(req.remote_ip, &subject).await
+    }
+
     fn add_missing_domain(&self, address: &mut Username) {
         if address.domain().is_none() {
             trc::event!(
@@ -756,6 +801,14 @@ impl Server {
                 AccountName = address.address().to_string(),
                 Reason = "No domain in username",
             );
+            self.add_default_domain(address);
+        }
+    }
+
+    /// The default domain on a login typed without one, without the
+    /// warning (the sign-in itself logs it once).
+    fn add_default_domain(&self, address: &mut Username) {
+        if address.domain().is_none() {
             address.domain_start = address.name.len() + 1;
             address.name = format!("{}@{}", address.name, self.core.email.default_domain_name);
         }
