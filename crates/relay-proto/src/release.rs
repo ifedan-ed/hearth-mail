@@ -326,7 +326,7 @@ mod tests {
     /// made for this test only: the script and this code agree.
     #[test]
     fn openssl_signature() {
-        let key: [u8; 32] = b64::decode("VNaWnerWh2UXOrUMtSWPOKJHtigsUdIWUfzHmXbdgIU")
+        let key: [u8; 32] = b64::decode("vOpAlLwqIOyE5Yijr2OLQnINxZqJ86jaQ8Kjas1x5LQ")
             .unwrap()
             .try_into()
             .unwrap();
@@ -341,7 +341,7 @@ mod tests {
     }
 
     const OPENSSL_SIGNATURE: &str =
-        "zRj90ByVN18fmW-GOZ9cvGBK1ZsYYoNvowGsbSBYcslJhgIgmKrYHgRgq1CSIy4G-EzR5uexCzAUoa3FEcluAA";
+        "ZoGU1cWzd1bj8SyQ__cw3PogtE8FqoZF9QjFI1AAPLWN_aUTlLP3za4XKTOnU4qkVCZpBcXeS5OhS5dP_dKDBA";
 
     /// The keys compiled in are the ones the comments name.
     #[test]

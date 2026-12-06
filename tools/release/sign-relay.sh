@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Coffey Labs LLC
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# Sign an hearth-mail-relay release binary (relay spec, RL-29):
+# Sign a hearth-mail-relay release binary (relay spec, RL-29):
 #
 #   tools/release/sign-relay.sh KEY.pem BINARY VERSION TARGET
 #
