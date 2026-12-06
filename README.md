@@ -114,7 +114,11 @@ Wrong passwords, as Gmail and Hearth handle them:
   people behind its address.
 - An address is blocked only for spraying: more than 20 different
   accounts with a wrong password from it within an hour block it for an
-  hour (`x:Security` `authBanRate` and `authBanPeriod`).
+  hour (`x:Security` `authBanRate` and `authBanPeriod`). Refused tokens
+  and passkeys never count: they can't be guessed. An allowed address
+  (`x:AllowedIp`, an address or a network such as `172.18.0.0/16`) is
+  never blocked; put Hearth's own address there when it signs in for
+  many people.
 - On a domain that takes Hearth app passwords only (`hearthAuthOnly`)
   nothing is counted here: Hearth's own lockout counts per account, its
   "no" is the protocol's ordinary failure and its wait a "try again

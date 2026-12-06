@@ -32,6 +32,12 @@
 //!   `authBanRate` allows had one within its period (20 an hour by
 //!   default), the address is blocked for `authBanPeriod` (an hour by
 //!   default). The block ends.
+//! - Tokens (OAuth, API keys) and passkeys count toward nothing: they can't
+//!   be guessed, and a client whose tokens of removed or revoked mailboxes
+//!   are refused (Hearth's server among them) must never block its own
+//!   address. A refused one fails and is logged as before.
+//! - An allowed address (`x:AllowedIp`, loopback included) is never
+//!   blocked; the waits of the accounts it signs in to still apply.
 //! - On a Hearth-checked domain (`hearthAuthOnly`) nothing is counted here:
 //!   Hearth counts per account itself, its "no" is the protocol's ordinary
 //!   failure and its wait the protocol's "try again later"

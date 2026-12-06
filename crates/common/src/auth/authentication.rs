@@ -132,10 +132,9 @@ impl Server {
                     err.as_ref(),
                     trc::EventType::Auth(trc::AuthEvent::Failed)
                         | trc::EventType::Security(trc::SecurityEvent::IpUnauthorized)
-                ) && match &guard {
-                    Some(guard) => guard.failed(self).await?,
-                    None => self.bad_token_is_spraying(req).await?,
-                } {
+                ) && let Some(guard) = &guard
+                    && guard.failed(self).await?
+                {
                     Err(trc::SecurityEvent::AuthenticationBan
                         .into_err()
                         .ctx(trc::Key::RemoteIp, req.remote_ip)
@@ -760,7 +759,8 @@ impl Server {
 
     /// Hearth Mail: the lockout's guard of a sign-in with a login and a
     /// password, by the login it is judged as (for `account%master`, the
-    /// master's). None for tokens, which can't be guessed, and for a login
+    /// master's). None for tokens, which can't be guessed (a refused one
+    /// fails and is logged, and counts toward nothing), and for a login
     /// Hearth checks, which Hearth counts itself (auth::lockout).
     async fn sign_in_guard(&self, req: &AuthRequest) -> trc::Result<Option<SignInGuard>> {
         let Credentials::Basic { username, .. } = &req.credentials else {
@@ -777,21 +777,6 @@ impl Server {
         SignInGuard::begin(self, parts.auth_as().address(), req.remote_ip)
             .await
             .map(Some)
-    }
-
-    /// Hearth Mail: a refused token counts toward its address's block for
-    /// spraying, each token as a credential of its own (a token can't be
-    /// guessed, but a flood of made-up ones from one address is still
-    /// spraying).
-    async fn bad_token_is_spraying(&self, req: &AuthRequest) -> trc::Result<bool> {
-        let Credentials::Bearer { token, .. } = &req.credentials else {
-            return Ok(false);
-        };
-        let subject = format!(
-            "token:{:016x}",
-            store::xxhash_rust::xxh3::xxh3_64(token.as_bytes())
-        );
-        self.is_spraying(req.remote_ip, &subject).await
     }
 
     fn add_missing_domain(&self, address: &mut Username) {
