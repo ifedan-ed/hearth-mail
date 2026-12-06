@@ -1,4 +1,4 @@
-require ["variables", "envelope", "reject", "vnd.inbuxa.expressions"];
+require ["variables", "envelope", "reject", "vnd.hearth-mail.expressions"];
 
 if envelope :domain :is "to" "foobar.org" {
     eval "query('sql', 'CREATE TABLE IF NOT EXISTS greylist (addr TEXT PRIMARY KEY)', [])";

@@ -336,7 +336,7 @@ impl AcmeRequestBuilder {
                             .updater
                             .challenge_record_name(&format!("_acme-challenge.{}", domain))
                             .await;
-                        // inbuxa: the zone is chosen for where the record is
+                        // Hearth Mail: the zone is chosen for where the record is
                         // written, which a followed CNAME can move elsewhere
                         let zone =
                             challenge_zone(dns_parameters.origin.as_deref(), &challenge_name);
@@ -392,7 +392,7 @@ impl AcmeRequestBuilder {
 
             match response.body.status {
                 AuthStatus::Pending => {
-                    // inbuxa: keep polling, don't post the challenge again.
+                    // Hearth Mail: keep polling, don't post the challenge again.
                     // RFC 8555 section 7.5.1 has the client post a challenge
                     // once to say it's ready and then poll the authorization,
                     // which stays pending while validation runs. Posting it
@@ -566,7 +566,7 @@ impl ParsedCert {
     }
 }
 
-/// inbuxa: the zone that gets the DNS-01 record named `name`: the domain's DNS
+/// Hearth Mail: the zone that gets the DNS-01 record named `name`: the domain's DNS
 /// origin when the name is inside it, otherwise the name's registered domain.
 /// A domain that only orders certificates can list hostnames from other
 /// zones, and one origin can't cover them all; sending a name outside the

@@ -6,7 +6,7 @@
 
 //! Tenant limits: how many of each kind of object a tenant may hold
 //! (MT-17, MT-18), how much storage its members use (MT-20, MT-21), and how
-//! much disk space its accounts are given (inbuxa-admin#257).
+//! much disk space its accounts are given (hearth-mail-admin#257).
 
 use ahash::AHashSet;
 use registry::{
@@ -139,7 +139,7 @@ pub fn account_disk_quota(object: &ObjectInner) -> Option<u64> {
 }
 
 /// The disk space a tenant has given its accounts: the sum of their own
-/// disk quotas, leaving out `except` (inbuxa-admin#257). Accounts with no
+/// disk quotas, leaving out `except` (hearth-mail-admin#257). Accounts with no
 /// quota share what's left and add nothing.
 pub async fn allocated_disk(
     registry: &RegistryStore,

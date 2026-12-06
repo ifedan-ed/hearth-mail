@@ -119,7 +119,7 @@ impl SearchStore {
                 .with_mask(query.mask)
                 .filter()
         } else {
-            // inbuxa: only the account filter, which the local filter skips,
+            // Hearth Mail: only the account filter, which the local filter skips,
             // and it would answer with nothing: the result is the mask,
             // sorted by the local comparators below
             QueryResults::new(query.mask, Vec::new())
@@ -210,7 +210,7 @@ impl SearchStore {
         filters: &[SearchFilter],
         sort: &[SearchComparator],
     ) -> trc::Result<Vec<u32>> {
-        // inbuxa: ST-6, ST-12: a replica answers search queries in a read scope
+        // Hearth Mail: ST-6, ST-12: a replica answers search queries in a read scope
         if let SearchStore::Store(Store::Replicated(store)) = self {
             return match store.read_target(crate::SUBSPACE_SEARCH_INDEX).await {
                 Some(replica) => match crate::sql_backend!(
@@ -245,7 +245,7 @@ impl SearchStore {
     }
 
     pub async fn query_global(&self, query: SearchQuery) -> trc::Result<Vec<u64>> {
-        // inbuxa: ST-5: global queries are maintenance, on the primary
+        // Hearth Mail: ST-5: global queries are maintenance, on the primary
         if let SearchStore::Store(Store::Replicated(store)) = self {
             return crate::sql_backend!(
                 &store.primary,
@@ -315,7 +315,7 @@ impl SearchStore {
         }
     }
 
-    /// inbuxa: every document's value of one unsigned field in an account
+    /// Hearth Mail: every document's value of one unsigned field in an account
     /// (one round trip), or `None` when the search store is not SQL and
     /// callers must keep sorting through the store. ST-6, ST-12: a replica
     /// answers in a read scope.
@@ -377,7 +377,7 @@ impl SearchStore {
                 Store::PostgreSQL(_) => None,
                 #[cfg(feature = "mysql")]
                 Store::MySQL(_) => None,
-                // inbuxa: ST-3: as its primary
+                // Hearth Mail: ST-3: as its primary
                 Store::Replicated(replicated) if replicated.primary.is_pg_or_mysql() => None,
                 store => Some(store),
             },

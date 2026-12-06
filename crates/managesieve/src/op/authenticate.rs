@@ -32,7 +32,7 @@ impl<T: SessionStream> Session<T> {
         let mechanism = Mechanism::parse(&tokens.next().unwrap().unwrap_bytes())
             .map_err(|err| trc::AuthEvent::Error.into_err().details(err))?;
 
-        // inbuxa: a bearer token is never asked for or taken on clear text,
+        // Hearth Mail: a bearer token is never asked for or taken on clear text,
         // whatever the plain-text setting
         if !self.stream.is_tls() && matches!(mechanism, Mechanism::OAuthBearer | Mechanism::XOauth2)
         {
@@ -78,7 +78,7 @@ impl<T: SessionStream> Session<T> {
             }
         };
 
-        // inbuxa: legacy-protocols LP-6, before the password is looked at
+        // Hearth Mail: legacy-protocols LP-6, before the password is looked at
         self.server
             .refuse_legacy_sign_in(LegacyProtocol::ManageSieve, &credentials)
             .await?;
@@ -113,7 +113,7 @@ impl<T: SessionStream> Session<T> {
             })
             .and_then(|token| token.assert_has_permission(Permission::SieveAuthenticate))?;
 
-        // inbuxa: legacy-protocols LP-10 for a bearer token that named no
+        // Hearth Mail: legacy-protocols LP-10 for a bearer token that named no
         // account, and LP-15: the sign-in is recorded for the impact panel
         self.server
             .admit_legacy_session(LegacyProtocol::ManageSieve, &access_token)
@@ -133,7 +133,7 @@ impl<T: SessionStream> Session<T> {
             access_token,
             in_flight,
         };
-        // inbuxa: signed in, so the configured request size now applies
+        // Hearth Mail: signed in, so the configured request size now applies
         self.receiver.max_request_size = self.server.core.imap.max_request_size;
 
         Ok(StatusResponse::ok("Authentication successful").into_bytes())

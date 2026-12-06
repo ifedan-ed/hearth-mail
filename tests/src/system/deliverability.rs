@@ -13,7 +13,7 @@ use crate::utils::{
     dns::DnsCache,
     server::{TestServer, TestServerBuilder},
 };
-use inbuxa_features::deliverability::{self as model, AddressSource, DkimState, ListingState};
+use hearth_mail_features::deliverability::{self as model, AddressSource, DkimState, ListingState};
 use mail_auth::{
     DnssecStatus, MX, common::parse::TxtRecordParser, dmarc::Dmarc, mta_sts::MtaSts,
     mta_sts::TlsRpt, spf::Spf,
@@ -32,8 +32,8 @@ use types::id::Id;
 
 const USING: &[&str] = &[
     "urn:ietf:params:jmap:core",
-    "urn:inbuxa:jmap",
-    "urn:inbuxa:jmap:registry",
+    "urn:hearth-mail:jmap",
+    "urn:hearth-mail:jmap:registry",
 ];
 
 async fn call(account: &Account, method: &str, mut arguments: Value) -> (String, Value) {
@@ -77,7 +77,7 @@ pub async fn test(test: &mut TestServer) {
     // --- The settings: the lists, and leaving one out (DL-6) -------------
     let (_, response) = call(
         &admin,
-        "inbuxa:DeliverabilitySettings/get",
+        "hearth-mail:DeliverabilitySettings/get",
         json!({"ids": null}),
     )
     .await;
@@ -93,7 +93,7 @@ pub async fn test(test: &mut TestServer) {
 
     let (_, response) = call(
         &admin,
-        "inbuxa:DeliverabilitySettings/set",
+        "hearth-mail:DeliverabilitySettings/set",
         json!({"update": {"singleton": {"disabledLists": ["My own list"]}}}),
     )
     .await;
@@ -103,7 +103,7 @@ pub async fn test(test: &mut TestServer) {
     );
     let (_, response) = call(
         &admin,
-        "inbuxa:DeliverabilitySettings/set",
+        "hearth-mail:DeliverabilitySettings/set",
         json!({"update": {"singleton": {"disabledLists": ["Barracuda"]}}}),
     )
     .await;
@@ -196,9 +196,9 @@ pub async fn test(test: &mut TestServer) {
         soon,
     );
 
-    let report = services::inbuxa_deliverability::run(
+    let report = services::hearth_mail_deliverability::run(
         &server,
-        services::inbuxa_deliverability::CheckMode::Scheduled,
+        services::hearth_mail_deliverability::CheckMode::Scheduled,
     )
     .await
     .expect("the check runs");
@@ -279,9 +279,9 @@ pub async fn test(test: &mut TestServer) {
 
     // Manual checks must not reuse the seeded DNS answers. The mail-auth
     // test resolver returns NXDOMAIN for uncached names; no public DNS is used.
-    let manual = services::inbuxa_deliverability::run(
+    let manual = services::hearth_mail_deliverability::run(
         &server,
-        services::inbuxa_deliverability::CheckMode::Manual,
+        services::hearth_mail_deliverability::CheckMode::Manual,
     )
     .await
     .expect("manual check runs without cached DNS");
@@ -310,9 +310,9 @@ pub async fn test(test: &mut TestServer) {
 
     // Bypassing a cache must not flush or replace it: a daily check still
     // sees the exact same DNS-backed findings after the manual run.
-    let after_manual = services::inbuxa_deliverability::run(
+    let after_manual = services::hearth_mail_deliverability::run(
         &server,
-        services::inbuxa_deliverability::CheckMode::Scheduled,
+        services::hearth_mail_deliverability::CheckMode::Scheduled,
     )
     .await
     .expect("scheduled check keeps its cached answers");
@@ -351,7 +351,7 @@ pub async fn test(test: &mut TestServer) {
     // --- Over JMAP ---------------------------------------------------------
     let (_, response) = call(
         &admin,
-        "inbuxa:DeliverabilityReport/get",
+        "hearth-mail:DeliverabilityReport/get",
         json!({"ids": null}),
     )
     .await;
@@ -369,7 +369,7 @@ pub async fn test(test: &mut TestServer) {
     // Check now: queued, with when the node last checked (DL-15)
     let (_, response) = call(
         &admin,
-        "inbuxa:DeliverabilityReport/set",
+        "hearth-mail:DeliverabilityReport/set",
         json!({"create": {"now": {}}}),
     )
     .await;
@@ -379,7 +379,7 @@ pub async fn test(test: &mut TestServer) {
     );
     let (_, response) = call(
         &admin,
-        "inbuxa:DeliverabilityReport/set",
+        "hearth-mail:DeliverabilityReport/set",
         json!({"destroy": [listed[0]["id"]]}),
     )
     .await;
@@ -404,7 +404,7 @@ pub async fn test(test: &mut TestServer) {
         .await;
     let (_, response) = call(
         &t_admin,
-        "inbuxa:DeliverabilityReport/get",
+        "hearth-mail:DeliverabilityReport/get",
         json!({"ids": null}),
     )
     .await;
@@ -417,7 +417,7 @@ pub async fn test(test: &mut TestServer) {
 
     let (name, response) = call(
         &t_admin,
-        "inbuxa:DeliverabilityReport/set",
+        "hearth-mail:DeliverabilityReport/set",
         json!({"create": {"now": {}}}),
     )
     .await;
@@ -427,7 +427,7 @@ pub async fn test(test: &mut TestServer) {
     );
     let (name, response) = call(
         &t_admin,
-        "inbuxa:DeliverabilitySettings/set",
+        "hearth-mail:DeliverabilitySettings/set",
         json!({"update": {"singleton": {"disabledLists": []}}}),
     )
     .await;
@@ -460,7 +460,7 @@ pub async fn test(test: &mut TestServer) {
     // The console still lists both
     let (_, response) = call(
         &admin,
-        "inbuxa:DeliverabilityReport/get",
+        "hearth-mail:DeliverabilityReport/get",
         json!({"ids": null}),
     )
     .await;
@@ -470,9 +470,9 @@ pub async fn test(test: &mut TestServer) {
         "{response}"
     );
     // A scheduled report states the running node's faults only
-    let section = inbuxa_features::scheduled_reports::Report {
+    let section = hearth_mail_features::scheduled_reports::Report {
         name: "Deliverability".to_string(),
-        sections: vec![inbuxa_features::scheduled_reports::Section::Deliverability],
+        sections: vec![hearth_mail_features::scheduled_reports::Section::Deliverability],
         ..Default::default()
     };
     let to = store::write::now();
@@ -480,7 +480,7 @@ pub async fn test(test: &mut TestServer) {
         let section = section.clone();
         async move {
             let files =
-                services::inbuxa_scheduled_reports::export_files(&server, &section, to - 3600, to)
+                services::hearth_mail_scheduled_reports::export_files(&server, &section, to - 3600, to)
                     .await
                     .expect("the report builds");
             String::from_utf8(files[0].1.clone()).unwrap()
@@ -498,7 +498,7 @@ pub async fn test(test: &mut TestServer) {
     // The running node's report can't be deleted, the stopped node's can
     let (_, response) = call(
         &admin,
-        "inbuxa:DeliverabilityReport/set",
+        "hearth-mail:DeliverabilityReport/set",
         json!({"destroy": [Id::from(this_node).to_string(), Id::from(77u64).to_string(),
             Id::from(78u64).to_string()]}),
     )
@@ -523,9 +523,9 @@ pub async fn test(test: &mut TestServer) {
     model::put_report(store, &uncovered(77, "old-node.example.org"))
         .await
         .unwrap();
-    services::inbuxa_deliverability::run(
+    services::hearth_mail_deliverability::run(
         &server,
-        services::inbuxa_deliverability::CheckMode::Scheduled,
+        services::hearth_mail_deliverability::CheckMode::Scheduled,
     )
     .await
     .expect("the check runs");
@@ -538,7 +538,7 @@ pub async fn test(test: &mut TestServer) {
     // Cleared for the tests that follow
     call(
         &admin,
-        "inbuxa:DeliverabilitySettings/set",
+        "hearth-mail:DeliverabilitySettings/set",
         json!({"update": {"singleton": {"disabledLists": []}}}),
     )
     .await;

@@ -5,11 +5,11 @@
 #
 # Builds the Sieve playground: the server's Sieve interpreter for
 # wasm32-wasip1, beside the static site in site/. Monaco is not included:
-# inbuxa Admin's build adds it from its own node_modules.
+# Hearth Mail Admin's build adds it from its own node_modules.
 #
 #   ./build.sh                  stage into target/site
 #   ./build.sh --admin <dir>    stage into <dir>/sieve-playground, an
-#                               inbuxa-admin checkout, with SOURCE.md naming
+#                               hearth-mail-admin checkout, with SOURCE.md naming
 #                               the commit it was built from
 set -euo pipefail
 
@@ -18,11 +18,11 @@ cd "$(dirname "$0")"
 out="target/site"
 admin=""
 if [ "${1:-}" = "--admin" ]; then
-  admin="${2:?--admin needs the inbuxa-admin directory}"
-  [ -f "$admin/package.json" ] || { echo "$admin is not an inbuxa-admin checkout." >&2; exit 1; }
+  admin="${2:?--admin needs the hearth-mail-admin directory}"
+  [ -f "$admin/package.json" ] || { echo "$admin is not an hearth-mail-admin checkout." >&2; exit 1; }
   out="$admin/sieve-playground"
 elif [ -n "${1:-}" ]; then
-  echo "Usage: $0 [--admin <inbuxa-admin directory>]" >&2
+  echo "Usage: $0 [--admin <hearth-mail-admin directory>]" >&2
   exit 1
 fi
 
@@ -43,7 +43,7 @@ if [ -n "$admin" ]; then
 # Sieve playground
 
 Generated: do not edit. This directory is built by
-\`tools/sieve-playground/build.sh --admin\` in inbuxa-server, from commit
+\`tools/sieve-playground/build.sh --admin\` in hearth-mail-server, from commit
 \`$commit\`$dirty, with the server's vendored sieve-rs $version. Change the
 source there, rebuild, and commit the result here.
 

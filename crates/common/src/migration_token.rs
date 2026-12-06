@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: the run tokens a migration's inbuxa-migrate signs in with
+//! Hearth Mail: the run tokens a migration's hearth-mail-migrate signs in with
 //! (migrations spec, MG-10). A run gets one when it starts and loses it when
 //! it ends. It acts as the administrator who started the migration, from
 //! this node's loopback only.

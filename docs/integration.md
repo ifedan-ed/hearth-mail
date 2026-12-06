@@ -59,14 +59,14 @@ The channel
   Hearth Mail calls out, and later steps of Hearth's
   docs/mail-integration.md use the same channel (sign-in checks, delivery
   events, people lookups).
-- Settings: `INBUXA_HEARTH_URL`, the listener's base without a path
+- Settings: `HEARTH_MAIL_HEARTH_URL`, the listener's base without a path
   (`http://hearth:8081`; plain http is allowed, the network is private),
-  and `INBUXA_HEARTH_KEY_FILE`, a file with the key both sides share
+  and `HEARTH_MAIL_HEARTH_KEY_FILE`, a file with the key both sides share
   (Hearth's `MAIL_SERVICE_KEY_FILE`; at least 32 printable characters,
   read once at start, trimmed). Both or neither. One alone, a URL with a
   path or a user name, or a key that is short or can't be read stops the
   server as it starts, with the reason. So do the settings the channel
-  replaced (`INBUXA_CONTACTS_LOOKUP_URL`, `_SECRET`, `_SECRET_FILE`): they
+  replaced (`HEARTH_MAIL_CONTACTS_LOOKUP_URL`, `_SECRET`, `_SECRET_FILE`): they
   are not read as an alias, and a server that still sets one says which
   to remove.
 - Every request carries `Authorization: Bearer <key>`. The key is never
@@ -93,7 +93,7 @@ The contacts lookup
   channel; "Learn ham from contacts"
   (`x:SpamClassifier.learnHamFromCard`) trains such mail as ham. Without
   the channel both do nothing.
-- The contract: `GET {INBUXA_HEARTH_URL}/internal/mail/contacts/known?account=<mailbox
+- The contract: `GET {HEARTH_MAIL_HEARTH_URL}/internal/mail/contacts/known?account=<mailbox
   address>&emails=<sender>`, answered `{"known": ["<address>", ...]}`:
   the addresses asked about that Hearth knows, lowercased. `account` is
   the account's own address (its first address, which people sign in
@@ -235,11 +235,11 @@ and 25 hours after it was sent. Refusals are logged as
 ActiveSync's DAV bridge (docs/activesync.md) pointed at Hearth, as step 5
 of Hearth's docs/mail-integration.md has it:
 
-    INBUXA_DAV_URL=http://hearth:8080/remote.php/dav
-    INBUXA_DAV_AUTH=passthrough
-    INBUXA_DAV_SCHEDULING=server
-    INBUXA_DAV_MISSING_FOLDERS=leave
-    INBUXA_DAV_PRIVATE_NETWORK=true
+    HEARTH_MAIL_DAV_URL=http://hearth:8080/remote.php/dav
+    HEARTH_MAIL_DAV_AUTH=passthrough
+    HEARTH_MAIL_DAV_SCHEDULING=server
+    HEARTH_MAIL_DAV_MISSING_FOLDERS=leave
+    HEARTH_MAIL_DAV_PRIVATE_NETWORK=true
 
 - The two servers share one private network (deploy/compose's
   docker-compose.dav.yml, the Helm chart's `dav` values) and Hearth Mail
@@ -276,7 +276,7 @@ Built (2026-12-04), on the channel of section 1b. A person makes an app
 password in Hearth with the Mail scope and gives it to Thunderbird, Apple
 Mail or a phone. Hearth Mail doesn't hold it, so it asks:
 
-    POST {INBUXA_HEARTH_URL}/internal/mail/auth
+    POST {HEARTH_MAIL_HEARTH_URL}/internal/mail/auth
     Authorization: Bearer <key>
     {"login": "<as typed>", "secret": "<as typed>",
      "protocol": "imap|smtp|pop3|sieve|activesync|jmap", "remoteIp": "<client>"}
@@ -361,14 +361,14 @@ password or an OAuth token is no way to mail on such a domain. "Such an
 account" below is one with its own address or an alias there:
 
 - The OAuth sign-in page refuses a stored password or a passkey for every
-  client except the admin console's built-in client (`inbuxa-admin`, whose
+  client except the admin console's built-in client (`hearth-mail-admin`, whose
   code goes only to its registered redirect), and for that one only an
   administrator. The device flow signs nobody in on such a domain.
 - The console's session there has the account's permissions without the
   mail ones and without the ways around them: no impersonation, no
   reading a stored blob by its hash, and no API key or app password made
   for oneself. This is the same whether the console signed in with a
-  password or passkey or through Hearth (`INBUXA_CONSOLE_SIGNIN=hearth`).
+  password or passkey or through Hearth (`HEARTH_MAIL_CONSOLE_SIGNIN=hearth`).
   An administrator there still runs the server from the console: creates
   and changes accounts (what may be granted to them is judged by the
   administrator's own permissions less impersonation, fetching any blob,
@@ -416,9 +416,9 @@ account" below is one with its own address or an alias there:
   the switch, and the recovery administrator.
 
 `hearthAuthOnly` can't be turned on while the channel to Hearth isn't set,
-nor while the DAV bridge isn't set for Hearth (`INBUXA_DAV_URL` with
-`INBUXA_DAV_AUTH=passthrough`, `INBUXA_DAV_SCHEDULING=server` and
-`INBUXA_DAV_MISSING_FOLDERS=leave`): the change is refused with the
+nor while the DAV bridge isn't set for Hearth (`HEARTH_MAIL_DAV_URL` with
+`HEARTH_MAIL_DAV_AUTH=passthrough`, `HEARTH_MAIL_DAV_SCHEDULING=server` and
+`HEARTH_MAIL_DAV_MISSING_FOLDERS=leave`): the change is refused with the
 reason, naming what is missing. Without the bridge a phone there signs in
 with its app password and gets an Exchange account whose calendars and
 contacts stay empty. Turning the switch off always works. A server
@@ -458,8 +458,8 @@ the same algorithm. Nobody learns the password, and nothing changes here.
   administrator (no tenant) that may read and change accounts
   (`sysAccountGet`, `sysAccountUpdate`). Such a key can already set a new
   password, so the export gives it nothing new.
-- Only on a server with the channel to Hearth (`INBUXA_HEARTH_URL`,
-  `INBUXA_HEARTH_KEY_FILE`), and only from a private address (loopback,
+- Only on a server with the channel to Hearth (`HEARTH_MAIL_HEARTH_URL`,
+  `HEARTH_MAIL_HEARTH_KEY_FILE`), and only from a private address (loopback,
   RFC 1918, unique local, link local). Elsewhere the path is unknown. The
   address is the one the listener settled on, after `X-Forwarded-For`
   only when a trusted proxy is configured; the public proxy should not

@@ -3,13 +3,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # Migrations against a server image (docs/spec/features/migrations.md), on
-# demand: the image's own inbuxa-migrate moves two accounts in from a
+# demand: the image's own hearth-mail-migrate moves two accounts in from a
 # Dovecot, and the server restarts in the middle of the move.
 #
 #   python3 tests/resources/migrations/live-image-test.py IMAGE
 #
 # IMAGE is a server image with migrations, such as one built from this
-# tree with `docker buildx build --load -t inbuxa-server:test .`. Needs
+# tree with `docker buildx build --load -t hearth-mail-server:test .`. Needs
 # Docker and python3, nothing else; everything it starts is removed at the
 # end. Steps:
 #
@@ -42,7 +42,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DOVECOT = os.path.join(HERE, "dovecot-source")
 MASTER_SECRET = "m4ster-e2e"  # dovecot-source/masters
 BULK = 2000
-RUN = f"inbuxa-mig-live-{os.getpid()}"
+RUN = f"hearth-mail-mig-live-{os.getpid()}"
 
 
 def docker(*args, check=True):
@@ -65,13 +65,13 @@ class Server:
     def start(self, env):
         docker("rm", "-f", self.name, check=False)
         args = ["run", "-d", "--name", self.name, "--network", RUN,
-                "-v", f"{RUN}-data:/var/lib/inbuxa",
-                "-v", f"{self.config}:/etc/inbuxa/config.json:ro",
+                "-v", f"{RUN}-data:/var/lib/hearth-mail",
+                "-v", f"{self.config}:/etc/hearth-mail/config.json:ro",
                 "-p", f"127.0.0.1:{self.port}:8080",
-                "-e", f"INBUXA_PUBLIC_URL={self.base}",
+                "-e", f"HEARTH_MAIL_PUBLIC_URL={self.base}",
                 # The store here is RocksDB; a server on one starts only
                 # with ActiveSync off (README, "Stores")
-                "-e", "INBUXA_ACTIVESYNC=off"]
+                "-e", "HEARTH_MAIL_ACTIVESYNC=off"]
         for key, value in env.items():
             args += ["-e", f"{key}={value}"]
         docker(*args, self.image)
@@ -102,13 +102,13 @@ def basic(user, password):
 
 class Jmap:
     USING = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail",
-             "urn:inbuxa:jmap", "urn:inbuxa:jmap:registry"]
+             "urn:hearth-mail:jmap", "urn:hearth-mail:jmap:registry"]
 
     def __init__(self, server, user, password):
         self.server, self.auth = server, basic(user, password)
         self.session = server.wait(self.auth)
         accounts = self.session["accounts"]
-        registry = [a for a, v in accounts.items() if "urn:inbuxa:jmap:registry" in v.get("accountCapabilities", {})]
+        registry = [a for a, v in accounts.items() if "urn:hearth-mail:jmap:registry" in v.get("accountCapabilities", {})]
         self.account = registry[0] if registry else self.session["primaryAccounts"]["urn:ietf:params:jmap:mail"]
 
     def call(self, method, args):
@@ -127,12 +127,12 @@ def check(ok, what):
 
 
 def migration(admin, mid):
-    return admin.call("inbuxa:Migration/get", {"ids": [mid]})["list"][0]
+    return admin.call("hearth-mail:Migration/get", {"ids": [mid]})["list"][0]
 
 
 def act(admin, mid, action, secret=None):
     patch = {"action": action, **({"secret": secret} if secret else {})}
-    return admin.call("inbuxa:Migration/set", {"update": {mid: patch}})
+    return admin.call("hearth-mail:Migration/set", {"update": {mid: patch}})
 
 
 def settled(admin, mid, timeout=600):
@@ -156,10 +156,10 @@ def main():
     if len(sys.argv) != 2:
         raise SystemExit("usage: live-image-test.py IMAGE")
     image = sys.argv[1]
-    work = tempfile.mkdtemp(prefix="inbuxa-mig-live-")
+    work = tempfile.mkdtemp(prefix="hearth-mail-mig-live-")
     config = os.path.join(work, "config.json")
     with open(config, "w") as f:
-        f.write('{"@type":"RocksDb","path":"/var/lib/inbuxa"}')
+        f.write('{"@type":"RocksDb","path":"/var/lib/hearth-mail"}')
     os.chmod(config, 0o644)
     try:
         run(image, config)
@@ -174,9 +174,9 @@ def main():
 def run(image, config):
     step("Dovecot")
     docker("network", "create", RUN)
-    docker("build", "-q", "-t", "inbuxa-e2e-dovecot", DOVECOT)
+    docker("build", "-q", "-t", "hearth-mail-e2e-dovecot", DOVECOT)
     docker("run", "-d", "--name", f"{RUN}-dovecot", "--network", RUN, "--network-alias", "dovecot",
-           "-p", "127.0.0.1::143", "inbuxa-e2e-dovecot")
+           "-p", "127.0.0.1::143", "hearth-mail-e2e-dovecot")
     imap_port = int(docker("port", f"{RUN}-dovecot", "143/tcp").splitlines()[0].rsplit(":", 1)[1])
     subprocess.run([sys.executable, os.path.join(DOVECOT, "seed.py"), str(imap_port), "--bulk", str(BULK)],
                    check=True)
@@ -186,7 +186,7 @@ def run(image, config):
                               capture_output=True, text=True).stdout)
     server = Server(image, port, config)
     recovery_pw, admin_pw = secrets.token_urlsafe(18), secrets.token_urlsafe(18)
-    server.start({"INBUXA_RECOVERY_MODE": "1", "INBUXA_RECOVERY_ADMIN": f"admin:{recovery_pw}"})
+    server.start({"HEARTH_MAIL_RECOVERY_MODE": "1", "HEARTH_MAIL_RECOVERY_ADMIN": f"admin:{recovery_pw}"})
     recovery = Jmap(server, "admin", recovery_pw)
     domain = recovery.call("x:Domain/set", {"create": {"d": {"name": "example.com"}}})["created"]["d"]["id"]
     created = recovery.call("x:Account/set", {"create": {"boss": {
@@ -196,10 +196,10 @@ def run(image, config):
     check(bool(created.get("created", {}).get("boss")), "an administrator")
 
     step("the server, normally")
-    normal = {"INBUXA_HTTP_BASIC_AUTH": "all"}
+    normal = {"HEARTH_MAIL_HTTP_BASIC_AUTH": "all"}
     server.start(normal)
     admin = Jmap(server, "boss@example.com", admin_pw)
-    created = admin.call("inbuxa:Migration/set", {"create": {"m": {
+    created = admin.call("hearth-mail:Migration/set", {"create": {"m": {
         "description": "Live test", "sourceKind": "imap",
         "source": {"url": "imap://dovecot:143", "login": "{email}*master", "cleartext": True},
         "accounts": ["a@example.org", "b@example.org"], "createAccounts": True, "parallel": 1}}})
@@ -209,8 +209,8 @@ def run(image, config):
     act(admin, mid, "preview", MASTER_SECRET)
     m = settled(admin, mid)
     check(m["result"] == "done" and not m["moved"], f"preview done, nothing moved ({m['result']})")
-    version = docker("exec", server.name, "/usr/local/bin/inbuxa-migrate", "--version")
-    check(version.startswith("inbuxa-migrate "), f"the image carries {version}")
+    version = docker("exec", server.name, "/usr/local/bin/hearth-mail-migrate", "--version")
+    check(version.startswith("hearth-mail-migrate "), f"the image carries {version}")
 
     step("move, and a restart in the middle")
     act(admin, mid, "move")
@@ -233,7 +233,7 @@ def run(image, config):
     act(admin, mid, "move", MASTER_SECRET)
     m = settled(admin, mid)
     check(m["result"] == "done" and m["moved"], f"move done ({m['result']}, {m.get('error')})")
-    report = docker("exec", server.name, "sh", "-c", f"cat /var/lib/inbuxa/migrations/*/work/report.csv")
+    report = docker("exec", server.name, "sh", "-c", f"cat /var/lib/hearth-mail/migrations/*/work/report.csv")
     check("a@example.org,export,done earlier" in report, "a@ wasn't moved again")
     check("b@example.org,export,done," in report, "b@ was carried on to the end")
 
@@ -263,7 +263,7 @@ def run(image, config):
 
     step("close")
     act(admin, mid, "close")
-    left = docker("exec", server.name, "sh", "-c", "ls -A /var/lib/inbuxa/migrations")
+    left = docker("exec", server.name, "sh", "-c", "ls -A /var/lib/hearth-mail/migrations")
     check(left == "", "the work directory is gone")
 
 

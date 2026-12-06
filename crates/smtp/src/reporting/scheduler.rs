@@ -20,7 +20,7 @@ impl SpawnReport for mpsc::Receiver<ReportingEvent> {
         tokio::spawn(async move {
             while let Some(event) = self.recv().await {
                 let server = inner.build_server();
-                // inbuxa: every node records what it received, whatever its
+                // Hearth Mail: every node records what it received, whatever its
                 // role. An aggregate report covers all of a domain's mail,
                 // whichever node took it, and recording is a store write
                 // that nodes already share: the report's primary key is

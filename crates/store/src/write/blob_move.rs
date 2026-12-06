@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: what the blob-store-change spec
+//! Hearth Mail: what the blob-store-change spec
 //! (docs/spec/features/blob-store-change.md) needs from the store: a blob
 //! store that, while a change of blob store is unresolved, looks for what
 //! it doesn't have in the stores the server used before, and keeps what it
@@ -23,7 +23,7 @@ use trc::StoreEvent;
 /// A blob store the server used before an unresolved change.
 #[derive(Clone)]
 pub struct OldBlobStore {
-    /// The `inbuxa:BlobStoreChange` that moved away from it.
+    /// The `hearth-mail:BlobStoreChange` that moved away from it.
     pub change_id: u32,
     pub store: BlobStore,
 }
@@ -32,7 +32,7 @@ pub struct OldBlobStore {
 /// follow until the switch (CA-4).
 #[derive(Clone)]
 pub struct PlannedBlobStore {
-    /// The planned `inbuxa:BlobStoreChange`.
+    /// The planned `hearth-mail:BlobStoreChange`.
     pub change_id: u32,
     pub store: BlobStore,
 }
@@ -247,7 +247,7 @@ mod tests {
 
     #[tokio::test]
     async fn reads_through_and_keeps_what_it_found() {
-        let root = std::env::temp_dir().join(format!("inbuxa-blob-move-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("hearth-mail-blob-move-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let old = fs_store(&root.join("old")).await;
         let new = fs_store(&root.join("new")).await;
@@ -316,7 +316,7 @@ mod tests {
 
     #[tokio::test]
     async fn deletes_follow_to_a_planned_store() {
-        let root = std::env::temp_dir().join(format!("inbuxa-blob-plan-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("hearth-mail-blob-plan-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let current = fs_store(&root.join("current")).await;
         let planned = fs_store(&root.join("planned")).await;

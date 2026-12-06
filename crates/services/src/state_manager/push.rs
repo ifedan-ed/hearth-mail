@@ -180,7 +180,7 @@ pub fn spawn_push_manager(inner: Arc<Inner>) -> mpsc::Sender<Event> {
             match event_or_timeout {
                 Ok(Some(event)) => match event {
                     Event::Update { account_id } => {
-                        // INBUXA: the startup load honours the node's role, but
+                        // Hearth Mail: the startup load honours the node's role, but
                         // subscription updates are broadcast to every node, so
                         // without this check each node registered the
                         // subscription and the client was pushed once per node.

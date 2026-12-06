@@ -10,7 +10,7 @@
 
 use crate::{SpamFilterContext, TextPart};
 use common::{Server, config::mailstore::spamfilter::SpamFilterAction, enterprise::llm::Call};
-use inbuxa_features::ai::{answer, request};
+use hearth_mail_features::ai::{answer, request};
 use registry::schema::structs::SpamLlm;
 use std::future::Future;
 use types::id::Id;

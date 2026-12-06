@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Coffey Labs LLC
 # SPDX-License-Identifier: AGPL-3.0-only
 """Diff two fixture snapshots. Every difference is printed; the ones listed in
-the known-differences file (what inbuxa adds on start) are marked and don't
+the known-differences file (what Hearth Mail adds on start) are marked and don't
 fail the check, and a listed one that no longer happens is reported too.
 
     compare.py expected.json actual.json [known-differences.txt]

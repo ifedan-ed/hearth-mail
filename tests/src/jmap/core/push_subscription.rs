@@ -379,7 +379,7 @@ pub async fn test(test: &TestServer) {
         )
         .await;
 
-    // inbuxa: a host name that resolves to a local address is never
+    // Hearth Mail: a host name that resolves to a local address is never
     // contacted, not even for the verification request.
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let local_id = client

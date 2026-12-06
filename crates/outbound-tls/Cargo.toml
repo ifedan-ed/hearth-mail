@@ -1,11 +1,11 @@
 [package]
-name = "inbuxa-outbound-tls"
-description = "Outbound SMTP TLS policy: DANE (RFC 7672) with DNSSEC lookups, and MTA-STS (RFC 8461) policies. Shared by the server and inbuxa-relay (docs/spec/features/relay.md, RL-30)"
+name = "hearth-mail-outbound-tls"
+description = "Outbound SMTP TLS policy: DANE (RFC 7672) with DNSSEC lookups, and MTA-STS (RFC 8461) policies. Shared by the server and hearth-mail-relay (docs/spec/features/relay.md, RL-30)"
 license = "AGPL-3.0-only OR LicenseRef-SEL"
 version.workspace = true
 edition = "2024"
 
-# Small on purpose: inbuxa-relay links it, so no inbuxa server crate.
+# Small on purpose: hearth-mail-relay links it, so no Hearth Mail server crate.
 [dependencies]
 mail-auth = { version = "0.13", default-features = false, features = ["aws-lc-rs"] }
 rustls-pki-types = { version = "1", features = ["std"] }

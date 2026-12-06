@@ -333,7 +333,7 @@ impl<T: SessionStream> SessionData<T> {
                             .map(|m| m.document_id),
                     )));
                 }
-                // inbuxa: date filters run on the cache when it carries the
+                // Hearth Mail: date filters run on the cache when it carries the
                 // received dates (see MessagesCache)
                 Filter::Before(date) => {
                     filters.push(match cache.received_between(0, date.max(0) as u64) {
@@ -677,7 +677,7 @@ impl<T: SessionStream> SessionData<T> {
         let mut comparators = Vec::with_capacity(imap_comparator.len());
         for comparator in imap_comparator {
             comparators.push(match comparator.sort {
-                // inbuxa: sorted on the cache when it carries the dates
+                // Hearth Mail: sorted on the cache when it carries the dates
                 search::Sort::Arrival => match cache.received_at_order() {
                     Some(set) => SearchComparator::SortedSet {
                         set,

@@ -28,7 +28,7 @@ repository's file tree under `/tmp/claude-1000/`, a path the rules bar because
 upstream checkouts live there. It grepped that one file, its own `gh api`
 output, then deleted it, and read nothing else under that path.
 
-There is no "Observed" section. INBUXA runs a single store, so there is no
+There is no "Observed" section. Hearth Mail runs a single store, so there is no
 live Enterprise deployment of these features to probe.
 
 ## What it is
@@ -46,13 +46,13 @@ large for one database or one bucket:
   temporary tokens) is spread over two or more Redis-type backends the same
   way. The same object serves a sharded lookup store.
 
-Upstream ships these only in its Enterprise Edition. inbuxa-server ships them
+Upstream ships these only in its Enterprise Edition. hearth-mail-server ships them
 to everybody, with no edition check.
 
-**Priority.** INBUXA runs one store and doesn't need any of this. It's the
+**Priority.** Hearth Mail runs one store and doesn't need any of this. It's the
 last feature in SPEC.md §4, and nothing else waits on it. It matters for one
 reason beyond scale: configs written for upstream Enterprise that use these
-fields must open in inbuxa-server and do what they say, rather than being
+fields must open in hearth-mail-server and do what they say, rather than being
 silently ignored (see "What the fork has today").
 
 ## What the fork has today
@@ -94,7 +94,7 @@ snippets from these files: `lib.rs` (6), `backend/mod.rs` (1),
   - `crates/store/Cargo.toml` still declares `enterprise = []`. SPEC.md §2.3
     says the feature is gone.
   - `build/lookup.rs` gets an unused-import warning for `LookupStore`. It's one
-    of the six in SPEC.md §2.2b. The `inbuxa` binary's default features are
+    of the six in SPEC.md §2.2b. The `hearth-mail` binary's default features are
     `["rocks"]` only. In that build every remaining arm that names
     `LookupStore` is behind a backend feature (`postgres`, `mysql`, `sqlite`,
     `redis`), so the import is unused. A `Sharded` arm needs no backend
@@ -121,7 +121,7 @@ every sync.
 ## Data model
 
 Unchanged from upstream, so existing configs open as they are. No field is
-added. Upstream flags only two fields as Enterprise, and in inbuxa-server
+added. Upstream flags only two fields as Enterprise, and in hearth-mail-server
 they're ordinary: `x:MySqlStore.readReplicas` and
 `x:PostgreSqlStore.readReplicas`. The sharded variants and objects aren't
 flagged in the schema at all, though upstream's documentation calls them
@@ -424,9 +424,9 @@ Each requirement has an ID, and tests name the IDs they check.
 
 ## Acceptance tests
 
-Every test runs against inbuxa-server built with no Enterprise code, with the
+Every test runs against hearth-mail-server built with no Enterprise code, with the
 backend features the test needs (`postgres`, `mysql`, `redis`, `s3`). The
-default `inbuxa` build compiles only RocksDB.
+default `hearth-mail` build compiles only RocksDB.
 
 **Needs nothing extra:**
 
@@ -499,7 +499,7 @@ and PostgreSQL), to show members of different kinds work together (ST-16).
   so ST-16 is the fork's own. An install coming from upstream Enterprise with
   a sharded blob store would read every blob through ST-17's probing, which
   works but is slow. Is a one-off relocation tool worth building? There's no
-  such install to observe: INBUXA doesn't shard.
+  such install to observe: Hearth Mail doesn't shard.
 - **Configurable limits.** The lag limit, probe interval and re-probe interval
   (ST-10 to ST-12) are fixed until the fork's namespace (SPEC.md §8) allows new
   fields.
@@ -532,7 +532,7 @@ and PostgreSQL), to show members of different kinds work together (ST-16).
 Built 2026-09-19 from this spec, clean-room, under the multi-tenancy hand-off
 brief's rules, in `crates/store/src/backend/scaleout/` (as decided above),
 with one variant added to `Store`, `BlobStore` and `InMemoryStore` and one
-arm to each dispatch and build `match`, marked `inbuxa:`. Sharded stores
+arm to each dispatch and build `match`, marked `Hearth Mail:`. Sharded stores
 came first; read replicas followed per-domain directories (the ST-2
 Decision).
 
@@ -599,10 +599,10 @@ Decision).
 
 ## Observed
 
-Settled on 2026-09-18 against INBUXA's live Enterprise server (Stalwart
+Settled on 2026-09-18 against Hearth Mail's live Enterprise server (Stalwart
 0.16.22), read-only, as a server-level administrator and the throwaway test
 account. No upstream code was read.
 
-INBUXA runs a single RocksDB data store, with the default blob, in-memory
+Hearth Mail runs a single RocksDB data store, with the default blob, in-memory
 and search stores. No replicas, and no sharded stores. Nothing to carry
 over, and nothing here affects its cutover.

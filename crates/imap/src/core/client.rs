@@ -87,7 +87,7 @@ impl<T: SessionStream> Session<T> {
 
         let mut requests = requests.into_iter().peekable();
         while let Some(request) = requests.next() {
-            // inbuxa: each command is checked against the state it runs in,
+            // Hearth Mail: each command is checked against the state it runs in,
             // not the one the buffer was read in, so a SELECT pipelined with
             // the FETCH or STORE after it lets them run (RFC 9051 5.5)
             let request = match self.is_allowed(request).await {
@@ -99,7 +99,7 @@ impl<T: SessionStream> Session<T> {
                     continue;
                 }
             };
-            // inbuxa: ST-6: commands that only read may be served by a read
+            // Hearth Mail: ST-6: commands that only read may be served by a read
             // replica; any write they make still goes to the primary
             let replica_accounts = match (&request.command, &self.state) {
                 (
@@ -117,7 +117,7 @@ impl<T: SessionStream> Session<T> {
                     .collect::<Vec<_>>(),
                 _ => Vec::new(),
             };
-            // inbuxa: a command handled here rather than in a spawned task
+            // Hearth Mail: a command handled here rather than in a spawned task
             // waits for every operation in flight and holds the whole gate
             // while it runs; the others take their permit in their handler
             let inline_permit = if takes_own_permit(&request.command) {
@@ -339,7 +339,7 @@ impl<T: SessionStream> Session<T> {
     }
 }
 
-// inbuxa: commands whose handler takes a read or write permit itself and
+// Hearth Mail: commands whose handler takes a read or write permit itself and
 // runs the operation in a spawned task
 fn takes_own_permit(command: &Command) -> bool {
     matches!(
@@ -370,7 +370,7 @@ fn takes_own_permit(command: &Command) -> bool {
 }
 
 impl<T: SessionStream> Session<T> {
-    // inbuxa: the commands of one kind that follow a command, run with it as
+    // Hearth Mail: the commands of one kind that follow a command, run with it as
     // one batch; each is checked (and counted against the rate limit) on its
     // own, and one that isn't allowed is answered and left out. None when
     // that answer ends the session.
@@ -513,7 +513,7 @@ impl<T: SessionStream> Session<T> {
             | Command::Thread(_)
             | Command::UidBatches => match state {
                 State::Selected { data, mailbox } => {
-                    // inbuxa: a shared mailbox whose share was revoked while
+                    // Hearth Mail: a shared mailbox whose share was revoked while
                     // it was selected can only be closed
                     if !matches!(
                         request.command,

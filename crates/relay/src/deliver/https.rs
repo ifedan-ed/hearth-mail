@@ -35,7 +35,7 @@ pub async fn get(host: &str, path: &str, max: usize) -> Result<Vec<u8>, String> 
         .header("Host", host)
         .header(
             "User-Agent",
-            concat!("inbuxa-relay/", env!("CARGO_PKG_VERSION")),
+            concat!("hearth-mail-relay/", env!("CARGO_PKG_VERSION")),
         )
         .body(Empty::<Bytes>::new())
         .map_err(|e| e.to_string())?;

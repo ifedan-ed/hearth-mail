@@ -31,10 +31,10 @@ shows and sends to people:
   (invitations, updates, cancellations and replies), and the whole HTTP RSVP
   page.
 
-Upstream ships this only in its Enterprise Edition. inbuxa-server ships it to
-everybody. INBUXA's own branding is the default: the fork already ships
-rebranded built-in templates, an INBUXA email logo
-(`resources/branding/email-logo.png`), and `INBUXA Calendar` as the alarm
+Upstream ships this only in its Enterprise Edition. hearth-mail-server ships it to
+everybody. Hearth Mail's own branding is the default: the fork already ships
+rebranded built-in templates, an Hearth Mail email logo
+(`resources/branding/email-logo.png`), and `Hearth Mail Calendar` as the alarm
 sender name.
 
 Today, in the stripped tree, the five fields read and write normally but do
@@ -61,7 +61,7 @@ five flagged fields are nullable strings. Null means "use the built-in".
 Related, not flagged, and unchanged:
 
 - `x:Tenant.logo` (multi-tenancy spec).
-- `x:CalendarAlarm`: `enable`, `fromName` (default `INBUXA Calendar` in the
+- `x:CalendarAlarm`: `enable`, `fromName` (default `Hearth Mail Calendar` in the
   fork), `fromEmail`, `allowExternalRcpts`, `minTriggerInterval`.
 - `x:CalendarScheduling`: `enable`, `httpRsvpEnable` (default true),
   `httpRsvpUrl`, `httpRsvpLinkExpiry` (default 90 days), `autoAddInvitations`,
@@ -88,7 +88,7 @@ Each requirement has an ID, and tests name the IDs they check.
   1. the `logo` of the `x:Domain` whose `name` or `aliases` match D;
   2. else the `logo` of that domain's tenant (`memberTenantId`);
   3. else `x:Enterprise.logoUrl`;
-  4. else the built-in INBUXA logo.
+  4. else the built-in Hearth Mail logo.
   This is the order upstream documents. **Decision** on matching: exact match
   first, then D with its leftmost label removed, repeated while at least two
   labels remain, so `mail.example.com` finds `example.com`. Matching is
@@ -278,7 +278,7 @@ Each requirement has an ID, and tests name the IDs they check.
   a domain's own logo still beats the server-wide dark one. Without
   `theme=dark`, or with any other value, a dark logo is never served. Email
   always uses the light logo (BT-9). The built-in sign-in and RSVP pages ask
-  for `theme=dark` when they show dark, and inbuxa Admin and inbuxa Webmail
+  for `theme=dark` when they show dark, and Hearth Mail Admin and Hearth Mail Webmail
   when their theme is dark. **Decision**: a separate field per level, as
   requested in community t/304, rather than one value holding both images.
 
@@ -293,12 +293,12 @@ Each requirement has an ID, and tests name the IDs they check.
 - **Per principal:** the applicable logo over JMAP, as proposed in
   multi-tenancy MT-22, following BT-1's full chain (BT-2).
 - **Errors:** RFC 8620 `invalidProperties`, naming the field, with the parse
-  error or limit in `description`, so ihasmail and INBUXA Admin can show it.
+  error or limit in `description`, so ihasmail and Hearth Mail Admin can show it.
 - **Events:** `registry.build-warning` for BT-4 and BT-19.
 
 ## ihasmail changes
 
-These go in the INBUXA fork of ihasmail, inbuxa-webmail, never in public
+These go in the Hearth Mail fork of ihasmail, hearth-mail-webmail, never in public
 ihasmail, which stays Stalwart-facing (SPEC.md §5).
 
 - **Administration, Domains:** a logo field on each domain. Upload a PNG, JPEG
@@ -308,22 +308,22 @@ ihasmail, which stays Stalwart-facing (SPEC.md §5).
 - **Show the applicable logo** for the signed-in user (MT-22, BT-2). URL logos
   go through the image proxy (MT-23).
 - **Not in ihasmail:** the server-wide logo and the three templates are
-  server-level settings. INBUXA Admin's schema-driven forms already cover them
+  server-level settings. Hearth Mail Admin's schema-driven forms already cover them
   (SPEC.md §5.4). ihasmail links there, and doesn't grow a template editor.
 - New strings: the logo field's label, its help text, the email note, and the
   size and type errors. That's about six strings, new translation work for
   each of ihasmail's nine languages.
 
-INBUXA Admin needs no new screen. It shows the `invalidProperties`
+Hearth Mail Admin needs no new screen. It shows the `invalidProperties`
 descriptions from BT-15 and BT-22 as it shows any validation error.
 
 ## Acceptance tests
 
-Every test runs against inbuxa-server built with no Enterprise code. The one
-marked **(compat)** also runs against a copy of INBUXA's data.
+Every test runs against hearth-mail-server built with no Enterprise code. The one
+marked **(compat)** also runs against a copy of Hearth Mail's data.
 
 1. Nothing set: `/logo` answers `404`, and alarm and invite emails carry the
-   built-in INBUXA PNG, referenced by `cid:` (BT-1, BT-5, BT-9).
+   built-in Hearth Mail PNG, referenced by `cid:` (BT-1, BT-5, BT-9).
 2. `logoUrl` set to a PNG data URL: `/logo` answers `200` `image/png` with the
    bytes, and emails embed it (BT-1, BT-5, BT-9).
 3. Tenant T with a logo, its domain without one: `/logo?domain=` for the
@@ -362,7 +362,7 @@ marked **(compat)** also runs against a copy of INBUXA's data.
     `logoUrl`, any template, or its tenant's logo (BT-24, BT-25).
 17. The built-in sign-in and RSVP pages show a URL logo through `/logo`'s
     redirect, and their built-in logo when `/logo` is `404` (BT-26).
-18. **(compat)** Every logo and template INBUXA holds reads back unchanged, and
+18. **(compat)** Every logo and template Hearth Mail holds reads back unchanged, and
     each renders or is served as it did before cutover (BT-4, BT-19).
 19. With a dark logo on the server and a light one on a domain,
     `/logo?theme=dark` for that domain serves the domain's logo; with a dark
@@ -371,11 +371,11 @@ marked **(compat)** also runs against a copy of INBUXA's data.
 
 ## Open questions / to observe
 
-To check read-only against INBUXA's live Enterprise server before
+To check read-only against Hearth Mail's live Enterprise server before
 implementation. None blocks the spec. Items 2 and 5 need a write, so they need
 the operator's approval first, as with the other features' probes.
 
-1. **What INBUXA holds.** Read `x:Enterprise.logoUrl`, every `x:Domain.logo`
+1. **What Hearth Mail holds.** Read `x:Enterprise.logoUrl`, every `x:Domain.logo`
    and `x:Tenant.logo`, and the three template fields. If all are null, test 18
    has nothing to carry over. Note the forms any logos take (URL, data URL,
    bare base64), which BT-4 depends on.
@@ -393,33 +393,33 @@ the operator's approval first, as with the other features' probes.
    without a settings reload (BT-10, BT-18)?
 5. **Invalid templates on write.** Does upstream refuse a template that
    doesn't parse, or store it and fall back? It matters only for how much
-   invalid data INBUXA might already hold (BT-19).
+   invalid data Hearth Mail might already hold (BT-19).
 6. **RSVP page headers.** What headers upstream sends with a custom RSVP page,
    so BT-21 is known as a difference or not.
-7. **The stored `fromName`.** Whether INBUXA's `x:CalendarAlarm` stores
+7. **The stored `fromName`.** Whether Hearth Mail's `x:CalendarAlarm` stores
    `Stalwart Calendar` as a value or relies on the default. **Decision** until
    known: stored values are never rewritten (SPEC.md §7). If it's stored, the
    operator changes it once, by hand. (The packaged `schema.json.gz` carried
    upstream's default, `Stalwart Calendar`, until 2026-09-18. It now says
-   `INBUXA Calendar`, matching the code.)
-8. **INBUXA Admin's logo.** Upstream documents that its web interface picks its
-   logo by request hostname. Check in `inbuxa-admin` (an ordinary AGPL fork,
+   `Hearth Mail Calendar`, matching the code.)
+8. **Hearth Mail Admin's logo.** Upstream documents that its web interface picks its
+   logo by request hostname. Check in `hearth-mail-admin` (an ordinary AGPL fork,
    SPEC.md §5) whether it calls `/logo`, so it keeps working against BT-5.
 
 ## Implementation status
 
 Built 2026-09-18 from this spec, clean-room, under the multi-tenancy hand-off
-brief's rules. The rules live in `crates/features` (`inbuxa-features`, module
+brief's rules. The rules live in `crates/features` (`hearth-mail-features`, module
 `branding`); the domain lookup in `crates/common/src/storage/branding.rs`;
 `/logo` and the RSVP page's answer in `crates/http/src/branding.rs`; upstream
-files carry hooks marked `inbuxa:`. Acceptance tests 1 to 17 and 19 pass as
+files carry hooks marked `Hearth Mail:`. Acceptance tests 1 to 17 and 19 pass as
 `tests/src/system/branding.rs`.
 
 - **BT-1 to BT-27:** built.
-- **ihasmail changes** belong to inbuxa-webmail and aren't part of this
+- **ihasmail changes** belong to hearth-mail-webmail and aren't part of this
   repository.
 - **Test 18 (compat)** is written as `branding_compat`, ignored, and unrun
-  until a copy of INBUXA's data is provided. INBUXA holds no logos or
+  until a copy of Hearth Mail's data is provided. Hearth Mail holds no logos or
   templates (observed 1), so it has nothing to carry today.
 - **Known limits, not requirements of this spec:**
   - Logos are read from the registry on each `/logo` request and each email,
@@ -435,17 +435,17 @@ files carry hooks marked `inbuxa:`. Acceptance tests 1 to 17 and 19 pass as
 
 ## Observed
 
-Settled on 2026-09-18 against INBUXA's live Enterprise server (Stalwart
+Settled on 2026-09-18 against Hearth Mail's live Enterprise server (Stalwart
 0.16.22), read-only, as a server-level administrator and the throwaway test
 account. No upstream code was read.
 
-1. **What INBUXA holds** (open question 1). `x:Enterprise.logoUrl`, all three
+1. **What Hearth Mail holds** (open question 1). `x:Enterprise.logoUrl`, all three
    templates and every tenant logo are null. Six of nine domains had a logo:
    four held the same `https:` URL, pointing at a retired website that now
    answers with an HTML page, and two held the literal string `admin`. With
    the operator's approval, the four URL logos were removed the same day (a
    write). The two `admin` values were removed too, also with approval, so
-   INBUXA holds no logos at all and compat test 18 has nothing to carry.
+   Hearth Mail holds no logos at all and compat test 18 has nothing to carry.
 2. **Upstream fetches URL logos itself** (open questions 2 and 3). While the
    URL logos were set, `GET /logo` returned `200 text/html`: the retired
    site's page, served from the mail server's own origin with no
@@ -465,11 +465,11 @@ account. No upstream code was read.
    `Content-Type: text/html; charset=utf-8` and
    `Cache-Control: no-store, no-cache, must-revalidate`: no CSP and no
    `Referrer-Policy`. BT-21's headers are a difference.
-6. **The stored `fromName`** (open question 7). INBUXA stores
-   `INBUXA Calendar` as a value already. Nothing to change at cutover.
+6. **The stored `fromName`** (open question 7). Hearth Mail stores
+   `Hearth Mail Calendar` as a value already. Nothing to change at cutover.
 
-7. **INBUXA Admin's logo** (open question 8), checked 2026-09-18 in the
-   `inbuxa-admin` source, not on a server. It requests `/logo` with no
+7. **Hearth Mail Admin's logo** (open question 8), checked 2026-09-18 in the
+   `hearth-mail-admin` source, not on a server. It requests `/logo` with no
    parameter (so the server goes by `Host`), through `fetch()`, and draws its
    built-in logo whenever the answer isn't an `image/*` response. It reads no
    logo fields and never asks the server to fetch a URL. Against BT-5, a

@@ -7,26 +7,26 @@
  */
 
 pub mod blob;
-pub mod defaults_lease; // inbuxa: #436, one node at a time sets up the defaults
+pub mod defaults_lease; // Hearth Mail: #436, one node at a time sets up the defaults
 pub mod import_export;
 pub mod lookup;
 pub mod ops;
 #[cfg(any(feature = "postgres", feature = "mysql"))]
-pub mod pool_timeout; // inbuxa: SQL pools give up instead of hanging
+pub mod pool_timeout; // Hearth Mail: SQL pools give up instead of hanging
 pub mod query;
 pub mod registry;
 #[cfg(feature = "postgres")]
-pub mod replica; // inbuxa: read replicas
+pub mod replica; // Hearth Mail: read replicas
 #[cfg(all(feature = "postgres", feature = "redis"))]
-pub mod replica_cluster; // inbuxa: read replicas across nodes
+pub mod replica_cluster; // Hearth Mail: read replicas across nodes
 #[cfg(feature = "mysql")]
-pub mod replica_mysql; // inbuxa: read replicas on MySQL
-pub mod scaleout; // inbuxa: scale-out storage
+pub mod replica_mysql; // Hearth Mail: read replicas on MySQL
+pub mod scaleout; // Hearth Mail: scale-out storage
 #[cfg(feature = "postgres")]
-pub mod search_gin; // inbuxa: GIN indexes without a pending list
+pub mod search_gin; // Hearth Mail: GIN indexes without a pending list
 #[cfg(any(feature = "postgres", feature = "mysql"))]
 pub mod sql_timeout;
-pub mod task_locks; // inbuxa: task locks across nodes
+pub mod task_locks; // Hearth Mail: task locks across nodes
 
 use crate::utils::server::TestServerBuilder;
 use std::io::Read;

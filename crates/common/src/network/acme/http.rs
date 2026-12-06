@@ -21,7 +21,7 @@ use std::time::Duration;
 
 #[allow(unused_mut)]
 ///
-/// inbuxa: `public_only` is set for a tenant's own ACME provider. Its
+/// Hearth Mail: `public_only` is set for a tenant's own ACME provider. Its
 /// administrator picks the directory URL and the directory names every URL
 /// after it, so each request must be HTTPS to a public address, checked when
 /// the name resolves, with no redirects (a redirect to an IP literal would
@@ -87,7 +87,7 @@ pub(crate) async fn https(
 
         Err(AcmeError::Backoff { wait, max_retries })
     } else {
-        // inbuxa: this message reaches the JMAP caller. Only an ACME problem
+        // Hearth Mail: this message reaches the JMAP caller. Only an ACME problem
         // document's own type and detail go into it, never the raw body of
         // whatever answered.
         let status = response.status();
@@ -236,7 +236,7 @@ mod tests {
     }
 }
 
-/// inbuxa: the parts of an RFC 7807 problem document an ACME server explains
+/// Hearth Mail: the parts of an RFC 7807 problem document an ACME server explains
 /// itself with (RFC 8555 section 6.7).
 #[derive(serde::Deserialize)]
 struct Problem {

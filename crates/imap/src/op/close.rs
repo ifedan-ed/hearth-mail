@@ -20,7 +20,7 @@ impl<T: SessionStream> Session<T> {
         let op_start = Instant::now();
         let (data, mailbox) = self.state.select_data();
 
-        // inbuxa: CLOSE removes \Deleted messages the way EXPUNGE does, so it
+        // Hearth Mail: CLOSE removes \Deleted messages the way EXPUNGE does, so it
         // takes the same rights. Without them the mailbox is closed and
         // nothing is removed (RFC 3501 CLOSE has no failure response).
         if mailbox.is_select
@@ -51,7 +51,7 @@ impl<T: SessionStream> Session<T> {
     }
 }
 
-// inbuxa: the checks EXPUNGE makes before removing anything: the ImapExpunge
+// Hearth Mail: the checks EXPUNGE makes before removing anything: the ImapExpunge
 // permission, a delegation that may delete (AL-6), and RemoveItems on the
 // mailbox.
 async fn may_expunge<T: SessionStream>(

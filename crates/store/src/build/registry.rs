@@ -29,17 +29,17 @@ impl RegistryStore {
                 // variable, so it's ignored there, and loudly.
                 if !inner.env_recovery_mode && inner.env_recovery_admin.take().is_some() {
                     eprintln!();
-                    eprintln!("⚠️  INBUXA_RECOVERY_ADMIN is set, but the");
+                    eprintln!("⚠️  HEARTH_MAIL_RECOVERY_ADMIN is set, but the");
                     eprintln!(
                         "   server is configured and not in recovery mode, so it is ignored."
                     );
                     eprintln!(
                         "   Remove it from the environment. To use it for recovery, also set"
                     );
-                    eprintln!("   INBUXA_RECOVERY_MODE=1.");
+                    eprintln!("   HEARTH_MAIL_RECOVERY_MODE=1.");
                     eprintln!();
                 }
-                // inbuxa: K-S6: opening a store reads its settings and secret
+                // Hearth Mail: K-S6: opening a store reads its settings and secret
                 // files; the network comes later, with the first query
                 Store::build(data_store)
                     .await
@@ -57,7 +57,7 @@ impl RegistryStore {
                         .collect::<String>();
                     eprintln!();
                     eprintln!("════════════════════════════════════════════════════════════");
-                    eprintln!("🔑 inbuxa bootstrap mode - temporary administrator account");
+                    eprintln!("🔑 Hearth Mail bootstrap mode - temporary administrator account");
                     eprintln!();
                     eprintln!("   username: admin");
                     eprintln!("   password: {password}");
@@ -68,7 +68,7 @@ impl RegistryStore {
                     eprintln!("longer apply.");
                     eprintln!();
                     eprintln!("This password is shown only once. To pin a credential");
-                    eprintln!("instead, set INBUXA_RECOVERY_ADMIN=admin:<password> in the");
+                    eprintln!("instead, set HEARTH_MAIL_RECOVERY_ADMIN=admin:<password> in the");
                     eprintln!("server's environment and restart it.");
                     eprintln!("════════════════════════════════════════════════════════════");
                     eprintln!();
@@ -90,7 +90,7 @@ impl RegistryStore {
         mut inner: RegistryStoreInner,
         acquire_node_id: bool,
     ) -> Result<Self, StartupError> {
-        // Create tables (SQL only). inbuxa: K-S6: the first time the store is
+        // Create tables (SQL only). Hearth Mail: K-S6: the first time the store is
         // reached, so where its failures are told apart
         inner.store.create_tables().await.map_err(|err| {
             StartupError::new(

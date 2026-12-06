@@ -34,7 +34,7 @@ pub async fn test(test: &TestServer) {
     test_scan_limit(test).await;
 }
 
-// inbuxa: a new message is compared with the newest THREAD_SCAN_LIMIT messages
+// Hearth Mail: a new message is compared with the newest THREAD_SCAN_LIMIT messages
 // sharing its thread name, not with every one of them
 async fn test_scan_limit(test: &TestServer) {
     println!("Running Email thread scan limit tests...");

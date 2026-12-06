@@ -113,7 +113,7 @@ where
         let len = u32::unpickle(stream)? as usize;
         let mut vec = Vec::with_capacity(len);
         for _ in 0..len {
-            // inbuxa: a value this build doesn't know (a permission or event
+            // Hearth Mail: a value this build doesn't know (a permission or event
             // added by a newer version) is left out instead of failing the
             // whole object, so a rollback still loads its roles
             if let Some(item) = T::unpickle_item(stream)? {

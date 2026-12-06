@@ -6,12 +6,12 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-// inbuxa: the check itself is in inbuxa-outbound-tls, shared with
-// inbuxa-relay (RL-30); this adds the queue's errors and trace events.
+// Hearth Mail: the check itself is in hearth-mail-outbound-tls, shared with
+// hearth-mail-relay (RL-30); this adds the queue's errors and trace events.
 
 use crate::queue::{Error, ErrorDetails, HostResponse, Status};
 use common::config::smtp::resolver::Tlsa;
-use inbuxa_outbound_tls::dane::{self, DaneFailure};
+use hearth_mail_outbound_tls::dane::{self, DaneFailure};
 use rustls_pki_types::CertificateDer;
 use trc::DaneEvent;
 

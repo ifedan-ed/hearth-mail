@@ -12,7 +12,7 @@
 # reads the same stores (PostgreSQL live, RocksDB in tests).
 #
 # TAG defaults to hearth-mail:<short commit>. The commit is passed into the
-# binary as INBUXA_REVISION, which /.well-known/source reports.
+# binary as HEARTH_MAIL_REVISION, which /.well-known/source reports.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -20,12 +20,12 @@ rev="${HM_REVISION:-$(git rev-parse HEAD)}"
 tag="${1:-hearth-mail:${rev:0:12}}"
 features="sqlite postgres mysql rocks s3 redis azure nats"
 
-HM_MEM="${HM_MEM:-24g}" INBUXA_REVISION="$rev" ci/cargo.sh build --release --locked \
-  -p inbuxa --no-default-features --features "$features"
+HM_MEM="${HM_MEM:-24g}" HEARTH_MAIL_REVISION="$rev" ci/cargo.sh build --release --locked \
+  -p hearth-mail --no-default-features --features "$features"
 
 rm -rf dist && mkdir dist
 docker run --rm -v "${HM_TARGET:-hearth-mail-target}:/target:ro" -v "$root/dist:/out" \
   --user "$(id -u):$(id -g)" debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 \
-  cp /target/release/inbuxa /out/inbuxa
+  cp /target/release/hearth-mail /out/hearth-mail
 docker build -q --build-arg REVISION="$rev" -t "$tag" -f ci/image.Dockerfile dist
 echo "built $tag ($rev)"

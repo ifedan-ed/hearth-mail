@@ -68,7 +68,7 @@ impl Coordinator {
         }
     }
 
-    /// inbuxa: K-C5: whether the coordinator a setting names answers, for
+    /// Hearth Mail: K-C5: whether the coordinator a setting names answers, for
     /// `--check`. `Ok(None)` when there's none, or it's of a kind not
     /// checked here.
     pub async fn probe(

@@ -16,8 +16,8 @@ use scim_proto::{
 };
 use serde_json::{Value, json};
 
-/// INBUXA's own documentation, never upstream's (SCIM-4).
-const DOCUMENTATION: &str = "https://inbuxa.org";
+/// Hearth Mail's own documentation, never upstream's (SCIM-4).
+const DOCUMENTATION: &str = types::brand_url!();
 
 pub fn service_provider_config(base: &str) -> Value {
     json!({

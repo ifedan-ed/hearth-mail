@@ -182,7 +182,7 @@ impl<'x> Context<'x> {
         }
     }
 
-    // inbuxa: removes parts by id and renumbers the ones left: every
+    // Hearth Mail: removes parts by id and renumbers the ones left: every
     // multipart's child list, the body and attachment lists, and every
     // foreverypart iterator with the part it returns to. A removed id is
     // dropped from the iterators, so a loop never yields it.

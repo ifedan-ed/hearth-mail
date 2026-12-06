@@ -1,7 +1,7 @@
 # Hearth Mail with Docker Compose
 
-Four services: the mail server, PostgreSQL for its store, Unbound as its
-DNS resolver, and the admin console. Nothing else is needed: this is a
+Three services: the mail server, PostgreSQL for its store and Unbound as
+its DNS resolver. Nothing else is needed: this is a
 whole mail server on its own. A server that belongs to a Hearth
 installation adds one file and two settings ("The admin console's
 sign-in", below).
@@ -22,17 +22,22 @@ prints its name, `hearth-mail:<commit>`), then, in this folder:
 The first start opens a setup page on port 8080 (127.0.0.1 only; reach it
 through your reverse proxy or an SSH tunnel). Sign in as `admin` with the
 password from the log, choose PostgreSQL with host `postgres`, database and
-user `inbuxa` and the password in `secrets/pg-password`, and set up the
+user `hearth_mail` and the password in `secrets/pg-password`, and set up the
 first domain and administrator. The server restarts on its own.
 
-Point a reverse proxy at port 8080 for `HEARTH_MAIL_PUBLIC_URL`, and at
-8081 for the admin console (`HEARTH_MAIL_ADMIN_URL`). The mail ports (25,
-465, 587, 143, 993, 995, 4190) are published directly. Then, in the
-console: sign in as the administrator you made, add domains and
-mailboxes, and publish each domain's DNS records as the console lists
-them.
+Point a reverse proxy at port 8080 for `HEARTH_MAIL_PUBLIC_URL`. The mail
+ports (25, 465, 587, 143, 993, 995, 4190) are published directly. Then add
+domains and mailboxes, from Hearth's Administration or over the management
+API, and publish each domain's DNS records as the server lists them.
 
 ## The admin console's sign-in
+
+No admin console ships with Hearth Mail since 2026-12-06: upstream's
+console speaks upstream's wire names, which this server no longer answers.
+A server of a Hearth installation is administered from Hearth's
+Administration; a server on its own through the management API (JMAP, with
+an administrator's API key). The sign-in settings below still decide who
+may sign a console's client in, for a console built for these names.
 
 `HEARTH_MAIL_CONSOLE_SIGNIN` in `.env` chooses who signs administrators
 in to the console; the server does not start without it.
@@ -128,14 +133,14 @@ on its own leaves this out.
 
       head -c 36 /dev/urandom | base64 | tr -d '/+=' > secrets/hearth-key
 
-- In `docker-compose.yml` uncomment `INBUXA_HEARTH_URL`,
-  `INBUXA_HEARTH_KEY_FILE` and the key's volume line. The URL is Hearth's
+- In `docker-compose.yml` uncomment `HEARTH_MAIL_HEARTH_URL`,
+  `HEARTH_MAIL_HEARTH_KEY_FILE` and the key's volume line. The URL is Hearth's
   internal listener (its `INTERNAL_LISTEN`, for example
   `http://hearth:8081`) on a Docker network the two share. It is never
   published through the reverse proxy.
 - Both settings or neither: with one alone the server stops as it starts
   and says why in `docker compose logs server`. The settings this
-  replaced (`INBUXA_CONTACTS_LOOKUP_URL` and its secret) stop it the same
+  replaced (`HEARTH_MAIL_CONTACTS_LOOKUP_URL` and its secret) stop it the same
   way.
 
 ## Tested

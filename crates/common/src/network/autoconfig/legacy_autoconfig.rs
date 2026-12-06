@@ -31,7 +31,7 @@ impl Server {
             ("%EMAILADDRESS%", default_host.as_str())
         };
 
-        // inbuxa: legacy-protocols LP-7, LP-14a
+        // Hearth Mail: legacy-protocols LP-7, LP-14a
         let legacy_off = self.legacy_off_for(domain).await?;
 
         // Both come from the query string

@@ -10,7 +10,7 @@
 //! written once, before the permission existed, so each is added to them
 //! here, once. Every permission the fork adds to one of those defaults must
 //! be listed here too: the `fork_defaults_reach_upgraded_installs` test
-//! fails otherwise (inbuxa-server #478). An operator who takes one away later
+//! fails otherwise (hearth-mail-server #478). An operator who takes one away later
 //! keeps it away: the grant is recorded and never repeated.
 
 use registry::schema::{
@@ -21,7 +21,7 @@ use registry::schema::{
 use registry::types::EnumImpl;
 use registry::types::id::ObjectId;
 use store::{
-    SUBSPACE_INBUXA, ValueKey,
+    SUBSPACE_HEARTH_MAIL, ValueKey,
     registry::{
         bootstrap::Bootstrap,
         write::{RegistryWrite, RegistryWriteResult},
@@ -37,7 +37,7 @@ use types::id::Id;
 /// the data inventory (personal-data catalog spec), accepting security
 /// to-do items (security to-do list spec), the deliverability check
 /// (deliverability spec), scheduled reports (scheduled-reports spec),
-/// inbuxa Relays (relay spec), running migrations (migrations spec,
+/// Hearth Mail Relays (relay spec), running migrations (migrations spec,
 /// MG-10), checking the store's blobs (store-check spec, SV-9), taking
 /// snapshots of the store (store-snapshot spec, SN-8), and copying and
 /// dismissing changes of blob store (blob-store-change spec, BM-9).
@@ -149,7 +149,7 @@ fn granted_key(permission: Permission, audience: Audience) -> ValueClass {
     }
     key.extend_from_slice(permission.as_str().as_bytes());
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }

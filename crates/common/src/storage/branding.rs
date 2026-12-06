@@ -5,12 +5,12 @@
  */
 
 //! Which logo applies to a domain name (branding spec BT-1, BT-2). The rules
-//! live in `inbuxa_features::branding::logo`; this finds the domain through
+//! live in `hearth_mail_features::branding::logo`; this finds the domain through
 //! the server's domain cache and reads the three levels from the registry
 //! each time, so a change shows at once on every node (BT-10).
 
 use crate::Server;
-use inbuxa_features::branding::logo::{self, Logo, Source};
+use hearth_mail_features::branding::logo::{self, Logo, Source};
 use registry::schema::structs::{Domain, Enterprise, Tenant};
 use types::id::Id;
 

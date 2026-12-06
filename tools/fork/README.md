@@ -75,7 +75,7 @@ upstream's side can drop a notice the file had.
 ## privacy-check.py
 
 Fails when the personal-data catalog (`resources/privacy/catalog.toml`) and
-the code disagree: an object in the schema or one of inbuxa's own JMAP
+the code disagree: an object in the schema or one of Hearth Mail's own JMAP
 objects with no entry, a property the schema types as an address, an IP or
 a secret left to its object's default, or an entry naming an object,
 property, setting or code path that no longer exists. CI runs it beside the
@@ -105,18 +105,18 @@ tools/fork/record-compat.py --server https://mail.example.org \
 
 ## run-compat.sh
 
-Runs the `*_compat` tests against a copy of INBUXA's RocksDB store, making
+Runs the `*_compat` tests against a copy of Hearth Mail's RocksDB store, making
 a fresh copy for each one. See `docs/spec/compat-tests.md`.
 
 ```bash
-tools/fork/run-compat.sh --store /srv/inbuxa-copy/rocks.db \
+tools/fork/run-compat.sh --store /srv/hearth-mail-copy/rocks.db \
     --admin 'admin@example.org:PASSWORD' --recordings ~/compat
 ```
 
 ## expr-schema.py
 
 Writes each expression field's allowed constants and variables, read from the
-generated registry code, into the schema the server serves INBUXA Admin
+generated registry code, into the schema the server serves Hearth Mail Admin
 (`resources/schema/schema.json.gz` and its checksum). The admin uses them to
 offer plain choices instead of a free-text box.
 

@@ -25,12 +25,12 @@ pub struct OidcConfig {
     pub claim_groups: Option<String>,
     pub default_domain: Option<String>,
     pub opaque_tokens: OpaqueTokens,
-    /// inbuxa: a tenant's own directory, which may only reach public HTTPS
+    /// Hearth Mail: a tenant's own directory, which may only reach public HTTPS
     /// addresses (see `config::check_tenant_url`).
     pub public_only: bool,
 }
 
-/// inbuxa: http-directory-services-13: what a bearer token that isn't a
+/// Hearth Mail: http-directory-services-13: what a bearer token that isn't a
 /// JWT signs in by.
 pub enum OpaqueTokens {
     /// Nothing: refused.
@@ -63,7 +63,7 @@ pub struct DiscoveryDocument {
     pub authorization_endpoint: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub end_session_endpoint: Option<String>,
-    // inbuxa: read for opaque tokens, not passed on to clients
+    // Hearth Mail: read for opaque tokens, not passed on to clients
     #[serde(default, skip_serializing)]
     pub introspection_endpoint: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -1,17 +1,17 @@
 [package]
-name = "inbuxa"
-description = "inbuxa mail and collaboration server, a fork of Stalwart"
+name = "hearth-mail"
+description = "Hearth Mail mail and collaboration server, a fork of Stalwart"
 authors = [ "Stalwart Labs LLC <hello@stalw.art>"]
-homepage = "https://inbuxa.org"
+homepage = "https://github.com/ifedan-ed/hearth-mail"
 keywords = ["imap", "jmap", "smtp", "email", "mail", "server"]
 categories = ["email"]
-# Upstream offers AGPL-3.0-only OR LicenseRef-SEL; inbuxa takes the AGPL only.
+# Upstream offers AGPL-3.0-only OR LicenseRef-SEL; Hearth Mail takes the AGPL only.
 license = "AGPL-3.0-only"
 version.workspace = true
 edition = "2024"
 
 [[bin]]
-name = "inbuxa"
+name = "hearth-mail"
 path = "src/main.rs"
 
 [dependencies]

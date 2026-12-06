@@ -14,7 +14,7 @@
 //! captured from devices: none were available. Real devices are unproven
 //! until someone runs them (docs/progress.md).
 //!
-//! With a cloud given (`INBUXA_DAV_URL` and the bridge's other settings)
+//! With a cloud given (`HEARTH_MAIL_DAV_URL` and the bridge's other settings)
 //! the DAV bridge is replayed too. `ACTIVESYNC_CLOUD` says which cloud it
 //! is, `nextcloud` or `hearth`, and so which session is replayed
 //! (nextcloud.txt or hearth.txt: the two list different folders and name
@@ -81,13 +81,13 @@ pub async fn activesync_tests() {
         replay::run(file, &script, &test, account).await;
     }
     // The DAV bridge against a throwaway cloud, when one is given.
-    if std::env::var("INBUXA_DAV_URL").is_ok() {
+    if std::env::var("HEARTH_MAIL_DAV_URL").is_ok() {
         let cloud = std::env::var("ACTIVESYNC_CLOUD").unwrap_or_default();
         let file = match cloud.as_str() {
             "nextcloud" => "nextcloud.txt",
             "hearth" => "hearth.txt",
             other => panic!(
-                "INBUXA_DAV_URL is set, so ACTIVESYNC_CLOUD must say which cloud it is \
+                "HEARTH_MAIL_DAV_URL is set, so ACTIVESYNC_CLOUD must say which cloud it is \
                  (nextcloud or hearth); it is {other:?}"
             ),
         };
@@ -113,7 +113,7 @@ pub async fn activesync_tests() {
             .await;
         }
     } else {
-        println!("INBUXA_DAV_URL not set: the DAV bridge replay is skipped");
+        println!("HEARTH_MAIL_DAV_URL not set: the DAV bridge replay is skipped");
     }
 
     // An account with a request limit (the replays' have none): waits must

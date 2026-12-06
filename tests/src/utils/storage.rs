@@ -64,7 +64,7 @@ impl RegistryEnvStores for RegistryStore {
 }
 
 pub async fn build_data_store(typ: &str, path: &str) -> DataStore {
-    // inbuxa: scale-out storage: a primary with a streaming read replica
+    // Hearth Mail: scale-out storage: a primary with a streaming read replica
     if typ == "PostgreSqlReplicated" {
         crate::utils::containers::ensure_postgres_replicated().await;
         let secret = || {
@@ -93,7 +93,7 @@ pub async fn build_data_store(typ: &str, path: &str) -> DataStore {
             ..Default::default()
         });
     }
-    // inbuxa: a MySQL source with a replica, with and without GTIDs
+    // Hearth Mail: a MySQL source with a replica, with and without GTIDs
     if let Some(gtid) = match typ {
         "MySqlReplicated" => Some(true),
         "MySqlReplicatedPosition" => Some(false),
@@ -298,7 +298,7 @@ async fn build_blob_store(typ: BlobStoreType, path: &str) -> BlobStore {
             path: path.to_string(),
             ..Default::default()
         }),
-        // inbuxa: scale-out storage (ST-16): three FileSystem members
+        // Hearth Mail: scale-out storage (ST-16): three FileSystem members
         BlobStoreType::Sharded => BlobStore::Sharded(registry::schema::structs::ShardedBlobStore {
             stores: (1..=3)
                 .map(|n| {
@@ -363,7 +363,7 @@ async fn build_search_store(typ: SearchStoreType, _path: &str) -> SearchStore {
 }
 
 pub async fn wait_for_tasks(server: &Server, skip_not_due: bool, skip_permanent_failures: bool) {
-    // inbuxa: a compat run opens a copy of a real server's store, and its
+    // Hearth Mail: a compat run opens a copy of a real server's store, and its
     // task queue comes too: ACME renewals due months from now, work that
     // can never run on this machine. Waiting for that to drain never ends,
     // so skip what isn't due and what has already failed for good, and give
@@ -423,7 +423,7 @@ pub async fn wait_for_tasks(server: &Server, skip_not_due: bool, skip_permanent_
     }
 }
 
-/// inbuxa: waits for the task queue to empty, giving up after `within`, and
+/// Hearth Mail: waits for the task queue to empty, giving up after `within`, and
 /// returns the task still queued then. The task manager only looks at the
 /// queue again when woken or every few minutes, so a write that queues a
 /// task without waking it shows up here as a task that sits.

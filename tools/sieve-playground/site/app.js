@@ -912,7 +912,7 @@ async function initialWorkspace() {
 
 function clearReloadFlag() {
   try {
-    sessionStorage.removeItem("inbuxa-sieve.reloaded");
+    sessionStorage.removeItem("hearth-mail-sieve.reloaded");
   } catch (_) {
     return;
   }

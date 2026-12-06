@@ -25,8 +25,8 @@ use types::id::Id;
 
 const USING: &[&str] = &[
     "urn:ietf:params:jmap:core",
-    "urn:inbuxa:jmap",
-    "urn:inbuxa:jmap:registry",
+    "urn:hearth-mail:jmap",
+    "urn:hearth-mail:jmap:registry",
 ];
 
 async fn call(account: &Account, method: &str, mut arguments: Value) -> (String, Value) {
@@ -101,16 +101,16 @@ pub async fn test(test: &mut TestServer) {
         .await;
 
     // Reads and exports the audit log
-    let (name, response) = call(&officer, "inbuxa:AuditEvent/query", json!({})).await;
+    let (name, response) = call(&officer, "hearth-mail:AuditEvent/query", json!({})).await;
     assert_eq!(
-        name, "inbuxa:AuditEvent/query",
+        name, "hearth-mail:AuditEvent/query",
         "the officer reads the audit log: {response}"
     );
 
     // Places and releases a hold: that is the role
     let (name, response) = call(
         &officer,
-        "inbuxa:LegalHold/set",
+        "hearth-mail:LegalHold/set",
         json!({"reason": "Regulator's request", "create": {"h": {"name": "Matter 9001",
             "scope": {"accounts": [officer.id_string()]}}}}),
     )
@@ -121,7 +121,7 @@ pub async fn test(test: &mut TestServer) {
         .to_string();
     let (_, response) = call(
         &officer,
-        "inbuxa:LegalHold/set",
+        "hearth-mail:LegalHold/set",
         json!({"reason": "Closed", "update": {hold.as_str(): {"released": true}}}),
     )
     .await;
@@ -153,7 +153,7 @@ pub async fn test(test: &mut TestServer) {
     );
     let (name, response) = call(
         &officer,
-        "inbuxa:AuditSettings/set",
+        "hearth-mail:AuditSettings/set",
         json!({"update": {"singleton": {"keepForDays": 90}}}),
     )
     .await;
@@ -202,20 +202,20 @@ pub async fn test(test: &mut TestServer) {
             })}),
         )
         .await;
-    let (name, response) = call(&t_officer, "inbuxa:AuditEvent/query", json!({})).await;
+    let (name, response) = call(&t_officer, "hearth-mail:AuditEvent/query", json!({})).await;
     assert_eq!(
-        name, "inbuxa:AuditEvent/query",
+        name, "hearth-mail:AuditEvent/query",
         "the tenant officer reads the audit log: {response}"
     );
-    let (name, response) = call(&t_officer, "inbuxa:LegalHold/get", json!({"ids": null})).await;
+    let (name, response) = call(&t_officer, "hearth-mail:LegalHold/get", json!({"ids": null})).await;
     assert_eq!(
         name, "error",
         "LH-13: the tenant officer read holds: {response}"
     );
 
     // The data inventory (§6): the officer reads it, facts not verdicts
-    let (name, response) = call(&officer, "inbuxa:DataInventory/get", json!({"ids": null})).await;
-    assert_eq!(name, "inbuxa:DataInventory/get", "{response}");
+    let (name, response) = call(&officer, "hearth-mail:DataInventory/get", json!({"ids": null})).await;
+    assert_eq!(name, "hearth-mail:DataInventory/get", "{response}");
     let inventory = response["list"][0].clone();
     let ids: Vec<&str> = inventory["items"]
         .as_array()
@@ -243,14 +243,14 @@ pub async fn test(test: &mut TestServer) {
             vec![],
         )
         .await;
-    let (name, _) = call(&plain, "inbuxa:DataInventory/get", json!({"ids": null})).await;
+    let (name, _) = call(&plain, "hearth-mail:DataInventory/get", json!({"ids": null})).await;
     assert_eq!(
         name, "error",
         "a user without sysComplianceGet read the inventory"
     );
 
     // A tenant's officer sees the tenant's slice, and no processors
-    let (_, response) = call(&t_officer, "inbuxa:DataInventory/get", json!({"ids": null})).await;
+    let (_, response) = call(&t_officer, "hearth-mail:DataInventory/get", json!({"ids": null})).await;
     let slice = &response["list"][0];
     assert!(
         slice["items"]
@@ -269,7 +269,7 @@ pub async fn test(test: &mut TestServer) {
     )
     .await;
     assert!(response["created"].get("w").is_some(), "{response}");
-    let (_, response) = call(&officer, "inbuxa:DataInventory/get", json!({"ids": null})).await;
+    let (_, response) = call(&officer, "hearth-mail:DataInventory/get", json!({"ids": null})).await;
     let inventory = &response["list"][0];
     assert!(
         inventory["processors"]
@@ -287,7 +287,7 @@ pub async fn test(test: &mut TestServer) {
     assert_eq!(webhooks["leavesHost"], json!(true));
     let (_, response) = call(
         &officer,
-        "inbuxa:InventorySnapshot/get",
+        "hearth-mail:InventorySnapshot/get",
         json!({"ids": null, "properties": ["id", "takenAt", "trigger", "summary"]}),
     )
     .await;
@@ -312,7 +312,7 @@ pub async fn test(test: &mut TestServer) {
     )
     .await;
     assert!(response["updated"].get("singleton").is_some(), "{response}");
-    let (_, response) = call(&officer, "inbuxa:DataInventory/get", json!({"ids": null})).await;
+    let (_, response) = call(&officer, "hearth-mail:DataInventory/get", json!({"ids": null})).await;
     let trace = response["list"][0]["items"]
         .as_array()
         .unwrap()
@@ -347,7 +347,7 @@ pub async fn test(test: &mut TestServer) {
     let enabled = |response: &Value| response["list"][0]["enable"].clone();
     let (_, response) = call(&admin, "x:SpamDnsblServer/get", json!({"ids": [msbl]})).await;
     assert_eq!(enabled(&response), json!(true));
-    let (_, response) = call(&officer, "inbuxa:DataInventory/get", json!({"ids": null})).await;
+    let (_, response) = call(&officer, "hearth-mail:DataInventory/get", json!({"ids": null})).await;
     assert!(
         response["list"][0]["processors"]
             .as_array()

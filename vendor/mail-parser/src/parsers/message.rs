@@ -18,7 +18,7 @@ use super::MessageStream;
 
 const MAX_NESTED_ENCODED: usize = 3;
 
-// inbuxa: the most message/rfc822 parts without an encoding nested in one
+// Hearth Mail: the most message/rfc822 parts without an encoding nested in one
 // another. Each level is a Message inside its parent, and dropping one takes
 // a stack frame per level, so a message of a megabyte or two nested tens of
 // thousands deep overflowed a 2 MiB thread stack and aborted the process.
@@ -27,7 +27,7 @@ const MAX_NESTED_ENCODED: usize = 3;
 // this deep.
 pub const MAX_NESTED_MESSAGES: usize = 20;
 
-// inbuxa: the most header fields kept for one part, and for one message
+// Hearth Mail: the most header fields kept for one part, and for one message
 // with all its parts and nested messages. Each field parses into a struct
 // of over a hundred bytes and can be as short as four, so a 100 MB header
 // block took gigabytes. Fields past either limit are read past and left

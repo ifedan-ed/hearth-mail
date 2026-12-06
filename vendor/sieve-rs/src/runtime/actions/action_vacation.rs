@@ -25,7 +25,7 @@ use crate::{
 
 pub(crate) const MAX_SUBJECT_LEN: usize = 256;
 
-// inbuxa: RFC 3834: anything but "no" means a program sent the message, and
+// Hearth Mail: RFC 3834: anything but "no" means a program sent the message, and
 // a program's mail is not answered
 pub(crate) fn is_auto_submitted(value: &HeaderValue) -> bool {
     value
@@ -111,7 +111,7 @@ impl TestVacation {
                 HeaderName::Received => {
                     received_count += 1;
                 }
-                // inbuxa: mail-parser names Auto-Submitted itself, so it never
+                // Hearth Mail: mail-parser names Auto-Submitted itself, so it never
                 // arrived as HeaderName::Other and the check never ran
                 HeaderName::AutoSubmitted if is_auto_submitted(&header.value) => {
                     return TestResult::Bool(false);

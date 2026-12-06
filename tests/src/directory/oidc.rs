@@ -478,7 +478,7 @@ pub async fn test() {
 
     // Test 10: each domain's own provider answers discovery (DIR-12)
     let second = admin
-        .registry_create_object(realm_directory("inbuxa", None))
+        .registry_create_object(realm_directory("hearth-mail", None))
         .await;
     let other_domain = admin
         .registry_create_object(Domain {
@@ -497,7 +497,7 @@ pub async fn test() {
         .unwrap();
     for (address, realm) in [
         (JOHN, "realms/stalwart"),
-        ("someone@second.example.org", "realms/inbuxa"),
+        ("someone@second.example.org", "realms/hearth-mail"),
     ] {
         let document = http
             .get(format!("https://127.0.0.1:8899/api/discover/{address}"))
@@ -511,7 +511,7 @@ pub async fn test() {
     }
     for (domain, realm) in [
         ("example.org", "realms/stalwart"),
-        ("second.example.org", "realms/inbuxa"),
+        ("second.example.org", "realms/hearth-mail"),
     ] {
         let pacc = server(&test).get_pacc_for_domain(domain).await.unwrap();
         assert!(pacc.contains(realm), "test 10: PACC for {domain}: {pacc}");

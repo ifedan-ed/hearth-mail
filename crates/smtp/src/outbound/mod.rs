@@ -26,7 +26,7 @@ pub mod error;
 pub mod local;
 pub mod lookup;
 pub mod mta_sts;
-// inbuxa: outbound through inbuxa Relay (relay spec, RL-24)
+// Hearth Mail: outbound through Hearth Mail Relay (relay spec, RL-24)
 pub mod relay;
 pub mod session;
 
@@ -43,7 +43,7 @@ pub(super) enum DeliveryResult {
         rcpt_idxs: Vec<usize>,
         retry_at: u64,
     },
-    // inbuxa: handed to the relay named, which reports what became of it
+    // Hearth Mail: handed to the relay named, which reports what became of it
     Relayed {
         relay: Box<str>,
         rcpt_idx: usize,

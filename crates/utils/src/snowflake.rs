@@ -98,7 +98,7 @@ impl SnowflakeIdGenerator {
             })
     }
 
-    // inbuxa: the first id of a UNIX second, so ids can be searched by time
+    // Hearth Mail: the first id of a UNIX second, so ids can be searched by time
     // (monitoring history)
     pub fn first_id_at(timestamp: u64) -> u64 {
         (timestamp.saturating_sub(DEFAULT_EPOCH) * 1000) << (SEQUENCE_LEN + NODE_ID_LEN)
@@ -108,7 +108,7 @@ impl SnowflakeIdGenerator {
         (id >> (SEQUENCE_LEN + NODE_ID_LEN)) / 1000 + DEFAULT_EPOCH
     }
 
-    // inbuxa: the node that made the id, so per-node history (metric
+    // Hearth Mail: the node that made the id, so per-node history (metric
     // totals) can be told apart
     pub fn to_node_id(id: u64) -> u64 {
         id & NODE_ID_MASK

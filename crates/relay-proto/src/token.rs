@@ -6,7 +6,7 @@
 
 //! Joining (spec "Joining and reset", RL-8).
 //!
-//! inbuxa-admin shows the join token once. The relay keeps the downstream's
+//! hearth-mail-admin shows the join token once. The relay keeps the downstream's
 //! CA pin and the secret from it; on the first link the downstream sends a
 //! nonce, and the relay proves it holds the token with
 //! `HMAC-SHA256(secret, nonce || relay link pin)`. The downstream then pins
@@ -26,7 +26,7 @@ pub const TOKEN_VERSION: u32 = 1;
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct JoinToken {
     pub v: u32,
-    /// The `inbuxa:Relay` id on the downstream.
+    /// The `hearth-mail:Relay` id on the downstream.
     pub relay_id: String,
     /// The downstream link CA's key pin (RL-6).
     #[serde(with = "b64")]

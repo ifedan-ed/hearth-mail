@@ -154,7 +154,7 @@ impl TestAddress {
                     self.mime_anychild,
                     |header, _, _| {
                         ctx.find_addresses(header, &self.address_part, |value| {
-                            // inbuxa: each value is compared with those kept so far
+                            // Hearth Mail: each value is compared with those kept so far
                             if ctx.charge_scan(value.len().saturating_mul(values.len() + 1)) {
                                 return true;
                             }

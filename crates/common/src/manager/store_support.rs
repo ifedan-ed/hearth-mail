@@ -28,13 +28,13 @@ use crate::config::storage::Storage;
 use std::sync::OnceLock;
 use store::kind::{BlobKind, MemoryKind, SearchKind, StoreKind};
 
-/// The environment setting that turns ActiveSync off: `INBUXA_ACTIVESYNC`
+/// The environment setting that turns ActiveSync off: `HEARTH_MAIL_ACTIVESYNC`
 /// takes `on` or `off`. Unset is `on`: ActiveSync is part of the server.
 pub const ACTIVESYNC_ENV: &str = "ACTIVESYNC";
 
 static ACTIVESYNC: OnceLock<bool> = OnceLock::new();
 
-/// Reads `INBUXA_ACTIVESYNC` once, at start. Any value but `on` or `off`
+/// Reads `HEARTH_MAIL_ACTIVESYNC` once, at start. Any value but `on` or `off`
 /// is an error, so a typing mistake does not leave ActiveSync on.
 pub fn init_activesync() -> Result<bool, String> {
     let on = parse_activesync(types::branding::env_var(ACTIVESYNC_ENV).ok().as_deref())?;
@@ -52,7 +52,7 @@ fn parse_activesync(value: Option<&str>) -> Result<bool, String> {
         None | Some("on") => Ok(true),
         Some("off") => Ok(false),
         Some(other) => Err(format!(
-            "INBUXA_ACTIVESYNC is {other:?}; it takes on or off"
+            "HEARTH_MAIL_ACTIVESYNC is {other:?}; it takes on or off"
         )),
     }
 }
@@ -165,7 +165,7 @@ pub fn judge(stores: &StoresInUse, activesync: bool) -> Verdict {
             "The search store is {}, and ActiveSync is on. With a search store other than \
              PostgreSQL or MySQL, a message delivered just before a device's first sync of a \
              folder can be missing from that sync. Use PostgreSQL (or MySQL) as the search \
-             store, or turn ActiveSync off with INBUXA_ACTIVESYNC=off.",
+             store, or turn ActiveSync off with HEARTH_MAIL_ACTIVESYNC=off.",
             search_name(stores.search)
         ));
     }
@@ -267,7 +267,7 @@ mod tests {
             // No refusal reads as an empty one, which names no store
             let refusal = judge(&all_in(kind), true).refusal.unwrap_or_default();
             assert!(refusal.contains(kind.name()), "{refusal}");
-            assert!(refusal.contains("INBUXA_ACTIVESYNC=off"), "{refusal}");
+            assert!(refusal.contains("HEARTH_MAIL_ACTIVESYNC=off"), "{refusal}");
         }
         // An external search engine beside PostgreSQL has the same gap
         for search in [SearchKind::Elasticsearch, SearchKind::Meilisearch] {

@@ -63,10 +63,10 @@ impl Listener {
                 ttl: listener.ttl,
             };
 
-            // inbuxa: #485: a listener opens in its own task, so a port still
+            // Hearth Mail: #485: a listener opens in its own task, so a port still
             // held by the previous process can be waited out without holding
             // up the rest. Only listeners configured at startup may end the
-            // process, and only when INBUXA_LISTENER_FAILURE=exit.
+            // process, and only when HEARTH_MAIL_LISTENER_FAILURE=exit.
             let at_startup = super::bind_health::is_startup();
 
             // Spawn listener
@@ -110,12 +110,12 @@ impl Listener {
                         {
                             trc::event!(
                                 Server(trc::ServerEvent::StartupError),
-                                Details = "A listener couldn't open and INBUXA_LISTENER_FAILURE=exit: stopping",
+                                Details = "A listener couldn't open and HEARTH_MAIL_LISTENER_FAILURE=exit: stopping",
                                 ListenerId = instance.id.clone(),
                                 Reason = err.clone(),
                             );
                             eprintln!(
-                                "Listener {key} couldn't open ({err}) and INBUXA_LISTENER_FAILURE=exit: stopping."
+                                "Listener {key} couldn't open ({err}) and HEARTH_MAIL_LISTENER_FAILURE=exit: stopping."
                             );
                             // Give the log a moment to write the events above
                             tokio::time::sleep(Duration::from_millis(500)).await;
@@ -394,7 +394,7 @@ impl Listeners {
         for server in &self.servers {
             for listener in &server.listeners {
                 if let Err(err) = listener.socket.bind(listener.addr) {
-                    // inbuxa: K-S1: the image no longer carries the capability
+                    // Hearth Mail: K-S1: the image no longer carries the capability
                     // to bind low ports, so say what grants it
                     let hint = if err.kind() == std::io::ErrorKind::PermissionDenied
                         && listener.addr.port() < 1024
@@ -485,7 +485,7 @@ impl Listeners {
     }
 }
 
-/// inbuxa: #485: listens on a socket, binding it again if the bind at
+/// Hearth Mail: #485: listens on a socket, binding it again if the bind at
 /// startup failed. A port in use is retried for `RETRY_FOR`, and recorded
 /// as a failure meanwhile, so the node reports not ready while it waits.
 async fn open(
@@ -554,7 +554,7 @@ impl TcpListener {
     }
 
     pub fn listen(self) -> Result<tokio::net::TcpListener, String> {
-        // inbuxa: a socket whose bind failed is still unbound, and listen()
+        // Hearth Mail: a socket whose bind failed is still unbound, and listen()
         // on it makes the kernel pick a random port on every interface
         if !self
             .socket
@@ -653,7 +653,7 @@ mod tests {
         assert!(err.contains("isn't bound"), "{err}");
     }
 
-    // inbuxa: #485
+    // Hearth Mail: #485
     #[tokio::test]
     async fn a_port_in_use_is_waited_for() {
         let held = std::net::TcpListener::bind("127.0.0.1:0").unwrap();

@@ -5,12 +5,12 @@
  */
 
 //! Checking the store's blobs (docs/spec/features/store-check.md): the
-//! `inbuxa:StoreCheck` objects. A check reports which blobs the server's
+//! `hearth-mail:StoreCheck` objects. A check reports which blobs the server's
 //! data needs and doesn't have, and changes nothing. The check itself runs
-//! in `services::inbuxa_store_check`; this module keeps what a check is and
+//! in `services::hearth_mail_store_check`; this module keeps what a check is and
 //! what it found.
 //!
-//! Kept in the fork's subspace (`store::SUBSPACE_INBUXA`), never in the
+//! Kept in the fork's subspace (`store::SUBSPACE_HEARTH_MAIL`), never in the
 //! registry (SV-1). Every key starts with `V` (verify), then one byte for
 //! the kind:
 //!
@@ -20,12 +20,12 @@
 //! - `r`: the id of the check that runs now (u32), so only one runs at a
 //!   time across the server (SV-2).
 //!
-//! `Vs` is the store's version (`common::INBUXA_STORE_VERSION_KEY`), so no
+//! `Vs` is the store's version (`common::HEARTH_MAIL_STORE_VERSION_KEY`), so no
 //! kind here is `s`. Numbers are big-endian.
 
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize, de::DeserializeOwned};
 use store::{
-    Deserialize, IterateParams, SUBSPACE_INBUXA, Serialize, SerializeInfallible, Store, U32_LEN,
+    Deserialize, IterateParams, SUBSPACE_HEARTH_MAIL, Serialize, SerializeInfallible, Store, U32_LEN,
     ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass, assert::AssertValue},
 };
@@ -187,7 +187,7 @@ impl Progress {
     }
 }
 
-/// An `inbuxa:StoreCheck` (SV-1).
+/// An `hearth-mail:StoreCheck` (SV-1).
 #[derive(Debug, Clone, PartialEq, SerdeSerialize, SerdeDeserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StoreCheck {
@@ -277,7 +277,7 @@ impl<T: DeserializeOwned + Sync + Send> Deserialize for Json<T> {
 
 fn any(key: Vec<u8>) -> ValueClass {
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }

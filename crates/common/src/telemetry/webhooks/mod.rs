@@ -27,7 +27,7 @@ use trc::{
 
 pub(crate) fn spawn_webhook_tracer(builder: SubscriberBuilder, settings: WebhookTracer) {
     let (tx, mut rx) = builder.register();
-    // inbuxa: failed deliveries come back through a weak sender, so the
+    // Hearth Mail: failed deliveries come back through a weak sender, so the
     // channel closes when the collector drops this webhook (removed, or
     // replaced after a settings change) and the task ends; upstream held a
     // sender here and the task outlived its subscription
@@ -65,7 +65,7 @@ pub(crate) fn spawn_webhook_tracer(builder: SubscriberBuilder, settings: Webhook
                     }
                 }
                 Ok(None) => {
-                    // inbuxa: deliver what is pending rather than drop it
+                    // Hearth Mail: deliver what is pending rather than drop it
                     if !pending_events.is_empty() {
                         spawn_webhook_handler(
                             settings.clone(),
@@ -194,10 +194,10 @@ fn sign(headers: &mut hyper::HeaderMap, key: &str, body: &str) {
     }
 }
 
-/// inbuxa: "Send test" for a saved webhook (settings-reorg, Webhooks). One
+/// Hearth Mail: "Send test" for a saved webhook (settings-reorg, Webhooks). One
 /// sample event, sent the way a real batch is: the same URL, headers, sign-in,
 /// signature, timeout and certificate checks. The event's type,
-/// `webhook.test`, is none the server raises, and an `X-Inbuxa-Test` header
+/// `webhook.test`, is none the server raises, and an `X-Hearth-Mail-Test` header
 /// marks it, so a receiver can tell it apart. Answers the HTTP status, or why
 /// nothing came back.
 pub async fn send_test(hook: &registry::schema::structs::WebHook) -> Result<u16, String> {
@@ -220,12 +220,12 @@ pub async fn send_test(hook: &registry::schema::structs::WebHook) -> Result<u16,
             "id": format!("test-{created}"),
             "createdAt": mail_parser::DateTime::from_timestamp(created as i64).to_rfc3339(),
             "type": "webhook.test",
-            "data": { "details": "A test from inbuxa Admin. Nothing happened on the server." },
+            "data": { "details": "A test from Hearth Mail Admin. Nothing happened on the server." },
         }]
     })
     .to_string();
     sign(&mut headers, &key, &body);
-    headers.insert("X-Inbuxa-Test", "true".parse().unwrap());
+    headers.insert("X-Hearth-Mail-Test", "true".parse().unwrap());
 
     let response = utils::http::http_client_builder(hook.allow_invalid_certs)
         .build()
@@ -298,7 +298,7 @@ mod tests {
         let request = task.await.unwrap();
         let (head, body) = request.split_once("\r\n\r\n").unwrap();
         let head = head.to_ascii_lowercase();
-        assert!(head.contains("x-inbuxa-test: true"), "{head}");
+        assert!(head.contains("x-hearth-mail-test: true"), "{head}");
         let parsed: serde_json::Value = serde_json::from_str(body).unwrap();
         assert_eq!(parsed["events"][0]["type"], "webhook.test");
         let tag = hmac::sign(&hmac::Key::new(hmac::HMAC_SHA256, b"k"), body.as_bytes());

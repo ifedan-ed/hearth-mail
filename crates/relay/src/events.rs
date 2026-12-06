@@ -12,7 +12,7 @@
 //! downstream already has them: the envelope of a message it receives.
 
 use crate::state::write_atomic;
-use inbuxa_relay_proto::{time, types::RelayEvent};
+use hearth_mail_relay_proto::{time, types::RelayEvent};
 use serde_json::{Map, Value};
 use std::{
     collections::{HashSet, VecDeque},
@@ -93,7 +93,7 @@ impl Events {
             .open(&self.path)
             .and_then(|mut f| writeln!(f, "{line}"));
         if let Err(e) = written {
-            eprintln!("inbuxa-relay: could not record an event: {e}");
+            eprintln!("hearth-mail-relay: could not record an event: {e}");
         }
         let id = event.id.clone();
         self.list.push_back((self.modseq, event));
@@ -180,7 +180,7 @@ impl Events {
         if !removed.is_empty()
             && let Err(e) = self.rewrite()
         {
-            eprintln!("inbuxa-relay: could not rewrite the event file: {e}");
+            eprintln!("hearth-mail-relay: could not rewrite the event file: {e}");
         }
         removed
     }
@@ -207,7 +207,7 @@ mod tests {
 
     #[test]
     fn record_ack_reload() {
-        let dir = std::env::temp_dir().join(format!("inbuxa-relay-events-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hearth-mail-relay-events-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("events.jsonl");
@@ -235,7 +235,7 @@ mod tests {
     fn full_list_isnt_rewritten_per_event() {
         use std::os::unix::fs::MetadataExt;
         let dir =
-            std::env::temp_dir().join(format!("inbuxa-relay-events-cap-{}", std::process::id()));
+            std::env::temp_dir().join(format!("hearth-mail-relay-events-cap-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("events.jsonl");

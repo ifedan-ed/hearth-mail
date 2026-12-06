@@ -168,7 +168,7 @@ pub async fn test(test: &TestServer) {
         }
     }
 
-    // inbuxa: a property listed twice is returned once, in Email/get and
+    // Hearth Mail: a property listed twice is returned once, in Email/get and
     // Email/parse alike, for the object and for each body part
     let blob_id = client
         .upload(

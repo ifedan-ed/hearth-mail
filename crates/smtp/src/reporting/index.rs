@@ -44,7 +44,7 @@ pub trait InternalReportIndex: ObjectImpl {
 
     /// Moves the report's delivery, and its queued task, to `at`.
     ///
-    /// inbuxa: the new queue row carries the task's type, as
+    /// Hearth Mail: the new queue row carries the task's type, as
     /// `schedule_task_with_id` writes it, and the task row gets the new due
     /// too. `queued` is the task as stored: its due, not the report's
     /// `deliverAt`, is the queue row that exists (they differ once the task

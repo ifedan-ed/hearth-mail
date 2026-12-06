@@ -4,15 +4,15 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! `inbuxa:FrontEnds`, where the server's front ends are (contract C-4): the
+//! `hearth-mail:FrontEnds`, where the server's front ends are (contract C-4): the
 //! console's address, the webmail's and its client secret, and any further
 //! origins allowed to call the server from a browser.
 //!
-//! It stands beside the `INBUXA_ADMIN_URL`, `INBUXA_WEBMAIL_URL` and
-//! `INBUXA_WEBMAIL_CLIENT_SECRET` environment variables rather than replacing
+//! It stands beside the `HEARTH_MAIL_ADMIN_URL`, `HEARTH_MAIL_WEBMAIL_URL` and
+//! `HEARTH_MAIL_WEBMAIL_CLIENT_SECRET` environment variables rather than replacing
 //! them: a server configured through its environment keeps working, and what
 //! is stored here is added to it. That is what lets a second machine add its
-//! front ends over JMAP (the installer's `inbuxa join`) without touching the
+//! front ends over JMAP (the installer's `hearth-mail join`) without touching the
 //! server's environment.
 //!
 //! The webmail's secret is kept only as its Argon2 hash, the form the OAuth
@@ -23,7 +23,7 @@
 
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
 use store::{
-    Deserialize, SUBSPACE_INBUXA, Store, ValueKey,
+    Deserialize, SUBSPACE_HEARTH_MAIL, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use trc::AddContext;
@@ -31,11 +31,11 @@ use trc::AddContext;
 #[derive(Debug, Clone, Default, PartialEq, Eq, SerdeSerialize, SerdeDeserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FrontEnds {
-    /// Where INBUXA Admin is served: registers `inbuxa-admin`'s redirect URI
+    /// Where Hearth Mail Admin is served: registers `hearth-mail-admin`'s redirect URI
     /// and allows its origin (C-6, C-14).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub admin_url: Option<String>,
-    /// Where inbuxa-webmail is served: registers `ihasmail-inbuxa`'s redirect
+    /// Where hearth-mail-webmail is served: registers `ihasmail-hearth-mail`'s redirect
     /// URI and allows its origin.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub webmail_url: Option<String>,
@@ -54,7 +54,7 @@ pub struct FrontEnds {
 
 fn key() -> ValueClass {
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key: b"Fe".to_vec(),
     })
 }

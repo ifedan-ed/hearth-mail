@@ -539,7 +539,7 @@ pub async fn test(test: &mut TestServer) {
         .registry_destroy_object_expect_err(ObjectType::Task, task_id)
         .await
         .assert_type(SetErrorType::Forbidden)
-        .assert_description_contains("inbuxa:DeletedAccount/set");
+        .assert_description_contains("hearth-mail:DeletedAccount/set");
     assert!(pending_destroy(test, gone_id).await, "#313: still due");
 
     // Its name is held (UD-16)
@@ -575,8 +575,8 @@ pub async fn test(test: &mut TestServer) {
     );
     let response = user
         .jmap_request(
-            &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
-            json!([["inbuxa:DeletedAccount/get", {"accountId": user.id_string(), "ids": null}, "0"]]),
+            &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"],
+            json!([["hearth-mail:DeletedAccount/get", {"accountId": user.id_string(), "ids": null}, "0"]]),
         )
         .await;
     assert_eq!(
@@ -722,13 +722,13 @@ pub async fn undelete_tests() {
 /// Acceptance test 16 (compat): archived items written before the cutover
 /// read back unchanged through `x:ArchivedItem`, and restore.
 ///
-/// INBUXA held no archived items (spec, observed 1), so the items to check
+/// Hearth Mail held no archived items (spec, observed 1), so the items to check
 /// are made on a copy of its data, through the Enterprise server, before the
 /// copy is opened here:
 ///
-/// - `INBUXA_COMPAT_ADMIN`: `name:password` of a server-level administrator
+/// - `HEARTH_MAIL_COMPAT_ADMIN`: `name:password` of a server-level administrator
 ///   in that data;
-/// - `INBUXA_COMPAT_ARCHIVED`: a JSON file of `x:ArchivedItem/get` results
+/// - `HEARTH_MAIL_COMPAT_ARCHIVED`: a JSON file of `x:ArchivedItem/get` results
 ///   recorded against the Enterprise server, each with its `id` and
 ///   `accountId`;
 ///
@@ -737,15 +737,15 @@ pub async fn undelete_tests() {
 #[ignore]
 #[tokio::test(flavor = "multi_thread")]
 pub async fn undelete_compat() {
-    let admin = std::env::var("INBUXA_COMPAT_ADMIN").expect("INBUXA_COMPAT_ADMIN");
+    let admin = std::env::var("HEARTH_MAIL_COMPAT_ADMIN").expect("HEARTH_MAIL_COMPAT_ADMIN");
     let items: Vec<Value> = serde_json::from_slice(
-        &std::fs::read(std::env::var("INBUXA_COMPAT_ARCHIVED").expect("INBUXA_COMPAT_ARCHIVED"))
+        &std::fs::read(std::env::var("HEARTH_MAIL_COMPAT_ARCHIVED").expect("HEARTH_MAIL_COMPAT_ARCHIVED"))
             .expect("archived items file"),
     )
     .expect("archived items JSON");
     assert!(
         std::env::var("NO_INSERT").is_ok(),
-        "NO_INSERT must be set, or the copy of inbuxa's data is wiped"
+        "NO_INSERT must be set, or the copy of Hearth Mail's data is wiped"
     );
 
     let test = TestServerBuilder::new("undelete_compat")
@@ -763,7 +763,7 @@ pub async fn undelete_compat() {
         Id::from(u32::MAX),
     );
 
-    admin.assert_authenticates("INBUXA_COMPAT_ADMIN").await;
+    admin.assert_authenticates("HEARTH_MAIL_COMPAT_ADMIN").await;
 
     for recorded in &items {
         let id = recorded["id"].as_str().unwrap();
@@ -904,8 +904,8 @@ impl Account {
 
     async fn deleted_accounts(&self) -> Vec<Value> {
         self.jmap_request(
-            &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
-            json!([["inbuxa:DeletedAccount/get", {"accountId": self.id_string(), "ids": null}, "0"]]),
+            &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"],
+            json!([["hearth-mail:DeletedAccount/get", {"accountId": self.id_string(), "ids": null}, "0"]]),
         )
         .await
         .list()
@@ -915,8 +915,8 @@ impl Account {
     async fn deleted_account_set(&self, mut args: Value) -> JmapResponse {
         args["accountId"] = json!(self.id_string());
         self.jmap_request(
-            &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
-            json!([["inbuxa:DeletedAccount/set", args, "0"]]),
+            &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"],
+            json!([["hearth-mail:DeletedAccount/set", args, "0"]]),
         )
         .await
     }

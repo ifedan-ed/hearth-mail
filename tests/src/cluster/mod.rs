@@ -8,8 +8,8 @@
 
 pub mod broadcast;
 #[cfg(feature = "nats")]
-pub mod coordinator; // inbuxa: coordinator reconnects
-pub mod front_reports; // inbuxa: every node records DMARC and TLS results
-pub mod live_roles; // inbuxa: role edits apply without a restart
+pub mod coordinator; // Hearth Mail: coordinator reconnects
+pub mod front_reports; // Hearth Mail: every node records DMARC and TLS results
+pub mod live_roles; // Hearth Mail: role edits apply without a restart
 pub mod stress;
-pub mod task_roles; // inbuxa: task types follow cluster roles
+pub mod task_roles; // Hearth Mail: task types follow cluster roles

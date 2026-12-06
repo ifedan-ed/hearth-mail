@@ -73,47 +73,47 @@ pub enum GetResponseMethod {
     ShareNotification(GetResponse<ShareNotification>),
     Registry(GetResponse<Registry>),
     MaskedEmail(GetResponse<crate::object::fastmail_masked_email::FastmailMaskedEmail>),
-    DeletedAccount(GetResponse<crate::object::inbuxa_deleted_account::DeletedAccount>),
-    AiLimits(GetResponse<crate::object::inbuxa_ai_limits::AiLimits>),
-    LogSettings(GetResponse<crate::object::inbuxa_log_settings::LogSettings>),
-    DlpSettings(GetResponse<crate::object::inbuxa_dlp_settings::DlpSettings>),
-    DataInventory(GetResponse<crate::object::inbuxa_data_inventory::DataInventory>),
-    InventorySnapshot(GetResponse<crate::object::inbuxa_inventory_snapshot::InventorySnapshot>),
-    AuditEvent(GetResponse<crate::object::inbuxa_audit::AuditEvent>),
-    AuditSettings(GetResponse<crate::object::inbuxa_audit::AuditSettings>),
-    AccountLock(GetResponse<crate::object::inbuxa_account_lock::AccountLock>),
-    LegalHold(GetResponse<crate::object::inbuxa_legal_hold::LegalHold>),
-    MailRule(GetResponse<crate::object::inbuxa_mail_rule::MailRule>),
-    Migration(GetResponse<crate::object::inbuxa_migration::Migration>),
-    StoreCheck(GetResponse<crate::object::inbuxa_store_check::StoreCheck>),
-    StoreSnapshot(GetResponse<crate::object::inbuxa_store_snapshot::StoreSnapshot>),
-    BlobStoreChange(GetResponse<crate::object::inbuxa_blob_store_change::BlobStoreChange>),
-    Relay(GetResponse<crate::object::inbuxa_relay::Relay>),
-    RelayMessage(GetResponse<crate::object::inbuxa_relay_message::RelayMessage>),
-    SecurityAcceptance(GetResponse<crate::object::inbuxa_security_acceptance::SecurityAcceptance>),
-    // inbuxa: passkeys
-    Passkey(GetResponse<crate::object::inbuxa_passkey::Passkey>),
+    DeletedAccount(GetResponse<crate::object::hearth_mail_deleted_account::DeletedAccount>),
+    AiLimits(GetResponse<crate::object::hearth_mail_ai_limits::AiLimits>),
+    LogSettings(GetResponse<crate::object::hearth_mail_log_settings::LogSettings>),
+    DlpSettings(GetResponse<crate::object::hearth_mail_dlp_settings::DlpSettings>),
+    DataInventory(GetResponse<crate::object::hearth_mail_data_inventory::DataInventory>),
+    InventorySnapshot(GetResponse<crate::object::hearth_mail_inventory_snapshot::InventorySnapshot>),
+    AuditEvent(GetResponse<crate::object::hearth_mail_audit::AuditEvent>),
+    AuditSettings(GetResponse<crate::object::hearth_mail_audit::AuditSettings>),
+    AccountLock(GetResponse<crate::object::hearth_mail_account_lock::AccountLock>),
+    LegalHold(GetResponse<crate::object::hearth_mail_legal_hold::LegalHold>),
+    MailRule(GetResponse<crate::object::hearth_mail_mail_rule::MailRule>),
+    Migration(GetResponse<crate::object::hearth_mail_migration::Migration>),
+    StoreCheck(GetResponse<crate::object::hearth_mail_store_check::StoreCheck>),
+    StoreSnapshot(GetResponse<crate::object::hearth_mail_store_snapshot::StoreSnapshot>),
+    BlobStoreChange(GetResponse<crate::object::hearth_mail_blob_store_change::BlobStoreChange>),
+    Relay(GetResponse<crate::object::hearth_mail_relay::Relay>),
+    RelayMessage(GetResponse<crate::object::hearth_mail_relay_message::RelayMessage>),
+    SecurityAcceptance(GetResponse<crate::object::hearth_mail_security_acceptance::SecurityAcceptance>),
+    // Hearth Mail: passkeys
+    Passkey(GetResponse<crate::object::hearth_mail_passkey::Passkey>),
     DeliverabilityReport(
-        GetResponse<crate::object::inbuxa_deliverability_report::DeliverabilityReport>,
+        GetResponse<crate::object::hearth_mail_deliverability_report::DeliverabilityReport>,
     ),
     DeliverabilitySettings(
-        GetResponse<crate::object::inbuxa_deliverability_settings::DeliverabilitySettings>,
+        GetResponse<crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>,
     ),
-    ReportExport(GetResponse<crate::object::inbuxa_report_export::ReportExport>),
-    ScheduledReport(GetResponse<crate::object::inbuxa_scheduled_report::ScheduledReport>),
+    ReportExport(GetResponse<crate::object::hearth_mail_report_export::ReportExport>),
+    ScheduledReport(GetResponse<crate::object::hearth_mail_scheduled_report::ScheduledReport>),
     ScheduledReportSettings(
-        GetResponse<crate::object::inbuxa_scheduled_report_settings::ScheduledReportSettings>,
+        GetResponse<crate::object::hearth_mail_scheduled_report_settings::ScheduledReportSettings>,
     ),
-    Journal(GetResponse<crate::object::inbuxa_journal::Journal>),
-    JournalEntry(GetResponse<crate::object::inbuxa_journal_entry::JournalEntry>),
-    HeldMessage(GetResponse<crate::object::inbuxa_held_message::HeldMessage>),
-    HoldExport(GetResponse<crate::object::inbuxa_hold_export::HoldExport>),
-    ProtocolPolicy(GetResponse<crate::object::inbuxa_protocol_policy::ProtocolPolicy>),
+    Journal(GetResponse<crate::object::hearth_mail_journal::Journal>),
+    JournalEntry(GetResponse<crate::object::hearth_mail_journal_entry::JournalEntry>),
+    HeldMessage(GetResponse<crate::object::hearth_mail_held_message::HeldMessage>),
+    HoldExport(GetResponse<crate::object::hearth_mail_hold_export::HoldExport>),
+    ProtocolPolicy(GetResponse<crate::object::hearth_mail_protocol_policy::ProtocolPolicy>),
     TenantProtocolPolicy(
-        GetResponse<crate::object::inbuxa_tenant_protocol_policy::TenantProtocolPolicy>,
+        GetResponse<crate::object::hearth_mail_tenant_protocol_policy::TenantProtocolPolicy>,
     ),
-    SharingPolicy(GetResponse<crate::object::inbuxa_sharing_policy::SharingPolicy>),
-    FrontEnds(GetResponse<crate::object::inbuxa_front_ends::FrontEnds>),
+    SharingPolicy(GetResponse<crate::object::hearth_mail_sharing_policy::SharingPolicy>),
+    FrontEnds(GetResponse<crate::object::hearth_mail_front_ends::FrontEnds>),
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -129,50 +129,50 @@ pub enum SetResponseMethod {
     ShareNotification(Box<SetResponse<ShareNotification>>),
     Registry(Box<SetResponse<Registry>>),
     MaskedEmail(Box<SetResponse<crate::object::fastmail_masked_email::FastmailMaskedEmail>>),
-    DeletedAccount(Box<SetResponse<crate::object::inbuxa_deleted_account::DeletedAccount>>),
-    AiLimits(Box<SetResponse<crate::object::inbuxa_ai_limits::AiLimits>>),
-    LogSettings(Box<SetResponse<crate::object::inbuxa_log_settings::LogSettings>>),
-    DlpSettings(Box<SetResponse<crate::object::inbuxa_dlp_settings::DlpSettings>>),
-    AuditSettings(Box<SetResponse<crate::object::inbuxa_audit::AuditSettings>>),
-    AuditExport(Box<SetResponse<crate::object::inbuxa_audit::AuditExport>>),
-    AuditVerification(Box<SetResponse<crate::object::inbuxa_audit::AuditVerification>>),
-    AccountLock(Box<SetResponse<crate::object::inbuxa_account_lock::AccountLock>>),
-    LegalHold(Box<SetResponse<crate::object::inbuxa_legal_hold::LegalHold>>),
-    MailRule(Box<SetResponse<crate::object::inbuxa_mail_rule::MailRule>>),
-    Migration(Box<SetResponse<crate::object::inbuxa_migration::Migration>>),
-    StoreCheck(Box<SetResponse<crate::object::inbuxa_store_check::StoreCheck>>),
-    StoreSnapshot(Box<SetResponse<crate::object::inbuxa_store_snapshot::StoreSnapshot>>),
-    BlobStoreChange(Box<SetResponse<crate::object::inbuxa_blob_store_change::BlobStoreChange>>),
-    Relay(Box<SetResponse<crate::object::inbuxa_relay::Relay>>),
-    RelayMessage(Box<SetResponse<crate::object::inbuxa_relay_message::RelayMessage>>),
+    DeletedAccount(Box<SetResponse<crate::object::hearth_mail_deleted_account::DeletedAccount>>),
+    AiLimits(Box<SetResponse<crate::object::hearth_mail_ai_limits::AiLimits>>),
+    LogSettings(Box<SetResponse<crate::object::hearth_mail_log_settings::LogSettings>>),
+    DlpSettings(Box<SetResponse<crate::object::hearth_mail_dlp_settings::DlpSettings>>),
+    AuditSettings(Box<SetResponse<crate::object::hearth_mail_audit::AuditSettings>>),
+    AuditExport(Box<SetResponse<crate::object::hearth_mail_audit::AuditExport>>),
+    AuditVerification(Box<SetResponse<crate::object::hearth_mail_audit::AuditVerification>>),
+    AccountLock(Box<SetResponse<crate::object::hearth_mail_account_lock::AccountLock>>),
+    LegalHold(Box<SetResponse<crate::object::hearth_mail_legal_hold::LegalHold>>),
+    MailRule(Box<SetResponse<crate::object::hearth_mail_mail_rule::MailRule>>),
+    Migration(Box<SetResponse<crate::object::hearth_mail_migration::Migration>>),
+    StoreCheck(Box<SetResponse<crate::object::hearth_mail_store_check::StoreCheck>>),
+    StoreSnapshot(Box<SetResponse<crate::object::hearth_mail_store_snapshot::StoreSnapshot>>),
+    BlobStoreChange(Box<SetResponse<crate::object::hearth_mail_blob_store_change::BlobStoreChange>>),
+    Relay(Box<SetResponse<crate::object::hearth_mail_relay::Relay>>),
+    RelayMessage(Box<SetResponse<crate::object::hearth_mail_relay_message::RelayMessage>>),
     SecurityAcceptance(
-        Box<SetResponse<crate::object::inbuxa_security_acceptance::SecurityAcceptance>>,
+        Box<SetResponse<crate::object::hearth_mail_security_acceptance::SecurityAcceptance>>,
     ),
-    // inbuxa: passkeys
-    Passkey(Box<SetResponse<crate::object::inbuxa_passkey::Passkey>>),
+    // Hearth Mail: passkeys
+    Passkey(Box<SetResponse<crate::object::hearth_mail_passkey::Passkey>>),
     DeliverabilityReport(
-        Box<SetResponse<crate::object::inbuxa_deliverability_report::DeliverabilityReport>>,
+        Box<SetResponse<crate::object::hearth_mail_deliverability_report::DeliverabilityReport>>,
     ),
     DeliverabilitySettings(
-        Box<SetResponse<crate::object::inbuxa_deliverability_settings::DeliverabilitySettings>>,
+        Box<SetResponse<crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>>,
     ),
-    ReportExport(Box<SetResponse<crate::object::inbuxa_report_export::ReportExport>>),
-    ScheduledReport(Box<SetResponse<crate::object::inbuxa_scheduled_report::ScheduledReport>>),
+    ReportExport(Box<SetResponse<crate::object::hearth_mail_report_export::ReportExport>>),
+    ScheduledReport(Box<SetResponse<crate::object::hearth_mail_scheduled_report::ScheduledReport>>),
     ScheduledReportSettings(
-        Box<SetResponse<crate::object::inbuxa_scheduled_report_settings::ScheduledReportSettings>>,
+        Box<SetResponse<crate::object::hearth_mail_scheduled_report_settings::ScheduledReportSettings>>,
     ),
-    Journal(Box<SetResponse<crate::object::inbuxa_journal::Journal>>),
-    JournalExport(Box<SetResponse<crate::object::inbuxa_journal_entry::JournalExport>>),
-    JournalVerification(Box<SetResponse<crate::object::inbuxa_journal_entry::JournalVerification>>),
-    HeldMessage(Box<SetResponse<crate::object::inbuxa_held_message::HeldMessage>>),
-    HoldExport(Box<SetResponse<crate::object::inbuxa_hold_export::HoldExport>>),
-    Explanation(Box<SetResponse<crate::object::inbuxa_explanation::Explanation>>),
-    ProtocolPolicy(Box<SetResponse<crate::object::inbuxa_protocol_policy::ProtocolPolicy>>),
+    Journal(Box<SetResponse<crate::object::hearth_mail_journal::Journal>>),
+    JournalExport(Box<SetResponse<crate::object::hearth_mail_journal_entry::JournalExport>>),
+    JournalVerification(Box<SetResponse<crate::object::hearth_mail_journal_entry::JournalVerification>>),
+    HeldMessage(Box<SetResponse<crate::object::hearth_mail_held_message::HeldMessage>>),
+    HoldExport(Box<SetResponse<crate::object::hearth_mail_hold_export::HoldExport>>),
+    Explanation(Box<SetResponse<crate::object::hearth_mail_explanation::Explanation>>),
+    ProtocolPolicy(Box<SetResponse<crate::object::hearth_mail_protocol_policy::ProtocolPolicy>>),
     TenantProtocolPolicy(
-        Box<SetResponse<crate::object::inbuxa_tenant_protocol_policy::TenantProtocolPolicy>>,
+        Box<SetResponse<crate::object::hearth_mail_tenant_protocol_policy::TenantProtocolPolicy>>,
     ),
-    SharingPolicy(Box<SetResponse<crate::object::inbuxa_sharing_policy::SharingPolicy>>),
-    FrontEnds(Box<SetResponse<crate::object::inbuxa_front_ends::FrontEnds>>),
+    SharingPolicy(Box<SetResponse<crate::object::hearth_mail_sharing_policy::SharingPolicy>>),
+    FrontEnds(Box<SetResponse<crate::object::hearth_mail_front_ends::FrontEnds>>),
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -185,7 +185,7 @@ pub enum ChangesResponseMethod {
     EmailSubmission(Box<ChangesResponse<EmailSubmission>>),
     Quota(Box<ChangesResponse<Quota>>),
     ShareNotification(Box<ChangesResponse<ShareNotification>>),
-    // inbuxa: x:MaskedEmail/changes
+    // Hearth Mail: x:MaskedEmail/changes
     Registry(Box<ChangesResponse<crate::object::registry::Registry>>),
 }
 
@@ -308,7 +308,7 @@ impl<'x> From<GetResponse<Sieve>> for ResponseMethod<'x> {
     }
 }
 
-// inbuxa: Fastmail's MaskedEmail
+// Hearth Mail: Fastmail's MaskedEmail
 impl<'x> From<GetResponse<crate::object::fastmail_masked_email::FastmailMaskedEmail>>
     for ResponseMethod<'x>
 {
@@ -325,144 +325,144 @@ impl<'x> From<SetResponse<crate::object::fastmail_masked_email::FastmailMaskedEm
     }
 }
 
-// inbuxa: AI call limits
-impl<'x> From<GetResponse<crate::object::inbuxa_protocol_policy::ProtocolPolicy>>
+// Hearth Mail: AI call limits
+impl<'x> From<GetResponse<crate::object::hearth_mail_protocol_policy::ProtocolPolicy>>
     for ResponseMethod<'x>
 {
-    fn from(value: GetResponse<crate::object::inbuxa_protocol_policy::ProtocolPolicy>) -> Self {
+    fn from(value: GetResponse<crate::object::hearth_mail_protocol_policy::ProtocolPolicy>) -> Self {
         ResponseMethod::Get(GetResponseMethod::ProtocolPolicy(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_protocol_policy::ProtocolPolicy>>
+impl<'x> From<SetResponse<crate::object::hearth_mail_protocol_policy::ProtocolPolicy>>
     for ResponseMethod<'x>
 {
-    fn from(value: SetResponse<crate::object::inbuxa_protocol_policy::ProtocolPolicy>) -> Self {
+    fn from(value: SetResponse<crate::object::hearth_mail_protocol_policy::ProtocolPolicy>) -> Self {
         ResponseMethod::Set(SetResponseMethod::ProtocolPolicy(Box::new(value)))
     }
 }
 
-impl<'x> From<GetResponse<crate::object::inbuxa_tenant_protocol_policy::TenantProtocolPolicy>>
+impl<'x> From<GetResponse<crate::object::hearth_mail_tenant_protocol_policy::TenantProtocolPolicy>>
     for ResponseMethod<'x>
 {
     fn from(
-        value: GetResponse<crate::object::inbuxa_tenant_protocol_policy::TenantProtocolPolicy>,
+        value: GetResponse<crate::object::hearth_mail_tenant_protocol_policy::TenantProtocolPolicy>,
     ) -> Self {
         ResponseMethod::Get(GetResponseMethod::TenantProtocolPolicy(value))
     }
 }
 
-impl<'x> From<GetResponse<crate::object::inbuxa_sharing_policy::SharingPolicy>>
+impl<'x> From<GetResponse<crate::object::hearth_mail_sharing_policy::SharingPolicy>>
     for ResponseMethod<'x>
 {
-    fn from(value: GetResponse<crate::object::inbuxa_sharing_policy::SharingPolicy>) -> Self {
+    fn from(value: GetResponse<crate::object::hearth_mail_sharing_policy::SharingPolicy>) -> Self {
         ResponseMethod::Get(GetResponseMethod::SharingPolicy(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_tenant_protocol_policy::TenantProtocolPolicy>>
+impl<'x> From<SetResponse<crate::object::hearth_mail_tenant_protocol_policy::TenantProtocolPolicy>>
     for ResponseMethod<'x>
 {
     fn from(
-        value: SetResponse<crate::object::inbuxa_tenant_protocol_policy::TenantProtocolPolicy>,
+        value: SetResponse<crate::object::hearth_mail_tenant_protocol_policy::TenantProtocolPolicy>,
     ) -> Self {
         ResponseMethod::Set(SetResponseMethod::TenantProtocolPolicy(Box::new(value)))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_sharing_policy::SharingPolicy>>
+impl<'x> From<SetResponse<crate::object::hearth_mail_sharing_policy::SharingPolicy>>
     for ResponseMethod<'x>
 {
-    fn from(value: SetResponse<crate::object::inbuxa_sharing_policy::SharingPolicy>) -> Self {
+    fn from(value: SetResponse<crate::object::hearth_mail_sharing_policy::SharingPolicy>) -> Self {
         ResponseMethod::Set(SetResponseMethod::SharingPolicy(Box::new(value)))
     }
 }
 
-impl<'x> From<GetResponse<crate::object::inbuxa_front_ends::FrontEnds>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::inbuxa_front_ends::FrontEnds>) -> Self {
+impl<'x> From<GetResponse<crate::object::hearth_mail_front_ends::FrontEnds>> for ResponseMethod<'x> {
+    fn from(value: GetResponse<crate::object::hearth_mail_front_ends::FrontEnds>) -> Self {
         ResponseMethod::Get(GetResponseMethod::FrontEnds(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_front_ends::FrontEnds>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_front_ends::FrontEnds>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_front_ends::FrontEnds>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_front_ends::FrontEnds>) -> Self {
         ResponseMethod::Set(SetResponseMethod::FrontEnds(Box::new(value)))
     }
 }
 
-impl<'x> From<GetResponse<crate::object::inbuxa_ai_limits::AiLimits>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::inbuxa_ai_limits::AiLimits>) -> Self {
+impl<'x> From<GetResponse<crate::object::hearth_mail_ai_limits::AiLimits>> for ResponseMethod<'x> {
+    fn from(value: GetResponse<crate::object::hearth_mail_ai_limits::AiLimits>) -> Self {
         ResponseMethod::Get(GetResponseMethod::AiLimits(value))
     }
 }
 
-impl<'x> From<GetResponse<crate::object::inbuxa_log_settings::LogSettings>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::inbuxa_log_settings::LogSettings>) -> Self {
+impl<'x> From<GetResponse<crate::object::hearth_mail_log_settings::LogSettings>> for ResponseMethod<'x> {
+    fn from(value: GetResponse<crate::object::hearth_mail_log_settings::LogSettings>) -> Self {
         ResponseMethod::Get(GetResponseMethod::LogSettings(value))
     }
 }
 
-impl<'x> From<GetResponse<crate::object::inbuxa_dlp_settings::DlpSettings>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::inbuxa_dlp_settings::DlpSettings>) -> Self {
+impl<'x> From<GetResponse<crate::object::hearth_mail_dlp_settings::DlpSettings>> for ResponseMethod<'x> {
+    fn from(value: GetResponse<crate::object::hearth_mail_dlp_settings::DlpSettings>) -> Self {
         ResponseMethod::Get(GetResponseMethod::DlpSettings(value))
     }
 }
 
-impl<'x> From<GetResponse<crate::object::inbuxa_data_inventory::DataInventory>>
+impl<'x> From<GetResponse<crate::object::hearth_mail_data_inventory::DataInventory>>
     for ResponseMethod<'x>
 {
-    fn from(value: GetResponse<crate::object::inbuxa_data_inventory::DataInventory>) -> Self {
+    fn from(value: GetResponse<crate::object::hearth_mail_data_inventory::DataInventory>) -> Self {
         ResponseMethod::Get(GetResponseMethod::DataInventory(value))
     }
 }
 
-impl<'x> From<GetResponse<crate::object::inbuxa_inventory_snapshot::InventorySnapshot>>
+impl<'x> From<GetResponse<crate::object::hearth_mail_inventory_snapshot::InventorySnapshot>>
     for ResponseMethod<'x>
 {
     fn from(
-        value: GetResponse<crate::object::inbuxa_inventory_snapshot::InventorySnapshot>,
+        value: GetResponse<crate::object::hearth_mail_inventory_snapshot::InventorySnapshot>,
     ) -> Self {
         ResponseMethod::Get(GetResponseMethod::InventorySnapshot(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_ai_limits::AiLimits>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_ai_limits::AiLimits>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_ai_limits::AiLimits>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_ai_limits::AiLimits>) -> Self {
         ResponseMethod::Set(SetResponseMethod::AiLimits(Box::new(value)))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_log_settings::LogSettings>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_log_settings::LogSettings>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_log_settings::LogSettings>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_log_settings::LogSettings>) -> Self {
         ResponseMethod::Set(SetResponseMethod::LogSettings(Box::new(value)))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_dlp_settings::DlpSettings>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_dlp_settings::DlpSettings>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_dlp_settings::DlpSettings>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_dlp_settings::DlpSettings>) -> Self {
         ResponseMethod::Set(SetResponseMethod::DlpSettings(Box::new(value)))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_explanation::Explanation>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_explanation::Explanation>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_explanation::Explanation>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_explanation::Explanation>) -> Self {
         ResponseMethod::Set(SetResponseMethod::Explanation(Box::new(value)))
     }
 }
 
-// inbuxa: deleted accounts (UD-17)
-impl<'x> From<GetResponse<crate::object::inbuxa_deleted_account::DeletedAccount>>
+// Hearth Mail: deleted accounts (UD-17)
+impl<'x> From<GetResponse<crate::object::hearth_mail_deleted_account::DeletedAccount>>
     for ResponseMethod<'x>
 {
-    fn from(value: GetResponse<crate::object::inbuxa_deleted_account::DeletedAccount>) -> Self {
+    fn from(value: GetResponse<crate::object::hearth_mail_deleted_account::DeletedAccount>) -> Self {
         ResponseMethod::Get(GetResponseMethod::DeletedAccount(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_deleted_account::DeletedAccount>>
+impl<'x> From<SetResponse<crate::object::hearth_mail_deleted_account::DeletedAccount>>
     for ResponseMethod<'x>
 {
-    fn from(value: SetResponse<crate::object::inbuxa_deleted_account::DeletedAccount>) -> Self {
+    fn from(value: SetResponse<crate::object::hearth_mail_deleted_account::DeletedAccount>) -> Self {
         ResponseMethod::Set(SetResponseMethod::DeletedAccount(Box::new(value)))
     }
 }
@@ -671,349 +671,349 @@ impl From<GetResponse<ShareNotification>> for ResponseMethod<'_> {
     }
 }
 
-// inbuxa: the audit log
-impl<'x> From<GetResponse<crate::object::inbuxa_audit::AuditEvent>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::inbuxa_audit::AuditEvent>) -> Self {
+// Hearth Mail: the audit log
+impl<'x> From<GetResponse<crate::object::hearth_mail_audit::AuditEvent>> for ResponseMethod<'x> {
+    fn from(value: GetResponse<crate::object::hearth_mail_audit::AuditEvent>) -> Self {
         ResponseMethod::Get(GetResponseMethod::AuditEvent(value))
     }
 }
 
-impl<'x> From<GetResponse<crate::object::inbuxa_audit::AuditSettings>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::inbuxa_audit::AuditSettings>) -> Self {
+impl<'x> From<GetResponse<crate::object::hearth_mail_audit::AuditSettings>> for ResponseMethod<'x> {
+    fn from(value: GetResponse<crate::object::hearth_mail_audit::AuditSettings>) -> Self {
         ResponseMethod::Get(GetResponseMethod::AuditSettings(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_audit::AuditSettings>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_audit::AuditSettings>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_audit::AuditSettings>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_audit::AuditSettings>) -> Self {
         ResponseMethod::Set(SetResponseMethod::AuditSettings(Box::new(value)))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_audit::AuditExport>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_audit::AuditExport>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_audit::AuditExport>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_audit::AuditExport>) -> Self {
         ResponseMethod::Set(SetResponseMethod::AuditExport(Box::new(value)))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_audit::AuditVerification>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_audit::AuditVerification>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_audit::AuditVerification>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_audit::AuditVerification>) -> Self {
         ResponseMethod::Set(SetResponseMethod::AuditVerification(Box::new(value)))
     }
 }
 
-// inbuxa: account lock with delegation
-impl<'x> From<GetResponse<crate::object::inbuxa_account_lock::AccountLock>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::inbuxa_account_lock::AccountLock>) -> Self {
+// Hearth Mail: account lock with delegation
+impl<'x> From<GetResponse<crate::object::hearth_mail_account_lock::AccountLock>> for ResponseMethod<'x> {
+    fn from(value: GetResponse<crate::object::hearth_mail_account_lock::AccountLock>) -> Self {
         ResponseMethod::Get(GetResponseMethod::AccountLock(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_account_lock::AccountLock>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_account_lock::AccountLock>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_account_lock::AccountLock>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_account_lock::AccountLock>) -> Self {
         ResponseMethod::Set(SetResponseMethod::AccountLock(Box::new(value)))
     }
 }
 
-// inbuxa: legal hold
-impl<'x> From<GetResponse<crate::object::inbuxa_held_message::HeldMessage>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::inbuxa_held_message::HeldMessage>) -> Self {
+// Hearth Mail: legal hold
+impl<'x> From<GetResponse<crate::object::hearth_mail_held_message::HeldMessage>> for ResponseMethod<'x> {
+    fn from(value: GetResponse<crate::object::hearth_mail_held_message::HeldMessage>) -> Self {
         ResponseMethod::Get(GetResponseMethod::HeldMessage(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_held_message::HeldMessage>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_held_message::HeldMessage>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_held_message::HeldMessage>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_held_message::HeldMessage>) -> Self {
         ResponseMethod::Set(SetResponseMethod::HeldMessage(Box::new(value)))
     }
 }
 
-// inbuxa: the deliverability check
-impl<'x> From<GetResponse<crate::object::inbuxa_deliverability_report::DeliverabilityReport>>
+// Hearth Mail: the deliverability check
+impl<'x> From<GetResponse<crate::object::hearth_mail_deliverability_report::DeliverabilityReport>>
     for ResponseMethod<'x>
 {
     fn from(
-        value: GetResponse<crate::object::inbuxa_deliverability_report::DeliverabilityReport>,
+        value: GetResponse<crate::object::hearth_mail_deliverability_report::DeliverabilityReport>,
     ) -> Self {
         ResponseMethod::Get(GetResponseMethod::DeliverabilityReport(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_deliverability_report::DeliverabilityReport>>
+impl<'x> From<SetResponse<crate::object::hearth_mail_deliverability_report::DeliverabilityReport>>
     for ResponseMethod<'x>
 {
     fn from(
-        value: SetResponse<crate::object::inbuxa_deliverability_report::DeliverabilityReport>,
+        value: SetResponse<crate::object::hearth_mail_deliverability_report::DeliverabilityReport>,
     ) -> Self {
         ResponseMethod::Set(SetResponseMethod::DeliverabilityReport(Box::new(value)))
     }
 }
 
-impl<'x> From<GetResponse<crate::object::inbuxa_deliverability_settings::DeliverabilitySettings>>
+impl<'x> From<GetResponse<crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>>
     for ResponseMethod<'x>
 {
     fn from(
-        value: GetResponse<crate::object::inbuxa_deliverability_settings::DeliverabilitySettings>,
+        value: GetResponse<crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>,
     ) -> Self {
         ResponseMethod::Get(GetResponseMethod::DeliverabilitySettings(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_deliverability_settings::DeliverabilitySettings>>
+impl<'x> From<SetResponse<crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>>
     for ResponseMethod<'x>
 {
     fn from(
-        value: SetResponse<crate::object::inbuxa_deliverability_settings::DeliverabilitySettings>,
+        value: SetResponse<crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>,
     ) -> Self {
         ResponseMethod::Set(SetResponseMethod::DeliverabilitySettings(Box::new(value)))
     }
 }
-impl<'x> From<GetResponse<crate::object::inbuxa_report_export::ReportExport>>
+impl<'x> From<GetResponse<crate::object::hearth_mail_report_export::ReportExport>>
     for ResponseMethod<'x>
 {
-    fn from(value: GetResponse<crate::object::inbuxa_report_export::ReportExport>) -> Self {
+    fn from(value: GetResponse<crate::object::hearth_mail_report_export::ReportExport>) -> Self {
         ResponseMethod::Get(GetResponseMethod::ReportExport(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_report_export::ReportExport>>
+impl<'x> From<SetResponse<crate::object::hearth_mail_report_export::ReportExport>>
     for ResponseMethod<'x>
 {
-    fn from(value: SetResponse<crate::object::inbuxa_report_export::ReportExport>) -> Self {
+    fn from(value: SetResponse<crate::object::hearth_mail_report_export::ReportExport>) -> Self {
         ResponseMethod::Set(SetResponseMethod::ReportExport(Box::new(value)))
     }
 }
-impl<'x> From<GetResponse<crate::object::inbuxa_scheduled_report::ScheduledReport>>
+impl<'x> From<GetResponse<crate::object::hearth_mail_scheduled_report::ScheduledReport>>
     for ResponseMethod<'x>
 {
-    fn from(value: GetResponse<crate::object::inbuxa_scheduled_report::ScheduledReport>) -> Self {
+    fn from(value: GetResponse<crate::object::hearth_mail_scheduled_report::ScheduledReport>) -> Self {
         ResponseMethod::Get(GetResponseMethod::ScheduledReport(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_scheduled_report::ScheduledReport>>
+impl<'x> From<SetResponse<crate::object::hearth_mail_scheduled_report::ScheduledReport>>
     for ResponseMethod<'x>
 {
-    fn from(value: SetResponse<crate::object::inbuxa_scheduled_report::ScheduledReport>) -> Self {
+    fn from(value: SetResponse<crate::object::hearth_mail_scheduled_report::ScheduledReport>) -> Self {
         ResponseMethod::Set(SetResponseMethod::ScheduledReport(Box::new(value)))
     }
 }
-impl<'x> From<GetResponse<crate::object::inbuxa_scheduled_report_settings::ScheduledReportSettings>>
+impl<'x> From<GetResponse<crate::object::hearth_mail_scheduled_report_settings::ScheduledReportSettings>>
     for ResponseMethod<'x>
 {
     fn from(
         value: GetResponse<
-            crate::object::inbuxa_scheduled_report_settings::ScheduledReportSettings,
+            crate::object::hearth_mail_scheduled_report_settings::ScheduledReportSettings,
         >,
     ) -> Self {
         ResponseMethod::Get(GetResponseMethod::ScheduledReportSettings(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_scheduled_report_settings::ScheduledReportSettings>>
+impl<'x> From<SetResponse<crate::object::hearth_mail_scheduled_report_settings::ScheduledReportSettings>>
     for ResponseMethod<'x>
 {
     fn from(
         value: SetResponse<
-            crate::object::inbuxa_scheduled_report_settings::ScheduledReportSettings,
+            crate::object::hearth_mail_scheduled_report_settings::ScheduledReportSettings,
         >,
     ) -> Self {
         ResponseMethod::Set(SetResponseMethod::ScheduledReportSettings(Box::new(value)))
     }
 }
 
-// inbuxa: accepted security to-do items
-impl<'x> From<GetResponse<crate::object::inbuxa_security_acceptance::SecurityAcceptance>>
+// Hearth Mail: accepted security to-do items
+impl<'x> From<GetResponse<crate::object::hearth_mail_security_acceptance::SecurityAcceptance>>
     for ResponseMethod<'x>
 {
     fn from(
-        value: GetResponse<crate::object::inbuxa_security_acceptance::SecurityAcceptance>,
+        value: GetResponse<crate::object::hearth_mail_security_acceptance::SecurityAcceptance>,
     ) -> Self {
         ResponseMethod::Get(GetResponseMethod::SecurityAcceptance(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_security_acceptance::SecurityAcceptance>>
+impl<'x> From<SetResponse<crate::object::hearth_mail_security_acceptance::SecurityAcceptance>>
     for ResponseMethod<'x>
 {
     fn from(
-        value: SetResponse<crate::object::inbuxa_security_acceptance::SecurityAcceptance>,
+        value: SetResponse<crate::object::hearth_mail_security_acceptance::SecurityAcceptance>,
     ) -> Self {
         ResponseMethod::Set(SetResponseMethod::SecurityAcceptance(Box::new(value)))
     }
 }
 
-impl<'x> From<GetResponse<crate::object::inbuxa_mail_rule::MailRule>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::inbuxa_mail_rule::MailRule>) -> Self {
+impl<'x> From<GetResponse<crate::object::hearth_mail_mail_rule::MailRule>> for ResponseMethod<'x> {
+    fn from(value: GetResponse<crate::object::hearth_mail_mail_rule::MailRule>) -> Self {
         ResponseMethod::Get(GetResponseMethod::MailRule(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_mail_rule::MailRule>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_mail_rule::MailRule>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_mail_rule::MailRule>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_mail_rule::MailRule>) -> Self {
         ResponseMethod::Set(SetResponseMethod::MailRule(Box::new(value)))
     }
 }
 
-// inbuxa: migrations into this server
-impl<'x> From<GetResponse<crate::object::inbuxa_migration::Migration>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::inbuxa_migration::Migration>) -> Self {
+// Hearth Mail: migrations into this server
+impl<'x> From<GetResponse<crate::object::hearth_mail_migration::Migration>> for ResponseMethod<'x> {
+    fn from(value: GetResponse<crate::object::hearth_mail_migration::Migration>) -> Self {
         ResponseMethod::Get(GetResponseMethod::Migration(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_migration::Migration>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_migration::Migration>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_migration::Migration>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_migration::Migration>) -> Self {
         ResponseMethod::Set(SetResponseMethod::Migration(Box::new(value)))
     }
 }
 
-// inbuxa: checking the store's blobs
-impl<'x> From<GetResponse<crate::object::inbuxa_store_check::StoreCheck>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::inbuxa_store_check::StoreCheck>) -> Self {
+// Hearth Mail: checking the store's blobs
+impl<'x> From<GetResponse<crate::object::hearth_mail_store_check::StoreCheck>> for ResponseMethod<'x> {
+    fn from(value: GetResponse<crate::object::hearth_mail_store_check::StoreCheck>) -> Self {
         ResponseMethod::Get(GetResponseMethod::StoreCheck(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_store_check::StoreCheck>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_store_check::StoreCheck>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_store_check::StoreCheck>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_store_check::StoreCheck>) -> Self {
         ResponseMethod::Set(SetResponseMethod::StoreCheck(Box::new(value)))
     }
 }
 
-// inbuxa: a snapshot of the store
-impl<'x> From<GetResponse<crate::object::inbuxa_store_snapshot::StoreSnapshot>>
+// Hearth Mail: a snapshot of the store
+impl<'x> From<GetResponse<crate::object::hearth_mail_store_snapshot::StoreSnapshot>>
     for ResponseMethod<'x>
 {
-    fn from(value: GetResponse<crate::object::inbuxa_store_snapshot::StoreSnapshot>) -> Self {
+    fn from(value: GetResponse<crate::object::hearth_mail_store_snapshot::StoreSnapshot>) -> Self {
         ResponseMethod::Get(GetResponseMethod::StoreSnapshot(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_store_snapshot::StoreSnapshot>>
+impl<'x> From<SetResponse<crate::object::hearth_mail_store_snapshot::StoreSnapshot>>
     for ResponseMethod<'x>
 {
-    fn from(value: SetResponse<crate::object::inbuxa_store_snapshot::StoreSnapshot>) -> Self {
+    fn from(value: SetResponse<crate::object::hearth_mail_store_snapshot::StoreSnapshot>) -> Self {
         ResponseMethod::Set(SetResponseMethod::StoreSnapshot(Box::new(value)))
     }
 }
 
-// inbuxa: a change of blob store
-impl<'x> From<GetResponse<crate::object::inbuxa_blob_store_change::BlobStoreChange>>
+// Hearth Mail: a change of blob store
+impl<'x> From<GetResponse<crate::object::hearth_mail_blob_store_change::BlobStoreChange>>
     for ResponseMethod<'x>
 {
-    fn from(value: GetResponse<crate::object::inbuxa_blob_store_change::BlobStoreChange>) -> Self {
+    fn from(value: GetResponse<crate::object::hearth_mail_blob_store_change::BlobStoreChange>) -> Self {
         ResponseMethod::Get(GetResponseMethod::BlobStoreChange(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_blob_store_change::BlobStoreChange>>
+impl<'x> From<SetResponse<crate::object::hearth_mail_blob_store_change::BlobStoreChange>>
     for ResponseMethod<'x>
 {
-    fn from(value: SetResponse<crate::object::inbuxa_blob_store_change::BlobStoreChange>) -> Self {
+    fn from(value: SetResponse<crate::object::hearth_mail_blob_store_change::BlobStoreChange>) -> Self {
         ResponseMethod::Set(SetResponseMethod::BlobStoreChange(Box::new(value)))
     }
 }
 
-impl<'x> From<GetResponse<crate::object::inbuxa_relay::Relay>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::inbuxa_relay::Relay>) -> Self {
+impl<'x> From<GetResponse<crate::object::hearth_mail_relay::Relay>> for ResponseMethod<'x> {
+    fn from(value: GetResponse<crate::object::hearth_mail_relay::Relay>) -> Self {
         ResponseMethod::Get(GetResponseMethod::Relay(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_relay::Relay>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_relay::Relay>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_relay::Relay>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_relay::Relay>) -> Self {
         ResponseMethod::Set(SetResponseMethod::Relay(Box::new(value)))
     }
 }
 
-impl<'x> From<GetResponse<crate::object::inbuxa_relay_message::RelayMessage>>
+impl<'x> From<GetResponse<crate::object::hearth_mail_relay_message::RelayMessage>>
     for ResponseMethod<'x>
 {
-    fn from(value: GetResponse<crate::object::inbuxa_relay_message::RelayMessage>) -> Self {
+    fn from(value: GetResponse<crate::object::hearth_mail_relay_message::RelayMessage>) -> Self {
         ResponseMethod::Get(GetResponseMethod::RelayMessage(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_relay_message::RelayMessage>>
+impl<'x> From<SetResponse<crate::object::hearth_mail_relay_message::RelayMessage>>
     for ResponseMethod<'x>
 {
-    fn from(value: SetResponse<crate::object::inbuxa_relay_message::RelayMessage>) -> Self {
+    fn from(value: SetResponse<crate::object::hearth_mail_relay_message::RelayMessage>) -> Self {
         ResponseMethod::Set(SetResponseMethod::RelayMessage(Box::new(value)))
     }
 }
 
-// inbuxa: journaling
-impl<'x> From<GetResponse<crate::object::inbuxa_journal_entry::JournalEntry>>
+// Hearth Mail: journaling
+impl<'x> From<GetResponse<crate::object::hearth_mail_journal_entry::JournalEntry>>
     for ResponseMethod<'x>
 {
-    fn from(value: GetResponse<crate::object::inbuxa_journal_entry::JournalEntry>) -> Self {
+    fn from(value: GetResponse<crate::object::hearth_mail_journal_entry::JournalEntry>) -> Self {
         ResponseMethod::Get(GetResponseMethod::JournalEntry(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_journal_entry::JournalExport>>
+impl<'x> From<SetResponse<crate::object::hearth_mail_journal_entry::JournalExport>>
     for ResponseMethod<'x>
 {
-    fn from(value: SetResponse<crate::object::inbuxa_journal_entry::JournalExport>) -> Self {
+    fn from(value: SetResponse<crate::object::hearth_mail_journal_entry::JournalExport>) -> Self {
         ResponseMethod::Set(SetResponseMethod::JournalExport(Box::new(value)))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_journal_entry::JournalVerification>>
+impl<'x> From<SetResponse<crate::object::hearth_mail_journal_entry::JournalVerification>>
     for ResponseMethod<'x>
 {
-    fn from(value: SetResponse<crate::object::inbuxa_journal_entry::JournalVerification>) -> Self {
+    fn from(value: SetResponse<crate::object::hearth_mail_journal_entry::JournalVerification>) -> Self {
         ResponseMethod::Set(SetResponseMethod::JournalVerification(Box::new(value)))
     }
 }
 
-impl<'x> From<GetResponse<crate::object::inbuxa_journal::Journal>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::inbuxa_journal::Journal>) -> Self {
+impl<'x> From<GetResponse<crate::object::hearth_mail_journal::Journal>> for ResponseMethod<'x> {
+    fn from(value: GetResponse<crate::object::hearth_mail_journal::Journal>) -> Self {
         ResponseMethod::Get(GetResponseMethod::Journal(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_journal::Journal>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_journal::Journal>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_journal::Journal>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_journal::Journal>) -> Self {
         ResponseMethod::Set(SetResponseMethod::Journal(Box::new(value)))
     }
 }
 
-impl<'x> From<GetResponse<crate::object::inbuxa_legal_hold::LegalHold>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::inbuxa_legal_hold::LegalHold>) -> Self {
+impl<'x> From<GetResponse<crate::object::hearth_mail_legal_hold::LegalHold>> for ResponseMethod<'x> {
+    fn from(value: GetResponse<crate::object::hearth_mail_legal_hold::LegalHold>) -> Self {
         ResponseMethod::Get(GetResponseMethod::LegalHold(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_legal_hold::LegalHold>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_legal_hold::LegalHold>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_legal_hold::LegalHold>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_legal_hold::LegalHold>) -> Self {
         ResponseMethod::Set(SetResponseMethod::LegalHold(Box::new(value)))
     }
 }
 
-// inbuxa: legal hold exports
-impl<'x> From<GetResponse<crate::object::inbuxa_hold_export::HoldExport>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::inbuxa_hold_export::HoldExport>) -> Self {
+// Hearth Mail: legal hold exports
+impl<'x> From<GetResponse<crate::object::hearth_mail_hold_export::HoldExport>> for ResponseMethod<'x> {
+    fn from(value: GetResponse<crate::object::hearth_mail_hold_export::HoldExport>) -> Self {
         ResponseMethod::Get(GetResponseMethod::HoldExport(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_hold_export::HoldExport>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_hold_export::HoldExport>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_hold_export::HoldExport>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_hold_export::HoldExport>) -> Self {
         ResponseMethod::Set(SetResponseMethod::HoldExport(Box::new(value)))
     }
 }
 
-// inbuxa: passkeys
-impl<'x> From<GetResponse<crate::object::inbuxa_passkey::Passkey>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::inbuxa_passkey::Passkey>) -> Self {
+// Hearth Mail: passkeys
+impl<'x> From<GetResponse<crate::object::hearth_mail_passkey::Passkey>> for ResponseMethod<'x> {
+    fn from(value: GetResponse<crate::object::hearth_mail_passkey::Passkey>) -> Self {
         ResponseMethod::Get(GetResponseMethod::Passkey(value))
     }
 }
 
-impl<'x> From<SetResponse<crate::object::inbuxa_passkey::Passkey>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::inbuxa_passkey::Passkey>) -> Self {
+impl<'x> From<SetResponse<crate::object::hearth_mail_passkey::Passkey>> for ResponseMethod<'x> {
+    fn from(value: SetResponse<crate::object::hearth_mail_passkey::Passkey>) -> Self {
         ResponseMethod::Set(SetResponseMethod::Passkey(Box::new(value)))
     }
 }

@@ -8,14 +8,14 @@
 
 // This file is auto-generated. Do not edit directly.
 
-// inbuxa: 637 to 641 are the fork's SCIM events (SCIM-54); 642 is
+// Hearth Mail: 637 to 641 are the fork's SCIM events (SCIM-54); 642 is
 // auth.legacy-protocol-refused (legacy-protocols LP-6); 643 is
 // security.legacy-protocols-changed (LP-8); 644 to 646 are the cluster
 // coordinator's connection events; 647 and 648 are the audit log's
 // (audit-hold-lock spec, AU-3, AU-8); 649 is cluster.node-id-reassigned;
-// 650 to 659 are inbuxa Relay's (relay spec, RL-23, RL-T23); 660 is
+// 650 to 659 are Hearth Mail Relay's (relay spec, RL-23, RL-T23); 660 is
 // store.blob-read-through; 661 is smtp.directory-no-answer (#364); 662 is
-// spam.result (#397); 663 is queue.message-subject (inbuxa-admin #228);
+// spam.result (#397); 663 is queue.message-subject (hearth-mail-admin #228);
 // 664 is auth.passkey-counter (passkeys spec, PK-18); 665 is Hearth Mail's
 // spam.contacts-lookup-error and 666 its auth.hearth-unavailable (the
 // channel to Hearth); 667 and 668 are kept for branch hearth-events
@@ -62,10 +62,10 @@ pub enum EventType {
     PushSubscription(PushSubscriptionEvent),
     Queue(QueueEvent),
     Registry(RegistryEvent),
-    // inbuxa: relay spec
+    // Hearth Mail: relay spec
     Relay(RelayEvent),
     Resource(ResourceEvent),
-    // inbuxa: SCIM-54
+    // Hearth Mail: SCIM-54
     Scim(ScimEvent),
     Security(SecurityEvent),
     Server(ServerEvent),
@@ -135,9 +135,9 @@ pub enum AuthEvent {
     Error = 34,
     Warning = 595,
     CredentialExpired = 276,
-    // inbuxa: legacy-protocols LP-6
+    // Hearth Mail: legacy-protocols LP-6
     LegacyProtocolRefused = 642,
-    /// inbuxa: passkeys spec, PK-18: a passkey's counter didn't go up, so it
+    /// Hearth Mail: passkeys spec, PK-18: a passkey's counter didn't go up, so it
     /// may have been copied
     PasskeyCounter = 664,
     // Hearth Mail: a mail program's sign-in that Hearth could not be asked
@@ -165,7 +165,7 @@ pub enum ClusterEvent {
     MessageInvalid = 49,
     NodeIdRenewed = 275,
     NodeIdReassigned = 649,
-    // inbuxa: the coordinator's connection
+    // Hearth Mail: the coordinator's connection
     CoordinatorConnected = 644,
     CoordinatorDisconnected = 645,
     CoordinatorError = 646,
@@ -613,7 +613,7 @@ pub enum PushSubscriptionEvent {
 pub enum QueueEvent {
     Started = 390,
     MessageQueued = 380,
-    /// inbuxa: inbuxa-admin #228: a queued message's subject, for delivery
+    /// Hearth Mail: hearth-mail-admin #228: a queued message's subject, for delivery
     /// history. Debug level, so an info log never holds subjects.
     MessageSubject = 663,
     AuthenticatedMessageQueued = 381,
@@ -655,7 +655,7 @@ pub enum ResourceEvent {
     ApplicationUnpacked = 602,
 }
 
-// inbuxa: relay spec: what an inbuxa Relay reports, mapped by the link
+// Hearth Mail: relay spec: what an Hearth Mail Relay reports, mapped by the link
 // service, and the link-down alert (RL-T23)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u16)]
@@ -673,7 +673,7 @@ pub enum RelayEvent {
     LinkCaReplaced = 659,
 }
 
-// inbuxa: SCIM-54: every write an identity provider makes
+// Hearth Mail: SCIM-54: every write an identity provider makes
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u16)]
 pub enum ScimEvent {
@@ -696,9 +696,9 @@ pub enum SecurityEvent {
     IpAllowExpired = 594,
     IpUnauthorized = 279,
     Unauthorized = 552,
-    // inbuxa: legacy-protocols LP-8
+    // Hearth Mail: legacy-protocols LP-8
     LegacyProtocolsChanged = 643,
-    // inbuxa: the audit log (AU-3, AU-8)
+    // Hearth Mail: the audit log (AU-3, AU-8)
     AuditRecorded = 647,
     AuditWriteFailed = 648,
 }
@@ -776,7 +776,7 @@ pub enum SmtpEvent {
     MailFrom = 444,
     MultipleMailFrom = 456,
     MailboxDoesNotExist = 449,
-    /// inbuxa: #364: the domain's directory was asked about a recipient
+    /// Hearth Mail: #364: the domain's directory was asked about a recipient
     /// and had no answer, so the address is refused.
     DirectoryNoAnswer = 661,
     /// Hearth Mail: a signed-in account's message would have taken it past
@@ -842,7 +842,7 @@ pub enum SpamEvent {
     TrainSampleAdded = 143,
     TrainSampleNotFound = 491,
     Classify = 490,
-    /// inbuxa: #397: the spam filter's verdict, score and the rules the
+    /// Hearth Mail: #397: the spam filter's verdict, score and the rules the
     /// message hit.
     Result = 662,
     ModelLoaded = 589,
@@ -895,7 +895,7 @@ pub enum StoreEvent {
     CacheUpdate = 577,
     CacheEntryTooLarge = 633,
     BlobMissingMarker = 507,
-    /// inbuxa: blob-store-change spec, BM-3: a blob the blob store lacked
+    /// Hearth Mail: blob-store-change spec, BM-3: a blob the blob store lacked
     /// was found in the one it replaced, and kept.
     BlobReadThrough = 660,
     DataWrite = 513,
@@ -1406,7 +1406,7 @@ pub enum Key {
     Value = 63,
     Version = 64,
     QueueName = 65,
-    // inbuxa: a message's subject in delivery history (#228)
+    // Hearth Mail: a message's subject in delivery history (#228)
     Subject = 66,
 }
 
@@ -1414,7 +1414,7 @@ pub enum Key {
 mod tests {
     use super::*;
 
-    // inbuxa: a new event id past TOTAL_EVENT_COUNT panics the collector
+    // Hearth Mail: a new event id past TOTAL_EVENT_COUNT panics the collector
     // thread at startup and the server runs on without any logging
     #[test]
     fn event_ids_fit_the_collector_tables() {

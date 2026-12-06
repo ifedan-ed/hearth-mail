@@ -24,4 +24,4 @@ pub const DAILY_RECIPIENTS: std::ops::RangeInclusive<u64> = 1..=1_000_000;
 #[cfg(test)]
 mod hearth_tests;
 #[cfg(test)]
-mod inbuxa_tests;
+mod hearth_mail_tests;

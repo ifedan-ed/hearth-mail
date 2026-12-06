@@ -76,7 +76,7 @@ pub struct Receiver<T: CommandParser> {
 
 const ARG_MAX_LEN: usize = 8000;
 
-/// inbuxa: the largest request accepted before sign-in. Nothing sent before
+/// Hearth Mail: the largest request accepted before sign-in. Nothing sent before
 /// sign-in (a login, a SASL response, a bearer token) comes near it, so the
 /// configured request size only applies once the client is signed in.
 pub const PRE_AUTH_MAX_REQUEST_SIZE: usize = 64 * 1024;
@@ -133,7 +133,7 @@ impl<T: CommandParser> Receiver<T> {
             }
             self.request.tokens.push(Token::Argument(self.buf.take()));
         } else if in_quote {
-            // inbuxa: an empty quoted string counts its two quotes, or a
+            // Hearth Mail: an empty quoted string counts its two quotes, or a
             // line of "" would buffer tokens without ever reaching the limit
             self.current_request_size += 2;
             if self.current_request_size > self.max_request_size {
@@ -438,7 +438,7 @@ impl ArgumentBuffer {
     }
 
     pub fn resize_buffer(&mut self, size: usize) {
-        // inbuxa: room for exactly the literal (the buffer is empty here)
+        // Hearth Mail: room for exactly the literal (the buffer is empty here)
         if self.buf.capacity() < size {
             self.buf.reserve_exact(size - self.buf.len());
         }
@@ -460,7 +460,7 @@ impl ArgumentBuffer {
     }
 
     pub fn take(&mut self) -> Vec<u8> {
-        // inbuxa: hand the argument over instead of copying it, so a large
+        // Hearth Mail: hand the argument over instead of copying it, so a large
         // literal is neither held twice nor kept for the rest of the session
         std::mem::replace(&mut self.buf, Vec::with_capacity(10))
     }
@@ -1206,7 +1206,7 @@ mod tests {
         }
     }
 
-    // inbuxa: empty quoted strings count toward the request size, so a line of
+    // Hearth Mail: empty quoted strings count toward the request size, so a line of
     // nothing but "" is refused once it passes the limit, before or after the tag
     #[test]
     fn receiver_counts_empty_quoted_strings() {

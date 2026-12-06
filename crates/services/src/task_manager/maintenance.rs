@@ -224,20 +224,20 @@ async fn store_maintenance(
                 .await
                 .caused_by(trc::location!())?;
 
-            // inbuxa: UD-13: archived items past their deadline go
-            inbuxa_features::undelete::records::remove_expired(
+            // Hearth Mail: UD-13: archived items past their deadline go
+            hearth_mail_features::undelete::records::remove_expired(
                 &server.core.storage.data,
                 server.registry(),
             )
             .await
             .caused_by(trc::location!())?;
-            // inbuxa: UD-14a: and notes of spam-sample holds that have ended
-            inbuxa_features::undelete::samples::purge_ended(&server.core.storage.data)
+            // Hearth Mail: UD-14a: and notes of spam-sample holds that have ended
+            hearth_mail_features::undelete::samples::purge_ended(&server.core.storage.data)
                 .await
                 .caused_by(trc::location!())?;
 
             use common::telemetry::metrics::store::MetricsStore;
-            // inbuxa: MON-17, MON-38: history past its retention goes; a
+            // Hearth Mail: MON-17, MON-38: history past its retention goes; a
             // failure leaves it for the next run
             let retention = common::telemetry::metrics::store::retention(server).await;
             if let Some(keep) = retention.hold_metrics_for
@@ -262,16 +262,16 @@ async fn store_maintenance(
                 }
             }
 
-            // inbuxa: AL-7: locks' grants reach folders the server made on
+            // Hearth Mail: AL-7: locks' grants reach folders the server made on
             // its own (a Sieve fileinto :create)
-            if let Err(err) = email::inbuxa_lock::reconcile_all(server).await {
+            if let Err(err) = email::hearth_mail_lock::reconcile_all(server).await {
                 trc::error!(err.details("Failed to re-apply account locks"));
             }
 
-            // inbuxa: personal-data catalog: the inventory's daily look for
+            // Hearth Mail: personal-data catalog: the inventory's daily look for
             // a change, and snapshots past the audit log's retention go
             if let Err(err) = server
-                .inventory_snapshot(inbuxa_features::privacy::snapshot::Trigger::Daily)
+                .inventory_snapshot(hearth_mail_features::privacy::snapshot::Trigger::Daily)
                 .await
             {
                 trc::error!(err.details("Failed to record an inventory snapshot"));
@@ -280,23 +280,23 @@ async fn store_maintenance(
                 trc::error!(err.details("Failed to purge inventory snapshots"));
             }
 
-            // inbuxa: personal-data catalog, D2: bans past their period go
+            // Hearth Mail: personal-data catalog, D2: bans past their period go
             if let Err(err) = server.purge_expired_blocked_ips().await {
                 trc::error!(err.details("Failed to purge expired IP bans"));
             }
 
-            // inbuxa: DLP, §2.6: mail nobody reviewed in time goes back
+            // Hearth Mail: DLP, §2.6: mail nobody reviewed in time goes back
             if let Err(err) = smtp::queue::held::expire(server).await {
                 trc::error!(err.details("Failed to return unreviewed held mail"));
             }
 
-            // inbuxa: journaling, JR-13: entries past their retention go,
+            // Hearth Mail: journaling, JR-13: entries past their retention go,
             // except those a legal hold keeps
             if let Err(err) = purge_journal(server).await {
                 trc::error!(err.details("Failed to purge journal entries"));
             }
 
-            // inbuxa: AU-7: audit records past their retention go; a
+            // Hearth Mail: AU-7: audit records past their retention go; a
             // failure leaves them for the next run
             if let Err(err) = server.audit_purge().await {
                 trc::error!(err.details("Failed to purge audit records"));
@@ -309,7 +309,7 @@ async fn store_maintenance(
         }
         TaskStoreMaintenanceType::PurgeBlob => {
             if let Some(shard_index) = task.shard_index {
-                // inbuxa: store-snapshot spec, SN-4: while a snapshot takes
+                // Hearth Mail: store-snapshot spec, SN-4: while a snapshot takes
                 // the blobs, the purge is put off by five minutes
                 let Some(_purging) = store::write::snapshot::blob_purge_may_run() else {
                     return Ok(TaskResult::Success(vec![Task::StoreMaintenance(
@@ -413,9 +413,9 @@ async fn store_maintenance(
                     .await?;
             }
         }
-        // inbuxa: MT-21: recompute every tenant's usage
+        // Hearth Mail: MT-21: recompute every tenant's usage
         TaskStoreMaintenanceType::ResetTenantQuotas => {
-            for tenant_id in inbuxa_features::tenancy::quota::all_tenants(server.registry()).await?
+            for tenant_id in hearth_mail_features::tenancy::quota::all_tenants(server.registry()).await?
             {
                 recalculate_tenant_quota(server, tenant_id).await?;
             }
@@ -425,15 +425,15 @@ async fn store_maintenance(
     Ok(TaskResult::Success(vec![]))
 }
 
-/// inbuxa: journaling, JR-13: removes journal entries past their
+/// Hearth Mail: journaling, JR-13: removes journal entries past their
 /// retention, keeping any whose sender or recipients a legal hold covers
 /// (deleted accounts a hold keeps included), and records how many went.
 async fn purge_journal(server: &Server) -> trc::Result<()> {
-    use inbuxa_features::audit::{Action, Actor, Outcome, Record, Target};
+    use hearth_mail_features::audit::{Action, Actor, Outcome, Record, Target};
     // held_accounts() already folds in deleted-but-kept accounts a hold covers.
     let held = server.held_accounts().await?;
     let at = store::write::now();
-    let purged = inbuxa_features::journal::entries::purge(server.store(), at, |entry| {
+    let purged = hearth_mail_features::journal::entries::purge(server.store(), at, |entry| {
         entry.accounts.iter().any(|account| held.contains(account))
     })
     .await?;
@@ -446,7 +446,7 @@ async fn purge_journal(server: &Server) -> trc::Result<()> {
                 remote_ip: None,
                 action: Action::Destroy,
                 target: Target {
-                    kind: "inbuxa:JournalEntry".into(),
+                    kind: "hearth-mail:JournalEntry".into(),
                     id: None,
                     name: None,
                     account_id: None,
@@ -521,8 +521,8 @@ async fn recalculate_quota(server: &Server, account_id: u32) -> trc::Result<()> 
             .caused_by(trc::location!())?;
     }
 
-    // inbuxa: UD-14: kept deleted items count too
-    quota += inbuxa_features::undelete::data::counted_total(&server.core.storage.data, account_id)
+    // Hearth Mail: UD-14: kept deleted items count too
+    quota += hearth_mail_features::undelete::data::counted_total(&server.core.storage.data, account_id)
         .await? as i64;
 
     let mut batch = BatchBuilder::new();
@@ -538,9 +538,9 @@ async fn recalculate_quota(server: &Server, account_id: u32) -> trc::Result<()> 
         .map(|_| ())
 }
 
-// inbuxa: MT-21: recompute a tenant's usage from its members'
+// Hearth Mail: MT-21: recompute a tenant's usage from its members'
 async fn recalculate_tenant_quota(server: &Server, tenant_id: u32) -> trc::Result<()> {
-    inbuxa_features::tenancy::quota::recalculate(
+    hearth_mail_features::tenancy::quota::recalculate(
         &server.core.storage.data,
         server.registry(),
         tenant_id,

@@ -1,7 +1,7 @@
 # Hearth Mail
 
-A mail server. It runs on its own, for any standard mail client, with its
-own admin console and nothing else needed; it is also the mail server of
+A mail server. It runs on its own, for any standard mail client, with
+nothing else needed; it is also the mail server of
 the Hearth suite, and works with Nextcloud or Hearth for contacts,
 calendars and files.
 
@@ -45,9 +45,7 @@ taken out. It is maintained on its own from that point.
   - Switching a domain back to manual DNS leaves its records in place.
   - Credentials the provider refuses, or a zone it does not have, fail
     the publish at the first answer, with a short reason.
-- A management API, used by the admin console and by scripts.
-- An admin console with its own sign-in, or signed in through Hearth
-  for a server that is part of a Hearth installation.
+- A management API (JMAP), used by Hearth's Administration and by scripts.
 
 What it does not do: calendars (CalDAV, JMAP Calendars), contacts (CardDAV,
 JMAP Contacts) and files (WebDAV, JMAP FileNode). Use Nextcloud or Hearth
@@ -105,7 +103,7 @@ Wrong passwords, as Gmail and Hearth handle them:
 
 - An account waits after wrong passwords from addresses it has never
   signed in from: three are free, then 1, 2, 4, 8 ... minutes after each
-  further one, at most `INBUXA_SIGNIN_MAX_WAIT_MINUTES` (60 by default,
+  further one, at most `HEARTH_MAIL_SIGNIN_MAX_WAIT_MINUTES` (60 by default,
   1 to 1440). The mail program is told to try again later and keeps its
   password. A right password ends the wait.
 - An address the account signed in from before (remembered 90 days) is
@@ -175,8 +173,8 @@ or 30 days) becomes the block for spraying above in the same way.
 ## Running
 
 Hearth Mail needs no other product: a server, PostgreSQL and (advised) a
-DNS resolver of its own. Two ready examples, each with PostgreSQL, the
-admin console and Unbound as the server's DNS resolver:
+DNS resolver of its own. Two ready examples, each with PostgreSQL and
+Unbound as the server's DNS resolver:
 
 - Docker Compose: deploy/compose. Its README takes a new machine from
   nothing to a running server with its first domain and mailboxes.
@@ -187,13 +185,13 @@ admin console and Unbound as the server's DNS resolver:
 The container image runs as user 2000 and works with a read-only root:
 
     docker run -d --name hearth-mail --read-only --tmpfs /tmp \
-      -v "$PWD/etc:/etc/inbuxa" -v "$PWD/data:/var/lib/inbuxa" \
+      -v "$PWD/etc:/etc/hearth-mail" -v "$PWD/data:/var/lib/hearth-mail" \
       -p 25:25 -p 465:465 -p 587:587 -p 993:993 -p 995:995 -p 4190:4190 \
       -p 443:443 -p 8080:8080 \
       hearth-mail:<version>
 
-Settings are read from `INBUXA_*` environment variables and from the store
-named in `/etc/inbuxa/config.json`. The first start without a store opens a
+Settings are read from `HEARTH_MAIL_*` environment variables and from the store
+named in `/etc/hearth-mail/config.json`. The first start without a store opens a
 setup page on port 8080.
 
 ### Stores
@@ -213,6 +211,11 @@ stores are supported too; everything else is not.
 | Short-lived keys in Redis, or sharded | Not supported: a warning at start |
 | Read replicas, a cluster coordinator (NATS, Redis, Kafka, Zenoh) | Not supported: a warning at start |
 
+A store written by another server: Hearth Mail opens a store as inbuxa
+27.1-rc.39 left it, and its own. An older one (Stalwart before 0.16, or one
+still at an in-between layout) is first upgraded with the release it came
+from; the server stops at start and says so.
+
 The release image has PostgreSQL, MySQL, SQLite, RocksDB, S3, Azure, Redis
 and NATS built in; FoundationDB, Kafka and Zenoh need a build of their own.
 
@@ -220,18 +223,18 @@ One combination does not start: ActiveSync with a search store other than
 PostgreSQL or MySQL (so SQLite, RocksDB, FoundationDB, Elasticsearch or
 Meilisearch). There a message delivered just before a device's first sync
 of a folder can be missing from that sync. The server says so and exits.
-To run on such a store, turn ActiveSync off with `INBUXA_ACTIVESYNC=off`.
+To run on such a store, turn ActiveSync off with `HEARTH_MAIL_ACTIVESYNC=off`.
 
 Environment settings added by Hearth Mail:
 
-- `INBUXA_SIGNIN_MAX_WAIT_MINUTES` (1 to 1440, 60 when unset): the
+- `HEARTH_MAIL_SIGNIN_MAX_WAIT_MINUTES` (1 to 1440, 60 when unset): the
   longest an account waits after wrong passwords from addresses it never
   signed in from (Limits, above). Any other value stops the start.
-- `INBUXA_ACTIVESYNC` (`on` or `off`; on when unset): whether ActiveSync is
+- `HEARTH_MAIL_ACTIVESYNC` (`on` or `off`; on when unset): whether ActiveSync is
   served. Off, its address is not found and Autodiscover does not offer
   it.
 
-- `INBUXA_HEARTH_URL` and `INBUXA_HEARTH_KEY_FILE`: the channel to Hearth,
+- `HEARTH_MAIL_HEARTH_URL` and `HEARTH_MAIL_HEARTH_KEY_FILE`: the channel to Hearth,
   for a server that belongs to a Hearth installation. The URL is Hearth's
   internal listener, the base only (`http://hearth:8081`); the file holds
   the key both sides share (Hearth's `MAIL_SERVICE_KEY_FILE`), at least 32
@@ -280,7 +283,7 @@ Environment settings added by Hearth Mail:
     and can turn the switch off. A master there can't sign in as someone else.
     App passwords made on this server are not affected. The switch can't
     be turned on without the channel to Hearth and the DAV bridge set for
-    Hearth (below: `INBUXA_DAV_URL` with `passthrough`, `server` and
+    Hearth (below: `HEARTH_MAIL_DAV_URL` with `passthrough`, `server` and
     `leave`), so that phones there get their calendars and contacts and
     not an Exchange account that shows them empty. A server started
     without either while a domain has the switch on stops and names the
@@ -294,31 +297,31 @@ Environment settings added by Hearth Mail:
     secret. Nothing on the account changes, each read is in the audit
     log, and no log line holds the hash (docs/integration.md, "Keeping
     account passwords").
-  - `INBUXA_CONTACTS_LOOKUP_URL`, `INBUXA_CONTACTS_LOOKUP_SECRET` and
-    `INBUXA_CONTACTS_LOOKUP_SECRET_FILE` are gone: the channel replaced
+  - `HEARTH_MAIL_CONTACTS_LOOKUP_URL`, `HEARTH_MAIL_CONTACTS_LOOKUP_SECRET` and
+    `HEARTH_MAIL_CONTACTS_LOOKUP_SECRET_FILE` are gone: the channel replaced
     them. A server that still has one set stops as it starts and names it.
 
 - The DAV bridge, for ActiveSync's calendars, contacts, tasks and notes.
-  Without `INBUXA_DAV_URL` it is off and ActiveSync serves mail only. With
+  Without `HEARTH_MAIL_DAV_URL` it is off and ActiveSync serves mail only. With
   it, the next three are required: the server does not start without them
   and says which is missing.
-  - `INBUXA_DAV_URL`: the cloud's CalDAV/CardDAV root
+  - `HEARTH_MAIL_DAV_URL`: the cloud's CalDAV/CardDAV root
     (`https://<cloud>/remote.php/dav` for Hearth and Nextcloud). An `http`
-    address is taken only with `INBUXA_DAV_PRIVATE_NETWORK=true`.
-  - `INBUXA_DAV_AUTH`: how Hearth Mail signs in there. `passthrough`:
+    address is taken only with `HEARTH_MAIL_DAV_PRIVATE_NETWORK=true`.
+  - `HEARTH_MAIL_DAV_AUTH`: how Hearth Mail signs in there. `passthrough`:
     with the password the device gave (for Hearth, an app password of the
     Mail scope). `app-password`: with an app password each person links on
     `/setup` (Nextcloud).
-  - `INBUXA_DAV_SCHEDULING`: who sends meeting invitations and answers.
+  - `HEARTH_MAIL_DAV_SCHEDULING`: who sends meeting invitations and answers.
     `server`: the cloud does (Hearth and Nextcloud both schedule); Hearth
     Mail writes the event or the answer and sends nothing. `client`: Hearth
     Mail sends the answer itself, for a cloud that only stores. With the
     wrong value an organizer gets two answers, or none.
-  - `INBUXA_DAV_MISSING_FOLDERS`: what happens when the cloud lists no
+  - `HEARTH_MAIL_DAV_MISSING_FOLDERS`: what happens when the cloud lists no
     calendar for tasks or notes. `leave`: the device has no such folder
     (Hearth, which lists its own). `create`: a "Tasks" or "Notes" calendar
     is made (Nextcloud, whose calendars hold events only).
-  - `INBUXA_DAV_PRIVATE_NETWORK` (`true` or `false`; unset is `false`):
+  - `HEARTH_MAIL_DAV_PRIVATE_NETWORK` (`true` or `false`; unset is `false`):
     the cloud is on a private network with the mail server
     (`http://hearth:8080/remote.php/dav` between two containers). Hearth
     Mail then connects to private addresses only, so the passwords it
@@ -328,16 +331,16 @@ Environment settings added by Hearth Mail:
   `create`. A domain with "Hearth App Passwords Only" on needs the Hearth
   values.
 
-- `INBUXA_CONSOLE_SIGNIN` (`own` or `hearth`, default `own`): who signs
+- `HEARTH_MAIL_CONSOLE_SIGNIN` (`own` or `hearth`, default `own`): who signs
   the admin console in (below). With `hearth`:
-  `INBUXA_CONSOLE_HEARTH_URL`, Hearth's address, and
-  `INBUXA_CONSOLE_HEARTH_KEY_FILE`, a file with Hearth's Ed25519 public
-  key (PEM); and `INBUXA_ADMIN_URL`, the console's address, is required.
+  `HEARTH_MAIL_CONSOLE_HEARTH_URL`, Hearth's address, and
+  `HEARTH_MAIL_CONSOLE_HEARTH_KEY_FILE`, a file with Hearth's Ed25519 public
+  key (PEM); and `HEARTH_MAIL_ADMIN_URL`, the console's address, is required.
   Both addresses are `https://host` with no path.
 
 ### The admin console's sign-in
 
-One setting, `INBUXA_CONSOLE_SIGNIN`, chooses who signs administrators in
+One setting, `HEARTH_MAIL_CONSOLE_SIGNIN`, chooses who signs administrators in
 to the console. The two ways are never open together, and a setting that
 does not fit the chosen one stops the server at its start with the
 reason.
@@ -348,7 +351,7 @@ reason.
 - `hearth`: Hearth's administrators open the console from Hearth's
   Administration and are signed in with no second sign-in.
   - The console's sign-in request is sent to Hearth
-    (`<INBUXA_CONSOLE_HEARTH_URL>/api/v1/admin/mail-console/sign-in`).
+    (`<HEARTH_MAIL_CONSOLE_HEARTH_URL>/api/v1/admin/mail-console/sign-in`).
     Hearth answers with a statement signed with its Ed25519 key, naming
     the mail server administrator account to sign in as, which reaches
     `/login` in `hearth_assertion` through a path on the console's host
@@ -377,15 +380,19 @@ that lets only Hearth's administrators reach the console's pages) is in
 Hearth's README, "Hearth Mail's admin console". deploy/compose/README.md
 has the mail server's part for both ways.
 
-The admin console is a separate program,
-[inbuxa Admin](https://git.coffeylabs.org/inbuxa/inbuxa-admin). It builds its
-pages from the server's schema, so it shows only what Hearth Mail does.
+No admin console ships with Hearth Mail since 2026-12-06. Upstream's
+console, [inbuxa Admin](https://git.coffeylabs.org/inbuxa/inbuxa-admin),
+speaks upstream's wire names, which this server no longer answers. A
+server of a Hearth installation is administered from Hearth's
+Administration; a server on its own through the management API (JMAP,
+with an administrator's API key). The setting above still decides who may
+sign a console's client in.
 
 ## Building
 
 Builds run in a pinned toolchain container, with memory and CPU capped:
 
-    ci/cargo.sh build -p inbuxa --locked        # a dev build
+    ci/cargo.sh build -p hearth-mail --locked        # a dev build
     ci/build-image.sh                           # the release image, hearth-mail:<commit>
 
 Outside a git checkout (a source archive), `HM_REVISION=<commit>` names
@@ -424,7 +431,7 @@ copy on GitHub is made.
   Nextcloud and Hearth.
 - docs/activesync.md: Exchange ActiveSync, Autodiscover and the device setup page.
 - docs/building.md: builds, images, tests and CI.
-- docs/spec/: inbuxa's own feature specifications, kept for the features
+- docs/spec/: Hearth Mail's own feature specifications, kept for the features
   that remain.
 
 ## License and credits

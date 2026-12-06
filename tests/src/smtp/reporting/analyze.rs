@@ -377,7 +377,7 @@ fn zip(
     out
 }
 
-// INBUXA (#373): a report to postmaster@ on one of our domains is taken and
+// Hearth Mail (#373): a report to postmaster@ on one of our domains is taken and
 // read even when no account has that address; nothing else gets through.
 #[tokio::test(flavor = "multi_thread")]
 async fn report_to_address_without_account() {

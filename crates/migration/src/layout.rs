@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: the store layout runner (docs/spec/features/store-layout.md).
+//! Hearth Mail: the store layout runner (docs/spec/features/store-layout.md).
 //! A store at an older layout version is brought up to this build's
-//! `INBUXA_STORE_VERSION` at boot, one step at a time, by one node.
+//! `HEARTH_MAIL_STORE_VERSION` at boot, one step at a time, by one node.
 
-use common::{BuildServer, INBUXA_STORE_VERSION, INBUXA_STORE_VERSION_KEY, Inner, Server};
+use common::{BuildServer, HEARTH_MAIL_STORE_VERSION, HEARTH_MAIL_STORE_VERSION_KEY, Inner, Server};
 use registry::schema::enums::ClusterNodeStatus;
 use std::{
     sync::{
@@ -18,7 +18,7 @@ use std::{
     time::{Duration, Instant},
 };
 use store::{
-    Deserialize, InMemoryStore, IterateParams, SUBSPACE_INBUXA, SerializeInfallible, Store,
+    Deserialize, InMemoryStore, IterateParams, SUBSPACE_HEARTH_MAIL, SerializeInfallible, Store,
     U64_LEN, ValueKey,
     write::{
         AnyClass, AnyKey, BatchBuilder, InMemoryClass, Operation, ValueClass, ValueOp,
@@ -35,14 +35,14 @@ const LEASE_SECONDS: u64 = 10 * 60;
 const LEASE_RENEWAL: Duration = Duration::from_secs(60);
 const WAIT_INTERVAL: Duration = Duration::from_secs(10);
 const WATCH_INTERVAL: Duration = Duration::from_secs(60);
-const UPDATING_DOCS: &str = "https://docs.inbuxa.org/install/updating/";
+const UPDATING_DOCS: &str = "https://github.com/ifedan-ed/hearth-mail#stores";
 /// K-S3: how long `--upgrade-store` waits for other nodes to show as
 /// stopped before a step that needs them stopped. A node shows as stopped a
 /// few minutes after its last heartbeat, so a pod that was just scaled down
 /// still counts for a while.
 const UPGRADE_ONLY_NODE_WAIT: Duration = Duration::from_secs(6 * 60);
 
-/// inbuxa: K-S3: who is running the steps.
+/// Hearth Mail: K-S3: who is running the steps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Run {
     /// A node starting: it waits for whatever is in the way, then serves.
@@ -89,7 +89,7 @@ const STEPS: &[Step] = &[
     },
 ];
 
-/// inbuxa: a step an upgrade would run, for `--upgrade-plan`
+/// Hearth Mail: a step an upgrade would run, for `--upgrade-plan`
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlannedStep {
     pub from: u32,
@@ -101,7 +101,7 @@ pub struct PlannedStep {
 pub fn steps_from(version: u32) -> Vec<PlannedStep> {
     STEPS
         .iter()
-        .filter(|step| step.from >= version && step.from < INBUXA_STORE_VERSION)
+        .filter(|step| step.from >= version && step.from < HEARTH_MAIL_STORE_VERSION)
         .map(|step| PlannedStep {
             from: step.from,
             rolling_safe: step.rolling_safe,
@@ -122,8 +122,8 @@ async fn run_step(server: &Server, from: u32) -> trc::Result<u64> {
 pub async fn store_version(store: &Store) -> trc::Result<Option<u32>> {
     store
         .get_value::<u32>(AnyKey {
-            subspace: SUBSPACE_INBUXA,
-            key: INBUXA_STORE_VERSION_KEY.to_vec(),
+            subspace: SUBSPACE_HEARTH_MAIL,
+            key: HEARTH_MAIL_STORE_VERSION_KEY.to_vec(),
         })
         .await
         .caused_by(trc::location!())
@@ -133,8 +133,8 @@ async fn write_mark(store: &Store, version: u32) -> trc::Result<()> {
     let mut batch = BatchBuilder::new();
     batch.set(
         ValueClass::Any(AnyClass {
-            subspace: SUBSPACE_INBUXA,
-            key: INBUXA_STORE_VERSION_KEY.to_vec(),
+            subspace: SUBSPACE_HEARTH_MAIL,
+            key: HEARTH_MAIL_STORE_VERSION_KEY.to_vec(),
         }),
         version.serialize(),
     );
@@ -153,13 +153,13 @@ pub async fn upgrade_layout(
     new_install: bool,
     run: Run,
 ) -> trc::Result<Outcome> {
-    let version = store_version.unwrap_or(if new_install { INBUXA_STORE_VERSION } else { 1 });
+    let version = store_version.unwrap_or(if new_install { HEARTH_MAIL_STORE_VERSION } else { 1 });
 
-    let outcome = if version < INBUXA_STORE_VERSION {
+    let outcome = if version < HEARTH_MAIL_STORE_VERSION {
         run_steps_as(server, server.registry().node_id(), run).await?
     } else {
         if store_version.is_none() {
-            write_mark(server.store(), INBUXA_STORE_VERSION).await?;
+            write_mark(server.store(), HEARTH_MAIL_STORE_VERSION).await?;
         }
         Outcome::Current
     };
@@ -168,7 +168,7 @@ pub async fn upgrade_layout(
     if !matches!(outcome, Outcome::Refused(_)) {
         trc::event!(
             Server(trc::ServerEvent::Startup),
-            Details = format!("Store layout version {INBUXA_STORE_VERSION}"),
+            Details = format!("Store layout version {HEARTH_MAIL_STORE_VERSION}"),
         );
     }
 
@@ -189,7 +189,7 @@ pub async fn run_steps_as(server: &Server, node_id: u16, run: Run) -> trc::Resul
 
     loop {
         let version = store_version(store).await?.unwrap_or(1);
-        if version >= INBUXA_STORE_VERSION {
+        if version >= HEARTH_MAIL_STORE_VERSION {
             if waiting {
                 trc::event!(
                     Server(trc::ServerEvent::Startup),
@@ -234,11 +234,11 @@ async fn run_held(server: &Server, lease: &Lease, version: u32, run: Run) -> trc
     // Another node may have run a step between the read and the lease
     let mut version = store_version(store).await?.unwrap_or(version);
     let from = version;
-    if version >= INBUXA_STORE_VERSION {
+    if version >= HEARTH_MAIL_STORE_VERSION {
         return Ok(Outcome::Current);
     }
 
-    while version < INBUXA_STORE_VERSION {
+    while version < HEARTH_MAIL_STORE_VERSION {
         let Some(step) = STEPS.iter().find(|step| step.from == version) else {
             crate::abort(&format!(
                 "The data store is at layout version {version}, and this release has no step from it"
@@ -351,7 +351,7 @@ impl Deserialize for Raw {
 
 fn lease_class() -> ValueClass {
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key: LAYOUT_LEASE_KEY.to_vec(),
     })
 }
@@ -483,9 +483,9 @@ pub fn spawn_mark_watch(inner: Arc<Inner>) {
             tokio::time::sleep(WATCH_INTERVAL).await;
             let server = inner.build_server();
             match store_version(server.store()).await {
-                Ok(Some(version)) if version > INBUXA_STORE_VERSION => {
+                Ok(Some(version)) if version > HEARTH_MAIL_STORE_VERSION => {
                     let message = format!(
-                        "The data store was upgraded by a newer release (store version {version}, this release reads up to {INBUXA_STORE_VERSION}). Stopping, see {UPDATING_DOCS}"
+                        "The data store was upgraded by a newer release (store version {version}, this release reads up to {HEARTH_MAIL_STORE_VERSION}). Stopping, see {UPDATING_DOCS}"
                     );
                     trc::event!(
                         Server(trc::ServerEvent::Shutdown),
@@ -594,6 +594,6 @@ mod plan_tests {
         assert!(all[0].rolling_safe);
         assert!(!all[1].rolling_safe);
         assert_eq!(steps_from(2).len(), 1);
-        assert!(steps_from(INBUXA_STORE_VERSION).is_empty());
+        assert!(steps_from(HEARTH_MAIL_STORE_VERSION).is_empty());
     }
 }

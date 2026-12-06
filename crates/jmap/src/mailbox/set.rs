@@ -622,7 +622,7 @@ impl MailboxSet for Server {
         // Refresh ACLs
         let current = update.map(|(_, current)| current);
         if has_acl_changes {
-            // inbuxa: MA-D0: a group's members don't share its mailboxes on.
+            // Hearth Mail: MA-D0: a group's members don't share its mailboxes on.
             if ctx.access_token.is_group_member_only(ctx.account_id) {
                 return Ok(Err(SetError::forbidden()
                     .with_property(MailboxProperty::ShareWith)
@@ -631,7 +631,7 @@ impl MailboxSet for Server {
                     )));
             }
 
-            // inbuxa: MA-C: with mail sharing off, nobody here starts or
+            // Hearth Mail: MA-C: with mail sharing off, nobody here starts or
             // widens a share (narrowing or ending one is always allowed)
             let before = current
                 .as_ref()
@@ -655,7 +655,7 @@ impl MailboxSet for Server {
                     )));
             }
 
-            // inbuxa: a sharee passes on only the rights it holds itself.
+            // Hearth Mail: a sharee passes on only the rights it holds itself.
             if ctx.is_shared
                 && let Some(current) = current.as_ref()
                 && grants_beyond(

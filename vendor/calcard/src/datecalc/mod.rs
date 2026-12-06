@@ -32,7 +32,7 @@ pub(crate) use rrule_iter::RRuleIter;
 /// we can assume it will not find an event.
 static MAX_ITER_LOOP: u32 = 100_000;
 
-/// inbuxa: the work one `expand_dates` call may spend on all its recurrence
+/// Hearth Mail: the work one `expand_dates` call may spend on all its recurrence
 /// rules together. Every pass over a period costs one unit, a pass that finds
 /// nothing costs one per 16 days it scanned, candidates a pass looks at
 /// without producing them cost one each, and so does every time the search

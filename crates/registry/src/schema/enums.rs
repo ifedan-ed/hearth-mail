@@ -837,7 +837,7 @@ pub enum ExpressionVariable {
     UrlOriginal = 89,
     Value = 90,
     ValueLower = 91,
-    // inbuxa: RL-23, the relay a message came through
+    // Hearth Mail: RL-23, the relay a message came through
     Relay = 92,
 }
 
@@ -1267,7 +1267,7 @@ pub enum LogRotateFrequency {
     Never = 3,
 }
 
-// inbuxa: #456, how a Log tracer writes each entry
+// Hearth Mail: #456, how a Log tracer writes each entry
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[repr(u16)]
 pub enum LogFormat {
@@ -1452,8 +1452,8 @@ pub enum MtaRouteType {
     Mx = 0,
     Relay = 1,
     Local = 2,
-    // inbuxa: relay spec, RL-24
-    InbuxaRelay = 3,
+    // Hearth Mail: relay spec, RL-24
+    HearthMailRelay = 3,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -1480,7 +1480,7 @@ pub enum NetworkListenerProtocol {
     ManageSieve = 5,
 }
 
-// inbuxa: http-directory-services-13: what an OIDC directory does with a
+// Hearth Mail: http-directory-services-13: what an OIDC directory does with a
 // bearer token that isn't a JWT
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[repr(u16)]
@@ -1656,59 +1656,59 @@ pub enum Permission {
     LiveMetrics = 217,
     LiveDeliveryTest = 218,
     ScimAccess = 660,
-    // inbuxa: "Explain this" (ai-explain spec)
+    // Hearth Mail: "Explain this" (ai-explain spec)
     SysAiExplain = 661,
-    // inbuxa: the audit log (audit-hold-lock spec, AU-9)
+    // Hearth Mail: the audit log (audit-hold-lock spec, AU-9)
     SysAuditGet = 662,
     SysAuditExport = 663,
     SysAuditSettingsUpdate = 664,
-    // inbuxa: account lock with delegation (audit-hold-lock spec, AL-12)
+    // Hearth Mail: account lock with delegation (audit-hold-lock spec, AL-12)
     SysAccountLockGet = 665,
     SysAccountLockCreate = 666,
     SysAccountLockUpdate = 667,
     SysAccountLockDestroy = 668,
-    // inbuxa: legal hold (audit-hold-lock spec, LH-13)
+    // Hearth Mail: legal hold (audit-hold-lock spec, LH-13)
     SysLegalHoldGet = 669,
     SysLegalHoldCreate = 670,
     SysLegalHoldUpdate = 671,
     SysLegalHoldExport = 672,
-    // inbuxa: personal-data catalog, the data inventory and compliance overview
+    // Hearth Mail: personal-data catalog, the data inventory and compliance overview
     SysComplianceGet = 673,
-    // inbuxa: DLP and mail flow rules
+    // Hearth Mail: DLP and mail flow rules
     SysMailRuleGet = 674,
     SysMailRuleUpdate = 675,
     SysDlpPolicyGet = 676,
     SysDlpPolicyUpdate = 677,
     SysDlpReviewGet = 678,
     SysDlpReviewUpdate = 679,
-    // inbuxa: journaling
+    // Hearth Mail: journaling
     SysJournalGet = 680,
     SysJournalUpdate = 681,
     SysJournalSearch = 682,
     SysJournalExport = 683,
-    // inbuxa: the security to-do list, accepting an item
+    // Hearth Mail: the security to-do list, accepting an item
     SysSecurityAccept = 684,
-    // inbuxa: the deliverability check
+    // Hearth Mail: the deliverability check
     SysDeliverabilityGet = 685,
     SysDeliverabilityUpdate = 686,
     SysDeliverabilityCheck = 687,
-    // inbuxa: scheduled reports and the weekly digest
+    // Hearth Mail: scheduled reports and the weekly digest
     SysScheduledReportGet = 688,
     SysScheduledReportUpdate = 689,
-    // inbuxa: inbuxa Relay
+    // Hearth Mail: Hearth Mail Relay
     SysRelayGet = 690,
     SysRelayUpdate = 691,
     SysRelayQueueGet = 692,
     SysRelayQueueUpdate = 693,
-    // inbuxa: migrations into this server
+    // Hearth Mail: migrations into this server
     SysMigrationRun = 694,
-    // inbuxa: checking the store's blobs
+    // Hearth Mail: checking the store's blobs
     SysStoreCheck = 695,
-    // inbuxa: a snapshot of the store, without stopping the server
+    // Hearth Mail: a snapshot of the store, without stopping the server
     SysStoreSnapshot = 696,
-    // inbuxa: a change of blob store, copied and dismissed
+    // Hearth Mail: a change of blob store, copied and dismissed
     SysBlobStoreChange = 697,
-    // inbuxa: passkeys
+    // Hearth Mail: passkeys
     SysPasskeyGet = 698,
     SysPasskeyCreate = 699,
     SysPasskeyUpdate = 700,

@@ -13,7 +13,7 @@ use super::replica::{
     LAG_LIMIT_MS, LAG_READMIT_MS, Replica, ReplicaKind, ReplicaState, ReplicatedStore,
 };
 use crate::{
-    SUBSPACE_INBUXA, SerializeInfallible, Store, ValueKey,
+    SUBSPACE_HEARTH_MAIL, SerializeInfallible, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use std::{
@@ -181,7 +181,7 @@ async fn validate(store: &ReplicatedStore, index: usize, replica: &Replica) {
     // It must be a copy of this primary: a marker written there shows up
     let marker = rand::random::<u64>() | 1;
     let class = ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key: [b'S', b'r', index as u8].to_vec(),
     });
     let mut batch = BatchBuilder::new();

@@ -235,7 +235,7 @@ impl<L, T: DeserializeOwned> AcmeResponse<L, T> {
     pub fn parse(input: AcmeResponse<L, String>) -> AcmeResult<AcmeResponse<L, T>> {
         serde_json::from_str(&input.body)
             .map_err(|err| {
-                // inbuxa: a bounded excerpt, not the whole body (see http.rs)
+                // Hearth Mail: a bounded excerpt, not the whole body (see http.rs)
                 AcmeError::Invalid(format!(
                     "ACME response parsing error: {}, body starts: {:?}",
                     err,

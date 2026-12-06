@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: a per-node cache of message blobs, keyed by content hash.
+//! Hearth Mail: a per-node cache of message blobs, keyed by content hash.
 //!
 //! Upstream fetches a message's blob from the blob store on every read: the
 //! spool blob straight back for delivery, the same message for an IMAP
@@ -14,14 +14,14 @@
 //! through it (a hash never changes meaning), so named keys that are
 //! rewritten in place never do.
 //!
-//! `INBUXA_BLOB_CACHE` sets the capacity (`64M` by default, `0` turns it
+//! `HEARTH_MAIL_BLOB_CACHE` sets the capacity (`64M` by default, `0` turns it
 //! off). A blob above a sixteenth of the capacity is not cached.
 
 use std::sync::Arc;
 use types::blob_hash::BLOB_HASH_LEN;
 use utils::cache::{Cache, CacheItemWeight};
 
-pub const BLOB_CACHE_ENV: &str = "INBUXA_BLOB_CACHE";
+pub const BLOB_CACHE_ENV: &str = "HEARTH_MAIL_BLOB_CACHE";
 const DEFAULT_CAPACITY: u64 = 64 * 1024 * 1024;
 
 #[derive(Clone, PartialEq, Eq, Hash)]

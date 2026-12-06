@@ -26,7 +26,7 @@ use trc::AuthEvent;
 /// verify.
 const KEY_REFRESH_INTERVAL: Duration = Duration::from_secs(300);
 
-/// inbuxa: http-directory-services-13: what a provider sends back is read up
+/// Hearth Mail: http-directory-services-13: what a provider sends back is read up
 /// to this much.
 const MAX_RESPONSE_SIZE: usize = 1024 * 1024;
 
@@ -44,7 +44,7 @@ impl OpenIdDirectory {
                 self.authenticate_opaque(token).await
             }
             .map_err(|err| match err {
-                // inbuxa: DIR-30: a refused token is an authentication
+                // Hearth Mail: DIR-30: a refused token is an authentication
                 // failure and counts toward the sign-in ban; a network,
                 // provider or configuration fault is an error and doesn't
                 OidcError::AuthorizationFailed(reason) | OidcError::TokenValidation(reason) => {
@@ -72,7 +72,7 @@ impl OpenIdDirectory {
         let mut refreshed = false;
         loop {
             let mut last_err = None;
-            // inbuxa: whether every key failed only for being the wrong key
+            // Hearth Mail: whether every key failed only for being the wrong key
             let mut wrong_keys = true;
             for cached in &candidates {
                 let dk = &cached.decoding_key;
@@ -115,7 +115,7 @@ impl OpenIdDirectory {
                 }
             }
 
-            // inbuxa: http-directory-services-13: a token without a kid that
+            // Hearth Mail: http-directory-services-13: a token without a kid that
             // no cached key verifies may be signed with a key the provider
             // rotated in, so the keys are fetched again, once, as for an
             // unknown kid (and as rarely)
@@ -136,7 +136,7 @@ impl OpenIdDirectory {
         }
     }
 
-    /// inbuxa: the account a validated token's claims name, with what they
+    /// Hearth Mail: the account a validated token's claims name, with what they
     /// lack taken from the user info endpoint (shared by JWTs and
     /// introspected tokens).
     async fn account_from_claims(
@@ -173,7 +173,7 @@ impl OpenIdDirectory {
     }
 
     async fn authenticate_opaque(&self, token: &str) -> Result<Account, OidcError> {
-        // inbuxa: http-directory-services-13: by the directory's policy
+        // Hearth Mail: http-directory-services-13: by the directory's policy
         match &self.config.opaque_tokens {
             OpaqueTokens::Reject => Err(OidcError::TokenValidation(
                 "This directory accepts only JWT access tokens".to_string(),
@@ -191,7 +191,7 @@ impl OpenIdDirectory {
         }
     }
 
-    /// inbuxa: http-directory-services-13: asks the provider about a token
+    /// Hearth Mail: http-directory-services-13: asks the provider about a token
     /// (RFC 7662), and returns what it says only for an active token it
     /// issued, for the required audience when one is set.
     async fn introspect(
@@ -323,7 +323,7 @@ impl OpenIdDirectory {
         }
     }
 
-    /// inbuxa: every key, fetched again unless that was tried within
+    /// Hearth Mail: every key, fetched again unless that was tried within
     /// `KEY_REFRESH_INTERVAL`; None when it was, or the fetch failed (a
     /// failed fetch also waits out the interval, so tokens can't make the
     /// server hammer a struggling provider).
@@ -577,7 +577,7 @@ pub(super) async fn fetch_jwks_keys(
     Ok(map)
 }
 
-/// inbuxa: http-directory-services-13: a response body, refused once it
+/// Hearth Mail: http-directory-services-13: a response body, refused once it
 /// passes `MAX_RESPONSE_SIZE` instead of read whole.
 pub(super) async fn read_body(
     mut resp: reqwest::Response,
@@ -608,7 +608,7 @@ pub(super) async fn read_body(
     Ok(body)
 }
 
-/// inbuxa: application/x-www-form-urlencoded, for the introspection request.
+/// Hearth Mail: application/x-www-form-urlencoded, for the introspection request.
 fn form_encode(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for byte in value.bytes() {
@@ -646,7 +646,7 @@ fn extract_string_list(value: &serde_json::Value) -> Option<Vec<String>> {
     }
 }
 
-/// inbuxa: only an access token signs in. A token the provider marks as an
+/// Hearth Mail: only an access token signs in. A token the provider marks as an
 /// ID token was minted for whichever client the user signed in to, and a
 /// refresh token is never presented as a bearer token. Keycloak marks its
 /// tokens with `typ`, Amazon Cognito with `token_use`.
@@ -828,7 +828,7 @@ MCowBQYDK2VwAyEAXNXjqSjw780GFXxFztdFBUMpxRoFqsYWN55FXnvncCE=
             .await
     }
 
-    // inbuxa: a token the provider marks as an ID or refresh token is not an
+    // Hearth Mail: a token the provider marks as an ID or refresh token is not an
     // access token: an ID token is minted for whichever client signed in
     #[tokio::test]
     async fn only_access_tokens_sign_in() {
@@ -901,7 +901,7 @@ MCowBQYDK2VwAyEAXNXjqSjw780GFXxFztdFBUMpxRoFqsYWN55FXnvncCE=
                     "authorization: Basic {}",
                     base64::Engine::encode(
                         &base64::engine::general_purpose::STANDARD,
-                        "inbuxa:se+cret%2F%2B"
+                        "hearth-mail:se+cret%2F%2B"
                     )
                 ))
             });
@@ -915,7 +915,7 @@ MCowBQYDK2VwAyEAXNXjqSjw780GFXxFztdFBUMpxRoFqsYWN55FXnvncCE=
             let mut claims = json!({
                 "active": true,
                 "iss": "https://idp.example.org",
-                "aud": ["inbuxa", "account"],
+                "aud": ["hearth-mail", "account"],
                 "exp": now + 300,
                 "email": "john@example.org",
             });
@@ -944,11 +944,11 @@ MCowBQYDK2VwAyEAXNXjqSjw780GFXxFztdFBUMpxRoFqsYWN55FXnvncCE=
         let introspection = |client_secret: &str| {
             OpaqueTokens::Introspection(Introspection {
                 url: Some(format!("{base}/introspect")),
-                client_id: "inbuxa".to_string(),
+                client_id: "hearth_mail".to_string(),
                 client_secret: client_secret.to_string(),
             })
         };
-        let directory = test_directory_with(&base, Some("inbuxa"), introspection("se cret/+"));
+        let directory = test_directory_with(&base, Some("hearth-mail"), introspection("se cret/+"));
 
         assert_eq!(
             sign_in(&directory, "good+token".to_string())
@@ -976,7 +976,7 @@ MCowBQYDK2VwAyEAXNXjqSjw780GFXxFztdFBUMpxRoFqsYWN55FXnvncCE=
         }
 
         // A refusal of the server's own credentials is not the person's fault
-        let directory = test_directory_with(&base, Some("inbuxa"), introspection("wrong"));
+        let directory = test_directory_with(&base, Some("hearth-mail"), introspection("wrong"));
         let err = sign_in(&directory, "good+token".to_string())
             .await
             .unwrap_err();
@@ -1029,7 +1029,7 @@ MCowBQYDK2VwAyEAXNXjqSjw780GFXxFztdFBUMpxRoFqsYWN55FXnvncCE=
             None,
             OpaqueTokens::Introspection(Introspection {
                 url: Some(format!("{base}/introspect")),
-                client_id: "inbuxa".to_string(),
+                client_id: "hearth_mail".to_string(),
                 client_secret: "secret".to_string(),
             }),
         );

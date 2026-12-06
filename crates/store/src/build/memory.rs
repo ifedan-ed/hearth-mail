@@ -28,7 +28,7 @@ impl InMemoryStore {
             structs::InMemoryStore::RedisSentinel(redis_sentinel_store) => {
                 crate::backend::redis::RedisStore::open_sentinel(redis_sentinel_store).await
             }
-            // inbuxa: ST-23 to ST-29
+            // Hearth Mail: ST-23 to ST-29
             structs::InMemoryStore::Sharded(sharded) => {
                 let mut warnings = Vec::new();
                 let result = crate::backend::scaleout::ShardedInMemoryStore::open(

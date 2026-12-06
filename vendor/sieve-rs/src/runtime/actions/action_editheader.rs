@@ -78,7 +78,7 @@ impl DeleteHeader {
                 }
                 if !value_patterns.is_empty() {
                     let did_match = ctx.find_header_values(header, &MimeOpts::None, |value| {
-                        // inbuxa: charged like the header test; past the limit,
+                        // Hearth Mail: charged like the header test; past the limit,
                         // nothing is deleted and the run stops
                         if ctx.charge_scan(value.len() * value_patterns.len()) {
                             return false;
@@ -180,7 +180,7 @@ impl<'x> Context<'x> {
         header_value: impl Into<Cow<'static, str>>,
         last: bool,
     ) {
-        // inbuxa: a part that is gone gets no header, rather than a panic
+        // Hearth Mail: a part that is gone gets no header, rather than a panic
         let Some(part) = self.message.parts.get_mut(part_id as usize) else {
             return;
         };

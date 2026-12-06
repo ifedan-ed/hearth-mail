@@ -22,7 +22,7 @@ use registry::{
 use serde_json::{Value, json};
 use std::fs;
 
-const USING: &[&str] = &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"];
+const USING: &[&str] = &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"];
 
 #[tokio::test(flavor = "multi_thread")]
 async fn spam_rules_keep_admin_edits() {
@@ -185,12 +185,12 @@ async fn audit(test: &TestServer, filter: Value) -> Vec<Value> {
         .jmap_request(
             USING,
             json!([
-                ["inbuxa:AuditEvent/query", {
+                ["hearth-mail:AuditEvent/query", {
                     "accountId": admin.id_string(), "filter": filter, "limit": 100
                 }, "q"],
-                ["inbuxa:AuditEvent/get", {
+                ["hearth-mail:AuditEvent/get", {
                     "accountId": admin.id_string(),
-                    "#ids": {"resultOf": "q", "name": "inbuxa:AuditEvent/query", "path": "/ids"}
+                    "#ids": {"resultOf": "q", "name": "hearth-mail:AuditEvent/query", "path": "/ids"}
                 }, "g"]
             ]),
         )

@@ -19,14 +19,14 @@ use registry::schema::{
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 use store::{
-    SUBSPACE_INBUXA, ValueKey,
+    SUBSPACE_HEARTH_MAIL, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 
 const USING: &[&str] = &[
     "urn:ietf:params:jmap:core",
-    "urn:inbuxa:jmap",
-    "urn:inbuxa:jmap:registry",
+    "urn:hearth-mail:jmap",
+    "urn:hearth-mail:jmap:registry",
 ];
 
 async fn call(account: &Account, method: &str, mut arguments: Value) -> (String, Value) {
@@ -48,7 +48,7 @@ async fn call(account: &Account, method: &str, mut arguments: Value) -> (String,
 }
 
 async fn reports(account: &Account) -> Vec<Value> {
-    let (_, response) = call(account, "inbuxa:ScheduledReport/get", json!({"ids": null})).await;
+    let (_, response) = call(account, "hearth-mail:ScheduledReport/get", json!({"ids": null})).await;
     response["list"].as_array().cloned().unwrap_or_default()
 }
 
@@ -61,7 +61,7 @@ pub async fn test(test: &mut TestServer) {
     // rules marker and replica markers), touching nothing else ---------------
     let any = |key: Vec<u8>| {
         ValueClass::Any(AnyClass {
-            subspace: SUBSPACE_INBUXA,
+            subspace: SUBSPACE_HEARTH_MAIL,
             key,
         })
     };
@@ -93,7 +93,7 @@ pub async fn test(test: &mut TestServer) {
     );
     let (_, response) = call(
         admin,
-        "inbuxa:ScheduledReportSettings/get",
+        "hearth-mail:ScheduledReportSettings/get",
         json!({"ids": null}),
     )
     .await;
@@ -126,7 +126,7 @@ pub async fn test(test: &mut TestServer) {
     // Back to the default sender for what follows
     call(
         admin,
-        "inbuxa:ScheduledReportSettings/set",
+        "hearth-mail:ScheduledReportSettings/set",
         json!({"update": {"singleton": {"fromName": ""}}}),
     )
     .await;
@@ -147,7 +147,7 @@ pub async fn test(test: &mut TestServer) {
 
     let (_, response) = call(
         admin,
-        "inbuxa:ScheduledReport/set",
+        "hearth-mail:ScheduledReport/set",
         json!({"destroy": [digest_id]}),
     )
     .await;
@@ -157,7 +157,7 @@ pub async fn test(test: &mut TestServer) {
     );
     let (_, response) = call(
         admin,
-        "inbuxa:ScheduledReport/set",
+        "hearth-mail:ScheduledReport/set",
         json!({"update": {&digest_id: {"recipients": [me]}}}),
     )
     .await;
@@ -168,7 +168,7 @@ pub async fn test(test: &mut TestServer) {
     // It can be changed and turned off
     let (_, response) = call(
         admin,
-        "inbuxa:ScheduledReport/set",
+        "hearth-mail:ScheduledReport/set",
         json!({"update": {&digest_id: {"enabled": false, "schedule": {
             "frequency": "weekly", "weekday": 5, "hour": 16, "minute": 30,
             "timeZone": "America/Phoenix"
@@ -209,7 +209,7 @@ pub async fn test(test: &mut TestServer) {
     unknown_section["sections"] = json!(["weather"]);
     let (_, response) = call(
         admin,
-        "inbuxa:ScheduledReport/set",
+        "hearth-mail:ScheduledReport/set",
         json!({"create": {
             "outside": outside, "zone": bad_zone, "empty": no_sections,
             "unknown": unknown_section, "good": good
@@ -241,7 +241,7 @@ pub async fn test(test: &mut TestServer) {
     // The server's own fields can't be set
     let (_, response) = call(
         admin,
-        "inbuxa:ScheduledReport/set",
+        "hearth-mail:ScheduledReport/set",
         json!({"update": {&id: {"runs": []}}}),
     )
     .await;
@@ -251,7 +251,7 @@ pub async fn test(test: &mut TestServer) {
     async fn send_now(admin: &Account, id: &str, runs_before: usize) -> Value {
         let (_, response) = call(
             admin,
-            "inbuxa:ScheduledReport/set",
+            "hearth-mail:ScheduledReport/set",
             json!({"update": {id: {"sendNow": true}}}),
         )
         .await;
@@ -294,7 +294,7 @@ pub async fn test(test: &mut TestServer) {
     admin.create_dkim_signatures(domain_id).await;
     let (_, response) = call(
         admin,
-        "inbuxa:ScheduledReportSettings/set",
+        "hearth-mail:ScheduledReportSettings/set",
         json!({"update": {"singleton": {"fromAddress": "reports@example.com"}}}),
     )
     .await;
@@ -307,16 +307,16 @@ pub async fn test(test: &mut TestServer) {
     // --- Who it comes from (RP-20) -------------------------------------------
     let (_, response) = call(
         admin,
-        "inbuxa:ScheduledReportSettings/get",
+        "hearth-mail:ScheduledReportSettings/get",
         json!({"ids": null}),
     )
     .await;
     let settings = &response["list"][0];
-    assert_eq!(settings["fromName"], "inbuxa reports", "{response}");
+    assert_eq!(settings["fromName"], "Hearth Mail reports", "{response}");
     assert_eq!(settings["fromAddress"], "reports@example.com", "{response}");
     let (_, response) = call(
         admin,
-        "inbuxa:ScheduledReportSettings/set",
+        "hearth-mail:ScheduledReportSettings/set",
         json!({"update": {"singleton": {"fromAddress": "not an address"}}}),
     )
     .await;
@@ -365,7 +365,7 @@ pub async fn test(test: &mut TestServer) {
     );
     let (_, response) = call(
         &t_admin,
-        "inbuxa:ScheduledReport/set",
+        "hearth-mail:ScheduledReport/set",
         json!({"create": {"mine": {
             "name": "Our domains",
             "sections": ["spoofing", "deliverability", "mailFlow"],
@@ -390,14 +390,14 @@ pub async fn test(test: &mut TestServer) {
     );
     let (_, response) = call(
         &t_admin,
-        "inbuxa:ScheduledReport/set",
+        "hearth-mail:ScheduledReport/set",
         json!({"update": {&id: {"enabled": false}}}),
     )
     .await;
     assert!(response["notUpdated"][&id].is_object(), "{response}");
     let (name, response) = call(
         &t_admin,
-        "inbuxa:ScheduledReportSettings/set",
+        "hearth-mail:ScheduledReportSettings/set",
         json!({"update": {"singleton": {"fromName": "Tenant"}}}),
     )
     .await;
@@ -406,7 +406,7 @@ pub async fn test(test: &mut TestServer) {
     // --- Download (RP-19) ----------------------------------------------------
     let (_, response) = call(
         admin,
-        "inbuxa:ReportExport/set",
+        "hearth-mail:ReportExport/set",
         json!({"create": {
             "last": {"reportId": &id},
             "old": {"reportId": &id, "from": "2020-01-01T00:00:00Z", "to": "2020-01-02T00:00:00Z"}
@@ -432,7 +432,7 @@ pub async fn test(test: &mut TestServer) {
     // A tenant administrator can't download a report that isn't theirs
     let (_, response) = call(
         &t_admin,
-        "inbuxa:ReportExport/set",
+        "hearth-mail:ReportExport/set",
         json!({"create": {"theirs": {"reportId": &id}}}),
     )
     .await;
@@ -441,7 +441,7 @@ pub async fn test(test: &mut TestServer) {
     // --- Deleting ------------------------------------------------------------
     let (_, response) = call(
         admin,
-        "inbuxa:ScheduledReport/set",
+        "hearth-mail:ScheduledReport/set",
         json!({"destroy": [&id, &mine]}),
     )
     .await;
@@ -453,7 +453,7 @@ pub async fn test(test: &mut TestServer) {
     // Put the digest back as it was for the tests that follow
     call(
         admin,
-        "inbuxa:ScheduledReport/set",
+        "hearth-mail:ScheduledReport/set",
         json!({"update": {&digest_id: {"enabled": true, "schedule": {
             "frequency": "weekly", "weekday": 1, "hour": 7, "minute": 0, "timeZone": "UTC"
         }}}}),

@@ -15,7 +15,7 @@
 //! each kind, in the order the cloud lists them, is the default one the
 //! device shows (Hearth lists its defaults first). When no calendar holds
 //! to-dos or journals, a "Tasks" or "Notes" calendar is made for them, or
-//! the class is left without a folder: `INBUXA_DAV_MISSING_FOLDERS` says
+//! the class is left without a folder: `HEARTH_MAIL_DAV_MISSING_FOLDERS` says
 //! which ([`MissingFolders`]).
 //!
 //! A folder's state on a device is a [`DavFolder`]: the collection's

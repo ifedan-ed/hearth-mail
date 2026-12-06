@@ -10,7 +10,7 @@
 #   2. makes the test accounts there (ann@example.com and bob@example.com,
 #      with the passwords the suite gives them and their addresses, which
 #      Nextcloud schedules meetings by), so the bridge can sign in with the
-#      devices' own credentials (INBUXA_DAV_AUTH=passthrough);
+#      devices' own credentials (HEARTH_MAIL_DAV_AUTH=passthrough);
 #   3. builds the tests crate with ci/cargo.sh and runs the suite's binary
 #      in the toolchain image on the Nextcloud's network;
 #   4. removes the container, network, volume and temporary files, whatever
@@ -18,7 +18,7 @@
 #
 # Never pointed at a real Nextcloud.
 #
-# The one argument is INBUXA_DAV_SCHEDULING for the run: `server` (what a
+# The one argument is HEARTH_MAIL_DAV_SCHEDULING for the run: `server` (what a
 # Nextcloud is run with: it sends meeting answers itself) or `client` (the
 # bridge sends them; the replay then expects the server's own REPLY in
 # Sent). NO_LOADWAIT=1 runs without /usr/local/bin/loadwait, as ci/cargo.sh.
@@ -31,7 +31,7 @@ scheduling="${1:-}"
 case "$scheduling" in
   server | client) ;;
   *)
-    echo "usage: $0 server|client   (INBUXA_DAV_SCHEDULING for the run)" >&2
+    echo "usage: $0 server|client   (HEARTH_MAIL_DAV_SCHEDULING for the run)" >&2
     exit 2
     ;;
 esac
@@ -72,11 +72,11 @@ NEXTCLOUD_ADMIN_PASSWORD=$password
 NEXTCLOUD_TRUSTED_DOMAINS=nextcloud 127.0.0.1 localhost
 EOF
 cat >"$tmp/test.env" <<EOF
-INBUXA_DAV_URL=http://nextcloud/remote.php/dav
-INBUXA_DAV_AUTH=passthrough
-INBUXA_DAV_SCHEDULING=$scheduling
-INBUXA_DAV_MISSING_FOLDERS=create
-INBUXA_DAV_PRIVATE_NETWORK=true
+HEARTH_MAIL_DAV_URL=http://nextcloud/remote.php/dav
+HEARTH_MAIL_DAV_AUTH=passthrough
+HEARTH_MAIL_DAV_SCHEDULING=$scheduling
+HEARTH_MAIL_DAV_MISSING_FOLDERS=create
+HEARTH_MAIL_DAV_PRIVATE_NETWORK=true
 ACTIVESYNC_CLOUD=nextcloud
 STORE=RocksDb
 RUST_MIN_STACK=8388608

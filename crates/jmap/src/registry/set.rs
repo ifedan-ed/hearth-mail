@@ -6,7 +6,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-use crate::inbuxa::masked_secrets;
+use crate::hearth_mail::masked_secrets;
 use crate::registry::{
     EnterpriseRegistry,
     mapping::{
@@ -95,7 +95,7 @@ pub trait RegistrySet: Sync + Send {
     ) -> impl Future<Output = trc::Result<SetResponse<Registry>>> + Send;
 }
 
-/// inbuxa: where an `x:*/set` comes from. SCIM manages every account on its
+/// Hearth Mail: where an `x:*/set` comes from. SCIM manages every account on its
 /// domains, administrators included (SCIM-13), so it isn't held to having
 /// every permission an account has, only to those it gives.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -397,7 +397,7 @@ impl RegistrySet for Server {
 
                 // Process modifications
                 let mut cache_invalidator = CacheInvalidationBuilder::default();
-                // inbuxa: MT-17, inbuxa-admin#257: the tenant write lock the
+                // Hearth Mail: MT-17, hearth-mail-admin#257: the tenant write lock the
                 // last write took, released once it's saved or refused
                 let mut tenant_lock: Option<u32> = None;
                 'outer: for (modification, mut value, mut new_object) in modifications {
@@ -413,7 +413,7 @@ impl RegistrySet for Server {
                         continue 'outer;
                     };
 
-                    // inbuxa: "****" is never saved as a secret (accounts keep
+                    // Hearth Mail: "****" is never saved as a secret (accounts keep
                     // their own credential checks)
                     let guard_masked_secrets = object_type != ObjectType::Account;
 
@@ -459,9 +459,9 @@ impl RegistrySet for Server {
                             new_object.inner.set_member_tenant_id(tenant_id.into());
                         }
 
-                        // inbuxa: MT-7: a principal takes its domain's tenant
+                        // Hearth Mail: MT-7: a principal takes its domain's tenant
                         if can_set_tenant {
-                            inbuxa_features::tenancy::writes::default_tenant(
+                            hearth_mail_features::tenancy::writes::default_tenant(
                                 self.registry(),
                                 &mut new_object,
                             )
@@ -487,7 +487,7 @@ impl RegistrySet for Server {
                                 Key::Owned(other) => JsonPointer::parse(&other),
                             };
 
-                            // inbuxa: "****" written back at a secret keeps it;
+                            // Hearth Mail: "****" written back at a secret keeps it;
                             // anywhere deeper there is nothing it could stand for
                             if guard_masked_secrets {
                                 if masked_secrets::keeps_stored_secret(&ptr, &value) {
@@ -605,7 +605,7 @@ impl RegistrySet for Server {
                             }
                         }
                         ObjectInner::Directory(directory) => {
-                            // inbuxa: http-directory-services-13: a new OIDC
+                            // Hearth Mail: http-directory-services-13: a new OIDC
                             // directory names its audience
                             let stored = match &modification {
                                 Modification::Update { object, .. } => match &object.inner {
@@ -615,7 +615,7 @@ impl RegistrySet for Server {
                                 Modification::Create { .. } => None,
                             };
                             if let Err(err) =
-                                crate::inbuxa::oidc_directory::validate(directory, stored)
+                                crate::hearth_mail::oidc_directory::validate(directory, stored)
                             {
                                 Err(err)
                             } else if is_create {
@@ -629,12 +629,12 @@ impl RegistrySet for Server {
                                 Ok(ObjectResponse::default())
                             }
                         }
-                        // inbuxa: legacy-protocols LP-4
+                        // Hearth Mail: legacy-protocols LP-4
                         ObjectInner::NetworkListener(listener) => {
-                            crate::inbuxa::protocol_policy::validate_listener(&set, listener)
+                            crate::hearth_mail::protocol_policy::validate_listener(&set, listener)
                                 .await?
                         }
-                        // inbuxa: ME-12 to ME-17
+                        // Hearth Mail: ME-12 to ME-17
                         ObjectInner::MaskedEmail(mask) => {
                             let old = match &modification {
                                 Modification::Update { object, .. } => match &object.inner {
@@ -643,7 +643,7 @@ impl RegistrySet for Server {
                                 },
                                 Modification::Create { .. } => None,
                             };
-                            crate::inbuxa::masked_email::validate(
+                            crate::hearth_mail::masked_email::validate(
                                 &set,
                                 mask,
                                 old,
@@ -686,16 +686,16 @@ impl RegistrySet for Server {
                         }
                     };
 
-                    // inbuxa: MT-3, MT-8, MT-17
+                    // Hearth Mail: MT-3, MT-8, MT-17
                     let (stored_id, stored) = match &modification {
                         Modification::Update { id, object } => (Some(*id), Some(object)),
                         Modification::Create { .. } => (None, None),
                     };
 
-                    // inbuxa: MT-17, inbuxa-admin#257: a write that could grow the
+                    // Hearth Mail: MT-17, hearth-mail-admin#257: a write that could grow the
                     // tenant's counted totals holds its lock until saved
                     if let Some(tenant_id) =
-                        inbuxa_features::tenancy::writes::locked_tenant(stored, &new_object)
+                        hearth_mail_features::tenancy::writes::locked_tenant(stored, &new_object)
                     {
                         let tenant_id = tenant_id.document_id();
                         if !self.lock_tenant_writes(tenant_id).await? {
@@ -707,7 +707,7 @@ impl RegistrySet for Server {
                         }
                         tenant_lock = Some(tenant_id);
                     }
-                    let after_save = match inbuxa_features::tenancy::writes::check(
+                    let after_save = match hearth_mail_features::tenancy::writes::check(
                         self.registry(),
                         stored_id,
                         stored,
@@ -722,9 +722,9 @@ impl RegistrySet for Server {
                         }
                     };
 
-                    // inbuxa: inbuxa-admin#257: the tenant's accounts' disk
+                    // Hearth Mail: hearth-mail-admin#257: the tenant's accounts' disk
                     // quotas add up to no more than its own
-                    if let Err(err) = inbuxa_features::tenancy::writes::check_disk_quota(
+                    if let Err(err) = hearth_mail_features::tenancy::writes::check_disk_quota(
                         self.registry(),
                         stored_id,
                         stored,
@@ -737,7 +737,7 @@ impl RegistrySet for Server {
                         continue 'outer;
                     }
 
-                    // inbuxa: BT-3, BT-15, BT-22: logos and templates follow their rules
+                    // Hearth Mail: BT-3, BT-15, BT-22: logos and templates follow their rules
                     let before = match &modification {
                         Modification::Update { object, .. }
                         | Modification::Create {
@@ -746,21 +746,21 @@ impl RegistrySet for Server {
                         } => Some(object),
                         Modification::Create { object: None, .. } => None,
                     };
-                    if let Err(err) = inbuxa_features::branding::writes::check(before, &new_object)
+                    if let Err(err) = hearth_mail_features::branding::writes::check(before, &new_object)
                     {
                         set.failed(modification, err);
                         continue 'outer;
                     }
 
-                    // inbuxa: passkeys spec, PK-3: a usable relying-party id
-                    if let Err(err) = crate::inbuxa::passkey::check_write(self, before, &new_object)
+                    // Hearth Mail: passkeys spec, PK-3: a usable relying-party id
+                    if let Err(err) = crate::hearth_mail::passkey::check_write(self, before, &new_object)
                     {
                         set.failed(modification, err);
                         continue 'outer;
                     }
 
-                    // inbuxa: AI-12, AI-18: the classifier and its models follow their rules
-                    match inbuxa_features::ai::writes::check(self.registry(), &new_object).await? {
+                    // Hearth Mail: AI-12, AI-18: the classifier and its models follow their rules
+                    match hearth_mail_features::ai::writes::check(self.registry(), &new_object).await? {
                         Ok(()) => {}
                         Err(err) => {
                             set.failed(modification, err);
@@ -768,16 +768,16 @@ impl RegistrySet for Server {
                         }
                     }
 
-                    // inbuxa: UD-16: a kept account's addresses stay its own
+                    // Hearth Mail: UD-16: a kept account's addresses stay its own
                     if let Some(err) =
-                        crate::inbuxa::deleted_account::reserved(self, stored, &new_object).await?
+                        crate::hearth_mail::deleted_account::reserved(self, stored, &new_object).await?
                     {
                         set.failed(modification, err);
                         continue 'outer;
                     }
 
                     // Validate expressions
-                    // inbuxa: MON-25: an alert condition may name metrics with underscores
+                    // Hearth Mail: MON-25: an alert condition may name metrics with underscores
                     let alert_condition = match &new_object.inner {
                         ObjectInner::Alert(alert) => Some(
                             common::telemetry::alerts::rewrite_condition(&alert.condition),
@@ -853,7 +853,7 @@ impl RegistrySet for Server {
                         }
                     };
 
-                    // inbuxa: #327: the queued tasks this save leaves the domain
+                    // Hearth Mail: #327: the queued tasks this save leaves the domain
                     // without, cleared below once it's written
                     let cleared_types = match (&modification, &new_object.inner) {
                         (Modification::Update { object, .. }, ObjectInner::Domain(domain)) => {
@@ -870,12 +870,12 @@ impl RegistrySet for Server {
                     let object_id = match (modification, result) {
                         (Modification::Update { id, object }, RegistryWriteResult::Success(_)) => {
                             cache_invalidator.process_update(id, &object, &new_object);
-                            // inbuxa: AI-2: content leaving the network is flagged
+                            // Hearth Mail: AI-2: content leaving the network is flagged
                             if let ObjectInner::AiModel(model) = &new_object.inner {
                                 self.ai_warn_if_remote(model).await;
                             }
-                            // inbuxa: MT-8: what moves with a domain follows it
-                            for (id, old, new) in inbuxa_features::tenancy::writes::after_save(
+                            // Hearth Mail: MT-8: what moves with a domain follows it
+                            for (id, old, new) in hearth_mail_features::tenancy::writes::after_save(
                                 &self.core.storage.data,
                                 self.registry(),
                                 after_save,
@@ -884,11 +884,11 @@ impl RegistrySet for Server {
                             {
                                 cache_invalidator.process_update(id, &old, &new);
                             }
-                            // inbuxa: ME-1, ME-2
+                            // Hearth Mail: ME-1, ME-2
                             if let (ObjectInner::MaskedEmail(old), ObjectInner::MaskedEmail(new)) =
                                 (&object.inner, &new_object.inner)
                             {
-                                crate::inbuxa::masked_email::updated(self, id, old, new).await?;
+                                crate::hearth_mail::masked_email::updated(self, id, old, new).await?;
                             }
                             if let (
                                 ObjectInner::Application(previous),
@@ -917,15 +917,15 @@ impl RegistrySet for Server {
                             RegistryWriteResult::Success(id),
                         ) => {
                             cache_invalidator.process_create(&new_object);
-                            // inbuxa: AI-2: content leaving the network is flagged
+                            // Hearth Mail: AI-2: content leaving the network is flagged
                             if let ObjectInner::AiModel(model) = &new_object.inner {
                                 self.ai_warn_if_remote(model).await;
                             }
-                            // inbuxa: ME-7a
+                            // Hearth Mail: ME-7a
                             if let ObjectInner::MaskedEmail(mask) = &new_object.inner {
-                                crate::inbuxa::masked_email::created(self, id, mask).await?;
+                                crate::hearth_mail::masked_email::created(self, id, mask).await?;
                             }
-                            // inbuxa: personal-data catalog: a new tenant gets its
+                            // Hearth Mail: personal-data catalog: a new tenant gets its
                             // Compliance Officer role
                             if matches!(new_object.inner, ObjectInner::Tenant(_)) {
                                 common::manager::compliance_roles::tenant_created(
@@ -959,7 +959,7 @@ impl RegistrySet for Server {
                     {
                         let mut batch = BatchBuilder::new();
 
-                        // inbuxa: a new renewal replaces the domain's queued
+                        // Hearth Mail: a new renewal replaces the domain's queued
                         // one, or both would keep renewing from here on (#290)
                         let mut replaced = if tasks.iter().any(|task| {
                             matches!(
@@ -1021,7 +1021,7 @@ impl RegistrySet for Server {
                                     && object.inner.account_id() != Some(Id::from(set.account_id))))
                         })
                     {
-                        // inbuxa: and deletes it only holding every permission
+                        // Hearth Mail: and deletes it only holding every permission
                         // it has, as for changing it (SCIM-13: SCIM excepted)
                         if origin == SetOrigin::Jmap
                             && let ObjectInner::Account(account) = &object.inner
@@ -1033,13 +1033,13 @@ impl RegistrySet for Server {
                                 .append(id, build_set_error(missing));
                             continue;
                         }
-                        // inbuxa: #313: a domain's own DKIM keys go with it,
+                        // Hearth Mail: #313: a domain's own DKIM keys go with it,
                         // but only when nothing else holds the domain, so a
                         // delete that would be refused anyway loses nothing
                         if matches!(object.inner, ObjectInner::Domain(_)) {
                             release_domain_keys(self, object_id, &mut cache_invalidator).await?;
                         }
-                        // inbuxa: personal-data catalog: a tenant's compliance
+                        // Hearth Mail: personal-data catalog: a tenant's compliance
                         // role, while nobody holds it, goes first
                         let role_released = matches!(object.inner, ObjectInner::Tenant(_))
                             && common::manager::compliance_roles::tenant_deleting(
@@ -1062,10 +1062,10 @@ impl RegistrySet for Server {
                             .await?
                         {
                             RegistryWriteResult::Success(_) => {
-                                // inbuxa: UD-15, UD-17a: kept for its period, shares suspended
+                                // Hearth Mail: UD-15, UD-17a: kept for its period, shares suspended
                                 if let ObjectInner::Account(account) = &object.inner
                                     && let Some(others) =
-                                        crate::inbuxa::deleted_account::keep(self, id, account)
+                                        crate::hearth_mail::deleted_account::keep(self, id, account)
                                             .await?
                                 {
                                     for other in others {
@@ -1095,7 +1095,7 @@ impl RegistrySet for Server {
                                     );
                                 }
 
-                                // inbuxa: #327: a domain's queued tasks go with it
+                                // Hearth Mail: #327: a domain's queued tasks go with it
                                 if let ObjectInner::Domain(domain) = &object.inner {
                                     let mut batch = BatchBuilder::new();
                                     let cleared = clear_queued_domain_tasks(
@@ -1131,13 +1131,13 @@ impl RegistrySet for Server {
                                     }
                                 }
 
-                                // inbuxa: ME-3
+                                // Hearth Mail: ME-3
                                 if let ObjectInner::MaskedEmail(mask) = &object.inner {
-                                    crate::inbuxa::masked_email::destroyed(self, id, mask).await?;
+                                    crate::hearth_mail::masked_email::destroyed(self, id, mask).await?;
                                 }
-                                // inbuxa: legacy-protocols, a tenant's switch goes with it
+                                // Hearth Mail: legacy-protocols, a tenant's switch goes with it
                                 if matches!(object.inner, ObjectInner::Tenant(_)) {
-                                    inbuxa_features::security::tenant_protocol_policy::remove(
+                                    hearth_mail_features::security::tenant_protocol_policy::remove(
                                         &self.core.storage.data,
                                         id.document_id(),
                                     )
@@ -1147,7 +1147,7 @@ impl RegistrySet for Server {
                                 set.response.destroyed.push(id);
                             }
                             err => {
-                                // inbuxa: refused for another reason: the role comes back
+                                // Hearth Mail: refused for another reason: the role comes back
                                 if role_released {
                                     common::manager::compliance_roles::tenant_kept(
                                         self.registry(),
@@ -1167,7 +1167,7 @@ impl RegistrySet for Server {
                 // Finalize cache invalidation
                 self.invalidate_caches(cache_invalidator).await?;
 
-                // inbuxa: personal-data catalog: what the server holds may
+                // Hearth Mail: personal-data catalog: what the server holds may
                 // have changed, so the inventory's history is brought up to date
                 let response = set.into_response();
                 if !response.created.is_empty()
@@ -1205,8 +1205,8 @@ impl RegistrySet for Server {
 
             ObjectType::Task => task_set(set).await.map(|set| set.into_response()),
 
-            // inbuxa: undelete (UD-8, UD-12)
-            ObjectType::ArchivedItem => crate::inbuxa::undelete::set(set)
+            // Hearth Mail: undelete (UD-8, UD-12)
+            ObjectType::ArchivedItem => crate::hearth_mail::undelete::set(set)
                 .await
                 .map(|set| set.into_response()),
 
@@ -1218,8 +1218,8 @@ impl RegistrySet for Server {
                 .await
                 .map(|set| set.into_response()),
 
-            // inbuxa: MON-32: a trace can be destroyed, never created or changed
-            ObjectType::Trace => crate::inbuxa::telemetry::trace_set(set)
+            // Hearth Mail: MON-32: a trace can be destroyed, never created or changed
+            ObjectType::Trace => crate::hearth_mail::telemetry::trace_set(set)
                 .await
                 .map(|set| set.into_response()),
             ObjectType::Log | ObjectType::Metric | ObjectType::ClusterNode => {
@@ -1228,7 +1228,7 @@ impl RegistrySet for Server {
                 set.fail_all_destroy("Telemetry objects cannot be deleted");
                 Ok(set.into_response())
             }
-            #[allow(unreachable_patterns)] // inbuxa: ArchivedItem was the last one
+            #[allow(unreachable_patterns)] // Hearth Mail: ArchivedItem was the last one
             _ => {
                 set.fail_all_create("Enterprise objects cannot be created");
                 set.fail_all_update("Enterprise objects cannot be modified");
@@ -1237,7 +1237,7 @@ impl RegistrySet for Server {
             }
         };
 
-        // inbuxa: a write to an object the running settings are built from
+        // Hearth Mail: a write to an object the running settings are built from
         // applies at once, here and on every node (DIR-17 did this for
         // directories and the server default; now it covers every such object)
         let mut result = result;
@@ -1414,7 +1414,7 @@ impl Modification {
     }
 }
 
-/// inbuxa: #313: deletes a domain's DKIM keys when they're the only objects
+/// Hearth Mail: #313: deletes a domain's DKIM keys when they're the only objects
 /// that still refer to it. Keys sign for that one domain, so they're no use
 /// once it's gone; anything else that's linked leaves them in place and the
 /// domain's own delete is refused as before.
@@ -1462,7 +1462,7 @@ pub(crate) fn map_write_error(err: RegistryWriteResult) -> SetError<Property> {
             object_id,
             linked_objects,
         } => {
-            // inbuxa: #313: say what's in the way, for clients that only
+            // Hearth Mail: #313: say what's in the way, for clients that only
             // show the description
             let mut counts: Vec<(ObjectType, usize)> = Vec::new();
             for linked in &linked_objects {
@@ -1505,7 +1505,7 @@ pub(crate) fn map_write_error(err: RegistryWriteResult) -> SetError<Property> {
         }
         RegistryWriteResult::NotSupported => SetError::forbidden()
             .with_description("The requested action is not supported by the registry store"),
-        // inbuxa: K-S5
+        // Hearth Mail: K-S5
         RegistryWriteResult::ManagedOutside => SetError::forbidden().with_description(
             "The data store settings are in config.json, which this server can't write: \
              it's managed outside the server (on Kubernetes, the chart's server.dataStore \

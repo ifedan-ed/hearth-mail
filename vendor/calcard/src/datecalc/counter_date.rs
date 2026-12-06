@@ -44,7 +44,7 @@ impl DateTimeIter {
         self.increment_counted(rrule, increment_day, &mut 0)
     }
 
-    /// inbuxa: `increment`, adding to `steps` each pass of the search loops
+    /// Hearth Mail: `increment`, adding to `steps` each pass of the search loops
     /// that skip the times `BYHOUR`, `BYMINUTE` and `BYSECOND` exclude, so the
     /// caller can charge them against its expansion budget.
     pub fn increment_counted(

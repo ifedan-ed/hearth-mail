@@ -15,40 +15,40 @@ use types::{acl::Acl, blob::BlobId, id::Id};
 pub mod blob;
 pub mod email;
 pub mod email_submission;
-pub mod fastmail_masked_email; // inbuxa: masked email
+pub mod fastmail_masked_email; // Hearth Mail: masked email
 pub mod identity;
-pub mod inbuxa_account_lock; // inbuxa: account lock with delegation
-pub mod inbuxa_ai_limits; // inbuxa: AI spam classification
-pub mod inbuxa_audit; // inbuxa: the audit log
-pub mod inbuxa_blob_store_change; // inbuxa: a change of blob store
-pub mod inbuxa_data_inventory; // inbuxa: personal-data catalog
-pub mod inbuxa_deleted_account; // inbuxa: undelete
-pub mod inbuxa_deliverability_report; // inbuxa: the deliverability check
-pub mod inbuxa_deliverability_settings; // inbuxa: the deliverability check
-pub mod inbuxa_dlp_settings; // inbuxa: DLP settings
-pub mod inbuxa_explanation; // inbuxa: "Explain this" with the local model
-pub mod inbuxa_front_ends; // inbuxa: C-4, where the front ends are
-pub mod inbuxa_held_message; // inbuxa: mail held for review
-pub mod inbuxa_hold_export; // inbuxa: legal hold exports
-pub mod inbuxa_inventory_snapshot; // inbuxa: personal-data catalog
-pub mod inbuxa_journal; // inbuxa: journaling
-pub mod inbuxa_journal_entry; // inbuxa: journaling, search and export
-pub mod inbuxa_legal_hold; // inbuxa: legal hold
-pub mod inbuxa_log_settings; // inbuxa: personal-data catalog, D1
-pub mod inbuxa_mail_rule; // inbuxa: DLP and mail flow rules
-pub mod inbuxa_migration; // inbuxa: migrations into this server
-pub mod inbuxa_passkey; // inbuxa: passkeys
-pub mod inbuxa_protocol_policy; // inbuxa: legacy protocols off
-pub mod inbuxa_relay; // inbuxa: inbuxa Relay
-pub mod inbuxa_relay_message; // inbuxa: a relay's queues
-pub mod inbuxa_report_export; // inbuxa: scheduled reports, RP-19
-pub mod inbuxa_scheduled_report; // inbuxa: scheduled reports
-pub mod inbuxa_scheduled_report_settings; // inbuxa: scheduled reports
-pub mod inbuxa_security_acceptance; // inbuxa: accepted security to-do items
-pub mod inbuxa_sharing_policy; // inbuxa: MA-C, who may share mail
-pub mod inbuxa_store_check; // inbuxa: checking the store's blobs
-pub mod inbuxa_store_snapshot; // inbuxa: a snapshot of the store
-pub mod inbuxa_tenant_protocol_policy; // inbuxa: legacy protocols off, per tenant
+pub mod hearth_mail_account_lock; // Hearth Mail: account lock with delegation
+pub mod hearth_mail_ai_limits; // Hearth Mail: AI spam classification
+pub mod hearth_mail_audit; // Hearth Mail: the audit log
+pub mod hearth_mail_blob_store_change; // Hearth Mail: a change of blob store
+pub mod hearth_mail_data_inventory; // Hearth Mail: personal-data catalog
+pub mod hearth_mail_deleted_account; // Hearth Mail: undelete
+pub mod hearth_mail_deliverability_report; // Hearth Mail: the deliverability check
+pub mod hearth_mail_deliverability_settings; // Hearth Mail: the deliverability check
+pub mod hearth_mail_dlp_settings; // Hearth Mail: DLP settings
+pub mod hearth_mail_explanation; // Hearth Mail: "Explain this" with the local model
+pub mod hearth_mail_front_ends; // Hearth Mail: C-4, where the front ends are
+pub mod hearth_mail_held_message; // Hearth Mail: mail held for review
+pub mod hearth_mail_hold_export; // Hearth Mail: legal hold exports
+pub mod hearth_mail_inventory_snapshot; // Hearth Mail: personal-data catalog
+pub mod hearth_mail_journal; // Hearth Mail: journaling
+pub mod hearth_mail_journal_entry; // Hearth Mail: journaling, search and export
+pub mod hearth_mail_legal_hold; // Hearth Mail: legal hold
+pub mod hearth_mail_log_settings; // Hearth Mail: personal-data catalog, D1
+pub mod hearth_mail_mail_rule; // Hearth Mail: DLP and mail flow rules
+pub mod hearth_mail_migration; // Hearth Mail: migrations into this server
+pub mod hearth_mail_passkey; // Hearth Mail: passkeys
+pub mod hearth_mail_protocol_policy; // Hearth Mail: legacy protocols off
+pub mod hearth_mail_relay; // Hearth Mail: Hearth Mail Relay
+pub mod hearth_mail_relay_message; // Hearth Mail: a relay's queues
+pub mod hearth_mail_report_export; // Hearth Mail: scheduled reports, RP-19
+pub mod hearth_mail_scheduled_report; // Hearth Mail: scheduled reports
+pub mod hearth_mail_scheduled_report_settings; // Hearth Mail: scheduled reports
+pub mod hearth_mail_security_acceptance; // Hearth Mail: accepted security to-do items
+pub mod hearth_mail_sharing_policy; // Hearth Mail: MA-C, who may share mail
+pub mod hearth_mail_store_check; // Hearth Mail: checking the store's blobs
+pub mod hearth_mail_store_snapshot; // Hearth Mail: a snapshot of the store
+pub mod hearth_mail_tenant_protocol_policy; // Hearth Mail: legacy protocols off, per tenant
 pub mod mailbox;
 pub mod principal;
 pub mod push_subscription;
@@ -238,7 +238,7 @@ impl TryFrom<AnyId> for Null {
     }
 }
 
-// inbuxa: how deep a key's escaped "/" is parsed as a pointer inside a pointer.
+// Hearth Mail: how deep a key's escaped "/" is parsed as a pointer inside a pointer.
 // Each level can escape the one inside it, so without a limit a request could
 // nest them thousands deep. Past this, the text is kept as a plain key.
 const MAX_POINTER_NESTING: u32 = 8;
@@ -265,7 +265,7 @@ pub(crate) fn parse_nested_pointer<P: Property>(value: &str) -> Option<JsonPoint
     Some(JsonPointer::parse(value))
 }
 
-// inbuxa: a key holding an escaped "/" is parsed again as a pointer, and each
+// Hearth Mail: a key holding an escaped "/" is parsed again as a pointer, and each
 // level can escape the one inside it. On a 2 MiB stack, like a tokio worker's,
 // a key nested a few thousand deep used to overflow it and abort the process.
 #[cfg(test)]

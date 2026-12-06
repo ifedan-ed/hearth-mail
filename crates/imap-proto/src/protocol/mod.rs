@@ -336,7 +336,7 @@ pub enum Flag {
 }
 
 impl Flag {
-    /// inbuxa: a keyword is only written to a response when it is an atom
+    /// Hearth Mail: a keyword is only written to a response when it is an atom
     /// (or a backslash and an atom), so a keyword stored through JMAP, Sieve
     /// or an IMAP literal cannot break out of a FLAGS list
     pub fn is_serializable(&self) -> bool {

@@ -72,7 +72,7 @@ impl RedisStore {
         }
     }
 
-    // inbuxa: see InMemoryStore::renew_lock
+    // Hearth Mail: see InMemoryStore::renew_lock
     pub async fn renew_lock(&self, key: &[u8], expires: u64) -> trc::Result<bool> {
         match &self.pool {
             RedisPool::Single(pool) => {

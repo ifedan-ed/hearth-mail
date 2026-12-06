@@ -20,13 +20,13 @@ use store::{BlobStore, InMemoryStore, RegistryStore, SearchStore, Store};
 
 pub mod archive;
 pub mod blob;
-pub mod blob_cache; // inbuxa: per-node message blob cache
-pub mod branding; // inbuxa: branding BT-1, BT-2
+pub mod blob_cache; // Hearth Mail: per-node message blob cache
+pub mod branding; // Hearth Mail: branding BT-1, BT-2
 pub mod document;
 pub mod encryption;
 pub mod index;
 pub mod quota;
-pub mod ready; // inbuxa: readiness follows the data store
+pub mod ready; // Hearth Mail: readiness follows the data store
 pub mod state;
 pub mod transaction;
 

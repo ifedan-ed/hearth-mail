@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: a checkpoint of the store (store-snapshot spec, SN-2): every
+//! Hearth Mail: a checkpoint of the store (store-snapshot spec, SN-2): every
 //! column family at one point in time, hard-linked where it can be.
 
 use super::{RocksDbStore, into_error};

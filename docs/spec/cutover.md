@@ -1,17 +1,17 @@
-# Cutting INBUXA over to the fork
+# Cutting Hearth Mail over to the fork
 
-Status: 2026-09-20. **Done.** INBUXA was cut over to the fork on the morning
+Status: 2026-09-20. **Done.** Hearth Mail was cut over to the fork on the morning
 of 20 September in a 78-second window ("The run", below). This page is no
 longer a plan; it is kept as the record of one, and as the source for the
 migration tool that automates it (`migration.md`).
 
 SPEC.md §7 step 4. This run is also the first run of the migration tool
-INBUXA will ship (`migration.md`): what is done by hand here is what that
+Hearth Mail will ship (`migration.md`): what is done by hand here is what that
 tool automates, including its rollback.
 
 Steps 1 to 3 are met: the fork builds and its suites pass
 (`container-tests.md`), and all eight compat tests pass against a copy of
-INBUXA's store (`compat-tests.md`). What is left is running it as the mail
+Hearth Mail's store (`compat-tests.md`). What is left is running it as the mail
 server.
 
 ## What the fork has never done
@@ -19,7 +19,7 @@ server.
 Everything proven so far was proven in a test harness. On the day, the fork
 has to do things nothing has yet asked of it:
 
-- hold INBUXA's ports (25, 465, 587, 143, 993, 110, 995, 443) under load,
+- hold Hearth Mail's ports (25, 465, 587, 143, 993, 110, 995, 443) under load,
   as an unprivileged user with `CAP_NET_BIND_SERVICE`;
 - keep certificates renewing. ACME renewal was found broken and fixed
   (`309835b`), and the test that still fails here fails for a reason local
@@ -36,7 +36,7 @@ The rehearsal below exists to turn those from assumptions into observations.
 
 The Enterprise subscription ends at 30 days' notice, and the server falls
 back to the Community Edition 15 days after that (SPEC.md §7). So the fork
-must be carrying INBUXA before anything triggers that notice, and the
+must be carrying Hearth Mail before anything triggers that notice, and the
 rehearsal has to happen before the cutover, not instead of it.
 
 Anything that has to be recorded from the Enterprise server — the tenant
@@ -46,8 +46,8 @@ from (`compat-tests.md`).
 
 ## Before the day
 
-1. **Build the artifact.** `cargo build --release -p inbuxa`, on the same
-   glibc as the host or in the container image. `inbuxa --version` must read
+1. **Build the artifact.** `cargo build --release -p hearth-mail`, on the same
+   glibc as the host or in the container image. `hearth-mail --version` must read
    `2026.9.18 (Stalwart 0.16.22)`, naming the upstream base the data belongs
    to (SPEC.md §2.6).
 2. **Rehearse on a copy.** Restore a snapshot of `/opt/stalwart/data` onto a
@@ -58,7 +58,7 @@ from (`compat-tests.md`).
    runs on it".
 3. **Decide the rollback, and write down its cost.** See below: rolling back
    is only clean up to the moment the fork accepts its first message.
-4. **Read the boot warnings.** `INBUXA_*` settings fall back to their
+4. **Read the boot warnings.** `HEARTH_MAIL_*` settings fall back to their
    `STALWART_*` names with a warning to rename them (SPEC.md §2.5). The
    Enterprise license object in the registry has no meaning to the fork,
    which has no licence concept at all; the compat runs booted on a copy
@@ -74,7 +74,7 @@ is the main reason to prefer this shape.
 
 The install is native: `/opt/stalwart`, its data in `/opt/stalwart/data`,
 a `stalwart.service` unit, and ihasmail in a container beside it. The fork
-ships `inbuxa.service` with the same shape, including
+ships `hearth-mail.service` with the same shape, including
 `AmbientCapabilities=CAP_NET_BIND_SERVICE`, which is what lets an
 unprivileged process hold port 25.
 
@@ -94,9 +94,9 @@ unprivileged process hold port 25.
    makes every byte part of the downtime. Instead:
 
    ```sh
-   rsync -aH --delete /opt/stalwart/data/ /var/lib/inbuxa/    # server up
+   rsync -aH --delete /opt/stalwart/data/ /var/lib/hearth-mail/    # server up
    systemctl stop stalwart && systemctl disable stalwart      # the window opens
-   rsync -aH --delete /opt/stalwart/data/ /var/lib/inbuxa/    # only the delta
+   rsync -aH --delete /opt/stalwart/data/ /var/lib/hearth-mail/    # only the delta
    ```
 
    The first pass is deliberately inconsistent and that is fine: it exists
@@ -111,9 +111,9 @@ unprivileged process hold port 25.
    matters: it is the window.
 
    **Then chown it.** `rsync -a` preserves ownership, so the copy arrives
-   owned by the old service user while `inbuxa.service` runs as `User=inbuxa`
+   owned by the old service user while `hearth-mail.service` runs as `User=hearth-mail`
    — the fork will not be able to write its own store. `chown -R
-   inbuxa:inbuxa` the copied tree before starting anything.
+   hearth-mail:hearth-mail` the copied tree before starting anything.
 
    **Then make the original read-only, before the fork exists on this host**
    (`chmod -R a-w`, or `chattr +i` on the directory, or keep it on a
@@ -131,11 +131,11 @@ unprivileged process hold port 25.
    The store path is **not** a free choice, because `/opt/stalwart` is to be
    removed once the migration is confirmed ("Retiring the old install",
    below). Nothing the fork runs on may live under it: the store goes to the
-   fork's own path (`/var/lib/inbuxa` for a new install), the config beside
+   fork's own path (`/var/lib/hearth-mail` for a new install), the config beside
    it, and neither may name a path inside `/opt/stalwart`. Check that before
    starting, not after deleting.
 5. Start the fork. Read the log before opening the ports.
-6. Bring up INBUXA Admin and the new webmail. Both talk to the server over
+6. Bring up Hearth Mail Admin and the new webmail. Both talk to the server over
    JMAP and OAuth, and neither runs on the mail host's web interface
    (SPEC.md §5.3); beside it in containers is fine.
 7. Work through the checks below.
@@ -229,7 +229,7 @@ everything the fork needs — the store, the config, anything else found along
 the way — is copied to new paths under its own tree. When the old directory
 goes, nothing should notice.
 
-Nothing in the fork works against that. `inbuxa.service` substitutes its own
+Nothing in the fork works against that. `hearth-mail.service` substitutes its own
 prefix and no path in the tree names `/opt/stalwart`; certificates and ACME
 account keys live in the registry inside the store. The dependency, if one
 appears, will have been created by hand during the move — a store path left
@@ -288,12 +288,12 @@ the server, nothing else.
 
 This is the one check that comes from outside the fork's own world. Public
 ihasmail is Stalwart-facing by design (SPEC.md §5) and knows nothing about
-INBUXA, so whatever it can no longer do is one of two things, and both are
+Hearth Mail, so whatever it can no longer do is one of two things, and both are
 worth knowing:
 
 - a **regression**: the fork broke something upstream's clients rely on,
   which the fork's own suites wouldn't catch because they test the fork;
-- a **gap by design**: a feature that now needs INBUXA's own front ends,
+- a **gap by design**: a feature that now needs Hearth Mail's own front ends,
   which belongs in the contract (SPEC.md §5.2) and in the release notes
   rather than being discovered by a user.
 
@@ -340,12 +340,12 @@ What it turned from assumption into observation:
 - A tenant administrator saw exactly its own accounts and domains and still
   could not read listeners — across the copy, unchanged. That is the shape
   of the check `tenant_compat` could not make, `tenantAdmins` being empty on
-  the real run. It is not INBUXA's tenant, but the mechanism holds.
+  the real run. It is not Hearth Mail's tenant, but the mechanism holds.
 - Ports 25, 465 and 993 were bound by an unprivileged process.
 - The `STALWART_*` fallback warnings of SPEC.md §2.5 fire, naming each
   setting to rename. A third warning is worth knowing about in advance:
   with the server configured and not in recovery mode,
-  `INBUXA_RECOVERY_ADMIN` is **ignored**, and the log says to remove it.
+  `HEARTH_MAIL_RECOVERY_ADMIN` is **ignored**, and the log says to remove it.
 - The rollback restored the exact pre-cutover state and left behind only
   what the fork had accepted — the documented cost, measured rather than
   asserted.
@@ -364,7 +364,7 @@ Two things to carry into the day, neither of them a fault:
 
 ## The run, 2026-09-20
 
-INBUXA was cut over to the fork on the morning of 20 September. **The window
+Hearth Mail was cut over to the fork on the morning of 20 September. **The window
 was 78 seconds**, from the stop at 09:38:32 to the fork serving on all nine
 ports at 09:39:50. Mail queued at senders for that time and nothing was lost.
 Both front ends followed within the hour, and the rollback was never needed.
@@ -394,7 +394,7 @@ the plan did not know, and one of them would have been a bad night.
 `NetworkNamespacePath=/run/netns/mail`, `Requires=mail-netns.service` and a
 bind mount of that namespace's `resolv.conf`, with its own comment: Stalwart
 owns 443 on the mail addresses while nginx keeps 443 on the web addresses. A
-unit written from `resources/systemd/inbuxa.service` as this document
+unit written from `resources/systemd/hearth-mail.service` as this document
 described would have started in the root namespace.
 
 That is two failures, not one. It would have collided with nginx on 443 —
@@ -404,7 +404,7 @@ granted port 25 on. Inbound would have looked healthy while outbound failed
 at every receiver, with no local symptom and, as it turned out, no logs to
 find it in. Verified after the fact: the namespace still holds the same two
 addresses, traffic from inside it egresses from them, and public DNS for
-`mail.inbuxa.com` resolves to the same pair. The mail addresses are
+`mail.hearth-mail.com` resolves to the same pair. The mail addresses are
 unchanged by the migration because the fork joined the existing namespace
 rather than building one.
 
@@ -444,7 +444,7 @@ could not be followed, and nobody would have noticed.
 **Stalwart's own web interface was being served.** The registry's
 `Application` entries made the fork download `webui.zip` from
 `stalwartlabs/webui` and serve it at `/admin` and `/account`, so signing in
-at `mail.inbuxa.com` produced a Stalwart-branded interface. Not a regression
+at `mail.hearth-mail.com` produced a Stalwart-branded interface. Not a regression
 — the old server did the same — but it breaks §2.4 and §5.3 both. Removed;
 the host now serves JMAP and OAuth only.
 
@@ -480,7 +480,7 @@ against itself, or a faithful move looks like a loss.
 
 ### The bug this found
 
-INBUXA Admin, hosted off the mail server as §5.3 requires, signed in and then
+Hearth Mail Admin, hosted off the mail server as §5.3 requires, signed in and then
 failed with "Failed to load the admin panel configuration". Every other
 endpoint worked from the same origin with the same token; only `/api/schema`
 failed, and a schema-driven interface cannot do without it.
@@ -543,7 +543,7 @@ Pointed at a store the fork had opened, upstream 0.16.22 refuses to start:
 ```
 
 The fork adds one RocksDB column family for masked email
-(`SUBSPACE_INBUXA: u8 = b'_'`, `crates/store/src/lib.rs`) and opens the
+(`SUBSPACE_HEARTH_MAIL: u8 = b'_'`, `crates/store/src/lib.rs`) and opens the
 database with `create_missing_column_families(true)`, so it creates `_` on
 first open. Upstream has no descriptor for it, and RocksDB will not open a
 database holding a column family it was not told about.
@@ -584,7 +584,7 @@ Three consequences:
   name whose DNS points at the mail addresses.
 - Whether the front ends need anything at cutover, or follow separately
   (SPEC.md §5). The rehearsal does not start them.
-- Whether inbuxa-webmail and INBUXA Admin behave under real use, rather
+- Whether hearth-mail-webmail and Hearth Mail Admin behave under real use, rather
   than at first sign-in. Both were verified as far as signing in and, for the
   webmail, mail flowing.
 - The checks only users can make: the second account, the mailbox comparison

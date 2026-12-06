@@ -43,8 +43,8 @@ pop3 = { path = "../crates/pop3", features = ["test_mode"] }
 smtp = { path = "../crates/smtp", features = ["test_mode"] }
 common = { path = "../crates/common", features = ["test_mode"] }
 registry = { path = "../crates/registry" }
-inbuxa-features = { path = "../crates/features" }
-inbuxa-relay-proto = { path = "../crates/relay-proto" }
+hearth-mail-features = { path = "../crates/features" }
+hearth-mail-relay-proto = { path = "../crates/relay-proto" }
 email = { path = "../crates/email", features = ["test_mode"] }
 spam-filter = { path = "../crates/spam-filter", features = ["test_mode"] }
 trc = { path = "../crates/trc", features = [] }
@@ -88,8 +88,8 @@ dns-update = { version = "0.6", features = ["test_provider"] }
 x509-parser = "0.18"
 rcgen = "0.14"
 sha2 = "0.11"
-ring = "0.17" # inbuxa: a software authenticator for the passkey tests
-zip = "8.6" # inbuxa: reading legal hold exports
+ring = "0.17" # Hearth Mail: a software authenticator for the passkey tests
+zip = "8.6" # Hearth Mail: reading legal hold exports
 time = "0.3"
 testcontainers = { version = "0.28", features = ["reusable-containers"] }
 rust-s3 = { version = "0.38", default-features = false, features = ["tokio-rustls-tls"] }

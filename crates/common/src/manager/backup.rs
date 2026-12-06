@@ -23,7 +23,7 @@ use utils::{UnwrapFailure, codec::leb128::Leb128_, failed};
 
 pub(super) const MAGIC_MARKER: u8 = 123;
 
-// inbuxa: blobs kept under a fixed name instead of a content hash. Nothing
+// Hearth Mail: blobs kept under a fixed name instead of a content hash. Nothing
 // links to them, so the export names them outright.
 const NAMED_BLOBS: &[&[u8]] = &[
     crate::manager::SPAM_CLASSIFIER_KEY,
@@ -40,7 +40,7 @@ pub(super) enum Family {
     Report = 6,
     Telemetry = 7,
     Tasks = 8,
-    // inbuxa: SL-19: the fork's large data (store layout version 3)
+    // Hearth Mail: SL-19: the fork's large data (store layout version 3)
     Compliance = 9,
 }
 
@@ -52,26 +52,26 @@ pub struct BackupParams {
     families: AHashSet<Family>,
 }
 
-/// inbuxa: K-C11: where the export files go
+/// Hearth Mail: K-C11: where the export files go
 enum Sink {
     Dir(PathBuf),
-    S3(store::inbuxa_transfer::S3Transfer),
+    S3(store::hearth_mail_transfer::S3Transfer),
 }
 
 type Upload = tokio::task::JoinHandle<Result<u64, String>>;
 
-/// inbuxa: K-C11: an export in S3 ends with this, written last, naming its
+/// Hearth Mail: K-C11: an export in S3 ends with this, written last, naming its
 /// files: an export without one didn't finish.
 pub const S3_EXPORT_MANIFEST: &str = "export.json";
 
 impl Core {
     pub async fn backup(&self, mut params: BackupParams) {
-        // inbuxa: K-C11: s3://bucket/prefix exports to a new folder there
+        // Hearth Mail: K-C11: s3://bucket/prefix exports to a new folder there
         let dest_text = params.dest.to_string_lossy().to_string();
-        let sink = if store::inbuxa_transfer::is_s3_url(&dest_text) {
-            let transfer = store::inbuxa_transfer::S3Transfer::open(&dest_text)
+        let sink = if store::hearth_mail_transfer::is_s3_url(&dest_text) {
+            let transfer = store::hearth_mail_transfer::S3Transfer::open(&dest_text)
                 .unwrap_or_else(|err| failed(&format!("Export failed: {err}")));
-            Sink::S3(transfer.join(&store::inbuxa_transfer::export_name(store::write::now())))
+            Sink::S3(transfer.join(&store::hearth_mail_transfer::export_name(store::write::now())))
         } else {
             Sink::Dir(params.dest.clone())
         };
@@ -113,7 +113,7 @@ impl Core {
             .collect();
         }
 
-        // inbuxa: K-C11: blobs last. An export taken while the server runs
+        // Hearth Mail: K-C11: blobs last. An export taken while the server runs
         // then holds every blob the rest of it names: a message stored
         // during the export is either in it whole or not at all. (In a set's
         // order, the blobs could go first, and the messages stored after
@@ -148,7 +148,7 @@ impl Core {
             handle.join().expect("Failed to join thread");
         }
 
-        // inbuxa: K-C11: the uploads, then the manifest that says the
+        // Hearth Mail: K-C11: the uploads, then the manifest that says the
         // export is whole
         if let Sink::S3(transfer) = &sink {
             let mut files = Vec::new();
@@ -224,7 +224,7 @@ impl Core {
                     .await
                     .failed("Failed to iterate over data store");
 
-                // inbuxa: the trained spam classifier and its trainer state are
+                // Hearth Mail: the trained spam classifier and its trainer state are
                 // blobs stored under fixed names with no blob link, so the walk
                 // over links above never reaches them.
                 let named = NAMED_BLOBS.iter().map(|key| key.to_vec());
@@ -320,13 +320,13 @@ impl Core {
     }
 }
 
-/// inbuxa: K-C11: one export file's destination
+/// Hearth Mail: K-C11: one export file's destination
 enum Output {
     File(PathBuf),
-    S3(store::inbuxa_transfer::PartWriter),
+    S3(store::hearth_mail_transfer::PartWriter),
 }
 
-/// inbuxa: K-C11: the sending end of an export file's writer. The export's
+/// Hearth Mail: K-C11: the sending end of an export file's writer. The export's
 /// tasks send from the runtime's workers; when the writer is behind (an
 /// upload to S3 waits on the runtime too), a plain blocking send would hold
 /// the worker it needs, and with one worker (a pod limited to one CPU) the
@@ -446,20 +446,20 @@ impl Family {
                 SUBSPACE_REGISTRY_IDX,
                 SUBSPACE_REGISTRY_PK,
                 SUBSPACE_DIRECTORY,
-                // inbuxa: registry objects the upstream list left out, so an
+                // Hearth Mail: registry objects the upstream list left out, so an
                 // export dropped them: archived items (undelete) and spam
                 // training samples. Their indexes and id counters already
                 // travel in this family and in `data`, so they ride along.
                 SUBSPACE_DELETED_ITEMS,
                 SUBSPACE_SPAM_SAMPLES,
-                store::SUBSPACE_INBUXA, // inbuxa: the fork's own settings and small records (masked email, policies)
+                store::SUBSPACE_HEARTH_MAIL, // Hearth Mail: the fork's own settings and small records (masked email, policies)
             ],
             Family::Changelog => &[SUBSPACE_LOGS],
             Family::Queue => &[SUBSPACE_QUEUE_MESSAGE, SUBSPACE_QUEUE_EVENT],
             Family::Report => &[SUBSPACE_REPORT_OUT, SUBSPACE_REPORT_IN],
             Family::Telemetry => &[SUBSPACE_TELEMETRY_SPAN, SUBSPACE_TELEMETRY_METRIC],
             Family::Tasks => &[SUBSPACE_TASK_QUEUE],
-            // inbuxa: SL-19: in a family of its own, so a configuration
+            // Hearth Mail: SL-19: in a family of its own, so a configuration
             // export (`registry`) can leave out the audit log and journal
             Family::Compliance => &[
                 store::SUBSPACE_AUDIT,

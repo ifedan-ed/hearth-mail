@@ -8,6 +8,6 @@
 
 pub mod analyze;
 pub mod dmarc;
-pub mod reschedule; // inbuxa: report reschedules and unreadable queue rows
+pub mod reschedule; // Hearth Mail: report reschedules and unreadable queue rows
 pub mod scheduler;
 pub mod tls;

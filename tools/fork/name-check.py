@@ -2,14 +2,15 @@
 # SPDX-FileCopyrightText: 2026 Coffey Labs LLC
 # SPDX-License-Identifier: AGPL-3.0-only
 """
-Fail when the upstream project's name turns up in a new Rust string literal.
+Fail when an upstream project's name (Stalwart's, or inbuxa's, the fork
+Hearth Mail was cut from) turns up in a new Rust string literal.
 
     tools/fork/name-check.py            # check; exit 1 on anything new
     tools/fork/name-check.py --list     # print every finding, allowlist format
 
 The name belongs only in copyright notices and the lineage line. Everything
 else a user or operator can see -- messages, the version string, service
-names, descriptions -- carries INBUXA's. Merging an upstream release brings
+names, descriptions -- carries Hearth Mail's. Merging an upstream release brings
 new strings in with the name, and the merge itself can't tell, so this runs
 in CI on every push and pull request.
 
@@ -33,7 +34,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ALLOWLIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'name-allowlist.txt')
-NAME = re.compile(r'stalwart|stalw\.art', re.IGNORECASE)
+NAME = re.compile(r'stalwart|stalw\.art|inbuxa', re.IGNORECASE)
 SKIP_DIRS = {'tests', 'benches', 'target', '.git'}
 CHAR = re.compile(r"'(?:\\u\{[0-9a-fA-F]+\}|\\x[0-9a-fA-F]{2}|\\.|[^\\'\n])'")
 RAW = re.compile(r'b?r(#*)"')

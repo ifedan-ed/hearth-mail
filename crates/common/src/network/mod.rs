@@ -35,7 +35,7 @@ use utils::snowflake::SnowflakeIdGenerator;
 pub mod acme;
 pub mod asn;
 pub mod autoconfig;
-pub mod bind_health; // inbuxa: #485, listeners that can't open
+pub mod bind_health; // Hearth Mail: #485, listeners that can't open
 pub mod busy; // Hearth Mail: a full listener answers before it closes
 pub mod control;
 pub mod dkim;
@@ -304,7 +304,7 @@ impl Debug for TcpAcceptor {
     }
 }
 
-// inbuxa: moved to utils so crates below common can use it
+// Hearth Mail: moved to utils so crates below common can use it
 pub use utils::public_ip::is_global_ip;
 
 pub fn ip_to_bytes(ip: &IpAddr) -> Vec<u8> {

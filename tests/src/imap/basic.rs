@@ -47,7 +47,7 @@ pub async fn test(imap: &mut ImapConnection, _imap_check: &mut ImapConnection) {
     imap.send("ID").await;
     imap.assert_read(Type::Tagged, ResponseType::Ok)
         .await
-        .assert_contains("* ID (\"name\" \"inbuxa\" \"version\" ");
+        .assert_contains("* ID (\"name\" \"Hearth Mail\" \"version\" ");
 
     // Login should be disabled
     imap.send("LOGIN jdoe@example.com secret").await;
@@ -59,7 +59,7 @@ pub async fn test(imap: &mut ImapConnection, _imap_check: &mut ImapConnection) {
     imap.send_untagged("AGJvYXR5AG1jYm9hdGZhY2U=").await;
     imap.assert_read(Type::Tagged, ResponseType::No).await;
 
-    // inbuxa: before sign-in a literal may only be as large as a sign-in needs
+    // Hearth Mail: before sign-in a literal may only be as large as a sign-in needs
     imap.send("AUTHENTICATE PLAIN {100000}").await;
     imap.assert_read(Type::Tagged, ResponseType::Bad)
         .await

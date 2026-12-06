@@ -93,7 +93,7 @@ use crate::{
 };
 use ahash::AHashSet;
 use arc_swap::ArcSwap;
-use inbuxa_features::audit::Via;
+use hearth_mail_features::audit::Via;
 use registry::schema::enums::Permission;
 use std::sync::Arc;
 

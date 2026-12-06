@@ -27,7 +27,7 @@
 #   certificate); it writes what it receives to $HM_PROOF_DIR/sink.
 # - hmproof-hearth (172.29.77.81): a stand-in for Hearth's internal
 #   listener, tools/hearth/e2e/hearth.py. The server is started with the
-#   channel to it (INBUXA_HEARTH_URL, INBUXA_HEARTH_KEY_FILE); what it
+#   channel to it (HEARTH_MAIL_HEARTH_URL, HEARTH_MAIL_HEARTH_KEY_FILE); what it
 #   answers and what it was asked are files in $HM_PROOF_DIR/hearth.
 #
 # Then tools/hearth/smoke.py, tools/hearth/e2e/e2e.py,
@@ -133,8 +133,8 @@ EOF
     -v "$here/hearth.py:/hearth.py:ro" -v "$dir/hearth:/state" \
     "$python_image" python3 -u /hearth.py >/dev/null
   HM_PROOF_SUBNET="$subnet" \
-  HM_PROOF_SERVER_ARGS="--ip $server_ip --dns $dns_ip -e INBUXA_HOSTNAME=mail.alpha.test \
-    -e INBUXA_HEARTH_URL=http://$hearth_ip:8081 -e INBUXA_HEARTH_KEY_FILE=/run/hearth-key \
+  HM_PROOF_SERVER_ARGS="--ip $server_ip --dns $dns_ip -e HEARTH_MAIL_HOSTNAME=mail.alpha.test \
+    -e HEARTH_MAIL_HEARTH_URL=http://$hearth_ip:8081 -e HEARTH_MAIL_HEARTH_KEY_FILE=/run/hearth-key \
     -v $dir/hearth-key:/run/hearth-key:ro ${HM_E2E_SERVER_ARGS:-}" \
     "$here/../throwaway.sh" up "$image"
   ;;

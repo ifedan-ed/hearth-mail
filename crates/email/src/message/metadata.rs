@@ -507,13 +507,13 @@ impl ArchivedMessageMetadataPart {
     }
 }
 
-// inbuxa: the most parts one message, and the most nested messages a whole
+// Hearth Mail: the most parts one message, and the most nested messages a whole
 // message, can have to be stored: their ids are stored as u16. Past them the
 // ids wrapped, so a part could list itself and the walks over it never ended.
 pub const MAX_STORED_PARTS: usize = u16::MAX as usize;
 pub const MAX_STORED_NESTED_MESSAGES: usize = u16::MAX as usize;
 
-// inbuxa: whether every part id and nested message id of the message fits the
+// Hearth Mail: whether every part id and nested message id of the message fits the
 // stored structure
 pub fn fits_stored_metadata(message: &mail_parser::Message<'_>) -> bool {
     let mut messages = vec![message];
@@ -553,7 +553,7 @@ pub fn build_metadata_contents(
                 PartType::InlineBinary(contents) => {
                     (contents.len(), MetadataPartType::InlineBinary)
                 }
-                // inbuxa: ids that don't fit a u16 are left out, never
+                // Hearth Mail: ids that don't fit a u16 are left out, never
                 // wrapped (ingest refuses such messages first)
                 PartType::Message(message) => {
                     let message_len = message.root_part().raw_len();
@@ -657,7 +657,7 @@ pub fn build_metadata_contents(
 }
 
 impl ArchivedMessageMetadataContents {
-    // inbuxa: the parts a textBody, htmlBody or attachments list names. Those
+    // Hearth Mail: the parts a textBody, htmlBody or attachments list names. Those
     // are never multiparts; one stored with wrapped ids could name the root
     // multipart once for each entry, so such ids are left out.
     pub fn listed_part_ids<'x>(
@@ -1393,7 +1393,7 @@ mod tests {
     use mail_parser::{Message, MessageParser, PartType};
     use std::process::Command;
 
-    const CHILD: &str = "INBUXA_TEST_DEEP_MESSAGE_CHILD";
+    const CHILD: &str = "HEARTH_MAIL_TEST_DEEP_MESSAGE_CHILD";
 
     fn deep_message(levels: usize) -> Vec<u8> {
         let mut raw = b"From: a@example.org\r\nContent-Type: message/rfc822\r\n\r\n".to_vec();
@@ -1452,7 +1452,7 @@ mod tests {
         );
     }
 
-    // inbuxa: message/rfc822 parts without an encoding nested to any depth,
+    // Hearth Mail: message/rfc822 parts without an encoding nested to any depth,
     // and dropping the parsed message took a stack frame per level, so a
     // message of a few megabytes aborted the server
     #[test]
@@ -1470,7 +1470,7 @@ mod tests {
         );
     }
 
-    // inbuxa: every header field of every part, nested messages included
+    // Hearth Mail: every header field of every part, nested messages included
     fn header_fields(message: &Message<'_>) -> usize {
         let mut total = 0;
         let mut stack = vec![message];
@@ -1485,7 +1485,7 @@ mod tests {
         total
     }
 
-    // inbuxa: header fields weren't limited, and each one as short as four
+    // Hearth Mail: header fields weren't limited, and each one as short as four
     // bytes parsed into a struct of over a hundred, so a 100 MB header block
     // took gigabytes. A part keeps at most 10,000 fields and a message at
     // most 262,144, nested messages (encoded ones too) included.
@@ -1574,7 +1574,7 @@ mod tests {
         );
     }
 
-    // inbuxa: part ids and nested message ids are stored as u16, and a
+    // Hearth Mail: part ids and nested message ids are stored as u16, and a
     // message of more than 65,535 parts had them wrap, so the root multipart
     // listed itself among its parts
     #[test]

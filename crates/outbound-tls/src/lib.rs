@@ -6,7 +6,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-//! Outbound SMTP TLS policy, shared by the server's queue and inbuxa-relay
+//! Outbound SMTP TLS policy, shared by the server's queue and hearth-mail-relay
 //! (RL-30): DANE (RFC 7672) and the DNSSEC lookups it needs, and MTA-STS
 //! (RFC 8461) policies. Moved here from `crates/smtp` and
 //! `crates/common`; caching, tracing and the policy fetch stay with each

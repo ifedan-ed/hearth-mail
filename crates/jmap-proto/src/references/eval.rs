@@ -187,7 +187,7 @@ impl Response<'_> {
                         ChangesResponseMethod::ShareNotification(response) => {
                             response.eval_jptr(path, &mut results)
                         }
-                        // inbuxa: x:MaskedEmail/changes
+                        // Hearth Mail: x:MaskedEmail/changes
                         ChangesResponseMethod::Registry(response) => {
                             response.eval_jptr(path, &mut results)
                         }

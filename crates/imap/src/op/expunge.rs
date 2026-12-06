@@ -45,7 +45,7 @@ impl<T: SessionStream> Session<T> {
         let (data, mailbox) = self.state.select_data();
 
         // Validate ACL
-        // inbuxa: AL-6: a delegate below full may move mail, never delete it
+        // Hearth Mail: AL-6: a delegate below full may move mail, never delete it
         let may_destroy = data
             .refresh_access_token()
             .await
@@ -151,7 +151,7 @@ impl<T: SessionStream> SessionData<T> {
     ) -> trc::Result<Option<u32>> {
         // Obtain message ids
         let account_id = mailbox.id.account_id;
-        // inbuxa: AL-6: nothing is deleted for a delegate below full (CLOSE
+        // Hearth Mail: AL-6: nothing is deleted for a delegate below full (CLOSE
         // expunges quietly, so it deletes nothing, quietly)
         if self
             .refresh_access_token()
@@ -243,7 +243,7 @@ impl<T: SessionStream> SessionData<T> {
 
         let mut fully_deleted = RoaringBitmap::new();
         let mut thread_ids = RoaringBitmap::new();
-        // inbuxa: UD-1, UD-6a, LH-4: how this account's deletions are kept
+        // Hearth Mail: UD-1, UD-6a, LH-4: how this account's deletions are kept
         let keeping = self.server.keeping(account_id).await?;
         self.server
             .archives(
@@ -267,9 +267,9 @@ impl<T: SessionStream> SessionData<T> {
                             // Delete message
                             fully_deleted.insert(document_id);
                             thread_ids.insert(metadata.inner.thread_id.to_native());
-                            // inbuxa: UD-1, UD-4: a deleted message is noted for archiving
+                            // Hearth Mail: UD-1, UD-4: a deleted message is noted for archiving
                             if keeping.keeps_anything() {
-                                inbuxa_features::undelete::email::note(
+                                hearth_mail_features::undelete::email::note(
                                     batch,
                                     &keeping,
                                     account_id,
@@ -281,7 +281,7 @@ impl<T: SessionStream> SessionData<T> {
                                         .iter()
                                         .map(|m| m.mailbox_id.to_native())
                                         .collect(),
-                                    inbuxa_features::undelete::email::keywords_to_keep(
+                                    hearth_mail_features::undelete::email::keywords_to_keep(
                                         metadata.inner.keywords.iter().map(|k| k.to_string()),
                                     ),
                                 )?;

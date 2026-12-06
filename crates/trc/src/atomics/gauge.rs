@@ -33,7 +33,7 @@ impl AtomicGauge {
         self.value.store(value, Ordering::Relaxed);
     }
 
-    // inbuxa: K-C10: never below zero. A process can take off what another
+    // Hearth Mail: K-C10: never below zero. A process can take off what another
     // added (a message queued on one node, delivered on another), and a
     // wrapped u64 read as 18446744073709552000 messages in the queue.
     #[inline(always)]

@@ -13,7 +13,7 @@
 #   B. A store seeded with a domain that has hearthAuthOnly on (the seed
 #      runs with the channel and the bridge set, as the switch needs):
 #      1. started with the channel but without the bridge, the server must
-#         refuse and name INBUXA_DAV_URL;
+#         refuse and name HEARTH_MAIL_DAV_URL;
 #      2. started with both, it must start.
 # "Started" is the store warning the server logs after its start-up rules,
 # with the container still running a few seconds later.
@@ -42,38 +42,38 @@ mkdir -p "$dir/secrets"
 tr -dc 'a-z0-9' < /dev/urandom | head -c 40 > "$dir/secrets/hearth-key"
 chmod 755 "$dir/secrets"
 chmod 644 "$dir/secrets/hearth-key"
-channel=(-e INBUXA_HEARTH_URL=http://hearth:8081 -e INBUXA_HEARTH_KEY_FILE=/run/secrets/hearth-key
+channel=(-e HEARTH_MAIL_HEARTH_URL=http://hearth:8081 -e HEARTH_MAIL_HEARTH_KEY_FILE=/run/secrets/hearth-key
   -v "$dir/secrets:/run/secrets:ro")
 # The five settings a deployment beside Hearth gives the bridge
-bridge=(-e INBUXA_DAV_URL=http://hearth:8080/remote.php/dav -e INBUXA_DAV_AUTH=passthrough
-  -e INBUXA_DAV_SCHEDULING=server -e INBUXA_DAV_MISSING_FOLDERS=leave
-  -e INBUXA_DAV_PRIVATE_NETWORK=true)
+bridge=(-e HEARTH_MAIL_DAV_URL=http://hearth:8080/remote.php/dav -e HEARTH_MAIL_DAV_AUTH=passthrough
+  -e HEARTH_MAIL_DAV_SCHEDULING=server -e HEARTH_MAIL_DAV_MISSING_FOLDERS=leave
+  -e HEARTH_MAIL_DAV_PRIVATE_NETWORK=true)
 
 store() { # NAME SEED-CALLS: a fresh store folder seeded with the calls
   mkdir -p "$dir/$1/etc" "$dir/$1/data"
   chmod 777 "$dir/$1" "$dir/$1/etc" "$dir/$1/data"
-  echo '{"@type":"RocksDb","path":"/var/lib/inbuxa/"}' > "$dir/$1/etc/config.json"
+  echo '{"@type":"RocksDb","path":"/var/lib/hearth-mail/"}' > "$dir/$1/etc/config.json"
   cat > "$dir/$1/etc/seed.json" << JSON
-{"using": ["urn:ietf:params:jmap:core", "urn:inbuxa:jmap:registry"],
+{"using": ["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap:registry"],
  "methodCalls": [["x:Tracer/set", {"create": {"t": {"@type": "Stdout", "level": "info", "ansi": false}}}, "0"]$2]}
 JSON
   chmod 644 "$dir/$1/etc/config.json" "$dir/$1/etc/seed.json"
 }
 mounts() { # NAME
-  echo "-v $dir/$1/etc:/etc/inbuxa -v $dir/$1/data:/var/lib/inbuxa"
+  echo "-v $dir/$1/etc:/etc/hearth-mail -v $dir/$1/data:/var/lib/hearth-mail"
 }
 seed() { # NAME [docker args]
   local store="$1"
   shift
   # shellcheck disable=SC2046
-  timeout 120 docker run --rm --name "$name" -e INBUXA_ACTIVESYNC=off "$@" $(mounts "$store") \
-    "$image" --config /etc/inbuxa/config.json --seed /etc/inbuxa/seed.json 2>&1
+  timeout 120 docker run --rm --name "$name" -e HEARTH_MAIL_ACTIVESYNC=off "$@" $(mounts "$store") \
+    "$image" --config /etc/hearth-mail/config.json --seed /etc/hearth-mail/seed.json 2>&1
 }
 starts() { # NAME [docker args]: 0 when the server gets past its start
   local store="$1"
   shift
   # shellcheck disable=SC2046
-  docker run -d --name "$name" -e INBUXA_ACTIVESYNC=off "$@" $(mounts "$store") "$image" > /dev/null
+  docker run -d --name "$name" -e HEARTH_MAIL_ACTIVESYNC=off "$@" $(mounts "$store") "$image" > /dev/null
   local started=1
   for _ in $(seq 1 45); do
     if docker logs "$name" 2>&1 | grep -q 'The data store is RocksDB, which is not supported'; then
@@ -109,13 +109,13 @@ echo "$out" | tail -2
 check "B: the store is seeded with a hearthAuthOnly domain (exit $rc)" $?
 
 # shellcheck disable=SC2046
-out="$(timeout 90 docker run --rm --name "$name" -e INBUXA_ACTIVESYNC=off "${channel[@]}" \
+out="$(timeout 90 docker run --rm --name "$name" -e HEARTH_MAIL_ACTIVESYNC=off "${channel[@]}" \
   $(mounts switched) "$image" 2>&1)"
 rc=$?
 echo "$out" | tail -2
 [ $rc -ne 0 ] && [ $rc -ne 124 ] && echo "$out" | grep -q 'hearthAuthOnly is on for only.example.org' &&
-  echo "$out" | grep -q 'INBUXA_DAV_URL'
-check "B1: the channel without the bridge is refused, naming INBUXA_DAV_URL (exit $rc)" $?
+  echo "$out" | grep -q 'HEARTH_MAIL_DAV_URL'
+check "B1: the channel without the bridge is refused, naming HEARTH_MAIL_DAV_URL (exit $rc)" $?
 
 starts switched "${channel[@]}" "${bridge[@]}"
 check "B2: with the channel and the bridge it starts" $?

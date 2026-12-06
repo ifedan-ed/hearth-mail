@@ -180,7 +180,7 @@ impl EmailSet for Server {
                             .collect();
                     }
                     (EmailProperty::Keywords, Value::Object(keywords_)) => {
-                        // inbuxa: a keyword that is not a valid name is refused
+                        // Hearth Mail: a keyword that is not a valid name is refused
                         if keywords_.iter().any(|(keyword, _)| {
                             !matches!(keyword, Key::Property(EmailProperty::Keyword(_)))
                         }) {
@@ -883,7 +883,7 @@ impl EmailSet for Server {
                         );
                     }
                     (Key::Property(EmailProperty::Keywords), Value::Object(keywords_)) => {
-                        // inbuxa: a keyword that is not a valid name is refused
+                        // Hearth Mail: a keyword that is not a valid name is refused
                         if keywords_.iter().any(|(keyword, _)| {
                             !matches!(keyword, Key::Property(EmailProperty::Keyword(_)))
                         }) {
@@ -948,7 +948,7 @@ impl EmailSet for Server {
             let mut train_spam = None;
             if has_keyword_changes {
                 // Verify permissions on shared accounts
-                // inbuxa: keywords belong to the message, so the right to
+                // Hearth Mail: keywords belong to the message, so the right to
                 // modify them has to hold on every mailbox the message is in
                 // before and after this update (RFC 8621), not only on one.
                 // Changing $deleted also needs the right to remove messages.
@@ -1187,7 +1187,7 @@ impl EmailSet for Server {
         }
 
         // Process deletions
-        // inbuxa: AL-6: a delegate below full may move mail, never delete it
+        // Hearth Mail: AL-6: a delegate below full may move mail, never delete it
         if !will_destroy.is_empty()
             && access_token
                 .delegation(account_id)

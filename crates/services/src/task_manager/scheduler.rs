@@ -42,19 +42,19 @@ enum Event {
     CalculateMetrics,
     TrainSpamClassifier,
     RenewNodeIdLease,
-    // inbuxa: MON-4: metric history
+    // Hearth Mail: MON-4: metric history
     StoreMetrics,
-    // inbuxa: MON-25: alert evaluation
+    // Hearth Mail: MON-25: alert evaluation
     EvaluateAlerts,
-    // inbuxa: settings-reorg: probe the other nodes' ports
+    // Hearth Mail: settings-reorg: probe the other nodes' ports
     ProbePeerPorts,
-    // inbuxa: re-queue DKIM rotation and ACME renewal tasks a domain is missing.
+    // Hearth Mail: re-queue DKIM rotation and ACME renewal tasks a domain is missing.
     // Test builds never schedule it (`cfg(not(feature = "test_mode"))`).
     #[cfg_attr(feature = "test_mode", allow(dead_code))]
     CheckDomainTasks,
 }
 
-// inbuxa: first check a few minutes after start, then daily
+// Hearth Mail: first check a few minutes after start, then daily
 #[cfg_attr(feature = "test_mode", allow(dead_code))]
 const DOMAIN_TASK_CHECK_DELAY: Duration = Duration::from_secs(5 * 60);
 const DOMAIN_TASK_CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
@@ -105,7 +105,7 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
                     Instant::now() + server.registry().refresh_node_id_interval(),
                     Event::RenewNodeIdLease,
                 );
-                // inbuxa: first round a minute after start, once the others have a lease
+                // Hearth Mail: first round a minute after start, once the others have a lease
                 queue.schedule(
                     Instant::now() + Duration::from_secs(60),
                     Event::ProbePeerPorts,
@@ -136,7 +136,7 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
                 );
             }
 
-            // inbuxa: K-C10: nodes sharing a queue count it from the store
+            // Hearth Mail: K-C10: nodes sharing a queue count it from the store
             if server.core.storage.has_coordinator() {
                 Collector::count_queue_from_store_only();
             }
@@ -150,19 +150,19 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
             // Calculate expensive metrics
             queue.schedule(Instant::now(), Event::CalculateMetrics);
 
-            // inbuxa: MON-25: alerts every minute
+            // Hearth Mail: MON-25: alerts every minute
             queue.schedule(
                 Instant::now() + Duration::from_secs(60),
                 Event::EvaluateAlerts,
             );
 
-            // inbuxa: MON-4: metric history on its own schedule
+            // Hearth Mail: MON-4: metric history on its own schedule
             queue.schedule(
                 Instant::now() + metrics_collection_delay(&server).await,
                 Event::StoreMetrics,
             );
 
-            // inbuxa: automatic domains keep their DKIM and ACME tasks. Not
+            // Hearth Mail: automatic domains keep their DKIM and ACME tasks. Not
             // in test builds: a suite running past the first check would get
             // DKIM keys for its test domains, and the tests call the check
             // themselves.
@@ -310,7 +310,7 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
                         tokio::spawn(async move {
                             let elapsed = Instant::now();
                             if server.core.network.roles.metrics_calculate {
-                                // inbuxa: MON-7: the queue gauge from the queue itself,
+                                // Hearth Mail: MON-7: the queue gauge from the queue itself,
                                 // so it's right after a restart
                                 match server.total_queued_messages().await {
                                     Ok((total, oldest)) => {
@@ -380,7 +380,7 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
                             );
                         });
                     }
-                    // inbuxa: MON-25 to MON-30: on the node that calculates metrics;
+                    // Hearth Mail: MON-25 to MON-30: on the node that calculates metrics;
                     // a failure is logged and tried again next minute (MON-37)
                     Event::EvaluateAlerts => {
                         queue.schedule(
@@ -417,7 +417,7 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
                             });
                         }
                     }
-                    // inbuxa: MON-4: every node writes its own samples
+                    // Hearth Mail: MON-4: every node writes its own samples
                     Event::StoreMetrics => {
                         queue.schedule(
                             Instant::now() + metrics_collection_delay(&server).await,
@@ -428,7 +428,7 @@ pub fn spawn_task_scheduler(inner: Arc<Inner>) {
                             server.store_metrics().await;
                         });
                     }
-                    // inbuxa: on the task scheduler only, like the tasks it queues
+                    // Hearth Mail: on the task scheduler only, like the tasks it queues
                     Event::CheckDomainTasks => {
                         queue.schedule(
                             Instant::now() + DOMAIN_TASK_CHECK_INTERVAL,

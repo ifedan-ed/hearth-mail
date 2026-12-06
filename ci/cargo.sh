@@ -21,11 +21,11 @@
 #     time on, with their call counts, before it is removed.
 #
 # Examples:
-#   ci/cargo.sh build -p inbuxa --locked
+#   ci/cargo.sh build -p hearth-mail --locked
 #   HM_TARGET=hearth-mail-target-wt ci/cargo.sh check   (a second checkout)
 #   ci/cargo.sh test --workspace --exclude tests --locked
 #   HM_PG=1 STORE=PostgreSql ci/cargo.sh test -p tests --locked -- --test-threads=1
-#   HM_MEM=24g ci/cargo.sh build -p inbuxa --release --locked
+#   HM_MEM=24g ci/cargo.sh build -p hearth-mail --release --locked
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 image="${HM_IMAGE:-hearth-mail-builder:3}"
@@ -93,7 +93,7 @@ run=(docker run --rm --init
   -v "$root:/src"
   -w /src)
 # Pass the test harness's settings through when they are set.
-for v in STORE COORDINATOR LOG SPAM_RULES_URL RUST_LOG RUST_BACKTRACE INBUXA_REVISION; do
+for v in STORE COORDINATOR LOG SPAM_RULES_URL RUST_LOG RUST_BACKTRACE HEARTH_MAIL_REVISION; do
   [ -n "${!v:-}" ] && run+=(-e "$v=${!v}")
 done
 run+=("$image" bash -c 'mkdir -p /target/tmp && exec cargo "$@"' cargo "$@")

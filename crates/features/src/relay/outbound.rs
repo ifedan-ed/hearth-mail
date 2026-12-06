@@ -18,7 +18,7 @@ use super::{
     FEATURE, Json, KIND_HANDED, Relay,
     link::{INBOUND_ID_MAX, is_inbound_id},
 };
-use inbuxa_relay_proto::types::Envelope;
+use hearth_mail_relay_proto::types::Envelope;
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
 use std::{
     collections::{BTreeMap, HashMap},
@@ -30,7 +30,7 @@ use std::{
     },
 };
 use store::{
-    Deserialize, IterateParams, SUBSPACE_INBUXA, Serialize, Store, ValueKey,
+    Deserialize, IterateParams, SUBSPACE_HEARTH_MAIL, Serialize, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use trc::AddContext;
@@ -200,7 +200,7 @@ fn handed_class(relay_id: u32, outbound_id: &[u8]) -> ValueClass {
     key.extend_from_slice(&relay_id.to_be_bytes());
     key.extend_from_slice(outbound_id);
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }

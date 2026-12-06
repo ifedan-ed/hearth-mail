@@ -128,7 +128,7 @@ pub async fn lookup_tests() {
         store_assert_is_empty(store, store.clone().into(), false).await;
     }
 
-    // inbuxa: SL-14: a bucket's marker is written once, and a bucket deleted
+    // Hearth Mail: SL-14: a bucket's marker is written once, and a bucket deleted
     // behind this process's back (a reset on another node) gets it again, so
     // the purge still finds the counter
     if let InMemoryStore::Store(_) = &store {
@@ -158,7 +158,7 @@ pub async fn lookup_tests() {
         }
     }
 
-    // inbuxa: SL-10: on SQL a counter with an expiry is one row, with no
+    // Hearth Mail: SL-10: on SQL a counter with an expiry is one row, with no
     // marker, and the purge removes it by that expiry
     if let InMemoryStore::Store(data) = &store
         && data.counters_keep_expiry()

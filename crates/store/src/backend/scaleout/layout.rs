@@ -8,7 +8,7 @@
 //! ST-26): each member's kind and location, never its secrets.
 
 use crate::{
-    Deserialize, SUBSPACE_INBUXA, Store, ValueKey,
+    Deserialize, SUBSPACE_HEARTH_MAIL, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 
@@ -21,7 +21,7 @@ pub fn key(kind: u8, name: &str) -> ValueClass {
     let mut key = vec![FEATURE, kind];
     key.extend_from_slice(name.as_bytes());
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }

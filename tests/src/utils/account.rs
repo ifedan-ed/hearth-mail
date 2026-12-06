@@ -93,8 +93,8 @@ impl Account {
         self.secret = new_secret;
     }
 
-    /// inbuxa: the compat tests all act as `INBUXA_COMPAT_ADMIN` against a
-    /// copy of INBUXA's data (docs/spec/compat-tests.md). If those
+    /// Hearth Mail: the compat tests all act as `HEARTH_MAIL_COMPAT_ADMIN` against a
+    /// copy of Hearth Mail's data (docs/spec/compat-tests.md). If those
     /// credentials don't authenticate, every later call comes back 401 and
     /// fails as "Missing list in response", which reads like the data is
     /// wrong rather than the login. Check once, and say which it is.

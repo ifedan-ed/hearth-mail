@@ -23,7 +23,7 @@ use hyper::{
     service::service_fn,
 };
 use hyper_util::rt::TokioIo;
-use inbuxa_relay_proto::{
+use hearth_mail_relay_proto::{
     CAPABILITY, CORE_CAPABILITY, PROTOCOL_VERSION,
     jmap::{
         self as proto, Account, ClientFrame, ServerFrame, Session, WEBSOCKET_CAPABILITY,
@@ -143,14 +143,14 @@ pub async fn serve(app: Arc<App>, listener: TcpListener) -> std::io::Result<()> 
     };
     let acceptor = TlsAcceptor::from(Arc::new(config));
     if let Ok(addr) = listener.local_addr() {
-        eprintln!("inbuxa-relay: link listening on {addr}");
+        eprintln!("hearth-mail-relay: link listening on {addr}");
     }
     let handshakes = Arc::new(Mutex::new(Handshakes::default()));
     loop {
         let (tcp, peer) = match listener.accept().await {
             Ok(pair) => pair,
             Err(e) => {
-                eprintln!("inbuxa-relay: link accept failed: {e}");
+                eprintln!("hearth-mail-relay: link accept failed: {e}");
                 tokio::time::sleep(Duration::from_millis(100)).await;
                 continue;
             }
@@ -159,7 +159,7 @@ pub async fn serve(app: Arc<App>, listener: TcpListener) -> std::io::Result<()> 
         if !app.link_allows(peer.ip()) {
             continue;
         }
-        let now = inbuxa_relay_proto::time::now();
+        let now = hearth_mail_relay_proto::time::now();
         if !handshakes.lock().expect("handshakes").allow(peer.ip(), now) {
             continue;
         }

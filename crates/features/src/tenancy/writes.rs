@@ -14,7 +14,7 @@
 //!   within the tenant's count limits, a domain's DKIM keys included (MT-9),
 //!   and the server emits `limit.tenant-quota` when it doesn't.
 //! - A tenant's accounts' disk quotas add up to no more than the tenant's
-//!   (inbuxa-admin#257), checked by `check_disk_quota` on JMAP and SCIM
+//!   (hearth-mail-admin#257), checked by `check_disk_quota` on JMAP and SCIM
 //!   writes and on a restore, and by the domain-move plan.
 //! - A write that could grow a tenant's counted totals, its objects or its
 //!   allocated disk space, holds the tenant's write lock (`locked_tenant`)
@@ -240,7 +240,7 @@ pub fn locked_tenant(old: Option<&Object>, new: &Object) -> Option<Id> {
 }
 
 /// The tenant whose allocated disk space this write could grow, if any
-/// (inbuxa-admin#257): an account given a disk quota, or a bigger one, or
+/// (hearth-mail-admin#257): an account given a disk quota, or a bigger one, or
 /// joining a tenant with one; or a domain moving into a tenant, which brings
 /// its accounts. Such a write takes the tenant's write lock (`locked_tenant`)
 /// before its checks and keeps it until it's saved, so two writes at once
@@ -263,7 +263,7 @@ pub fn disk_quota_tenant(old: Option<&Object>, new: &Object) -> Option<Id> {
     }
 }
 
-/// inbuxa-admin#257: a tenant's accounts' disk quotas add up to no more than
+/// hearth-mail-admin#257: a tenant's accounts' disk quotas add up to no more than
 /// the tenant's own, so it can't give out more space than it has, in one
 /// account or across many. Run on a JMAP or SCIM write and on a restore,
 /// after `check`, holding the lock `locked_tenant` names. `id` is the
@@ -352,7 +352,7 @@ fn over_quota(reached: LimitReached, tenant_id: Id) -> SetError<Property> {
 }
 
 /// Refuses an account disk quota that doesn't fit in what its tenant has
-/// left to give (inbuxa-admin#257).
+/// left to give (hearth-mail-admin#257).
 fn over_tenant_disk_quota(
     quota: u64,
     others: u64,

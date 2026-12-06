@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: blob-store-change spec (docs/spec/features/blob-store-change.md),
+//! Hearth Mail: blob-store-change spec (docs/spec/features/blob-store-change.md),
 //! at start-up: records where the blob store is and, when it moved, the
 //! change (BM-2), then opens the old store of every unresolved change so
 //! what the new store lacks is read from it (BM-3), and the store of a
@@ -12,7 +12,7 @@
 //! CA-4). It also notes where this node's blob store is, for a cleanup of
 //! an old store to check (blob-store-cleanup spec, OC-2).
 
-use inbuxa_features::blob_move::{self as model, Started};
+use hearth_mail_features::blob_move::{self as model, Started};
 use registry::schema::{prelude::ObjectType, structs};
 use store::{
     BlobStore, Store,
@@ -59,7 +59,7 @@ pub async fn at_start(bp: &mut Bootstrap, blob: BlobStore) -> BlobStore {
                     format!(
                         "The blob store moved from {} to {}. Blobs written before stay in {}; \
                          they're read from it and kept in the new store as they're needed. \
-                         Copy the rest over with inbuxa:BlobStoreChange {}.",
+                         Copy the rest over with hearth-mail:BlobStoreChange {}.",
                         change.from,
                         change.to,
                         change.from,
@@ -109,7 +109,7 @@ pub async fn at_start(bp: &mut Bootstrap, blob: BlobStore) -> BlobStore {
                     format!(
                         "The blob store changed from {} to {}, and blobs only {} has are \
                          read from it. Copy them over or dismiss the change \
-                         (inbuxa:BlobStoreChange {}).",
+                         (hearth-mail:BlobStoreChange {}).",
                         change.from,
                         change.to,
                         change.from,
@@ -155,7 +155,7 @@ pub async fn at_start(bp: &mut Bootstrap, blob: BlobStore) -> BlobStore {
                     bp,
                     format!(
                         "The blob store planned for {} couldn't be opened, so deletes don't \
-                         follow to it until it can (inbuxa:BlobStoreChange {}): {err}",
+                         follow to it until it can (hearth-mail:BlobStoreChange {}): {err}",
                         plan.to,
                         Id::from(plan.id)
                     ),

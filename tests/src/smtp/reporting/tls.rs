@@ -255,7 +255,7 @@ async fn report_tls() {
         assert_eq!(report.policies.len(), 1);
     }
 
-    // inbuxa: rua addresses are quoted-printable, so a record can put CR/LF in
+    // Hearth Mail: rua addresses are quoted-printable, so a record can put CR/LF in
     // one. That address must never reach a RCPT TO.
     let tls_record = Arc::new(
         TlsRpt::parse(b"v=TLSRPTv1;rua=mailto:x@foobar.org=0D=0ARSET,mailto:reports@foobar.org")
@@ -294,7 +294,7 @@ async fn report_tls() {
         ["reports@foobar.org"]
     );
 
-    // inbuxa: a rua host name that resolves to a local address is never
+    // Hearth Mail: a rua host name that resolves to a local address is never
     // contacted; the report goes to the mailto address instead.
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();

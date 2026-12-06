@@ -8,15 +8,15 @@ Record what the compat tests compare against, from the Enterprise server.
         --admin 'admin@example.org:PASSWORD' --out ./compat \
         --tenant-admin 'tenant-admin@example.org:PASSWORD'
 
-The eight `*_compat` tests check that INBUXA's data opens in the fork and
+The eight `*_compat` tests check that Hearth Mail's data opens in the fork and
 reads back as it did on the Enterprise server (docs/spec/SPEC.md §7). Three
 of them need a recording of "as it did", which can only be made while the
 Enterprise server is still running (docs/spec/compat-tests.md):
 
-- `INBUXA_COMPAT_EXPECTED` (`expected.json`): tenants, their quotas and
+- `HEARTH_MAIL_COMPAT_EXPECTED` (`expected.json`): tenants, their quotas and
   members, and what each tenant administrator can see.
-- `INBUXA_COMPAT_MASKS` (`masks.json`): every masked address and its state.
-- `INBUXA_COMPAT_ARCHIVED` (`archived.json`): every archived item, with all
+- `HEARTH_MAIL_COMPAT_MASKS` (`masks.json`): every masked address and its state.
+- `HEARTH_MAIL_COMPAT_ARCHIVED` (`archived.json`): every archived item, with all
   its properties, because `undelete_compat` compares every one it recorded.
 
 **This script only reads.** It issues `/get` and `/query` and nothing else:
@@ -304,16 +304,16 @@ def main():
 
     written = []
     if expected is not None:
-        written.append(('INBUXA_COMPAT_EXPECTED',
+        written.append(('HEARTH_MAIL_COMPAT_EXPECTED',
                         write(os.path.join(args.out, 'expected.json'), expected, private=True),
                         f'{len(expected["tenants"])} tenants, '
                         f'{len(expected["tenantAdmins"])} tenant admins'))
     if masks is not None:
-        written.append(('INBUXA_COMPAT_MASKS',
+        written.append(('HEARTH_MAIL_COMPAT_MASKS',
                         write(os.path.join(args.out, 'masks.json'), masks),
                         f'{len(masks)} masked addresses'))
     if archived is not None:
-        written.append(('INBUXA_COMPAT_ARCHIVED',
+        written.append(('HEARTH_MAIL_COMPAT_ARCHIVED',
                         write(os.path.join(args.out, 'archived.json'), archived),
                         f'{len(archived)} archived items'))
 

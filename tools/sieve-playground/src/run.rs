@@ -70,7 +70,7 @@ impl Request {
         let Some(main) = compiled.next() else {
             return RunOutput::default();
         };
-        // inbuxa: includes are answered from the other tabs, by name, for
+        // Hearth Mail: includes are answered from the other tabs, by name, for
         // :personal and :global alike.
         let includes: Vec<(&str, Arc<Sieve>)> = self
             .scripts
@@ -93,7 +93,7 @@ impl Request {
         let mut input = Input::script(main_name, main);
         let mut recorder = Recorder::new(&self.settings, &self.seen_ids);
         let mut error = None;
-        // inbuxa: as the server does, a runtime error is reported and the
+        // Hearth Mail: as the server does, a runtime error is reported and the
         // script carries on.
         while let Some(result) = ctx.run(input) {
             input = match result {

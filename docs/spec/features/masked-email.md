@@ -12,7 +12,7 @@ Written for the clean room (SPEC.md §3). Sources, and nothing else:
 | Stalwart documentation: "Masked email" (`email/management/masked-email.md`) and the MaskedEmail object reference | Unlicensed public documentation: facts used, prose not copied | Lifecycle, domain choice, quota, permissions, API |
 | Fastmail's Masked Email API (`https://www.fastmail.com/for-developers/masked-email/`) | Published vendor API: facts used, prose not copied | The second API, its states and rules |
 | RFC 8620 | IETF | `/get` and `/set` semantics, `SetError` types |
-| Probes of INBUXA's live Enterprise server, 2026-09-18 (Stalwart 0.16.22), as an ordinary account | Observation | Everything under "Observed" |
+| Probes of Hearth Mail's live Enterprise server, 2026-09-18 (Stalwart 0.16.22), as an ordinary account | Observation | Everything under "Observed" |
 
 No Enterprise-only file or snippet was used. As with multi-tenancy, the
 drafting session writes specs only, and gaps are settled by observation or
@@ -25,7 +25,7 @@ without revealing the account's real address. A user hands a different one
 to each service, and can cut any of them off without touching the others.
 Password managers can create them automatically when a new login is saved.
 
-Upstream ships this only in its Enterprise Edition. inbuxa-server ships it to
+Upstream ships this only in its Enterprise Edition. hearth-mail-server ships it to
 everybody, and serves it through two APIs at once: upstream's, so existing
 clients keep working, and Fastmail's published one, so password managers that
 already speak it work without changes.
@@ -35,7 +35,7 @@ already speak it work without changes.
 Every stored mask carries its full address in `email`. Delivery therefore
 finds a mask by looking the recipient address up among stored masks, and
 never by working out who owns an address from its shape. That is how every
-address INBUXA users already hold keeps delivering: inbuxa-server doesn't need
+address Hearth Mail users already hold keeps delivering: hearth-mail-server doesn't need
 to know how upstream built them.
 
 ## Data model
@@ -62,7 +62,7 @@ Limit: `maxMaskedAddresses`, as the server default on `x:Email` and per
 account in `quotas`. Unset means unlimited, and 0 turns the feature off for
 that account.
 
-### Added by inbuxa-server, in its own store
+### Added by hearth-mail-server, in its own store
 
 Kept beside the upstream record, keyed by mask id, so the upstream record
 stays byte-for-byte what upstream wrote:
@@ -87,10 +87,10 @@ the fork are indexed on first start.
 
 ## One state, two APIs
 
-Fastmail and upstream disagree about what "disabled" means. inbuxa-server
+Fastmail and upstream disagree about what "disabled" means. hearth-mail-server
 keeps one state per mask, and each API shows it in its own terms.
 
-| inbuxa-server state | Mail to it | Fastmail `state` | Upstream `enabled` |
+| hearth-mail-server state | Mail to it | Fastmail `state` | Upstream `enabled` |
 |---|---|---|---|
 | `pending` | Delivered, and the mask becomes `enabled` | `pending` | `true` |
 | `enabled` | Delivered normally | `enabled` | `true` |
@@ -173,7 +173,7 @@ accepted, which is the fact `enabled` reports.
   `{emailPrefix}_{random}` when a prefix is given, else `{random}`, where
   `{random}` is 12 characters from `a-z0-9`, about 62 bits. It's checked
   against every address the server knows (accounts, aliases, lists, masks and
-  tombstones) and redrawn on collision. inbuxa-server doesn't copy upstream's
+  tombstones) and redrawn on collision. hearth-mail-server doesn't copy upstream's
   shape and doesn't need to. The expiry isn't encoded in the address, since
   it's stored in `expiresAt`. Upstream's addresses always contain a `.` (see
   observed 2). This format never does, so a fork-issued address can't be
@@ -183,7 +183,7 @@ accepted, which is the fact `enabled` reports.
 - **ME-15.** Create-rate limit per account, as Fastmail's API allows: past it,
   create fails with `rateLimit`. **Decision**: 50 an hour per account,
   configurable. **Decision** (2026-09-18) on where: the environment variable
-  `INBUXA_MASKED_EMAIL_CREATE_RATE` (creates per hour, default 50, 0 for no
+  `HEARTH_MAIL_MASKED_EMAIL_CREATE_RATE` (creates per hour, default 50, 0 for no
   limit), read at startup, until the fork has a settings object of its own.
 - **ME-16.** `createdBy` is set by the server from the authenticated client's
   name (the OAuth client's name once SPEC.md §5.2 is in place). Fastmail's API
@@ -191,7 +191,7 @@ accepted, which is the fact `enabled` reports.
   value (observed 2), so the `x:` API still accepts it when the server has no
   client name of its own.
 - **ME-17.** `forDomain` is stored as given. The Fastmail API asks integrators
-  for an origin only, but inbuxa-server doesn't reject paths: upstream stores
+  for an origin only, but hearth-mail-server doesn't reject paths: upstream stores
   them as given (observed 2), so existing records may hold them.
 
 ### Who can do what
@@ -210,7 +210,7 @@ accepted, which is the fact `enabled` reports.
 
 ### Upstream's, unchanged
 
-`x:MaskedEmail/get`, `/query`, `/set` under `urn:inbuxa:jmap:registry`, standard RFC
+`x:MaskedEmail/get`, `/query`, `/set` under `urn:hearth-mail:jmap:registry`, standard RFC
 8620 shapes, the record above. Upstream's `/query` accepts only an
 `accountId` filter, and it has no `/changes` (observed 6).
 
@@ -235,7 +235,7 @@ masks.
 
 ## ihasmail
 
-These go in the INBUXA fork of ihasmail, not public ihasmail, which stays
+These go in the Hearth Mail fork of ihasmail, not public ihasmail, which stays
 Stalwart-facing (SPEC.md §5).
 
 - A **Masked addresses** section in Settings: the list (address, description,
@@ -274,16 +274,16 @@ Stalwart-facing (SPEC.md §5).
 10. The 51st create in an hour fails `rateLimit` (ME-15).
 11. A user can't read another user's masks. An admin can. A tenant admin can
     only for its tenant (ME-18, ME-19).
-12. **(compat)** INBUXA's existing masks all resolve by stored address and
+12. **(compat)** Hearth Mail's existing masks all resolve by stored address and
     deliver after cutover, and read back identically through `x:`.
 
 ## Implementation status
 
 Built 2026-09-18 from this spec, clean-room, under the multi-tenancy hand-off
-brief's rules. The rules live in `crates/features` (`inbuxa-features`, module
-`masked_email`); the JMAP glue in `crates/jmap/src/inbuxa/`, with Fastmail's
+brief's rules. The rules live in `crates/features` (`hearth-mail-features`, module
+`masked_email`); the JMAP glue in `crates/jmap/src/hearth-mail/`, with Fastmail's
 object type in `crates/jmap-proto/src/object/fastmail_masked_email.rs`;
-upstream files carry hooks marked `inbuxa:`. Acceptance tests 1 to 11 pass as
+upstream files carry hooks marked `Hearth Mail:`. Acceptance tests 1 to 11 pass as
 `tests/src/system/masked_email.rs`, with ME-9, ME-10, ME-11 and `/changes`.
 
 - **ME-1 to ME-15, ME-17 to ME-19:** built.
@@ -291,10 +291,10 @@ upstream files carry hooks marked `inbuxa:`. Acceptance tests 1 to 11 pass as
   `createdBy`. The server-set name is **deferred** until sign-in goes through
   OAuth (contract C-8): with Basic auth there's no client name, so a mask
   created through the Fastmail API has none.
-- **ihasmail changes** belong to inbuxa-webmail and aren't part of this
+- **ihasmail changes** belong to hearth-mail-webmail and aren't part of this
   repository.
 - **Test 12 (compat)** is written as `masked_email_compat`, ignored, and unrun
-  until a copy of INBUXA's data with masks made on it is provided. Its doc
+  until a copy of Hearth Mail's data with masks made on it is provided. Its doc
   comment says how to run it.
 - **Known limits, not requirements of this spec:**
   - A pending mask past its 24 hours is removed the next time anything reads
@@ -312,11 +312,11 @@ upstream files carry hooks marked `inbuxa:`. Acceptance tests 1 to 11 pass as
     naming the mask.
   - Upstream's shared delivery test expected a `.` in a generated address.
     ME-13 deliberately differs, so that one assertion checks the fork's
-    format instead, marked `inbuxa: ME-13`.
+    format instead, marked `Hearth Mail: ME-13`.
 
 ## Observed
 
-Settled on 2026-09-18 against INBUXA's live Enterprise server (Stalwart
+Settled on 2026-09-18 against Hearth Mail's live Enterprise server (Stalwart
 0.16.22), as the ordinary throwaway account on `ttlhost.com`, over JMAP and
 SMTP submission. The probes created four masks and six small messages, all to
 the account itself: nothing was sent off the server. Two recipients were
@@ -349,10 +349,10 @@ deleted, and nothing was left. No upstream code was read.
 7. **Permissions.** The ordinary account holds all five `sysMaskedEmail*`
    permissions.
 
-8. **How many masks INBUXA holds.** Operator's estimate, 2026-09-18: fewer
+8. **How many masks Hearth Mail holds.** Operator's estimate, 2026-09-18: fewer
    than 20 special addresses in all, 7 on the operator's own account and the
    rest postmaster addresses. The operator confirmed none of the 7 has the
-   masked format, so they're ordinary aliases, and INBUXA most likely holds no
+   masked format, so they're ordinary aliases, and Hearth Mail most likely holds no
    masks at all. Aliases carry over unchanged and aren't part of this feature.
    With no masks, the compatibility test (acceptance 12) has no existing
    masks to carry over, and instead checks that upstream-shaped addresses

@@ -105,7 +105,7 @@ pub async fn test(test: &mut TestServer) {
     let admin = test.account("admin@example.org");
 
     // Set test parameters
-    // inbuxa: five times upstream's lifetimes. Expiry counts whole seconds, so
+    // Hearth Mail: five times upstream's lifetimes. Expiry counts whole seconds, so
     // a 1s token could lapse before a debug build's next request.
     let settings = OidcProvider {
         access_token_expiry: registry::schema::prelude::Duration::from_millis(5000),
@@ -178,7 +178,7 @@ pub async fn test(test: &mut TestServer) {
         "unescaped address in autoconfig: {xml}"
     );
 
-    // inbuxa: L-2, R-13: what the sign-in pages and discovery documents send
+    // Hearth Mail: L-2, R-13: what the sign-in pages and discovery documents send
     assert_security_headers().await;
 
     // OAuth Public Clients profile: the authorization server metadata must advertise the
@@ -376,7 +376,7 @@ pub async fn test(test: &mut TestServer) {
         "unknown resource indicator must not be authorized"
     );
 
-    // inbuxa: only S256 is accepted. `plain`, named or as RFC 7636's default
+    // Hearth Mail: only S256 is accepted. `plain`, named or as RFC 7636's default
     // when no method is given, sends the verifier itself as the challenge.
     for method in [Some("plain"), None] {
         let (status, _) = post_login_raw(&LoginRequest::AuthCode {
@@ -397,7 +397,7 @@ pub async fn test(test: &mut TestServer) {
         assert_ne!(status, 200, "PKCE method {method:?} must not be authorized");
     }
 
-    // inbuxa: with registration not required, a client nobody registered
+    // Hearth Mail: with registration not required, a client nobody registered
     // gets a code only with PKCE (S256), and only for a loopback or
     // private-use redirect (RFC 8252)
     for require in [false, true] {
@@ -516,7 +516,7 @@ pub async fn test(test: &mut TestServer) {
         }
     );
 
-    // inbuxa: an authorization code is not a device code. Redeemed through the
+    // Hearth Mail: an authorization code is not a device code. Redeemed through the
     // device grant it would skip the PKCE, redirect_uri and client checks above.
     let device_params = AHashMap::from_iter([
         (
@@ -592,7 +592,7 @@ pub async fn test(test: &mut TestServer) {
     assert_eq!(access_introspect.token_type.unwrap(), "bearer");
     assert!(access_introspect.client_id.is_none());
     assert!(access_introspect.active);
-    // inbuxa: only an access token is active (RFC 7662); a refresh token
+    // Hearth Mail: only an access token is active (RFC 7662); a refresh token
     // can't be presented as a bearer token
     let refresh_introspect = post_with_auth::<OAuthIntrospect>(
         &metadata.introspection_endpoint,
@@ -602,7 +602,7 @@ pub async fn test(test: &mut TestServer) {
     .await;
     assert_eq!(refresh_introspect, OAuthIntrospect::default());
 
-    // inbuxa: introspection names the token's owner, not whoever asks
+    // Hearth Mail: introspection names the token's owner, not whoever asks
     let other = test
         .create_user_account(
             "admin@example.org",
@@ -671,7 +671,7 @@ pub async fn test(test: &mut TestServer) {
         "n,a={},\u{1}auth=Bearer {}\u{1}\u{1}",
         "user@domain", token
     ));
-    // inbuxa: bearer tokens are refused on clear text, so the sign-ins that
+    // Hearth Mail: bearer tokens are refused on clear text, so the sign-ins that
     // should work run over STARTTLS (SMTP) and implicit TLS (IMAP)
     let mut smtp = SmtpConnection::connect().await;
     smtp.send(&format!("AUTH OAUTHBEARER {oauth_bearer_sasl}",))
@@ -811,7 +811,7 @@ pub async fn test(test: &mut TestServer) {
         user_id.to_string()
     );
 
-    // inbuxa: a WebSocket opened with the token serves it only while the
+    // Hearth Mail: a WebSocket opened with the token serves it only while the
     // token is valid
     let mut ws = confidential_client.connect_ws().await.unwrap();
     let mut request = confidential_client.build();
@@ -835,7 +835,7 @@ pub async fn test(test: &mut TestServer) {
     );
     drop(ws);
 
-    // inbuxa: a refresh token is redeemed only by the client it was issued
+    // Hearth Mail: a refresh token is redeemed only by the client it was issued
     // to, and a confidential client has to authenticate to redeem it
     let mut params = AHashMap::from_iter([
         ("grant_type".to_string(), "refresh_token".to_string()),
@@ -889,7 +889,7 @@ pub async fn test(test: &mut TestServer) {
     let revoke_refresh = revoke_refresh.expect("offline_access grants a refresh token");
 
     // ------------------------
-    // inbuxa: K-S4: token revocation (RFC 7009)
+    // Hearth Mail: K-S4: token revocation (RFC 7009)
     // ------------------------
     assert_eq!(
         metadata.revocation_endpoint,
@@ -1091,7 +1091,7 @@ pub async fn test(test: &mut TestServer) {
     );
 
     // Let the code expire and make sure it's invalidated
-    tokio::time::sleep(Duration::from_secs(6)).await; // inbuxa: past the 5s code
+    tokio::time::sleep(Duration::from_secs(6)).await; // Hearth Mail: past the 5s code
     assert_eq!(
         http.post::<LoginResponse>(
             "/api/auth",
@@ -1206,7 +1206,7 @@ pub async fn test(test: &mut TestServer) {
     );
 
     // Wait 1 second and make sure the access token expired
-    // inbuxa: used once 3s in, the token must still stop working when it
+    // Hearth Mail: used once 3s in, the token must still stop working when it
     // expires, not when its cached sign-in would
     tokio::time::sleep(Duration::from_secs(3)).await;
     Client::new()
@@ -1216,19 +1216,19 @@ pub async fn test(test: &mut TestServer) {
         .connect("https://127.0.0.1:8899")
         .await
         .unwrap();
-    tokio::time::sleep(Duration::from_secs(3)).await; // inbuxa: past the 5s token
+    tokio::time::sleep(Duration::from_secs(3)).await; // Hearth Mail: past the 5s token
     assert_unauthorized("https://127.0.0.1:8899", &token).await;
 
     // Wait another second for the refresh token to be about to expire
     // and expect a new refresh token
-    tokio::time::sleep(Duration::from_secs(2)).await; // inbuxa: ~8s in, inside renewal
+    tokio::time::sleep(Duration::from_secs(2)).await; // Hearth Mail: ~8s in, inside renewal
     let (_, new_refresh_token, _) =
         unwrap_token_response(post(&metadata.token_endpoint, &refresh_params).await);
     //println!("New refresh token: {:?}", new_refresh_token);
     assert_ne!(new_refresh_token, None);
 
     // Wait another second and make sure the refresh token expired
-    tokio::time::sleep(Duration::from_secs(8)).await; // inbuxa: ~16s in, past 15s
+    tokio::time::sleep(Duration::from_secs(8)).await; // Hearth Mail: ~16s in, past 15s
     assert_eq!(
         post::<TokenResponse>(&metadata.token_endpoint, &refresh_params).await,
         TokenResponse::Error {
@@ -1389,7 +1389,7 @@ async fn post_json_raw(url: &str, body: &impl Serialize) -> (u16, serde_json::Va
     (status, value)
 }
 
-/// inbuxa: K-S4: the status and body of a form POST.
+/// Hearth Mail: K-S4: the status and body of a form POST.
 async fn post_status(url: &str, params: &AHashMap<String, String>) -> (u16, Bytes) {
     let response = reqwest::Client::builder()
         // A debug build signs a password in slowly (argon2 unoptimised)
@@ -1463,7 +1463,7 @@ async fn get<T: DeserializeOwned>(url: &str) -> T {
     serde_json::from_slice(&get_bytes(url).await).unwrap()
 }
 
-/// inbuxa: K-S4: the token signs in to JMAP.
+/// Hearth Mail: K-S4: the token signs in to JMAP.
 async fn assert_authorized(base_url: &str, token: &str) {
     if let Err(err) = Client::new()
         .credentials(Credentials::bearer(token))
@@ -1571,7 +1571,7 @@ WiYrLO4z8/kmkqvA7wGElBok9IqhRANCAAQxZK68FnQtHC0eyh8CA05xRIvxhVHn
 -----END PRIVATE KEY-----
 ";
 
-// inbuxa: AUTH OAUTHBEARER with each SASL response on the LMTP port after
+// Hearth Mail: AUTH OAUTHBEARER with each SASL response on the LMTP port after
 // STARTTLS, one attempt per response; returns the final reply lines.
 async fn lmtp_starttls_auth(sasl: &[&str]) -> Vec<String> {
     let mut stream = BufReader::new(TcpStream::connect("127.0.0.1:11200").await.unwrap());
@@ -1621,7 +1621,7 @@ async fn read_smtp_reply<S: AsyncRead + Unpin>(stream: &mut BufReader<S>) -> Str
     }
 }
 
-// inbuxa: AUTHENTICATE OAUTHBEARER on the implicit TLS IMAP port; returns the
+// Hearth Mail: AUTHENTICATE OAUTHBEARER on the implicit TLS IMAP port; returns the
 // tagged reply.
 async fn imap_tls_auth(sasl: &str) -> String {
     let tls = build_tls_connector(true)
@@ -1649,7 +1649,7 @@ async fn imap_tls_auth(sasl: &str) -> String {
     }
 }
 
-/// inbuxa: L-2, R-13. The sign-in pages can't be framed, and the documents
+/// Hearth Mail: L-2, R-13. The sign-in pages can't be framed, and the documents
 /// that echo a request's address are never run as a page. The test listener
 /// is TLS, so every answer carries HSTS too.
 async fn assert_security_headers() {

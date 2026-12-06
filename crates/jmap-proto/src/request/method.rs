@@ -36,53 +36,53 @@ pub enum MethodObject {
     Quota,
     ShareNotification,
     Registry(ObjectType),
-    // inbuxa: Fastmail's MaskedEmail
+    // Hearth Mail: Fastmail's MaskedEmail
     MaskedEmail,
-    // inbuxa: deleted accounts (UD-17)
+    // Hearth Mail: deleted accounts (UD-17)
     DeletedAccount,
-    // inbuxa: AI call limits
+    // Hearth Mail: AI call limits
     AiLimits,
     LogSettings,
     DlpSettings,
     DataInventory,
     InventorySnapshot,
-    // inbuxa: "Explain this" with the local model
+    // Hearth Mail: "Explain this" with the local model
     Explanation,
-    // inbuxa: the audit log
+    // Hearth Mail: the audit log
     AuditEvent,
     AuditSettings,
     AuditExport,
     AuditVerification,
-    // inbuxa: account lock with delegation
+    // Hearth Mail: account lock with delegation
     AccountLock,
-    // inbuxa: legal hold
+    // Hearth Mail: legal hold
     LegalHold,
     HoldExport,
     ProtocolPolicy,
-    // inbuxa: DLP and mail flow rules
+    // Hearth Mail: DLP and mail flow rules
     MailRule,
-    // inbuxa: migrations into this server
+    // Hearth Mail: migrations into this server
     Migration,
-    // inbuxa: checking the store's blobs
+    // Hearth Mail: checking the store's blobs
     StoreCheck,
-    // inbuxa: a snapshot of the store
+    // Hearth Mail: a snapshot of the store
     StoreSnapshot,
-    // inbuxa: a change of blob store
+    // Hearth Mail: a change of blob store
     BlobStoreChange,
     Relay,
     RelayMessage,
-    // inbuxa: accepted security to-do items
+    // Hearth Mail: accepted security to-do items
     SecurityAcceptance,
-    // inbuxa: passkeys
+    // Hearth Mail: passkeys
     Passkey,
-    // inbuxa: the deliverability check
+    // Hearth Mail: the deliverability check
     DeliverabilityReport,
     DeliverabilitySettings,
     ReportExport,
     ScheduledReport,
     ScheduledReportSettings,
     HeldMessage,
-    // inbuxa: journaling
+    // Hearth Mail: journaling
     Journal,
     JournalEntry,
     JournalExport,
@@ -108,13 +108,13 @@ impl MethodObject {
             MethodObject::Quota => Capability::Quota,
             MethodObject::Registry(_) => Capability::Stalwart,
             MethodObject::MaskedEmail => Capability::FastmailMaskedEmail,
-            MethodObject::DeletedAccount => Capability::Inbuxa,
-            MethodObject::AiLimits => Capability::Inbuxa,
-            MethodObject::LogSettings => Capability::Inbuxa,
-            MethodObject::DlpSettings => Capability::Inbuxa,
-            MethodObject::DataInventory => Capability::Inbuxa,
-            MethodObject::InventorySnapshot => Capability::Inbuxa,
-            MethodObject::Explanation => Capability::Inbuxa,
+            MethodObject::DeletedAccount => Capability::HearthMail,
+            MethodObject::AiLimits => Capability::HearthMail,
+            MethodObject::LogSettings => Capability::HearthMail,
+            MethodObject::DlpSettings => Capability::HearthMail,
+            MethodObject::DataInventory => Capability::HearthMail,
+            MethodObject::InventorySnapshot => Capability::HearthMail,
+            MethodObject::Explanation => Capability::HearthMail,
             MethodObject::AuditEvent
             | MethodObject::AuditSettings
             | MethodObject::AuditExport
@@ -140,11 +140,11 @@ impl MethodObject {
             | MethodObject::Journal
             | MethodObject::JournalEntry
             | MethodObject::JournalExport
-            | MethodObject::JournalVerification => Capability::Inbuxa,
-            MethodObject::ProtocolPolicy => Capability::Inbuxa,
-            MethodObject::TenantProtocolPolicy => Capability::Inbuxa,
-            MethodObject::SharingPolicy => Capability::Inbuxa,
-            MethodObject::FrontEnds => Capability::Inbuxa,
+            | MethodObject::JournalVerification => Capability::HearthMail,
+            MethodObject::ProtocolPolicy => Capability::HearthMail,
+            MethodObject::TenantProtocolPolicy => Capability::HearthMail,
+            MethodObject::SharingPolicy => Capability::HearthMail,
+            MethodObject::FrontEnds => Capability::HearthMail,
         }
     }
 }
@@ -257,100 +257,100 @@ impl MethodName {
             (MethodFunction::Echo, MethodObject::Core) => "Core/echo",
             (MethodFunction::Get, MethodObject::MaskedEmail) => "MaskedEmail/get",
             (MethodFunction::Set, MethodObject::MaskedEmail) => "MaskedEmail/set",
-            (MethodFunction::Get, MethodObject::DeletedAccount) => "inbuxa:DeletedAccount/get",
-            (MethodFunction::Set, MethodObject::DeletedAccount) => "inbuxa:DeletedAccount/set",
-            (MethodFunction::Get, MethodObject::AiLimits) => "inbuxa:AiLimits/get",
-            (MethodFunction::Set, MethodObject::AiLimits) => "inbuxa:AiLimits/set",
-            (MethodFunction::Get, MethodObject::LogSettings) => "inbuxa:LogSettings/get",
-            (MethodFunction::Get, MethodObject::DlpSettings) => "inbuxa:DlpSettings/get",
-            (MethodFunction::Get, MethodObject::DataInventory) => "inbuxa:DataInventory/get",
+            (MethodFunction::Get, MethodObject::DeletedAccount) => "hearth-mail:DeletedAccount/get",
+            (MethodFunction::Set, MethodObject::DeletedAccount) => "hearth-mail:DeletedAccount/set",
+            (MethodFunction::Get, MethodObject::AiLimits) => "hearth-mail:AiLimits/get",
+            (MethodFunction::Set, MethodObject::AiLimits) => "hearth-mail:AiLimits/set",
+            (MethodFunction::Get, MethodObject::LogSettings) => "hearth-mail:LogSettings/get",
+            (MethodFunction::Get, MethodObject::DlpSettings) => "hearth-mail:DlpSettings/get",
+            (MethodFunction::Get, MethodObject::DataInventory) => "hearth-mail:DataInventory/get",
             (MethodFunction::Get, MethodObject::InventorySnapshot) => {
-                "inbuxa:InventorySnapshot/get"
+                "hearth-mail:InventorySnapshot/get"
             }
-            (MethodFunction::Set, MethodObject::LogSettings) => "inbuxa:LogSettings/set",
-            (MethodFunction::Set, MethodObject::DlpSettings) => "inbuxa:DlpSettings/set",
-            (MethodFunction::Set, MethodObject::Explanation) => "inbuxa:Explanation/set",
-            (MethodFunction::Get, MethodObject::AuditEvent) => "inbuxa:AuditEvent/get",
-            (MethodFunction::Query, MethodObject::AuditEvent) => "inbuxa:AuditEvent/query",
-            (MethodFunction::Get, MethodObject::AuditSettings) => "inbuxa:AuditSettings/get",
-            (MethodFunction::Set, MethodObject::AuditSettings) => "inbuxa:AuditSettings/set",
-            (MethodFunction::Set, MethodObject::AuditExport) => "inbuxa:AuditExport/set",
-            (MethodFunction::Get, MethodObject::AccountLock) => "inbuxa:AccountLock/get",
-            (MethodFunction::Set, MethodObject::AccountLock) => "inbuxa:AccountLock/set",
-            (MethodFunction::Get, MethodObject::LegalHold) => "inbuxa:LegalHold/get",
-            (MethodFunction::Set, MethodObject::LegalHold) => "inbuxa:LegalHold/set",
-            (MethodFunction::Get, MethodObject::MailRule) => "inbuxa:MailRule/get",
-            (MethodFunction::Set, MethodObject::MailRule) => "inbuxa:MailRule/set",
-            (MethodFunction::Get, MethodObject::Migration) => "inbuxa:Migration/get",
-            (MethodFunction::Set, MethodObject::Migration) => "inbuxa:Migration/set",
-            (MethodFunction::Get, MethodObject::StoreCheck) => "inbuxa:StoreCheck/get",
-            (MethodFunction::Set, MethodObject::StoreCheck) => "inbuxa:StoreCheck/set",
-            (MethodFunction::Get, MethodObject::StoreSnapshot) => "inbuxa:StoreSnapshot/get",
-            (MethodFunction::Set, MethodObject::StoreSnapshot) => "inbuxa:StoreSnapshot/set",
-            (MethodFunction::Get, MethodObject::BlobStoreChange) => "inbuxa:BlobStoreChange/get",
-            (MethodFunction::Set, MethodObject::BlobStoreChange) => "inbuxa:BlobStoreChange/set",
-            (MethodFunction::Get, MethodObject::Relay) => "inbuxa:Relay/get",
-            (MethodFunction::Set, MethodObject::Relay) => "inbuxa:Relay/set",
-            (MethodFunction::Get, MethodObject::RelayMessage) => "inbuxa:RelayMessage/get",
-            (MethodFunction::Query, MethodObject::RelayMessage) => "inbuxa:RelayMessage/query",
-            (MethodFunction::Set, MethodObject::RelayMessage) => "inbuxa:RelayMessage/set",
+            (MethodFunction::Set, MethodObject::LogSettings) => "hearth-mail:LogSettings/set",
+            (MethodFunction::Set, MethodObject::DlpSettings) => "hearth-mail:DlpSettings/set",
+            (MethodFunction::Set, MethodObject::Explanation) => "hearth-mail:Explanation/set",
+            (MethodFunction::Get, MethodObject::AuditEvent) => "hearth-mail:AuditEvent/get",
+            (MethodFunction::Query, MethodObject::AuditEvent) => "hearth-mail:AuditEvent/query",
+            (MethodFunction::Get, MethodObject::AuditSettings) => "hearth-mail:AuditSettings/get",
+            (MethodFunction::Set, MethodObject::AuditSettings) => "hearth-mail:AuditSettings/set",
+            (MethodFunction::Set, MethodObject::AuditExport) => "hearth-mail:AuditExport/set",
+            (MethodFunction::Get, MethodObject::AccountLock) => "hearth-mail:AccountLock/get",
+            (MethodFunction::Set, MethodObject::AccountLock) => "hearth-mail:AccountLock/set",
+            (MethodFunction::Get, MethodObject::LegalHold) => "hearth-mail:LegalHold/get",
+            (MethodFunction::Set, MethodObject::LegalHold) => "hearth-mail:LegalHold/set",
+            (MethodFunction::Get, MethodObject::MailRule) => "hearth-mail:MailRule/get",
+            (MethodFunction::Set, MethodObject::MailRule) => "hearth-mail:MailRule/set",
+            (MethodFunction::Get, MethodObject::Migration) => "hearth-mail:Migration/get",
+            (MethodFunction::Set, MethodObject::Migration) => "hearth-mail:Migration/set",
+            (MethodFunction::Get, MethodObject::StoreCheck) => "hearth-mail:StoreCheck/get",
+            (MethodFunction::Set, MethodObject::StoreCheck) => "hearth-mail:StoreCheck/set",
+            (MethodFunction::Get, MethodObject::StoreSnapshot) => "hearth-mail:StoreSnapshot/get",
+            (MethodFunction::Set, MethodObject::StoreSnapshot) => "hearth-mail:StoreSnapshot/set",
+            (MethodFunction::Get, MethodObject::BlobStoreChange) => "hearth-mail:BlobStoreChange/get",
+            (MethodFunction::Set, MethodObject::BlobStoreChange) => "hearth-mail:BlobStoreChange/set",
+            (MethodFunction::Get, MethodObject::Relay) => "hearth-mail:Relay/get",
+            (MethodFunction::Set, MethodObject::Relay) => "hearth-mail:Relay/set",
+            (MethodFunction::Get, MethodObject::RelayMessage) => "hearth-mail:RelayMessage/get",
+            (MethodFunction::Query, MethodObject::RelayMessage) => "hearth-mail:RelayMessage/query",
+            (MethodFunction::Set, MethodObject::RelayMessage) => "hearth-mail:RelayMessage/set",
             (MethodFunction::Get, MethodObject::SecurityAcceptance) => {
-                "inbuxa:SecurityAcceptance/get"
+                "hearth-mail:SecurityAcceptance/get"
             }
             (MethodFunction::Set, MethodObject::SecurityAcceptance) => {
-                "inbuxa:SecurityAcceptance/set"
+                "hearth-mail:SecurityAcceptance/set"
             }
-            (MethodFunction::Get, MethodObject::Passkey) => "inbuxa:Passkey/get",
-            (MethodFunction::Set, MethodObject::Passkey) => "inbuxa:Passkey/set",
+            (MethodFunction::Get, MethodObject::Passkey) => "hearth-mail:Passkey/get",
+            (MethodFunction::Set, MethodObject::Passkey) => "hearth-mail:Passkey/set",
             (MethodFunction::Get, MethodObject::DeliverabilityReport) => {
-                "inbuxa:DeliverabilityReport/get"
+                "hearth-mail:DeliverabilityReport/get"
             }
             (MethodFunction::Set, MethodObject::DeliverabilityReport) => {
-                "inbuxa:DeliverabilityReport/set"
+                "hearth-mail:DeliverabilityReport/set"
             }
             (MethodFunction::Get, MethodObject::DeliverabilitySettings) => {
-                "inbuxa:DeliverabilitySettings/get"
+                "hearth-mail:DeliverabilitySettings/get"
             }
             (MethodFunction::Set, MethodObject::DeliverabilitySettings) => {
-                "inbuxa:DeliverabilitySettings/set"
+                "hearth-mail:DeliverabilitySettings/set"
             }
-            (MethodFunction::Get, MethodObject::ReportExport) => "inbuxa:ReportExport/get",
-            (MethodFunction::Set, MethodObject::ReportExport) => "inbuxa:ReportExport/set",
-            (MethodFunction::Get, MethodObject::ScheduledReport) => "inbuxa:ScheduledReport/get",
-            (MethodFunction::Set, MethodObject::ScheduledReport) => "inbuxa:ScheduledReport/set",
+            (MethodFunction::Get, MethodObject::ReportExport) => "hearth-mail:ReportExport/get",
+            (MethodFunction::Set, MethodObject::ReportExport) => "hearth-mail:ReportExport/set",
+            (MethodFunction::Get, MethodObject::ScheduledReport) => "hearth-mail:ScheduledReport/get",
+            (MethodFunction::Set, MethodObject::ScheduledReport) => "hearth-mail:ScheduledReport/set",
             (MethodFunction::Get, MethodObject::ScheduledReportSettings) => {
-                "inbuxa:ScheduledReportSettings/get"
+                "hearth-mail:ScheduledReportSettings/get"
             }
             (MethodFunction::Set, MethodObject::ScheduledReportSettings) => {
-                "inbuxa:ScheduledReportSettings/set"
+                "hearth-mail:ScheduledReportSettings/set"
             }
-            (MethodFunction::Get, MethodObject::Journal) => "inbuxa:Journal/get",
-            (MethodFunction::Set, MethodObject::Journal) => "inbuxa:Journal/set",
-            (MethodFunction::Get, MethodObject::JournalEntry) => "inbuxa:JournalEntry/get",
-            (MethodFunction::Query, MethodObject::JournalEntry) => "inbuxa:JournalEntry/query",
-            (MethodFunction::Set, MethodObject::JournalExport) => "inbuxa:JournalExport/set",
+            (MethodFunction::Get, MethodObject::Journal) => "hearth-mail:Journal/get",
+            (MethodFunction::Set, MethodObject::Journal) => "hearth-mail:Journal/set",
+            (MethodFunction::Get, MethodObject::JournalEntry) => "hearth-mail:JournalEntry/get",
+            (MethodFunction::Query, MethodObject::JournalEntry) => "hearth-mail:JournalEntry/query",
+            (MethodFunction::Set, MethodObject::JournalExport) => "hearth-mail:JournalExport/set",
             (MethodFunction::Set, MethodObject::JournalVerification) => {
-                "inbuxa:JournalVerification/set"
+                "hearth-mail:JournalVerification/set"
             }
-            (MethodFunction::Get, MethodObject::HeldMessage) => "inbuxa:HeldMessage/get",
-            (MethodFunction::Set, MethodObject::HeldMessage) => "inbuxa:HeldMessage/set",
-            (MethodFunction::Get, MethodObject::HoldExport) => "inbuxa:HoldExport/get",
-            (MethodFunction::Set, MethodObject::HoldExport) => "inbuxa:HoldExport/set",
+            (MethodFunction::Get, MethodObject::HeldMessage) => "hearth-mail:HeldMessage/get",
+            (MethodFunction::Set, MethodObject::HeldMessage) => "hearth-mail:HeldMessage/set",
+            (MethodFunction::Get, MethodObject::HoldExport) => "hearth-mail:HoldExport/get",
+            (MethodFunction::Set, MethodObject::HoldExport) => "hearth-mail:HoldExport/set",
             (MethodFunction::Set, MethodObject::AuditVerification) => {
-                "inbuxa:AuditVerification/set"
+                "hearth-mail:AuditVerification/set"
             }
-            (MethodFunction::Get, MethodObject::ProtocolPolicy) => "inbuxa:ProtocolPolicy/get",
-            (MethodFunction::Set, MethodObject::ProtocolPolicy) => "inbuxa:ProtocolPolicy/set",
+            (MethodFunction::Get, MethodObject::ProtocolPolicy) => "hearth-mail:ProtocolPolicy/get",
+            (MethodFunction::Set, MethodObject::ProtocolPolicy) => "hearth-mail:ProtocolPolicy/set",
             (MethodFunction::Get, MethodObject::TenantProtocolPolicy) => {
-                "inbuxa:TenantProtocolPolicy/get"
+                "hearth-mail:TenantProtocolPolicy/get"
             }
             (MethodFunction::Set, MethodObject::TenantProtocolPolicy) => {
-                "inbuxa:TenantProtocolPolicy/set"
+                "hearth-mail:TenantProtocolPolicy/set"
             }
-            (MethodFunction::Get, MethodObject::SharingPolicy) => "inbuxa:SharingPolicy/get",
-            (MethodFunction::Set, MethodObject::SharingPolicy) => "inbuxa:SharingPolicy/set",
-            (MethodFunction::Get, MethodObject::FrontEnds) => "inbuxa:FrontEnds/get",
-            (MethodFunction::Set, MethodObject::FrontEnds) => "inbuxa:FrontEnds/set",
+            (MethodFunction::Get, MethodObject::SharingPolicy) => "hearth-mail:SharingPolicy/get",
+            (MethodFunction::Set, MethodObject::SharingPolicy) => "hearth-mail:SharingPolicy/set",
+            (MethodFunction::Get, MethodObject::FrontEnds) => "hearth-mail:FrontEnds/get",
+            (MethodFunction::Set, MethodObject::FrontEnds) => "hearth-mail:FrontEnds/set",
             (method, MethodObject::Registry(obj)) => {
                 return Cow::Owned(format!("x:{}/{}", obj.as_str(), method.as_str()));
             }
@@ -435,74 +435,74 @@ impl MethodName {
 
             "MaskedEmail/get" => (MethodObject::MaskedEmail, MethodFunction::Get),
             "MaskedEmail/set" => (MethodObject::MaskedEmail, MethodFunction::Set),
-            "inbuxa:DeletedAccount/get" => (MethodObject::DeletedAccount, MethodFunction::Get),
-            "inbuxa:DeletedAccount/set" => (MethodObject::DeletedAccount, MethodFunction::Set),
-            "inbuxa:AiLimits/get" => (MethodObject::AiLimits, MethodFunction::Get),
-            "inbuxa:AiLimits/set" => (MethodObject::AiLimits, MethodFunction::Set),
-            "inbuxa:LogSettings/get" => (MethodObject::LogSettings, MethodFunction::Get),
-            "inbuxa:DlpSettings/get" => (MethodObject::DlpSettings, MethodFunction::Get),
-            "inbuxa:DataInventory/get" => (MethodObject::DataInventory, MethodFunction::Get),
-            "inbuxa:InventorySnapshot/get" => (MethodObject::InventorySnapshot, MethodFunction::Get),
-            "inbuxa:LogSettings/set" => (MethodObject::LogSettings, MethodFunction::Set),
-            "inbuxa:DlpSettings/set" => (MethodObject::DlpSettings, MethodFunction::Set),
-            "inbuxa:Explanation/set" => (MethodObject::Explanation, MethodFunction::Set),
-            "inbuxa:AuditEvent/get" => (MethodObject::AuditEvent, MethodFunction::Get),
-            "inbuxa:AuditEvent/query" => (MethodObject::AuditEvent, MethodFunction::Query),
-            "inbuxa:AuditSettings/get" => (MethodObject::AuditSettings, MethodFunction::Get),
-            "inbuxa:AuditSettings/set" => (MethodObject::AuditSettings, MethodFunction::Set),
-            "inbuxa:AuditExport/set" => (MethodObject::AuditExport, MethodFunction::Set),
-            "inbuxa:AccountLock/get" => (MethodObject::AccountLock, MethodFunction::Get),
-            "inbuxa:AccountLock/set" => (MethodObject::AccountLock, MethodFunction::Set),
-            "inbuxa:LegalHold/get" => (MethodObject::LegalHold, MethodFunction::Get),
-            "inbuxa:LegalHold/set" => (MethodObject::LegalHold, MethodFunction::Set),
-            "inbuxa:MailRule/get" => (MethodObject::MailRule, MethodFunction::Get),
-            "inbuxa:MailRule/set" => (MethodObject::MailRule, MethodFunction::Set),
-            "inbuxa:Migration/get" => (MethodObject::Migration, MethodFunction::Get),
-            "inbuxa:Migration/set" => (MethodObject::Migration, MethodFunction::Set),
-            "inbuxa:StoreCheck/get" => (MethodObject::StoreCheck, MethodFunction::Get),
-            "inbuxa:StoreCheck/set" => (MethodObject::StoreCheck, MethodFunction::Set),
-            "inbuxa:StoreSnapshot/get" => (MethodObject::StoreSnapshot, MethodFunction::Get),
-            "inbuxa:StoreSnapshot/set" => (MethodObject::StoreSnapshot, MethodFunction::Set),
-            "inbuxa:BlobStoreChange/get" => (MethodObject::BlobStoreChange, MethodFunction::Get),
-            "inbuxa:BlobStoreChange/set" => (MethodObject::BlobStoreChange, MethodFunction::Set),
-            "inbuxa:Relay/get" => (MethodObject::Relay, MethodFunction::Get),
-            "inbuxa:Relay/set" => (MethodObject::Relay, MethodFunction::Set),
-            "inbuxa:RelayMessage/get" => (MethodObject::RelayMessage, MethodFunction::Get),
-            "inbuxa:RelayMessage/query" => (MethodObject::RelayMessage, MethodFunction::Query),
-            "inbuxa:RelayMessage/set" => (MethodObject::RelayMessage, MethodFunction::Set),
-            "inbuxa:SecurityAcceptance/get" => (MethodObject::SecurityAcceptance, MethodFunction::Get),
-            "inbuxa:SecurityAcceptance/set" => (MethodObject::SecurityAcceptance, MethodFunction::Set),
-            "inbuxa:Passkey/get" => (MethodObject::Passkey, MethodFunction::Get),
-            "inbuxa:Passkey/set" => (MethodObject::Passkey, MethodFunction::Set),
-            "inbuxa:DeliverabilityReport/get" => (MethodObject::DeliverabilityReport, MethodFunction::Get),
-            "inbuxa:DeliverabilityReport/set" => (MethodObject::DeliverabilityReport, MethodFunction::Set),
-            "inbuxa:DeliverabilitySettings/get" => (MethodObject::DeliverabilitySettings, MethodFunction::Get),
-            "inbuxa:DeliverabilitySettings/set" => (MethodObject::DeliverabilitySettings, MethodFunction::Set),
-            "inbuxa:ReportExport/get" => (MethodObject::ReportExport, MethodFunction::Get),
-            "inbuxa:ReportExport/set" => (MethodObject::ReportExport, MethodFunction::Set),
-            "inbuxa:ScheduledReport/get" => (MethodObject::ScheduledReport, MethodFunction::Get),
-            "inbuxa:ScheduledReport/set" => (MethodObject::ScheduledReport, MethodFunction::Set),
-            "inbuxa:ScheduledReportSettings/get" => (MethodObject::ScheduledReportSettings, MethodFunction::Get),
-            "inbuxa:ScheduledReportSettings/set" => (MethodObject::ScheduledReportSettings, MethodFunction::Set),
-            "inbuxa:Journal/get" => (MethodObject::Journal, MethodFunction::Get),
-            "inbuxa:Journal/set" => (MethodObject::Journal, MethodFunction::Set),
-            "inbuxa:JournalEntry/get" => (MethodObject::JournalEntry, MethodFunction::Get),
-            "inbuxa:JournalEntry/query" => (MethodObject::JournalEntry, MethodFunction::Query),
-            "inbuxa:JournalExport/set" => (MethodObject::JournalExport, MethodFunction::Set),
-            "inbuxa:JournalVerification/set" => (MethodObject::JournalVerification, MethodFunction::Set),
-            "inbuxa:HeldMessage/get" => (MethodObject::HeldMessage, MethodFunction::Get),
-            "inbuxa:HeldMessage/set" => (MethodObject::HeldMessage, MethodFunction::Set),
-            "inbuxa:HoldExport/get" => (MethodObject::HoldExport, MethodFunction::Get),
-            "inbuxa:HoldExport/set" => (MethodObject::HoldExport, MethodFunction::Set),
-            "inbuxa:AuditVerification/set" => (MethodObject::AuditVerification, MethodFunction::Set),
-            "inbuxa:ProtocolPolicy/get" => (MethodObject::ProtocolPolicy, MethodFunction::Get),
-            "inbuxa:ProtocolPolicy/set" => (MethodObject::ProtocolPolicy, MethodFunction::Set),
-            "inbuxa:TenantProtocolPolicy/get" => (MethodObject::TenantProtocolPolicy, MethodFunction::Get),
-            "inbuxa:TenantProtocolPolicy/set" => (MethodObject::TenantProtocolPolicy, MethodFunction::Set),
-            "inbuxa:SharingPolicy/get" => (MethodObject::SharingPolicy, MethodFunction::Get),
-            "inbuxa:SharingPolicy/set" => (MethodObject::SharingPolicy, MethodFunction::Set),
-            "inbuxa:FrontEnds/get" => (MethodObject::FrontEnds, MethodFunction::Get),
-            "inbuxa:FrontEnds/set" => (MethodObject::FrontEnds, MethodFunction::Set),
+            "hearth-mail:DeletedAccount/get" => (MethodObject::DeletedAccount, MethodFunction::Get),
+            "hearth-mail:DeletedAccount/set" => (MethodObject::DeletedAccount, MethodFunction::Set),
+            "hearth-mail:AiLimits/get" => (MethodObject::AiLimits, MethodFunction::Get),
+            "hearth-mail:AiLimits/set" => (MethodObject::AiLimits, MethodFunction::Set),
+            "hearth-mail:LogSettings/get" => (MethodObject::LogSettings, MethodFunction::Get),
+            "hearth-mail:DlpSettings/get" => (MethodObject::DlpSettings, MethodFunction::Get),
+            "hearth-mail:DataInventory/get" => (MethodObject::DataInventory, MethodFunction::Get),
+            "hearth-mail:InventorySnapshot/get" => (MethodObject::InventorySnapshot, MethodFunction::Get),
+            "hearth-mail:LogSettings/set" => (MethodObject::LogSettings, MethodFunction::Set),
+            "hearth-mail:DlpSettings/set" => (MethodObject::DlpSettings, MethodFunction::Set),
+            "hearth-mail:Explanation/set" => (MethodObject::Explanation, MethodFunction::Set),
+            "hearth-mail:AuditEvent/get" => (MethodObject::AuditEvent, MethodFunction::Get),
+            "hearth-mail:AuditEvent/query" => (MethodObject::AuditEvent, MethodFunction::Query),
+            "hearth-mail:AuditSettings/get" => (MethodObject::AuditSettings, MethodFunction::Get),
+            "hearth-mail:AuditSettings/set" => (MethodObject::AuditSettings, MethodFunction::Set),
+            "hearth-mail:AuditExport/set" => (MethodObject::AuditExport, MethodFunction::Set),
+            "hearth-mail:AccountLock/get" => (MethodObject::AccountLock, MethodFunction::Get),
+            "hearth-mail:AccountLock/set" => (MethodObject::AccountLock, MethodFunction::Set),
+            "hearth-mail:LegalHold/get" => (MethodObject::LegalHold, MethodFunction::Get),
+            "hearth-mail:LegalHold/set" => (MethodObject::LegalHold, MethodFunction::Set),
+            "hearth-mail:MailRule/get" => (MethodObject::MailRule, MethodFunction::Get),
+            "hearth-mail:MailRule/set" => (MethodObject::MailRule, MethodFunction::Set),
+            "hearth-mail:Migration/get" => (MethodObject::Migration, MethodFunction::Get),
+            "hearth-mail:Migration/set" => (MethodObject::Migration, MethodFunction::Set),
+            "hearth-mail:StoreCheck/get" => (MethodObject::StoreCheck, MethodFunction::Get),
+            "hearth-mail:StoreCheck/set" => (MethodObject::StoreCheck, MethodFunction::Set),
+            "hearth-mail:StoreSnapshot/get" => (MethodObject::StoreSnapshot, MethodFunction::Get),
+            "hearth-mail:StoreSnapshot/set" => (MethodObject::StoreSnapshot, MethodFunction::Set),
+            "hearth-mail:BlobStoreChange/get" => (MethodObject::BlobStoreChange, MethodFunction::Get),
+            "hearth-mail:BlobStoreChange/set" => (MethodObject::BlobStoreChange, MethodFunction::Set),
+            "hearth-mail:Relay/get" => (MethodObject::Relay, MethodFunction::Get),
+            "hearth-mail:Relay/set" => (MethodObject::Relay, MethodFunction::Set),
+            "hearth-mail:RelayMessage/get" => (MethodObject::RelayMessage, MethodFunction::Get),
+            "hearth-mail:RelayMessage/query" => (MethodObject::RelayMessage, MethodFunction::Query),
+            "hearth-mail:RelayMessage/set" => (MethodObject::RelayMessage, MethodFunction::Set),
+            "hearth-mail:SecurityAcceptance/get" => (MethodObject::SecurityAcceptance, MethodFunction::Get),
+            "hearth-mail:SecurityAcceptance/set" => (MethodObject::SecurityAcceptance, MethodFunction::Set),
+            "hearth-mail:Passkey/get" => (MethodObject::Passkey, MethodFunction::Get),
+            "hearth-mail:Passkey/set" => (MethodObject::Passkey, MethodFunction::Set),
+            "hearth-mail:DeliverabilityReport/get" => (MethodObject::DeliverabilityReport, MethodFunction::Get),
+            "hearth-mail:DeliverabilityReport/set" => (MethodObject::DeliverabilityReport, MethodFunction::Set),
+            "hearth-mail:DeliverabilitySettings/get" => (MethodObject::DeliverabilitySettings, MethodFunction::Get),
+            "hearth-mail:DeliverabilitySettings/set" => (MethodObject::DeliverabilitySettings, MethodFunction::Set),
+            "hearth-mail:ReportExport/get" => (MethodObject::ReportExport, MethodFunction::Get),
+            "hearth-mail:ReportExport/set" => (MethodObject::ReportExport, MethodFunction::Set),
+            "hearth-mail:ScheduledReport/get" => (MethodObject::ScheduledReport, MethodFunction::Get),
+            "hearth-mail:ScheduledReport/set" => (MethodObject::ScheduledReport, MethodFunction::Set),
+            "hearth-mail:ScheduledReportSettings/get" => (MethodObject::ScheduledReportSettings, MethodFunction::Get),
+            "hearth-mail:ScheduledReportSettings/set" => (MethodObject::ScheduledReportSettings, MethodFunction::Set),
+            "hearth-mail:Journal/get" => (MethodObject::Journal, MethodFunction::Get),
+            "hearth-mail:Journal/set" => (MethodObject::Journal, MethodFunction::Set),
+            "hearth-mail:JournalEntry/get" => (MethodObject::JournalEntry, MethodFunction::Get),
+            "hearth-mail:JournalEntry/query" => (MethodObject::JournalEntry, MethodFunction::Query),
+            "hearth-mail:JournalExport/set" => (MethodObject::JournalExport, MethodFunction::Set),
+            "hearth-mail:JournalVerification/set" => (MethodObject::JournalVerification, MethodFunction::Set),
+            "hearth-mail:HeldMessage/get" => (MethodObject::HeldMessage, MethodFunction::Get),
+            "hearth-mail:HeldMessage/set" => (MethodObject::HeldMessage, MethodFunction::Set),
+            "hearth-mail:HoldExport/get" => (MethodObject::HoldExport, MethodFunction::Get),
+            "hearth-mail:HoldExport/set" => (MethodObject::HoldExport, MethodFunction::Set),
+            "hearth-mail:AuditVerification/set" => (MethodObject::AuditVerification, MethodFunction::Set),
+            "hearth-mail:ProtocolPolicy/get" => (MethodObject::ProtocolPolicy, MethodFunction::Get),
+            "hearth-mail:ProtocolPolicy/set" => (MethodObject::ProtocolPolicy, MethodFunction::Set),
+            "hearth-mail:TenantProtocolPolicy/get" => (MethodObject::TenantProtocolPolicy, MethodFunction::Get),
+            "hearth-mail:TenantProtocolPolicy/set" => (MethodObject::TenantProtocolPolicy, MethodFunction::Set),
+            "hearth-mail:SharingPolicy/get" => (MethodObject::SharingPolicy, MethodFunction::Get),
+            "hearth-mail:SharingPolicy/set" => (MethodObject::SharingPolicy, MethodFunction::Set),
+            "hearth-mail:FrontEnds/get" => (MethodObject::FrontEnds, MethodFunction::Get),
+            "hearth-mail:FrontEnds/set" => (MethodObject::FrontEnds, MethodFunction::Set),
 
         ).or_else(|| {
             let (obj, fnc) = s.strip_prefix("x:")?.split_once('/')?;
@@ -513,7 +513,7 @@ impl MethodName {
                 "query" => MethodFunction::Query,
                 "changes" => MethodFunction::Changes,
             )?;
-            // inbuxa: only masked email and undelete have /changes (fork additions)
+            // Hearth Mail: only masked email and undelete have /changes (fork additions)
             if fnc == MethodFunction::Changes
                 && !matches!(obj, ObjectType::MaskedEmail | ObjectType::ArchivedItem)
             {
@@ -547,43 +547,43 @@ impl Display for MethodObject {
             MethodObject::Quota => "Quota",
             MethodObject::ShareNotification => "ShareNotification",
             MethodObject::MaskedEmail => "MaskedEmail",
-            MethodObject::DeletedAccount => "inbuxa:DeletedAccount",
-            MethodObject::AiLimits => "inbuxa:AiLimits",
-            MethodObject::LogSettings => "inbuxa:LogSettings",
-            MethodObject::DlpSettings => "inbuxa:DlpSettings",
-            MethodObject::DataInventory => "inbuxa:DataInventory",
-            MethodObject::InventorySnapshot => "inbuxa:InventorySnapshot",
-            MethodObject::Explanation => "inbuxa:Explanation",
-            MethodObject::AuditEvent => "inbuxa:AuditEvent",
-            MethodObject::AuditSettings => "inbuxa:AuditSettings",
-            MethodObject::AuditExport => "inbuxa:AuditExport",
-            MethodObject::AuditVerification => "inbuxa:AuditVerification",
-            MethodObject::AccountLock => "inbuxa:AccountLock",
-            MethodObject::LegalHold => "inbuxa:LegalHold",
-            MethodObject::MailRule => "inbuxa:MailRule",
-            MethodObject::Migration => "inbuxa:Migration",
-            MethodObject::StoreCheck => "inbuxa:StoreCheck",
-            MethodObject::StoreSnapshot => "inbuxa:StoreSnapshot",
-            MethodObject::BlobStoreChange => "inbuxa:BlobStoreChange",
-            MethodObject::Relay => "inbuxa:Relay",
-            MethodObject::RelayMessage => "inbuxa:RelayMessage",
-            MethodObject::SecurityAcceptance => "inbuxa:SecurityAcceptance",
-            MethodObject::Passkey => "inbuxa:Passkey",
-            MethodObject::DeliverabilityReport => "inbuxa:DeliverabilityReport",
-            MethodObject::DeliverabilitySettings => "inbuxa:DeliverabilitySettings",
-            MethodObject::ReportExport => "inbuxa:ReportExport",
-            MethodObject::ScheduledReport => "inbuxa:ScheduledReport",
-            MethodObject::ScheduledReportSettings => "inbuxa:ScheduledReportSettings",
-            MethodObject::Journal => "inbuxa:Journal",
-            MethodObject::JournalEntry => "inbuxa:JournalEntry",
-            MethodObject::JournalExport => "inbuxa:JournalExport",
-            MethodObject::JournalVerification => "inbuxa:JournalVerification",
-            MethodObject::HeldMessage => "inbuxa:HeldMessage",
-            MethodObject::HoldExport => "inbuxa:HoldExport",
-            MethodObject::ProtocolPolicy => "inbuxa:ProtocolPolicy",
-            MethodObject::TenantProtocolPolicy => "inbuxa:TenantProtocolPolicy",
-            MethodObject::SharingPolicy => "inbuxa:SharingPolicy",
-            MethodObject::FrontEnds => "inbuxa:FrontEnds",
+            MethodObject::DeletedAccount => "hearth-mail:DeletedAccount",
+            MethodObject::AiLimits => "hearth-mail:AiLimits",
+            MethodObject::LogSettings => "hearth-mail:LogSettings",
+            MethodObject::DlpSettings => "hearth-mail:DlpSettings",
+            MethodObject::DataInventory => "hearth-mail:DataInventory",
+            MethodObject::InventorySnapshot => "hearth-mail:InventorySnapshot",
+            MethodObject::Explanation => "hearth-mail:Explanation",
+            MethodObject::AuditEvent => "hearth-mail:AuditEvent",
+            MethodObject::AuditSettings => "hearth-mail:AuditSettings",
+            MethodObject::AuditExport => "hearth-mail:AuditExport",
+            MethodObject::AuditVerification => "hearth-mail:AuditVerification",
+            MethodObject::AccountLock => "hearth-mail:AccountLock",
+            MethodObject::LegalHold => "hearth-mail:LegalHold",
+            MethodObject::MailRule => "hearth-mail:MailRule",
+            MethodObject::Migration => "hearth-mail:Migration",
+            MethodObject::StoreCheck => "hearth-mail:StoreCheck",
+            MethodObject::StoreSnapshot => "hearth-mail:StoreSnapshot",
+            MethodObject::BlobStoreChange => "hearth-mail:BlobStoreChange",
+            MethodObject::Relay => "hearth-mail:Relay",
+            MethodObject::RelayMessage => "hearth-mail:RelayMessage",
+            MethodObject::SecurityAcceptance => "hearth-mail:SecurityAcceptance",
+            MethodObject::Passkey => "hearth-mail:Passkey",
+            MethodObject::DeliverabilityReport => "hearth-mail:DeliverabilityReport",
+            MethodObject::DeliverabilitySettings => "hearth-mail:DeliverabilitySettings",
+            MethodObject::ReportExport => "hearth-mail:ReportExport",
+            MethodObject::ScheduledReport => "hearth-mail:ScheduledReport",
+            MethodObject::ScheduledReportSettings => "hearth-mail:ScheduledReportSettings",
+            MethodObject::Journal => "hearth-mail:Journal",
+            MethodObject::JournalEntry => "hearth-mail:JournalEntry",
+            MethodObject::JournalExport => "hearth-mail:JournalExport",
+            MethodObject::JournalVerification => "hearth-mail:JournalVerification",
+            MethodObject::HeldMessage => "hearth-mail:HeldMessage",
+            MethodObject::HoldExport => "hearth-mail:HoldExport",
+            MethodObject::ProtocolPolicy => "hearth-mail:ProtocolPolicy",
+            MethodObject::TenantProtocolPolicy => "hearth-mail:TenantProtocolPolicy",
+            MethodObject::SharingPolicy => "hearth-mail:SharingPolicy",
+            MethodObject::FrontEnds => "hearth-mail:FrontEnds",
             MethodObject::Registry(obj) => {
                 f.write_str("x:")?;
                 return f.write_str(obj.as_str());

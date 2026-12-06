@@ -15,7 +15,7 @@ The first account replays iphone.txt and android.txt, the second
 outlook.txt, as in the suite. Both must exist on the server and be able to
 sign in with Basic. `!deliver` puts a message into the account's Inbox
 through JMAP (Email/import, as the suite does). nextcloud.txt (the DAV
-bridge) needs INBUXA_DAV_URL on the server and the same accounts in the
+bridge) needs HEARTH_MAIL_DAV_URL on the server and the same accounts in the
 cloud: pass DAV_URL=<the cloud's DAV root> in the environment to run it.
 
 WBXML is encoded and decoded here from the code page table the server

@@ -34,19 +34,19 @@ static CHALLTESTSRV: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_ne
 static PEBBLE: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_new();
 static POWERDNS: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_new();
 static SCIM_TESTER: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_new();
-// inbuxa: scale-out storage (ST-5 to ST-15): a primary and a streaming replica
+// Hearth Mail: scale-out storage (ST-5 to ST-15): a primary and a streaming replica
 static PG_PRIMARY: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_new();
 static PG_REPLICA: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_new();
-const PG_REPLICATION_NETWORK: &str = "inbuxa-test-pg-replication";
+const PG_REPLICATION_NETWORK: &str = "hearth-mail-test-pg-replication";
 pub const PG_PRIMARY_PORT: u16 = 5442;
 pub const PG_REPLICA_PORT: u16 = 5443;
-pub const PG_REPLICA_CONTAINER: &str = "inbuxa-test-pg-replica";
-pub const PG_PRIMARY_CONTAINER: &str = "inbuxa-test-pg-primary";
+pub const PG_REPLICA_CONTAINER: &str = "hearth-mail-test-pg-replica";
+pub const PG_PRIMARY_CONTAINER: &str = "hearth-mail-test-pg-primary";
 static MYSQL_GTID: OnceCell<(ContainerAsync<GenericImage>, ContainerAsync<GenericImage>)> =
     OnceCell::const_new();
 static MYSQL_POS: OnceCell<(ContainerAsync<GenericImage>, ContainerAsync<GenericImage>)> =
     OnceCell::const_new();
-const MYSQL_REPLICATION_NETWORK: &str = "inbuxa-test-mysql-replication";
+const MYSQL_REPLICATION_NETWORK: &str = "hearth-mail-test-mysql-replication";
 /// The MySQL pair that replicates with GTIDs, and the one that replicates
 /// by binary log position.
 pub const MYSQL_GTID_PORTS: (u16, u16) = (3317, 3318);
@@ -327,10 +327,10 @@ pub async fn ensure_keycloak() {
                     "/opt/keycloak/data/import/stalwart-realm.json",
                     include_bytes!("../../docker/keycloak/stalwart-realm.json").to_vec(),
                 )
-                // inbuxa: a second provider, for per-domain directories (test 10)
+                // Hearth Mail: a second provider, for per-domain directories (test 10)
                 .with_copy_to(
-                    "/opt/keycloak/data/import/inbuxa-realm.json",
-                    include_bytes!("../../docker/keycloak/inbuxa-realm.json").to_vec(),
+                    "/opt/keycloak/data/import/hearth-mail-realm.json",
+                    include_bytes!("../../docker/keycloak/hearth-mail-realm.json").to_vec(),
                 )
                 .with_mapped_port(9080, 9080.tcp())
                 .with_startup_timeout(READY_TIMEOUT)
@@ -342,7 +342,7 @@ pub async fn ensure_keycloak() {
         })
         .await;
     wait_for_http("http://localhost:9080/realms/stalwart/.well-known/openid-configuration").await;
-    wait_for_http("http://localhost:9080/realms/inbuxa/.well-known/openid-configuration").await;
+    wait_for_http("http://localhost:9080/realms/hearth-mail/.well-known/openid-configuration").await;
 }
 
 pub async fn ensure_scim_tester() -> &'static ContainerAsync<GenericImage> {
@@ -355,7 +355,7 @@ pub async fn ensure_scim_tester() -> &'static ContainerAsync<GenericImage> {
                 .expect("Failed to build the SCIM tester image");
             image
                 .with_host("host.docker.internal", Host::HostGateway)
-                // inbuxa: on the host's network, so a host firewall that
+                // Hearth Mail: on the host's network, so a host firewall that
                 // drops the Docker bridge doesn't block the test server
                 .with_network("host")
                 .with_startup_timeout(READY_TIMEOUT)
@@ -589,7 +589,7 @@ async fn wait_for_http(url: &str) {
     }
 }
 
-/// inbuxa: a PostgreSQL primary on port 5442 with a hot-standby streaming
+/// Hearth Mail: a PostgreSQL primary on port 5442 with a hot-standby streaming
 /// replica on 5443, for the read-replica tests (ST-5 to ST-15).
 pub async fn ensure_postgres_replicated() {
     PG_PRIMARY
@@ -638,7 +638,7 @@ pub async fn ensure_postgres_replicated() {
                     "-c",
                     concat!(
                         "if [ ! -s /var/lib/postgresql/replica/PG_VERSION ]; then ",
-                        "until pg_basebackup -h inbuxa-test-pg-primary -U stalwart ",
+                        "until pg_basebackup -h hearth-mail-test-pg-primary -U stalwart ",
                         "-D /var/lib/postgresql/replica -R -X stream; do sleep 1; done; fi; ",
                         "chown -R postgres:postgres /var/lib/postgresql/replica; ",
                         "chmod 700 /var/lib/postgresql/replica; ",
@@ -659,7 +659,7 @@ pub async fn ensure_postgres_replicated() {
     wait_for_tcp(PG_REPLICA_PORT).await;
 }
 
-/// inbuxa: runs SQL on a test container, through `psql`.
+/// Hearth Mail: runs SQL on a test container, through `psql`.
 pub fn psql(container: &str, sql: &str) -> String {
     let output = std::process::Command::new("docker")
         .args([
@@ -670,7 +670,7 @@ pub fn psql(container: &str, sql: &str) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_string()
 }
 
-/// inbuxa: stops or starts a test container.
+/// Hearth Mail: stops or starts a test container.
 pub fn docker(action: &str, container: &str) {
     let status = std::process::Command::new("docker")
         .args([action, container])
@@ -708,7 +708,7 @@ fn mysql_container(
         .with_reuse(ReuseDirective::Always)
 }
 
-/// inbuxa: runs SQL on a MySQL test container, through the `mysql` client.
+/// Hearth Mail: runs SQL on a MySQL test container, through the `mysql` client.
 pub fn mysql_query(container: &str, sql: &str) -> String {
     let output = std::process::Command::new("docker")
         .args([
@@ -733,7 +733,7 @@ pub fn mysql_query(container: &str, sql: &str) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_string()
 }
 
-/// inbuxa: a MySQL source and replica, replicating with GTIDs or by binary
+/// Hearth Mail: a MySQL source and replica, replicating with GTIDs or by binary
 /// log position (ST-10, ST-15).
 pub async fn ensure_mysql_replicated(gtid: bool) {
     let (cell, ports, names) = if gtid {
@@ -741,8 +741,8 @@ pub async fn ensure_mysql_replicated(gtid: bool) {
             &MYSQL_GTID,
             MYSQL_GTID_PORTS,
             (
-                "inbuxa-test-mysql-gtid-primary",
-                "inbuxa-test-mysql-gtid-replica",
+                "hearth-mail-test-mysql-gtid-primary",
+                "hearth-mail-test-mysql-gtid-replica",
             ),
         )
     } else {
@@ -750,8 +750,8 @@ pub async fn ensure_mysql_replicated(gtid: bool) {
             &MYSQL_POS,
             MYSQL_POS_PORTS,
             (
-                "inbuxa-test-mysql-pos-primary",
-                "inbuxa-test-mysql-pos-replica",
+                "hearth-mail-test-mysql-pos-primary",
+                "hearth-mail-test-mysql-pos-replica",
             ),
         )
     };

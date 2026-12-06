@@ -1,7 +1,7 @@
 # Feature spec: changing the blob store
 
-Status: building, 2026-11-09 (inbuxa-server #333). Not a rebuild (SPEC.md
-§4): inbuxa's own design.
+Status: building, 2026-11-09 (hearth-mail-server #333). Not a rebuild (SPEC.md
+§4): Hearth Mail's own design.
 
 ## Provenance
 
@@ -44,7 +44,7 @@ afterwards (`features/blob-store-cleanup.md`).
     itself (scale-out spec, ST-16 to ST-22).
 - **BM-2.** At start-up, a node compares where its blob store is (BM-1)
   with where the store last said it was. When they differ, it records an
-  `inbuxa:BlobStoreChange` with both places, the time and the node, and
+  `hearth-mail:BlobStoreChange` with both places, the time and the node, and
   keeps the old store's settings in it so the old store can still be
   read. It logs a warning that names both places. The first node to start
   with the new setting records the change; the others find it recorded.
@@ -158,7 +158,7 @@ or `fixed`, for the first thing found holding the blob.
 
 - The console's page, and a warning on the blob store settings form
   that existing blobs stay where they are.
-- An `inbuxa-cli` command.
+- An `hearth-mail-cli` command.
 - Copying ahead of a change (the old store to a new one before the
   setting changes): `features/blob-store-copy-ahead.md` (approved, #341).
 - Deleting what a resolved change left in the old store:

@@ -21,7 +21,7 @@ use futures_util::{SinkExt, StreamExt};
 use http_body_util::{BodyExt, Full};
 use hyper::body::Bytes;
 use hyper_util::rt::TokioIo;
-use inbuxa_relay_proto::{
+use hearth_mail_relay_proto::{
     b64, recipient, seal, time,
     token::{self, JoinToken},
 };
@@ -219,7 +219,7 @@ impl Ws {
         self.send(json!({
             "@type": "Request",
             "id": id,
-            "using": ["urn:ietf:params:jmap:core", "urn:inbuxa:jmap:relay"],
+            "using": ["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap:relay"],
             "methodCalls": [[method, args, "c0"]],
         }))
         .await;
@@ -331,11 +331,11 @@ fn free_port() -> u16 {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn relay_end_to_end() {
-    let dir = std::env::temp_dir().join(format!("inbuxa-relay-e2e-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hearth-mail-relay-e2e-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let paths = Paths::new(&dir);
 
-    // inbuxa-admin makes a token; the relay host joins with it.
+    // hearth-mail-admin makes a token; the relay host joins with it.
     let ca = test_ca(true);
     let ca_pin = cert_pin(&ca.ca_der).unwrap();
     let token = JoinToken::issue("r1", ca_pin, time::now());
@@ -346,7 +346,7 @@ async fn relay_end_to_end() {
     let mut app = App::open(Paths::new(&dir), identity).unwrap();
     let (release_key, release_public) = crate::upgrade::tests::test_key();
     app.release_keys = vec![release_public];
-    let exe = dir.join("inbuxa-relay");
+    let exe = dir.join("hearth-mail-relay");
     std::fs::write(&exe, crate::upgrade::tests::script(crate::app::VERSION)).unwrap();
     app.exe = Some(exe.clone());
     let app = Arc::new(app);
@@ -683,7 +683,7 @@ async fn relay_end_to_end() {
     // RL-T16 / RL-29: a signed release, newer, for this target, goes in;
     // nothing else does.
     let release = crate::upgrade::tests::script("99.0.0");
-    let target = inbuxa_relay_proto::release::target();
+    let target = hearth_mail_relay_proto::release::target();
     let sign = |version: &str, target: &str| {
         crate::upgrade::tests::sign(&release_key, &release, version, target)
     };

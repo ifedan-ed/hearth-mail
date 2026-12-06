@@ -61,7 +61,7 @@ pub enum CalendarErrorType {
     InvalidDtEnd,
     InvalidDuration,
     RRule(RRuleError),
-    // inbuxa: expansion stopped at this component's rule because all rules
+    // Hearth Mail: expansion stopped at this component's rule because all rules
     // together used up `MAX_EXPANSION_WORK`; later rules weren't expanded
     ExpansionBudgetExhausted,
 }
@@ -133,7 +133,7 @@ impl ICalendar {
                 .collect::<AHashSet<_>>();
             let mut override_offset = None;
 
-            // inbuxa: no instance can be added once the limit is reached
+            // Hearth Mail: no instance can be added once the limit is reached
             if limit == 0 {
                 continue;
             }
@@ -393,7 +393,7 @@ impl ICalendarComponent {
             },
         };
         let mut event = None;
-        // inbuxa: a DTSTART written with an offset ("...Z") is in that zone.
+        // Hearth Mail: a DTSTART written with an offset ("...Z") is in that zone.
         // Taking the default (floating, as the server stores events) made
         // every instance of a UTC rule floating, so readers then placed it in
         // whatever zone the client asked for.
@@ -674,7 +674,7 @@ mod tests {
     }
 }
 
-// inbuxa: one budget bounds the work of all the rules in a calendar
+// Hearth Mail: one budget bounds the work of all the rules in a calendar
 #[cfg(test)]
 mod budget_tests {
     use crate::{

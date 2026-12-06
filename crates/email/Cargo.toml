@@ -13,7 +13,7 @@ jmap_proto = { path = "../jmap-proto" }
 jmap-tools = { version = "0.1" }
 common = { path =  "../common" }
 registry = { path =  "../registry" }
-inbuxa-features = { path = "../features" }
+hearth-mail-features = { path = "../features" }
 mail-parser = { version = "0.11", features = ["full_encoding"] } 
 mail-builder = { version = "1.0" }
 sieve-rs = { version = "0.7", features = ["rkyv"] } 

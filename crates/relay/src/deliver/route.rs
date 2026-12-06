@@ -7,7 +7,7 @@
 //! Where a domain's mail goes, and what TLS it asks for: MX, addresses,
 //! TLSA and MTA-STS, through the server's own lookups (RL-30).
 
-use inbuxa_outbound_tls::{
+use hearth_mail_outbound_tls::{
     Policy,
     dnssec::{self, DnssecStatus, Resolvers, TlsaResult},
     mail_auth::{
@@ -87,7 +87,7 @@ impl Dns {
         let (config, opts) = mail_auth::hickory_resolver::system_conf::read_system_conf()
             .unwrap_or_else(|e| {
                 eprintln!(
-                    "inbuxa-relay: no usable resolv.conf ({e}); using Cloudflare's resolvers"
+                    "hearth-mail-relay: no usable resolv.conf ({e}); using Cloudflare's resolvers"
                 );
                 (
                     ResolverConfig::udp_and_tcp(&CLOUDFLARE),
@@ -107,7 +107,7 @@ impl Dns {
         let validates = dnssec::validates(&dnssec).await;
         if !validates {
             eprintln!(
-                "inbuxa-relay: the resolver doesn't validate DNSSEC, so DANE can't be checked"
+                "hearth-mail-relay: the resolver doesn't validate DNSSEC, so DANE can't be checked"
             );
         }
         Dns {
@@ -246,7 +246,7 @@ impl Resolve for Dns {
     }
 
     async fn mta_sts(&self, domain: &str) -> Option<Arc<Policy>> {
-        let now = inbuxa_relay_proto::time::now();
+        let now = hearth_mail_relay_proto::time::now();
         let cached = self
             .sts
             .lock()

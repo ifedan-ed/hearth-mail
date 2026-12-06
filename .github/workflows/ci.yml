@@ -62,7 +62,7 @@ jobs:
         # smtp's tests need its test_mode feature (docs/building.md).
         run: cargo clippy --workspace --exclude tests --locked --tests --features smtp/test_mode
       - name: Build the server
-        run: cargo build -p inbuxa --locked
+        run: cargo build -p hearth-mail --locked
       - name: Tests of the changed crates
         if: github.event_name == 'push' || github.event_name == 'pull_request'
         run: |

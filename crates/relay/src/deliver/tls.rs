@@ -9,8 +9,8 @@
 //! enforces (RFC 8461), and otherwise encryption without a certificate
 //! check (spec "Outbound").
 
-use inbuxa_outbound_tls::{Tlsa, dane};
-use inbuxa_relay_proto::types::TlsInfo;
+use hearth_mail_outbound_tls::{Tlsa, dane};
+use hearth_mail_relay_proto::types::TlsInfo;
 use rustls::{
     CertificateError, ClientConfig, DigitallySignedStruct, Error, SignatureScheme,
     client::{
@@ -153,7 +153,7 @@ pub(super) fn verified() -> Arc<ClientConfig> {
             let (added, _) = roots.add_parsable_certificates(found.certs);
             if added == 0 {
                 eprintln!(
-                    "inbuxa-relay: no CA roots found; MTA-STS destinations can't be delivered to"
+                    "hearth-mail-relay: no CA roots found; MTA-STS destinations can't be delivered to"
                 );
             }
             let verifier =

@@ -20,7 +20,7 @@ pub fn decode_path_element(item: &str) -> Cow<'_, str> {
         .unwrap_or_else(|_| item.into())
 }
 
-/// inbuxa: the longest a request body may go without sending anything
+/// Hearth Mail: the longest a request body may go without sending anything
 /// before the request is given up (HTTP-JMAP-PREAUTH-1)
 pub const BODY_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 

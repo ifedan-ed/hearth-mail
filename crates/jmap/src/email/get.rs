@@ -153,7 +153,7 @@ impl EmailGet for Server {
         }
 
         for ids in ids.chunks(READ_BATCH_SIZE) {
-            // inbuxa: the metadata of a batch of messages in one round trip
+            // Hearth Mail: the metadata of a batch of messages in one round trip
             let keys = ids
                 .iter()
                 .filter(|id| message_ids.contains(id.document_id()))

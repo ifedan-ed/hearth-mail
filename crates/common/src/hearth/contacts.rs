@@ -8,7 +8,7 @@
 //! spam filter's address-book override.
 //!
 //! The contract (docs/integration.md, section 1b):
-//! `GET {INBUXA_HEARTH_URL}/internal/mail/contacts/known?account=<mailbox
+//! `GET {HEARTH_MAIL_HEARTH_URL}/internal/mail/contacts/known?account=<mailbox
 //! address>&emails=<sender>` with the channel's bearer key, answered
 //! `{"known": ["<address>", ...]}`: the addresses asked about that Hearth
 //! finds in the person's contacts, their "Other contacts" or the

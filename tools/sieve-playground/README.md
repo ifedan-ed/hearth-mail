@@ -6,11 +6,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 # Sieve playground
 
-A browser-only playground for Sieve scripts, shipped inside inbuxa Admin: the
+A browser-only playground for Sieve scripts, shipped inside Hearth Mail Admin: the
 **Debug** button on a Sieve script opens it there with a copy of the script.
 It compiles and runs scripts with this repository's own Sieve interpreter,
 compiled to WebAssembly, so a script behaves as it does on the server: the
-same sieve-rs (`vendor/sieve-rs`, with the `vnd.inbuxa.*` extensions) and the
+same sieve-rs (`vendor/sieve-rs`, with the `vnd.hearth-mail.*` extensions) and the
 same expression functions an account script can call. Scripts, messages and
 settings stay in the browser.
 
@@ -50,13 +50,13 @@ so the playground shows neither.
 
 ```sh
 ./build.sh                          # target/site
-./build.sh --admin ../inbuxa-admin  # inbuxa-admin/sieve-playground
+./build.sh --admin ../hearth-mail-admin  # hearth-mail-admin/sieve-playground
 ```
 
 It runs the tests, builds the module and stages it with `site/`. It needs the
-`wasm32-wasip1` Rust target. inbuxa Admin's build copies the staged directory,
+`wasm32-wasip1` Rust target. Hearth Mail Admin's build copies the staged directory,
 with Monaco from its own `node_modules`, into a directory named after a hash
 of its contents, so an Admin release never serves a stale copy.
 
 When `vendor/sieve-rs` or the server's function modules change, rebuild with
-`--admin` and commit the result in inbuxa-admin.
+`--admin` and commit the result in hearth-mail-admin.

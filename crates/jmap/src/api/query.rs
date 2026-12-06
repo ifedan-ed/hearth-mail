@@ -22,7 +22,7 @@ pub struct QueryResponseBuilder {
     pub has_anchor: bool,
     pub anchor_found: bool,
     index: i32,
-    // inbuxa: the request asked for no ids (`limit: 0`)
+    // Hearth Mail: the request asked for no ids (`limit: 0`)
     zero_limit: bool,
 
     pub response: QueryResponse,
@@ -84,7 +84,7 @@ impl QueryResponseBuilder {
     pub fn add_id(&mut self, id: Id) -> bool {
         let id_u64 = id.id();
 
-        // inbuxa: a limit of 0 returns no ids. Internally a limit of 0 means
+        // Hearth Mail: a limit of 0 returns no ids. Internally a limit of 0 means
         // "no limit", so it is handled here: only the anchor is still looked
         // for, to report its position or that it wasn't found.
         if self.zero_limit {

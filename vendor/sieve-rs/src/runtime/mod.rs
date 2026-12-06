@@ -341,12 +341,12 @@ impl Runtime {
         let mut allowed_capabilities = AHashSet::from_iter(Capability::all().iter().cloned());
 
         #[cfg(test)]
-        allowed_capabilities.insert(Capability::Other("vnd.inbuxa.testsuite".to_string()));
+        allowed_capabilities.insert(Capability::Other("vnd.hearth-mail.testsuite".to_string()));
 
         Runtime {
             allowed_capabilities,
             environment: AHashMap::from_iter([
-                ("name".into(), "inbuxa Sieve".into()),
+                ("name".into(), "Hearth Mail Sieve".into()),
                 ("version".into(), env!("CARGO_PKG_VERSION").into()),
             ]),
             metadata: Vec::new(),

@@ -185,7 +185,7 @@ pub async fn test(test: &mut TestServer) {
             permission
         );
 
-        // inbuxa: the fork's own permissions (sysAuditGet) guard fork
+        // Hearth Mail: the fork's own permissions (sysAuditGet) guard fork
         // methods, not registry objects; the audit suite checks those
         if let Some(name) = permission
             .as_str()
@@ -355,7 +355,7 @@ pub async fn test(test: &mut TestServer) {
         assert_eq!(objects, vec![john_ids[&object_type]]);
     }
 
-    // inbuxa: an administrator holding fewer permissions than an account used
+    // Hearth Mail: an administrator holding fewer permissions than an account used
     // to be able to change it (its password too) or delete it; permissions
     // were compared only when they were the thing being changed
     let limited_role_id = admin

@@ -15,9 +15,9 @@ use store::ahash::HashSet;
 
 use crate::SpamFilterContext;
 
-// inbuxa: how many To/Cc addresses the similar-recipients check compares
+// Hearth Mail: how many To/Cc addresses the similar-recipients check compares
 const SIMILAR_RECIPS_SAMPLE: usize = 50;
-// inbuxa: how much of the Subject is searched for each recipient
+// Hearth Mail: how much of the Subject is searched for each recipient
 const SUBJECT_SCAN_LEN: usize = 1_000;
 
 pub trait SpamFilterAnalyzeRecipient: Sync + Send {
@@ -157,7 +157,7 @@ impl SpamFilterAnalyzeRecipient for Server {
         let mut to_dn_count = 0;
         let mut to_match_envrcpt = 0;
 
-        // inbuxa: only the start of the Subject; all of it, once per recipient,
+        // Hearth Mail: only the start of the Subject; all of it, once per recipient,
         // took time proportional to both the Subject and the recipient list
         let subject_lc =
             &ctx.output.subject_lc[..ctx.output.subject_lc.floor_char_boundary(SUBJECT_SCAN_LEN)];
@@ -252,7 +252,7 @@ impl SpamFilterAnalyzeRecipient for Server {
 
         if !is_sorted && rcpt_count >= 5 {
             // Look for similar recipients
-            // inbuxa: on the first SIMILAR_RECIPS_SAMPLE only; every pair of a
+            // Hearth Mail: on the first SIMILAR_RECIPS_SAMPLE only; every pair of a
             // long header would take time quadratic in its length
             let rcpts = &rcpts[..rcpts.len().min(SIMILAR_RECIPS_SAMPLE)];
             let mut hits = 0;

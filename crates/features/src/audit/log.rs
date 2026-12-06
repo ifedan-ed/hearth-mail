@@ -32,7 +32,7 @@ use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
 use sha2::{Digest, Sha256};
 use std::{fmt, net::IpAddr, str::FromStr};
 use store::{
-    Deserialize, IterateParams, SUBSPACE_AUDIT, SUBSPACE_INBUXA, Serialize, Store, ValueKey,
+    Deserialize, IterateParams, SUBSPACE_AUDIT, SUBSPACE_HEARTH_MAIL, Serialize, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass, assert::AssertValue},
 };
 use tokio::sync::Mutex;
@@ -165,7 +165,7 @@ struct Floor {
     prev: String,
 }
 
-/// The audit log's settings (`inbuxa:AuditSettings`).
+/// The audit log's settings (`hearth-mail:AuditSettings`).
 #[derive(Debug, Clone, PartialEq, SerdeSerialize, SerdeDeserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -232,7 +232,7 @@ impl Deserialize for U64 {
 fn class(kind: u8, parts: &[u64]) -> ValueClass {
     // SL-16: the settings stay in `_`; the log has a subspace of its own
     let (subspace, mut key) = if kind == KIND_SETTINGS {
-        (SUBSPACE_INBUXA, vec![FEATURE])
+        (SUBSPACE_HEARTH_MAIL, vec![FEATURE])
     } else {
         (SUBSPACE_AUDIT, Vec::with_capacity(1 + parts.len() * 8))
     };

@@ -2,9 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Coffey Labs LLC
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# Run the compat tests against a copy of INBUXA's RocksDB store.
+# Run the compat tests against a copy of Hearth Mail's RocksDB store.
 #
-#   tools/fork/run-compat.sh --store /srv/inbuxa-copy/rocks.db \
+#   tools/fork/run-compat.sh --store /srv/hearth-mail-copy/rocks.db \
 #       --admin 'admin@example.org:PASSWORD' --recordings ~/compat
 #
 # Each test opens $TMPDIR/<its own name>/rocks.db and several of them write:
@@ -36,14 +36,14 @@ done
 
 # name | full path | what it needs beyond the store
 TESTS=(
-  "tenant_compat|system::tenant::tenant_compat|INBUXA_COMPAT_EXPECTED=expected.json"
+  "tenant_compat|system::tenant::tenant_compat|HEARTH_MAIL_COMPAT_EXPECTED=expected.json"
   "branding_compat|system::branding::branding_compat|"
   "ai_compat|system::ai::ai_compat|"
   "monitoring_compat|system::monitoring::monitoring_compat|"
   "scim_compat|scim::scim_compat|"
   "per_domain_directory_compat|directory::per_domain::per_domain_directory_compat|"
-  "masked_email_compat|system::masked_email::masked_email_compat|INBUXA_COMPAT_MASKS=masks.json"
-  "undelete_compat|system::undelete::undelete_compat|INBUXA_COMPAT_ARCHIVED=archived.json"
+  "masked_email_compat|system::masked_email::masked_email_compat|HEARTH_MAIL_COMPAT_MASKS=masks.json"
+  "undelete_compat|system::undelete::undelete_compat|HEARTH_MAIL_COMPAT_ARCHIVED=archived.json"
 )
 
 BASE="$REPO/target/tmp/compat"
@@ -71,7 +71,7 @@ for entry in "${TESTS[@]}"; do
     echo "=== $name ($(date +%H:%M:%S)) ==="
     [ -n "$LOG" ] && env_extra+=("LOG=$LOG")
     ( cd "$REPO" && env CARGO_TARGET_DIR=target TMPDIR="$BASE" RUST_MIN_STACK=8388608 \
-        STORE=RocksDb NO_INSERT=1 INBUXA_COMPAT_ADMIN="$ADMIN" "${env_extra[@]}" \
+        STORE=RocksDb NO_INSERT=1 HEARTH_MAIL_COMPAT_ADMIN="$ADMIN" "${env_extra[@]}" \
         cargo test -p tests "$path" -- --exact --ignored --nocapture )
     rc=$?
     ran=$((ran + 1))

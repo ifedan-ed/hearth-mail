@@ -7,7 +7,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-// inbuxa: built for wasm32-wasip1, not with wasm-bindgen: the server's
+// Hearth Mail: built for wasm32-wasip1, not with wasm-bindgen: the server's
 // sieve-rs and mail-builder read the clock, which only WASI gives a browser
 // module (the worker's shim answers it, with the playground's current
 // time). Calls go through one export, JSON in and JSON out.

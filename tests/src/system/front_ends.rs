@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! Where the front ends are (contract C-4): `inbuxa:FrontEnds` registers the
+//! Where the front ends are (contract C-4): `hearth-mail:FrontEnds` registers the
 //! console's and the webmail's OAuth clients and puts their origins on the
 //! cross-origin allowlist, at once and without touching the server's
-//! environment. That is what the installer's `inbuxa join` relies on.
+//! environment. That is what the installer's `hearth-mail join` relies on.
 
 use crate::utils::{account::Account, server::TestServerBuilder};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::time::Duration;
 
-const USING: &[&str] = &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"];
+const USING: &[&str] = &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"];
 const ADMIN: &str = "https://admin.joined.example";
 const WEBMAIL: &str = "https://webmail.joined.example";
 const SECRET: &str = "a-webmail-secret-of-more-than-thirty-two-characters";
@@ -36,7 +36,7 @@ impl Account {
 
     async fn front_ends(&self) -> Value {
         self.front_ends_call(
-            "inbuxa:FrontEnds/get",
+            "hearth-mail:FrontEnds/get",
             json!({"accountId": self.id_string()}),
         )
         .await["list"][0]
@@ -45,7 +45,7 @@ impl Account {
 
     async fn set_front_ends(&self, update: Value) -> Value {
         self.front_ends_call(
-            "inbuxa:FrontEnds/set",
+            "hearth-mail:FrontEnds/set",
             json!({"accountId": self.id_string(), "update": {"singleton": update}}),
         )
         .await
@@ -82,7 +82,7 @@ impl Account {
                 "type": "authCode",
                 "accountName": self.name(),
                 "accountSecret": self.secret(),
-                "clientId": "ihasmail-inbuxa",
+                "clientId": "ihasmail-hearth-mail",
                 "redirectUri": format!("{WEBMAIL}/api/auth/callback"),
                 "codeChallenge": challenge,
                 "codeChallengeMethod": "S256",
@@ -108,7 +108,7 @@ impl Account {
                 ("grant_type", "authorization_code"),
                 ("code", code),
                 ("redirect_uri", &format!("{WEBMAIL}/api/auth/callback")),
-                ("client_id", "ihasmail-inbuxa"),
+                ("client_id", "ihasmail-hearth-mail"),
                 ("client_secret", secret),
                 ("code_verifier", VERIFIER),
             ])
@@ -209,7 +209,7 @@ pub async fn front_ends_tests() {
     // A singleton: never created or destroyed
     let response = admin
         .front_ends_call(
-            "inbuxa:FrontEnds/set",
+            "hearth-mail:FrontEnds/set",
             json!({"accountId": admin.id_string(), "create": {"x": {}}, "destroy": ["singleton"]}),
         )
         .await;
@@ -249,9 +249,9 @@ pub async fn front_ends_tests() {
     assert!(current["changedAt"].is_number(), "{current}");
 
     let console = admin
-        .client("inbuxa-admin")
+        .client("hearth-mail-admin")
         .await
-        .expect("C-6: no inbuxa-admin client");
+        .expect("C-6: no hearth-mail-admin client");
     assert!(
         console
             .redirect_uris
@@ -261,9 +261,9 @@ pub async fn front_ends_tests() {
         console.redirect_uris
     );
     let webmail = admin
-        .client("ihasmail-inbuxa")
+        .client("ihasmail-hearth-mail")
         .await
-        .expect("C-6: no ihasmail-inbuxa client");
+        .expect("C-6: no ihasmail-hearth-mail client");
     assert!(
         webmail
             .redirect_uris
@@ -333,8 +333,8 @@ pub async fn front_ends_tests() {
     // AU-1.2: every change is in the audit log
     let query = admin
         .front_ends_call(
-            "inbuxa:AuditEvent/query",
-            json!({"accountId": admin.id_string(), "filter": {"targetKind": "inbuxa:FrontEnds"}}),
+            "hearth-mail:AuditEvent/query",
+            json!({"accountId": admin.id_string(), "filter": {"targetKind": "hearth-mail:FrontEnds"}}),
         )
         .await;
     assert!(

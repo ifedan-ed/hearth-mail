@@ -23,7 +23,7 @@ use utils::Client;
 const DISCOVERY_RETRY_FOR: Duration = Duration::from_secs(30);
 const DISCOVERY_RETRY_INTERVAL: Duration = Duration::from_secs(3);
 
-/// inbuxa: http-directory-services-13: what a bearer token that isn't a JWT
+/// Hearth Mail: http-directory-services-13: what a bearer token that isn't a JWT
 /// signs in by. Unset, as on a new directory: introspection when an
 /// introspection endpoint is set, else nothing. A directory saved before the
 /// setting existed reads as userinfo, which it always used.
@@ -39,7 +39,7 @@ pub fn opaque_token_policy(config: &structs::OidcDirectory) -> OidcOpaqueTokens 
 
 impl OpenIdDirectory {
     pub async fn open(config: structs::OidcDirectory) -> Result<Directory, String> {
-        // inbuxa: http-directory-services-13: only a directory saved before
+        // Hearth Mail: http-directory-services-13: only a directory saved before
         // the audience was required has none; it keeps working, with a
         // warning every time it loads
         if config.require_audience.is_none() {
@@ -92,9 +92,9 @@ impl OpenIdDirectory {
 
     pub async fn new(mut config: OidcConfig) -> Result<Self, OidcError> {
         let mut http = utils::http::http_client_builder(false)
-            .user_agent("inbuxa/1.0") // types::brand!(); this crate does not depend on types
+            .user_agent("hearth-mail/1.0") // the product token, as common::USER_AGENT
             .timeout(Duration::from_secs(30));
-        // inbuxa: a tenant's directory reaches only public addresses, with no
+        // Hearth Mail: a tenant's directory reaches only public addresses, with no
         // redirects (a redirect to an IP literal would skip the resolver)
         if config.public_only && !is_test_loopback(&config.issue_url) {
             check_tenant_url("issuerUrl", &config.issue_url)?;
@@ -128,7 +128,7 @@ impl OpenIdDirectory {
             }
         };
 
-        // inbuxa: the provider names the rest of its URLs; a tenant's must be
+        // Hearth Mail: the provider names the rest of its URLs; a tenant's must be
         // public too
         if config.public_only && !is_test_loopback(&config.issue_url) {
             check_tenant_url("jwks_uri", &document.jwks_uri)?;
@@ -138,7 +138,7 @@ impl OpenIdDirectory {
             }
         }
 
-        // inbuxa: http-directory-services-13
+        // Hearth Mail: http-directory-services-13
         if let OpaqueTokens::Introspection(introspection) = &mut config.opaque_tokens
             && introspection.url.is_none()
         {
@@ -286,7 +286,7 @@ fn is_test_loopback(_url: &str) -> bool {
     false
 }
 
-/// inbuxa: a URL a tenant's directory may use: HTTPS, and not an IP literal
+/// Hearth Mail: a URL a tenant's directory may use: HTTPS, and not an IP literal
 /// outside the public range. Host names are checked when they resolve
 /// (`utils::public_ip::public_only`).
 pub(crate) fn check_tenant_url(field: &str, url: &str) -> Result<(), OidcError> {

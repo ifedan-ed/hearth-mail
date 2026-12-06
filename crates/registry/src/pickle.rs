@@ -20,7 +20,7 @@ pub trait Pickle: Sized {
     fn pickle(&self, out: &mut Vec<u8>);
     fn unpickle(stream: &mut PickledStream<'_>) -> Option<Self>;
 
-    /// inbuxa: reads one item of a list or map. `Some(None)` is an item this
+    /// Hearth Mail: reads one item of a list or map. `Some(None)` is an item this
     /// build doesn't know, a newer version's enum value, read past so the
     /// rest of the object still loads; `None` is a damaged stream.
     fn unpickle_item(stream: &mut PickledStream<'_>) -> Option<Option<Self>> {
@@ -271,7 +271,7 @@ where
         for _ in 0..len {
             let key = K::unpickle_item(stream)?;
             let value = V::unpickle(stream)?;
-            // inbuxa: an entry keyed by a value this build doesn't know is
+            // Hearth Mail: an entry keyed by a value this build doesn't know is
             // dropped, its value read past
             if let Some(key) = key {
                 map.append(key, value);

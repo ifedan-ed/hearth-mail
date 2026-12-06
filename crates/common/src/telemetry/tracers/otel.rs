@@ -29,11 +29,11 @@ pub(crate) fn spawn_otel_tracer(builder: SubscriberBuilder, mut otel: OtelTracer
     let (_, mut rx) = builder.register();
     tokio::spawn(async move {
         let resource = Resource::builder()
-            .with_service_name("inbuxa")
+            .with_service_name("hearth-mail")
             .with_attribute(KeyValue::new(SERVICE_VERSION, types::brand_version!()))
             .build();
 
-        let instrumentation = InstrumentationScope::builder("inbuxa")
+        let instrumentation = InstrumentationScope::builder("hearth-mail")
             .with_version(types::brand_version!())
             .build();
 
@@ -80,7 +80,7 @@ pub(crate) fn spawn_otel_tracer(builder: SubscriberBuilder, mut otel: OtelTracer
                                     &instrumentation,
                                 ));
                             } else if span.inner.timestamp < started {
-                                // inbuxa: a span that was open when this
+                                // Hearth Mail: a span that was open when this
                                 // tracer replaced another one (its settings
                                 // changed) is exported with its end event
                                 // rather than dropped
@@ -95,7 +95,7 @@ pub(crate) fn spawn_otel_tracer(builder: SubscriberBuilder, mut otel: OtelTracer
                     }
                 }
                 Ok(None) => {
-                    // inbuxa: the tracer was removed or replaced; export
+                    // Hearth Mail: the tracer was removed or replaced; export
                     // what is pending now rather than drop it
                     closing = true;
                     next_delivery = Instant::now();

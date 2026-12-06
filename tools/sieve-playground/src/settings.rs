@@ -136,10 +136,10 @@ impl Default for Settings {
                 name: "addrbook:default".into(),
                 values: vec!["boss@example.org".into(), "friend@example.net".into()],
             }],
-            // inbuxa: what the server sets for account scripts, plus the
+            // Hearth Mail: what the server sets for account scripts, plus the
             // names a script may test that it would get from a message.
             environment: [
-                ("name", "inbuxa Server"),
+                ("name", "Hearth Mail Server"),
                 ("location", "MS"),
                 ("phase", "during"),
                 ("domain", "example.org"),
@@ -156,7 +156,7 @@ impl Default for Settings {
             global_variables: Vec::new(),
             metadata: vec![MetadataSetting {
                 mailbox: String::new(),
-                annotation: "/private/vendor/vendor.inbuxa/playground".into(),
+                annotation: "/private/vendor/vendor.hearth-mail/playground".into(),
                 value: "enabled".into(),
             }],
             protected_headers: vec![
@@ -259,7 +259,7 @@ impl Settings {
         runtime
     }
 
-    // inbuxa: the current time is the clock the WebAssembly host gives the
+    // Hearth Mail: the current time is the clock the WebAssembly host gives the
     // module (`current_time`, else now): 0.7 reads it when the run starts.
     pub fn apply<'x>(&'x self, ctx: &mut Context<'x>) {
         if !self.envelope_from.is_empty() {

@@ -25,7 +25,7 @@ impl SessionManager for ManageSieveSessionManager {
             // Create session
             let server = self.inner.build_server();
             let mut session = Session {
-                // inbuxa: the full request size only applies after sign-in
+                // Hearth Mail: the full request size only applies after sign-in
                 receiver: Receiver::with_max_request_size(
                     server
                         .core

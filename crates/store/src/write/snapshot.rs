@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: what the store-snapshot spec (docs/spec/features/store-snapshot.md)
+//! Hearth Mail: what the store-snapshot spec (docs/spec/features/store-snapshot.md)
 //! needs from the store: holding the blob purge (SN-4), a checkpoint of the
 //! data store and a copy of a filesystem blob store's files (SN-2).
 
@@ -47,7 +47,7 @@ pub enum SnapshotSource {
 pub enum NotSnapshottable {
     DataStore(&'static str),
     BlobStore(&'static str),
-    /// inbuxa: blob-store-change spec, BM-8: some blobs are still only in
+    /// Hearth Mail: blob-store-change spec, BM-8: some blobs are still only in
     /// the blob store the server used before.
     BlobStoreChanging,
 }
@@ -124,7 +124,7 @@ impl Store {
             #[cfg(feature = "azure")]
             BlobStore::Azure(_) => Err(NotSnapshottable::BlobStore("Azure")),
             BlobStore::Sharded(_) => Err(NotSnapshottable::BlobStore("a sharded set")),
-            // inbuxa: blob-store-change spec, BM-8: blobs only an old store
+            // Hearth Mail: blob-store-change spec, BM-8: blobs only an old store
             // has would be left out
             BlobStore::Moving(moving) if !moving.old_stores().is_empty() => {
                 Err(NotSnapshottable::BlobStoreChanging)
@@ -221,7 +221,7 @@ mod tests {
 
     #[tokio::test]
     async fn copies_a_tree_and_skips_what_is_being_written() {
-        let base = std::env::temp_dir().join(format!("inbuxa-sn-tree-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("hearth-mail-sn-tree-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let from = base.join("from");
         std::fs::create_dir_all(from.join("a/b")).unwrap();

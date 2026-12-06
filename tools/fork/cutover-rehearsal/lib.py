@@ -7,15 +7,15 @@ Two containers stand in for the two installs of docs/spec/cutover.md:
 
   old  upstream stalwart 0.16.22 (target/debug/stalwart) — the Enterprise
        install that is running today
-  new  the fork (target/debug/inbuxa) — what it is cut over to
+  new  the fork (target/debug/hearth-mail) — what it is cut over to
 
 Both run unprivileged with CAP_NET_BIND_SERVICE so the mail ports are bound
 the way the systemd unit binds them, not as root. Nothing here touches
-INBUXA's production server; the data is created here and thrown away.
+Hearth Mail's production server; the data is created here and thrown away.
 """
 import base64, json, os, secrets, smtplib, ssl, subprocess, sys, time, urllib.error, urllib.request
 
-ROOT = "/run/media/john/PROJECTS/inbuxa-server"
+ROOT = "/run/media/john/PROJECTS/hearth-mail-server"
 BASE = f"{ROOT}/target/cutover"
 IMAGE = "stalwartlabs/stalwart:v0.16.22"
 
@@ -31,7 +31,7 @@ HOSTNAME = f"mail.{DOMAIN}"
 
 INSTALLS = {
     "old": {"container": "cutover-old", "binary": "stalwart", "dir": f"{BASE}/old"},
-    "new": {"container": "cutover-new", "binary": "inbuxa", "dir": f"{BASE}/new"},
+    "new": {"container": "cutover-new", "binary": "hearth-mail", "dir": f"{BASE}/new"},
 }
 
 

@@ -453,14 +453,14 @@ pub async fn scim_oidc_tests() {
     oidc::test(&test, &scim).await;
 }
 
-/// Acceptance test 31 (compat): on a copy of INBUXA's data, the SCIM
+/// Acceptance test 31 (compat): on a copy of Hearth Mail's data, the SCIM
 /// fields read back as observed 1: no domain open to SCIM, and no account
-/// with an `externalId`. Run with `INBUXA_COMPAT_ADMIN` (`name:password`),
+/// with an `externalId`. Run with `HEARTH_MAIL_COMPAT_ADMIN` (`name:password`),
 /// `NO_INSERT=1`, and the store's `TMPDIR`/`STORE` pointing at the copy.
 #[ignore]
 #[tokio::test(flavor = "multi_thread")]
 pub async fn scim_compat() {
-    let admin = std::env::var("INBUXA_COMPAT_ADMIN").expect("INBUXA_COMPAT_ADMIN");
+    let admin = std::env::var("HEARTH_MAIL_COMPAT_ADMIN").expect("HEARTH_MAIL_COMPAT_ADMIN");
     assert!(std::env::var("NO_INSERT").is_ok(), "NO_INSERT must be set");
     let _test = crate::utils::server::TestServerBuilder::new("scim_compat")
         .await
@@ -477,7 +477,7 @@ pub async fn scim_compat() {
         Id::from(u32::MAX),
     );
 
-    admin.assert_authenticates("INBUXA_COMPAT_ADMIN").await;
+    admin.assert_authenticates("HEARTH_MAIL_COMPAT_ADMIN").await;
     let domains = admin
         .jmap_method_call("x:Domain/get", json!({"ids": null}))
         .await;

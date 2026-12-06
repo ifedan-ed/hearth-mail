@@ -6,7 +6,7 @@
 
 //! One write at a time may grow a tenant's counted totals: its objects
 //! against the count limits (MT-17) and the disk space its accounts are
-//! given (inbuxa-admin#257). Without it, two writes at the same moment could
+//! given (hearth-mail-admin#257). Without it, two writes at the same moment could
 //! each find room for one more and together pass the limit. The lock lives
 //! in the in-memory store, so it holds across a cluster. A write takes it
 //! before its tenancy checks and releases it once saved; one left behind by

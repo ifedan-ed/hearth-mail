@@ -1,25 +1,25 @@
 # Feature spec: passkeys
 
 Status: approved, 2026-11-18 (John took the recommended answer to each
-decision below). inbuxa-server #334, asked for on the forum (t/242). Planned
+decision below). hearth-mail-server #334, asked for on the forum (t/242). Planned
 for the series after 27.1.
 
 ## Provenance
 
-This is inbuxa's own design, not a rebuild. Sources, and nothing else:
+This is Hearth Mail's own design, not a rebuild. Sources, and nothing else:
 
 | Source | License | Used for |
 |---|---|---|
 | W3C Web Authentication Level 3 (`https://www.w3.org/TR/webauthn-3/`) | W3C document license | The ceremonies, relying-party id rules, flags, conditional mediation |
 | `webauthn-rs` documentation (`https://docs.rs/webauthn-rs`) | MPL-2.0 | What the protocol crate checks for us, and what it leaves to the caller |
-| This repository: the OAuth sign-in path (`crates/http/src/auth/oauth/auth.rs`, `crates/http/src/api/mod.rs`), the built-in login page (`resources/html-templates/login.html`), the in-memory store keys for OAuth codes (`KV_OAUTH`, `KV_OAUTH_DEVICE`), the app-password view over account credentials (`crates/jmap/src/registry/mapping/account.rs`), token revocation by credential version (`crates/common/src/auth/access_token.rs`) and the audit layer (`crates/jmap/src/inbuxa/audit.rs`) | AGPL-3.0-only | Where passkeys plug in, and what they reuse |
+| This repository: the OAuth sign-in path (`crates/http/src/auth/oauth/auth.rs`, `crates/http/src/api/mod.rs`), the built-in login page (`resources/html-templates/login.html`), the in-memory store keys for OAuth codes (`KV_OAUTH`, `KV_OAUTH_DEVICE`), the app-password view over account credentials (`crates/jmap/src/registry/mapping/account.rs`), token revocation by credential version (`crates/common/src/auth/access_token.rs`) and the audit layer (`crates/jmap/src/hearth-mail/audit.rs`) | AGPL-3.0-only | Where passkeys plug in, and what they reuse |
 
 Upstream's passkey code (Stalwart 1.1 and later) was not read and must not be:
 the last upstream import was 0.16.27.
 
 ## What it is
 
-A user signs in to the browser apps (inbuxa Webmail, inbuxa Admin, any OAuth
+A user signs in to the browser apps (Hearth Mail Webmail, Hearth Mail Admin, any OAuth
 client) with a passkey instead of a password: one kept in a password manager
 or on the phone for daily use, and a hardware key as a backup. No external
 identity provider is needed.
@@ -31,7 +31,7 @@ explains passkeys.
 
 ## Data model
 
-### The passkey, `inbuxa:Passkey`
+### The passkey, `hearth-mail:Passkey`
 
 One record per registered passkey, in the fork's own data (`_` subspace),
 keyed by account. **Decision:** not a new variant of the account's
@@ -109,7 +109,7 @@ passwords.
 
 ### Registration
 
-- **PK-5.** `inbuxa:Passkey/set` create takes `accountId` and `name` and makes
+- **PK-5.** `hearth-mail:Passkey/set` create takes `accountId` and `name` and makes
   a `pending` record with a `registrationUrl`. Creating fails with
   `overQuota` at `maxPasskeys` (pending ones count), and with `forbidden`
   when passkeys are disabled for the account or the account signs in through
@@ -158,7 +158,7 @@ passwords.
 
 ### Managing
 
-- **PK-14.** `inbuxa:Passkey/get` and `/set` update (`name` only) and
+- **PK-14.** `hearth-mail:Passkey/get` and `/set` update (`name` only) and
   destroy, with the permissions above. The request's `accountId` names the
   account whose passkeys these are; `get` with `ids: null` lists them. A
   passkey's id carries its account, so ids never collide across accounts.
@@ -170,7 +170,7 @@ passwords.
 - **PK-16.** An administrator can destroy any account's passkeys, which is the
   recovery path for a user who lost them all. Deleting an account deletes its
   passkeys, its user handle and both index entries.
-- **PK-19.** The session's `urn:inbuxa:jmap` capability on the signed-in
+- **PK-19.** The session's `urn:hearth-mail:jmap` capability on the signed-in
   principal's own account carries `passkeysAllowed` (it holds
   `sysPasskeyCreate` and PK-12 and PK-13 leave passkeys on for it) and
   `maxPasskeys`. A client uses it to say up front that passkeys are off
@@ -189,19 +189,19 @@ passwords.
 
 ## Interfaces
 
-- **JMAP:** `inbuxa:Passkey` as above, under `urn:inbuxa:jmap`. Like the
-  fork's other `inbuxa:` objects it isn't in the registry schema, so inbuxa
+- **JMAP:** `hearth-mail:Passkey` as above, under `urn:hearth-mail:jmap`. Like the
+  fork's other `Hearth Mail:` objects it isn't in the registry schema, so Hearth Mail
   Admin needs its own passkeys panel; the four `sysPasskey*` permissions are
   in the schema.
 - **HTTP:** `POST /api/auth/passkey` (challenge for sign-in), the login
   request's `passkey` field, and the registration page with its two requests
   (fetch options, send the result), all on the server's own hostname.
-- **inbuxa Webmail:** Settings › Security gets a Passkeys list: name, added,
+- **Hearth Mail Webmail:** Settings › Security gets a Passkeys list: name, added,
   last used, "synced" when backed up, "needs re-adding" when not usable;
   add (opens the registration page), rename, remove. Shown only when the
   server signs people in on its own page (`signIn: oauth`): with the
   webmail's password form there's nowhere to use a passkey.
-- **inbuxa Admin:** the account page lists the account's passkeys with a
+- **Hearth Mail Admin:** the account page lists the account's passkeys with a
   remove action and a "Remove all" for recovery. An administrator's own
   account gets the same add, rename and remove as in the webmail. The
   authentication settings get the three settings above, and domains and
@@ -268,7 +268,7 @@ removing a passkey ends the account's sessions (PK-15); the password stays
 
 Built, one PR each:
 
-1. Storage and `inbuxa:Passkey` management: records in `_` under `N`,
+1. Storage and `hearth-mail:Passkey` management: records in `_` under `N`,
    `get` and `/set` (create pending with its registration URL, rename,
    remove), the four permissions (user, tenant and server administrators by
    default), removal ending the account's sessions through the credential

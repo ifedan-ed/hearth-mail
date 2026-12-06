@@ -194,7 +194,7 @@ pub async fn test(test: &TestServer) {
     )
     .await;
 
-    // inbuxa: a bigger vacation script counts against quota, as a Sieve
+    // Hearth Mail: a bigger vacation script counts against quota, as a Sieve
     // script's does
     let admin = test.account("admin@example.com");
     let used = server

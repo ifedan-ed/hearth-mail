@@ -53,7 +53,7 @@ pub(crate) async fn update_email_cache(
         has_received_at: store_cache.emails.has_received_at,
     };
 
-    // inbuxa: one round trip per batch of changed messages, not one per
+    // Hearth Mail: one round trip per batch of changed messages, not one per
     // message; every node runs this after any write it hears about
     let updated = changed_ids
         .iter()
@@ -82,7 +82,7 @@ pub(crate) async fn update_email_cache(
         }
     }
 
-    // inbuxa: a message's received date never changes, so an updated
+    // Hearth Mail: a message's received date never changes, so an updated
     // message keeps the date the old cache had; a new one reads its metadata
     if new_cache.has_received_at {
         let mut new_ids = Vec::new();
@@ -138,7 +138,7 @@ pub(crate) async fn full_email_cache_build(
         .await
         .caused_by(trc::location!())?;
 
-    // inbuxa: the received dates come from the search index in one query
+    // Hearth Mail: the received dates come from the search index in one query
     // (an SQL search store), and from the metadata of the messages the
     // index task has not reached yet. With another search store the dates
     // stay unknown and sorts keep going through the store.
@@ -171,7 +171,7 @@ pub(crate) async fn full_email_cache_build(
     Ok(cache.build())
 }
 
-/// inbuxa: sets the received date of `document_ids` from their metadata,
+/// Hearth Mail: sets the received date of `document_ids` from their metadata,
 /// a batch at a time
 async fn fill_received_dates(
     server: &Server,
@@ -308,12 +308,12 @@ pub trait MessageCacheAccess {
 
     fn has_keyword(&self, message: &MessageCache, keyword: &Keyword) -> bool;
 
-    /// inbuxa: every message's rank by received date, for a local
+    /// Hearth Mail: every message's rank by received date, for a local
     /// receivedAt sort; `None` when the cache has no dates (see
     /// `MessagesCache`)
     fn received_at_order(&self) -> Option<AHashMap<u32, u32>>;
 
-    /// inbuxa: the messages received in `[from, to)` seconds, for a local
+    /// Hearth Mail: the messages received in `[from, to)` seconds, for a local
     /// date filter; `None` when the cache has no dates
     fn received_between(&self, from: u64, to: u64) -> Option<RoaringBitmap>;
 }

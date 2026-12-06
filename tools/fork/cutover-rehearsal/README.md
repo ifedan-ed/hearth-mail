@@ -6,22 +6,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 # The synthetic cutover rehearsal
 
 `docs/spec/cutover.md` as a script, against data this makes up rather than
-INBUXA's. It rehearses the **sequence** — stop, copy, start the fork beside
+Hearth Mail's. It rehearses the **sequence** — stop, copy, start the fork beside
 it, check, roll back — not the data, which is what the compat tests cover
 (`docs/spec/compat-tests.md`).
 
-Nothing here touches INBUXA's production server. Two containers stand in for
+Nothing here touches Hearth Mail's production server. Two containers stand in for
 the two installs, both unprivileged with `CAP_NET_BIND_SERVICE` so the mail
 ports are bound the way the systemd unit binds them:
 
 | | binary | stands for |
 |---|---|---|
 | `cutover-old` | `target/debug/stalwart` | the Enterprise install running today |
-| `cutover-new` | `target/debug/inbuxa` | what it is cut over to |
+| `cutover-new` | `target/debug/hearth-mail` | what it is cut over to |
 
 ## Running it
 
-Needs `target/debug/stalwart` and `target/debug/inbuxa`, and Docker.
+Needs `target/debug/stalwart` and `target/debug/hearth-mail`, and Docker.
 
 ```sh
 tools/fork/cutover-rehearsal/phase1.py   # build the old install, record before.json
@@ -44,18 +44,18 @@ Covered, and observed rather than assumed:
   still cannot read listeners — the thing `tenant_compat` could not check,
   because `tenantAdmins` was empty on the real run;
 - ports 25, 465 and 993 bound by an unprivileged process;
-- the `STALWART_*` → `INBUXA_*` fallback warnings of SPEC.md §2.5;
+- the `STALWART_*` → `HEARTH_MAIL_*` fallback warnings of SPEC.md §2.5;
 - the rollback, timed, including what it leaves behind.
 
 **Not covered.** The rehearsal is containers, not the host:
 
-- systemd. `inbuxa.service`, `AmbientCapabilities`, and above all
+- systemd. `hearth-mail.service`, `AmbientCapabilities`, and above all
   `systemctl disable stalwart` — the step that stops a reboot putting two
   servers on one set of ports — have no analogue here.
 - ACME and certificate renewal. This runs with
   `requestTlsCertificate: false`, so the certificate on 443 and 993 is a
   self-signed fallback. Renewal remains the open question it was.
-- Load. One message at a time, not INBUXA's traffic.
-- The front ends. INBUXA Admin and ihasmail are not started.
-- INBUXA's own data. That is `compat-tests.md`, and a rehearsal on a real
+- Load. One message at a time, not Hearth Mail's traffic.
+- The front ends. Hearth Mail Admin and ihasmail are not started.
+- Hearth Mail's own data. That is `compat-tests.md`, and a rehearsal on a real
   snapshot is still owed.

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// inbuxa: a tracer whose own settings change is started over by the reload
+// Hearth Mail: a tracer whose own settings change is started over by the reload
 // that follows the write: a Log tracer moved to another directory writes
 // there from then on, and no event is lost or written twice on the way.
 
@@ -175,7 +175,7 @@ async fn test_log_tracer_moves(test: &TestServer) {
         "no event of the stream reached the new file"
     );
 
-    // inbuxa (#456): switched to JSON lines, the tracer writes one object
+    // Hearth Mail (#456): switched to JSON lines, the tracer writes one object
     // per line after the text it wrote before
     let response = admin
         .registry_update(ObjectType::Tracer, [(tracer_id, json!({"format": "json"}))])

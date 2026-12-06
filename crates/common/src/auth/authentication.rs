@@ -21,7 +21,7 @@ use directory::{
     Credentials, Directory, Recipient,
     core::secret::{SecretVerificationResult, verify_mfa_secret_hash, verify_secret_hash},
 };
-use inbuxa_features::audit::Via;
+use hearth_mail_features::audit::Via;
 use registry::schema::{
     enums::Permission,
     structs::{self, Credential},
@@ -90,7 +90,7 @@ impl Server {
         }
         match Box::pin(self.route_auth_request(req, protocol, console))
             .await
-            // inbuxa: AL-2: a locked account fails as a wrong password does,
+            // Hearth Mail: AL-2: a locked account fails as a wrong password does,
             // so the right password learns nothing; master and recovery
             // sign-ins as it fail the same way
             .and_then(|token| {
@@ -106,7 +106,7 @@ impl Server {
             .and_then(|token| token.assert_has_permission(Permission::Authenticate))
         {
             Ok(token) => {
-                // inbuxa: AU-1.4, AU-1.5
+                // Hearth Mail: AU-1.4, AU-1.5
                 self.audit_sign_in(req, &token).await;
                 if let Some(guard) = &guard {
                     guard.succeeded(self).await?;
@@ -114,7 +114,7 @@ impl Server {
                 Ok(token)
             }
             Err(err) => {
-                // inbuxa: AU-1.4
+                // Hearth Mail: AU-1.4
                 if matches!(err.as_ref(), trc::EventType::Auth(trc::AuthEvent::Failed)) {
                     self.audit_sign_in_failed(req).await;
                 }
@@ -181,7 +181,7 @@ impl Server {
                                 self.access_token(account_id)
                                     .await
                                     .and_then(|token| AccessToken::new(token, req.remote_ip))
-                                    // inbuxa: AU-1.5, AU-5
+                                    // Hearth Mail: AU-1.5, AU-5
                                     .map(|token| {
                                         token.with_origin(Via::Master {
                                             account_id: None,
@@ -201,7 +201,7 @@ impl Server {
                                 SpanId = req.session_id,
                             );
 
-                            // inbuxa: AU-1.5, AU-5
+                            // Hearth Mail: AU-1.5, AU-5
                             Ok(AccessToken::new_admin().with_origin(Via::Recovery))
                         }
                     } else {
@@ -281,7 +281,7 @@ impl Server {
                 }
             }
             Credentials::Bearer { username, token } => {
-                // inbuxa: migrations spec, MG-10: a migration's run token,
+                // Hearth Mail: migrations spec, MG-10: a migration's run token,
                 // from this node's loopback only
                 if token.starts_with(crate::migration_token::PREFIX) {
                     let Some(holder) = crate::migration_token::holder(token, req.remote_ip) else {
@@ -311,7 +311,7 @@ impl Server {
                             req.session_id,
                         )
                         .await
-                        // inbuxa: AU-5
+                        // Hearth Mail: AU-5
                         .map(|token| {
                             token.with_origin(Via::ApiKey {
                                 id: key.credential_id,
@@ -342,7 +342,7 @@ impl Server {
                 {
                     match directory.authenticate(&req.credentials).await {
                         Ok(result) => {
-                            // inbuxa: DIR-7: the token must be the named user's, or
+                            // Hearth Mail: DIR-7: the token must be the named user's, or
                             // the named address an alias it may sign in with
                             let named = username.as_deref().map(|name| {
                                 UsernameParts::new(name).auth_as().address().to_lowercase()
@@ -364,7 +364,7 @@ impl Server {
                                 }
                                 _ => false,
                             };
-                            // inbuxa: the sign-in lasts no longer than the token
+                            // Hearth Mail: the sign-in lasts no longer than the token
                             let expires_at = JwtClaims::expires_at(token);
                             let token = self
                                 .build_directory_token(directory, result, req.remote_ip)
@@ -387,7 +387,7 @@ impl Server {
                                 req.remote_ip,
                             ))
                             .await?;
-                            // inbuxa: AU-5
+                            // Hearth Mail: AU-5
                             return Ok(token
                                 .with_origin(Via::Directory)
                                 .with_expires_at(expires_at));
@@ -417,7 +417,7 @@ impl Server {
                             .and_then(|token| AccessToken::new(token, req.remote_ip))?;
                         Box::pin(self.hearth_auth_only_session(token, console, req.remote_ip))
                             .await
-                            // inbuxa: AU-5
+                            // Hearth Mail: AU-5
                             .map(|token| {
                                 token
                                     .with_origin(Via::OAuth {
@@ -430,7 +430,7 @@ impl Server {
                                             .take(200)
                                             .collect(),
                                     })
-                                    // inbuxa: the sign-in lasts no longer than the token
+                                    // Hearth Mail: the sign-in lasts no longer than the token
                                     .with_expires_at(Some(token_info.expiry))
                             })
                     }
@@ -485,7 +485,7 @@ impl Server {
                     req.session_id,
                 )
                 .await
-                // inbuxa: AU-5
+                // Hearth Mail: AU-5
                 .map(|token| {
                     token.with_origin(Via::AppPassword {
                         id: app_pass.credential_id,
@@ -588,7 +588,7 @@ impl Server {
 
         // Validate master user access
         if username.is_master() {
-            let master_id = token.account_id(); // inbuxa: AU-5
+            let master_id = token.account_id(); // Hearth Mail: AU-5
             token.assert_has_permissions(&[Permission::Impersonate, Permission::Authenticate])?;
             let address = username.account().address();
             let master_address = auth_as_address;
@@ -604,7 +604,7 @@ impl Server {
                 self.access_token(account_id)
                     .await
                     .map(AccessToken::new_maybe_invalid)
-                    // inbuxa: AU-1.5, AU-5: the master stays known
+                    // Hearth Mail: AU-1.5, AU-5: the master stays known
                     .map(|impersonated| {
                         impersonated.with_origin(Via::Master {
                             account_id: Some(master_id),
@@ -626,7 +626,7 @@ impl Server {
                 SpanId = req.session_id,
             );
 
-            // inbuxa: AU-5 (a directory's token already says so)
+            // Hearth Mail: AU-5 (a directory's token already says so)
             Ok(if token.origin().is_none() {
                 token.with_origin(Via::Password)
             } else {
@@ -647,7 +647,7 @@ impl Server {
             && let Some(directory) = self.get_directory_for_cached_domain(&domain_cache)
             && let Recipient::Account(account) = directory.recipient(address).await?
         {
-            // inbuxa: DIR-6
+            // Hearth Mail: DIR-6
             self.assert_directory_serves(directory, &account.email)
                 .await?;
             return Ok(Some(Box::pin(self.synchronize_account(account)).await?.id));
@@ -805,7 +805,7 @@ impl Server {
         account: directory::Account,
         remote_ip: IpAddr,
     ) -> trc::Result<AccessToken> {
-        // inbuxa: DIR-6
+        // Hearth Mail: DIR-6
         self.assert_directory_serves(directory, &account.email)
             .await?;
         let account = Box::pin(self.synchronize_account(account)).await?;
@@ -814,7 +814,7 @@ impl Server {
             .and_then(|token| AccessToken::new(token, remote_ip))
     }
 
-    /// inbuxa: DIR-1, DIR-5: the directory a domain signs in against: its
+    /// Hearth Mail: DIR-1, DIR-5: the directory a domain signs in against: its
     /// own, else the server default, else the internal one (`None`). An
     /// unknown domain gets the server default.
     pub async fn get_directory_for_domain(
@@ -844,13 +844,13 @@ impl Server {
         }
     }
 
-    /// inbuxa: DIR-2: a token naming no address gets the server default, so
+    /// Hearth Mail: DIR-2: a token naming no address gets the server default, so
     /// no directory is chosen by issuer.
     fn get_directory_for_issuer(&self, _issuer: &str) -> Option<&Arc<Directory>> {
         None
     }
 
-    /// inbuxa: DIR-1, DIR-5: as above, for a domain already read. A
+    /// Hearth Mail: DIR-1, DIR-5: as above, for a domain already read. A
     /// `directoryId` naming no directory the server built is unavailable,
     /// never the internal directory.
     pub fn get_directory_for_cached_domain(&self, domain: &DomainCache) -> Option<&Arc<Directory>> {
@@ -874,7 +874,7 @@ impl Server {
         }
     }
 
-    /// inbuxa: DIR-6: a directory speaks only for the domains it serves.
+    /// Hearth Mail: DIR-6: a directory speaks only for the domains it serves.
     pub async fn assert_directory_serves(
         &self,
         directory: &Arc<Directory>,
@@ -898,7 +898,7 @@ impl Server {
     }
 }
 
-/// inbuxa: DIR-5: what a dangling `directoryId` resolves to.
+/// Hearth Mail: DIR-5: what a dangling `directoryId` resolves to.
 pub fn unavailable_directory() -> &'static Arc<Directory> {
     static UNAVAILABLE: std::sync::OnceLock<Arc<Directory>> = std::sync::OnceLock::new();
     UNAVAILABLE.get_or_init(|| {
@@ -944,7 +944,7 @@ impl<'x> JwtClaims<'x> {
         serde_json::from_slice(payload).ok()
     }
 
-    /// inbuxa: when a JWT expires, from its `exp` claim. Read only after the
+    /// Hearth Mail: when a JWT expires, from its `exp` claim. Read only after the
     /// directory has verified the token.
     fn expires_at(token: &str) -> Option<u64> {
         serde_json::from_slice::<serde_json::Value>(&Self::decode_payload(token)?)

@@ -7,7 +7,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-// inbuxa: the engine is the server's sieve-rs built for wasm32-wasip1 (see
+// Hearth Mail: the engine is the server's sieve-rs built for wasm32-wasip1 (see
 // build.sh), so this worker gives it the few WASI calls it makes. The clock
 // is the point: currentdate, and the Date headers of the replies a script
 // writes, read the playground's current time from it.

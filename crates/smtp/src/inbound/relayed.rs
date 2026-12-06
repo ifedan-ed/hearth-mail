@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: RL-23: a message an inbuxa Relay took on port 25, judged here as
+//! Hearth Mail: RL-23: a message an Hearth Mail Relay took on port 25, judged here as
 //! if this server had taken the SMTP session itself.
 //!
 //! The relay's session is played again against this server's own handlers:

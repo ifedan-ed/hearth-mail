@@ -171,8 +171,8 @@ impl ClientRegistrationHandler for Server {
         .await
         .caused_by(trc::location!())?;
 
-        // inbuxa: AU-1.10: a client registering itself
-        let result = inbuxa_features::audit::scope::system(
+        // Hearth Mail: AU-1.10: a client registering itself
+        let result = hearth_mail_features::audit::scope::system(
             "oauth-registration",
             self.registry().write(RegistryWrite::insert(
                 &OAuthClient {
@@ -221,7 +221,7 @@ impl ClientRegistrationHandler for Server {
         .into_http_response())
     }
 
-    /// inbuxa: whether `client_id` is an `x:OAuthClient`.
+    /// Hearth Mail: whether `client_id` is an `x:OAuthClient`.
     async fn is_registered_client(&self, client_id: &str) -> trc::Result<bool> {
         Ok(self
             .registry()
@@ -289,7 +289,7 @@ impl ClientRegistrationHandler for Server {
         };
 
         // Check if the account is allowed to override client registration.
-        // inbuxa: only while setting up or recovering, when the recovery
+        // Hearth Mail: only while setting up or recovering, when the recovery
         // administrator signs in before any client is registered (contract C-5)
         let registry = self.registry();
         if (registry.is_bootstrap_mode() || registry.is_recovery_mode())

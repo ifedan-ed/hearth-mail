@@ -50,13 +50,13 @@ pub struct OAuthIntrospect {
 
 impl Server {
     pub async fn introspect_access_token(&self, token: &str) -> trc::Result<OAuthIntrospect> {
-        // inbuxa: only an access token is active; refresh, RSVP and live
+        // Hearth Mail: only an access token is active; refresh, RSVP and live
         // tokens can't be presented as a bearer token
         match self
             .validate_access_token(Some(GrantType::AccessToken), token)
             .await
         {
-            // inbuxa: the token is described by its owner, not by whoever
+            // Hearth Mail: the token is described by its owner, not by whoever
             // asks; a token whose account is gone is inactive
             Ok(token_info) => match self.account(token_info.account_id).await {
                 Ok(owner) => Ok(OAuthIntrospect {

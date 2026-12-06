@@ -30,13 +30,13 @@ use store::{
     write::now,
 };
 
-/// inbuxa: K-C8. Directories, each holding tls.crt and tls.key as a
+/// Hearth Mail: K-C8. Directories, each holding tls.crt and tls.key as a
 /// Kubernetes TLS Secret mounts them, whose certificates the server uses
 /// without storing them: cert-manager renews them in place, and every node
 /// reads its own copy. Separated by commas or whitespace.
 pub const CERTIFICATE_DIRS_VAR: &str = "TLS_CERTIFICATE_DIRS";
 
-/// The files of each directory in INBUXA_TLS_CERTIFICATE_DIRS: (certificate,
+/// The files of each directory in HEARTH_MAIL_TLS_CERTIFICATE_DIRS: (certificate,
 /// private key)
 pub fn certificate_dir_files() -> Vec<(PathBuf, PathBuf)> {
     types::branding::env_var(CERTIFICATE_DIRS_VAR)
@@ -216,7 +216,7 @@ pub(crate) async fn parse_certificates(
         }
     }
 
-    // inbuxa: K-C8, certificates kept in mounted directories, not in the store
+    // Hearth Mail: K-C8, certificates kept in mounted directories, not in the store
     for (cert_path, key_path) in certificate_dir_files() {
         let read = async {
             let public = tokio::fs::read(&cert_path)
@@ -235,7 +235,7 @@ pub(crate) async fn parse_certificates(
                 bp.build_error(
                     ObjectType::Certificate.singleton(),
                     format!(
-                        "Failed to read the certificate in INBUXA_{CERTIFICATE_DIRS_VAR}: {err}"
+                        "Failed to read the certificate in HEARTH_MAIL_{CERTIFICATE_DIRS_VAR}: {err}"
                     ),
                 );
                 continue;
@@ -288,7 +288,7 @@ pub(crate) async fn parse_certificates(
         }
     }
 
-    // inbuxa: K-C10: when the first name served runs out, for an alert that
+    // Hearth Mail: K-C10: when the first name served runs out, for an alert that
     // warns before a renewal that isn't happening matters
     trc::Collector::update_gauge(
         trc::MetricType::TlsEarliestExpiry,

@@ -38,7 +38,7 @@ impl EventType {
             b"acme.error" => EventType::Acme(AcmeEvent::Error),
             b"ai.llm-response" => EventType::Ai(AiEvent::LlmResponse),
             b"ai.api-error" => EventType::Ai(AiEvent::ApiError),
-            // inbuxa: relay spec
+            // Hearth Mail: relay spec
             b"relay.session" => EventType::Relay(RelayEvent::Session),
             b"relay.message-accepted" => EventType::Relay(RelayEvent::MessageAccepted),
             b"relay.message-refused" => EventType::Relay(RelayEvent::MessageRefused),
@@ -49,7 +49,7 @@ impl EventType {
             b"relay.link-down" => EventType::Relay(RelayEvent::LinkDown),
             b"relay.link-up" => EventType::Relay(RelayEvent::LinkUp),
             b"relay.link-ca-replaced" => EventType::Relay(RelayEvent::LinkCaReplaced),
-            // inbuxa: SCIM-54
+            // Hearth Mail: SCIM-54
             b"scim.resource-created" => EventType::Scim(ScimEvent::ResourceCreated),
             b"scim.resource-updated" => EventType::Scim(ScimEvent::ResourceUpdated),
             b"scim.resource-suspended" => EventType::Scim(ScimEvent::ResourceSuspended),
@@ -67,9 +67,9 @@ impl EventType {
             b"auth.mfa-required" => EventType::Auth(AuthEvent::MfaRequired),
             b"auth.too-many-attempts" => EventType::Auth(AuthEvent::TooManyAttempts),
             b"auth.client-registration" => EventType::Auth(AuthEvent::ClientRegistration),
-            // inbuxa: legacy-protocols LP-6
+            // Hearth Mail: legacy-protocols LP-6
             b"auth.legacy-protocol-refused" => EventType::Auth(AuthEvent::LegacyProtocolRefused),
-            // inbuxa: passkeys spec, PK-18
+            // Hearth Mail: passkeys spec, PK-18
             b"auth.passkey-counter" => EventType::Auth(AuthEvent::PasskeyCounter),
             // Hearth Mail: a sign-in Hearth could not be asked about, or locked
             b"auth.hearth-unavailable" => EventType::Auth(AuthEvent::HearthUnavailable),
@@ -91,7 +91,7 @@ impl EventType {
             b"cluster.message-invalid" => EventType::Cluster(ClusterEvent::MessageInvalid),
             b"cluster.node-id-renewed" => EventType::Cluster(ClusterEvent::NodeIdRenewed),
             b"cluster.node-id-reassigned" => EventType::Cluster(ClusterEvent::NodeIdReassigned),
-            // inbuxa: coordinator connection
+            // Hearth Mail: coordinator connection
             b"cluster.coordinator-connected" => EventType::Cluster(ClusterEvent::CoordinatorConnected),
             b"cluster.coordinator-disconnected" => EventType::Cluster(ClusterEvent::CoordinatorDisconnected),
             b"cluster.coordinator-error" => EventType::Cluster(ClusterEvent::CoordinatorError),
@@ -424,7 +424,7 @@ impl EventType {
             b"push-subscription.not-found" => EventType::PushSubscription(PushSubscriptionEvent::NotFound),
             b"queue.started" => EventType::Queue(QueueEvent::Started),
             b"queue.message-queued" => EventType::Queue(QueueEvent::MessageQueued),
-            // inbuxa: inbuxa-admin #228
+            // Hearth Mail: hearth-mail-admin #228
             b"queue.message-subject" => EventType::Queue(QueueEvent::MessageSubject),
             b"queue.authenticated-message-queued" => EventType::Queue(QueueEvent::AuthenticatedMessageQueued),
             b"queue.report-queued" => EventType::Queue(QueueEvent::ReportQueued),
@@ -462,9 +462,9 @@ impl EventType {
             b"security.ip-allow-expired" => EventType::Security(SecurityEvent::IpAllowExpired),
             b"security.ip-unauthorized" => EventType::Security(SecurityEvent::IpUnauthorized),
             b"security.unauthorized" => EventType::Security(SecurityEvent::Unauthorized),
-            // inbuxa: legacy-protocols LP-8
+            // Hearth Mail: legacy-protocols LP-8
             b"security.legacy-protocols-changed" => EventType::Security(SecurityEvent::LegacyProtocolsChanged),
-            // inbuxa: the audit log (AU-3, AU-8)
+            // Hearth Mail: the audit log (AU-3, AU-8)
             b"security.audit-recorded" => EventType::Security(SecurityEvent::AuditRecorded),
             b"security.audit-write-failed" => EventType::Security(SecurityEvent::AuditWriteFailed),
             b"server.startup" => EventType::Server(ServerEvent::Startup),
@@ -527,7 +527,7 @@ impl EventType {
             b"smtp.mail-from" => EventType::Smtp(SmtpEvent::MailFrom),
             b"smtp.multiple-mail-from" => EventType::Smtp(SmtpEvent::MultipleMailFrom),
             b"smtp.mailbox-does-not-exist" => EventType::Smtp(SmtpEvent::MailboxDoesNotExist),
-            // inbuxa: #364
+            // Hearth Mail: #364
             b"smtp.directory-no-answer" => EventType::Smtp(SmtpEvent::DirectoryNoAnswer),
             // Hearth Mail: a message over the daily sending limit
             b"smtp.daily-send-limit" => EventType::Smtp(SmtpEvent::DailySendLimit),
@@ -586,7 +586,7 @@ impl EventType {
             b"spam.train-sample-added" => EventType::Spam(SpamEvent::TrainSampleAdded),
             b"spam.train-sample-not-found" => EventType::Spam(SpamEvent::TrainSampleNotFound),
             b"spam.classify" => EventType::Spam(SpamEvent::Classify),
-            // inbuxa: #397
+            // Hearth Mail: #397
             b"spam.result" => EventType::Spam(SpamEvent::Result),
             b"spam.model-loaded" => EventType::Spam(SpamEvent::ModelLoaded),
             b"spam.model-not-ready" => EventType::Spam(SpamEvent::ModelNotReady),
@@ -701,7 +701,7 @@ impl EventType {
             EventType::Acme(AcmeEvent::Error) => "acme.error",
             EventType::Ai(AiEvent::LlmResponse) => "ai.llm-response",
             EventType::Ai(AiEvent::ApiError) => "ai.api-error",
-            // inbuxa: relay spec
+            // Hearth Mail: relay spec
             EventType::Relay(RelayEvent::Session) => "relay.session",
             EventType::Relay(RelayEvent::MessageAccepted) => "relay.message-accepted",
             EventType::Relay(RelayEvent::MessageRefused) => "relay.message-refused",
@@ -712,7 +712,7 @@ impl EventType {
             EventType::Relay(RelayEvent::LinkDown) => "relay.link-down",
             EventType::Relay(RelayEvent::LinkUp) => "relay.link-up",
             EventType::Relay(RelayEvent::LinkCaReplaced) => "relay.link-ca-replaced",
-            // inbuxa: SCIM-54
+            // Hearth Mail: SCIM-54
             EventType::Scim(ScimEvent::ResourceCreated) => "scim.resource-created",
             EventType::Scim(ScimEvent::ResourceUpdated) => "scim.resource-updated",
             EventType::Scim(ScimEvent::ResourceSuspended) => "scim.resource-suspended",
@@ -730,9 +730,9 @@ impl EventType {
             EventType::Auth(AuthEvent::MfaRequired) => "auth.mfa-required",
             EventType::Auth(AuthEvent::TooManyAttempts) => "auth.too-many-attempts",
             EventType::Auth(AuthEvent::ClientRegistration) => "auth.client-registration",
-            // inbuxa: legacy-protocols LP-6
+            // Hearth Mail: legacy-protocols LP-6
             EventType::Auth(AuthEvent::LegacyProtocolRefused) => "auth.legacy-protocol-refused",
-            // inbuxa: passkeys spec, PK-18
+            // Hearth Mail: passkeys spec, PK-18
             EventType::Auth(AuthEvent::PasskeyCounter) => "auth.passkey-counter",
             EventType::Auth(AuthEvent::HearthUnavailable) => "auth.hearth-unavailable",
             EventType::Auth(AuthEvent::SignInWait) => "auth.sign-in-wait",
@@ -754,7 +754,7 @@ impl EventType {
             EventType::Cluster(ClusterEvent::MessageInvalid) => "cluster.message-invalid",
             EventType::Cluster(ClusterEvent::NodeIdRenewed) => "cluster.node-id-renewed",
             EventType::Cluster(ClusterEvent::NodeIdReassigned) => "cluster.node-id-reassigned",
-            // inbuxa: coordinator connection
+            // Hearth Mail: coordinator connection
             EventType::Cluster(ClusterEvent::CoordinatorConnected) => {
                 "cluster.coordinator-connected"
             }
@@ -1187,7 +1187,7 @@ impl EventType {
             }
             EventType::Queue(QueueEvent::Started) => "queue.started",
             EventType::Queue(QueueEvent::MessageQueued) => "queue.message-queued",
-            // inbuxa: inbuxa-admin #228
+            // Hearth Mail: hearth-mail-admin #228
             EventType::Queue(QueueEvent::MessageSubject) => "queue.message-subject",
             EventType::Queue(QueueEvent::AuthenticatedMessageQueued) => {
                 "queue.authenticated-message-queued"
@@ -1235,11 +1235,11 @@ impl EventType {
             EventType::Security(SecurityEvent::IpAllowExpired) => "security.ip-allow-expired",
             EventType::Security(SecurityEvent::IpUnauthorized) => "security.ip-unauthorized",
             EventType::Security(SecurityEvent::Unauthorized) => "security.unauthorized",
-            // inbuxa: legacy-protocols LP-8
+            // Hearth Mail: legacy-protocols LP-8
             EventType::Security(SecurityEvent::LegacyProtocolsChanged) => {
                 "security.legacy-protocols-changed"
             }
-            // inbuxa: the audit log (AU-3, AU-8)
+            // Hearth Mail: the audit log (AU-3, AU-8)
             EventType::Security(SecurityEvent::AuditRecorded) => "security.audit-recorded",
             EventType::Security(SecurityEvent::AuditWriteFailed) => "security.audit-write-failed",
             EventType::Server(ServerEvent::Startup) => "server.startup",
@@ -1304,7 +1304,7 @@ impl EventType {
             EventType::Smtp(SmtpEvent::MailFrom) => "smtp.mail-from",
             EventType::Smtp(SmtpEvent::MultipleMailFrom) => "smtp.multiple-mail-from",
             EventType::Smtp(SmtpEvent::MailboxDoesNotExist) => "smtp.mailbox-does-not-exist",
-            // inbuxa: #364
+            // Hearth Mail: #364
             EventType::Smtp(SmtpEvent::DirectoryNoAnswer) => "smtp.directory-no-answer",
             EventType::Smtp(SmtpEvent::DailySendLimit) => "smtp.daily-send-limit",
             EventType::Smtp(SmtpEvent::RelayNotAllowed) => "smtp.relay-not-allowed",
@@ -1363,7 +1363,7 @@ impl EventType {
             EventType::Spam(SpamEvent::TrainSampleAdded) => "spam.train-sample-added",
             EventType::Spam(SpamEvent::TrainSampleNotFound) => "spam.train-sample-not-found",
             EventType::Spam(SpamEvent::Classify) => "spam.classify",
-            // inbuxa: #397
+            // Hearth Mail: #397
             EventType::Spam(SpamEvent::Result) => "spam.result",
             EventType::Spam(SpamEvent::ModelLoaded) => "spam.model-loaded",
             EventType::Spam(SpamEvent::ModelNotReady) => "spam.model-not-ready",
@@ -1495,7 +1495,7 @@ impl EventType {
             EventType::Acme(AcmeEvent::Error) => 15,
             EventType::Ai(AiEvent::LlmResponse) => 556,
             EventType::Ai(AiEvent::ApiError) => 557,
-            // inbuxa: relay spec
+            // Hearth Mail: relay spec
             EventType::Relay(RelayEvent::Session) => 650,
             EventType::Relay(RelayEvent::MessageAccepted) => 651,
             EventType::Relay(RelayEvent::MessageRefused) => 652,
@@ -1506,7 +1506,7 @@ impl EventType {
             EventType::Relay(RelayEvent::LinkDown) => 657,
             EventType::Relay(RelayEvent::LinkUp) => 658,
             EventType::Relay(RelayEvent::LinkCaReplaced) => 659,
-            // inbuxa: SCIM-54
+            // Hearth Mail: SCIM-54
             EventType::Scim(ScimEvent::ResourceCreated) => 637,
             EventType::Scim(ScimEvent::ResourceUpdated) => 638,
             EventType::Scim(ScimEvent::ResourceSuspended) => 639,
@@ -1524,9 +1524,9 @@ impl EventType {
             EventType::Auth(AuthEvent::MfaRequired) => 36,
             EventType::Auth(AuthEvent::TooManyAttempts) => 38,
             EventType::Auth(AuthEvent::ClientRegistration) => 555,
-            // inbuxa: legacy-protocols LP-6
+            // Hearth Mail: legacy-protocols LP-6
             EventType::Auth(AuthEvent::LegacyProtocolRefused) => 642,
-            // inbuxa: passkeys spec, PK-18
+            // Hearth Mail: passkeys spec, PK-18
             EventType::Auth(AuthEvent::PasskeyCounter) => 664,
             EventType::Auth(AuthEvent::HearthUnavailable) => 666,
             EventType::Auth(AuthEvent::SignInWait) => 670,
@@ -1546,7 +1546,7 @@ impl EventType {
             EventType::Cluster(ClusterEvent::MessageInvalid) => 49,
             EventType::Cluster(ClusterEvent::NodeIdRenewed) => 275,
             EventType::Cluster(ClusterEvent::NodeIdReassigned) => 649,
-            // inbuxa: coordinator connection
+            // Hearth Mail: coordinator connection
             EventType::Cluster(ClusterEvent::CoordinatorConnected) => 644,
             EventType::Cluster(ClusterEvent::CoordinatorDisconnected) => 645,
             EventType::Cluster(ClusterEvent::CoordinatorError) => 646,
@@ -1879,7 +1879,7 @@ impl EventType {
             EventType::PushSubscription(PushSubscriptionEvent::NotFound) => 372,
             EventType::Queue(QueueEvent::Started) => 390,
             EventType::Queue(QueueEvent::MessageQueued) => 380,
-            // inbuxa: inbuxa-admin #228
+            // Hearth Mail: hearth-mail-admin #228
             EventType::Queue(QueueEvent::MessageSubject) => 663,
             EventType::Queue(QueueEvent::AuthenticatedMessageQueued) => 381,
             EventType::Queue(QueueEvent::ReportQueued) => 382,
@@ -1917,9 +1917,9 @@ impl EventType {
             EventType::Security(SecurityEvent::IpAllowExpired) => 594,
             EventType::Security(SecurityEvent::IpUnauthorized) => 279,
             EventType::Security(SecurityEvent::Unauthorized) => 552,
-            // inbuxa: legacy-protocols LP-8
+            // Hearth Mail: legacy-protocols LP-8
             EventType::Security(SecurityEvent::LegacyProtocolsChanged) => 643,
-            // inbuxa: the audit log (AU-3, AU-8)
+            // Hearth Mail: the audit log (AU-3, AU-8)
             EventType::Security(SecurityEvent::AuditRecorded) => 647,
             EventType::Security(SecurityEvent::AuditWriteFailed) => 648,
             EventType::Server(ServerEvent::Startup) => 393,
@@ -1982,7 +1982,7 @@ impl EventType {
             EventType::Smtp(SmtpEvent::MailFrom) => 444,
             EventType::Smtp(SmtpEvent::MultipleMailFrom) => 456,
             EventType::Smtp(SmtpEvent::MailboxDoesNotExist) => 449,
-            // inbuxa: #364
+            // Hearth Mail: #364
             EventType::Smtp(SmtpEvent::DirectoryNoAnswer) => 661,
             EventType::Smtp(SmtpEvent::DailySendLimit) => 669,
             EventType::Smtp(SmtpEvent::RelayNotAllowed) => 468,
@@ -2039,7 +2039,7 @@ impl EventType {
             EventType::Spam(SpamEvent::TrainSampleAdded) => 143,
             EventType::Spam(SpamEvent::TrainSampleNotFound) => 491,
             EventType::Spam(SpamEvent::Classify) => 490,
-            // inbuxa: #397
+            // Hearth Mail: #397
             EventType::Spam(SpamEvent::Result) => 662,
             EventType::Spam(SpamEvent::ModelLoaded) => 589,
             EventType::Spam(SpamEvent::ModelNotReady) => 496,
@@ -2153,7 +2153,7 @@ impl EventType {
             15 => Some(EventType::Acme(AcmeEvent::Error)),
             556 => Some(EventType::Ai(AiEvent::LlmResponse)),
             557 => Some(EventType::Ai(AiEvent::ApiError)),
-            // inbuxa: relay spec
+            // Hearth Mail: relay spec
             650 => Some(EventType::Relay(RelayEvent::Session)),
             651 => Some(EventType::Relay(RelayEvent::MessageAccepted)),
             652 => Some(EventType::Relay(RelayEvent::MessageRefused)),
@@ -2164,7 +2164,7 @@ impl EventType {
             657 => Some(EventType::Relay(RelayEvent::LinkDown)),
             658 => Some(EventType::Relay(RelayEvent::LinkUp)),
             659 => Some(EventType::Relay(RelayEvent::LinkCaReplaced)),
-            // inbuxa: SCIM-54
+            // Hearth Mail: SCIM-54
             637 => Some(EventType::Scim(ScimEvent::ResourceCreated)),
             638 => Some(EventType::Scim(ScimEvent::ResourceUpdated)),
             639 => Some(EventType::Scim(ScimEvent::ResourceSuspended)),
@@ -2182,9 +2182,9 @@ impl EventType {
             36 => Some(EventType::Auth(AuthEvent::MfaRequired)),
             38 => Some(EventType::Auth(AuthEvent::TooManyAttempts)),
             555 => Some(EventType::Auth(AuthEvent::ClientRegistration)),
-            // inbuxa: legacy-protocols LP-6
+            // Hearth Mail: legacy-protocols LP-6
             642 => Some(EventType::Auth(AuthEvent::LegacyProtocolRefused)),
-            // inbuxa: passkeys spec, PK-18
+            // Hearth Mail: passkeys spec, PK-18
             664 => Some(EventType::Auth(AuthEvent::PasskeyCounter)),
             666 => Some(EventType::Auth(AuthEvent::HearthUnavailable)),
             670 => Some(EventType::Auth(AuthEvent::SignInWait)),
@@ -2204,7 +2204,7 @@ impl EventType {
             49 => Some(EventType::Cluster(ClusterEvent::MessageInvalid)),
             275 => Some(EventType::Cluster(ClusterEvent::NodeIdRenewed)),
             649 => Some(EventType::Cluster(ClusterEvent::NodeIdReassigned)),
-            // inbuxa: coordinator connection
+            // Hearth Mail: coordinator connection
             644 => Some(EventType::Cluster(ClusterEvent::CoordinatorConnected)),
             645 => Some(EventType::Cluster(ClusterEvent::CoordinatorDisconnected)),
             646 => Some(EventType::Cluster(ClusterEvent::CoordinatorError)),
@@ -2575,7 +2575,7 @@ impl EventType {
             372 => Some(EventType::PushSubscription(PushSubscriptionEvent::NotFound)),
             390 => Some(EventType::Queue(QueueEvent::Started)),
             380 => Some(EventType::Queue(QueueEvent::MessageQueued)),
-            // inbuxa: inbuxa-admin #228
+            // Hearth Mail: hearth-mail-admin #228
             663 => Some(EventType::Queue(QueueEvent::MessageSubject)),
             381 => Some(EventType::Queue(QueueEvent::AuthenticatedMessageQueued)),
             382 => Some(EventType::Queue(QueueEvent::ReportQueued)),
@@ -2613,9 +2613,9 @@ impl EventType {
             594 => Some(EventType::Security(SecurityEvent::IpAllowExpired)),
             279 => Some(EventType::Security(SecurityEvent::IpUnauthorized)),
             552 => Some(EventType::Security(SecurityEvent::Unauthorized)),
-            // inbuxa: legacy-protocols LP-8
+            // Hearth Mail: legacy-protocols LP-8
             643 => Some(EventType::Security(SecurityEvent::LegacyProtocolsChanged)),
-            // inbuxa: the audit log (AU-3, AU-8)
+            // Hearth Mail: the audit log (AU-3, AU-8)
             647 => Some(EventType::Security(SecurityEvent::AuditRecorded)),
             648 => Some(EventType::Security(SecurityEvent::AuditWriteFailed)),
             393 => Some(EventType::Server(ServerEvent::Startup)),
@@ -2678,7 +2678,7 @@ impl EventType {
             444 => Some(EventType::Smtp(SmtpEvent::MailFrom)),
             456 => Some(EventType::Smtp(SmtpEvent::MultipleMailFrom)),
             449 => Some(EventType::Smtp(SmtpEvent::MailboxDoesNotExist)),
-            // inbuxa: #364
+            // Hearth Mail: #364
             661 => Some(EventType::Smtp(SmtpEvent::DirectoryNoAnswer)),
             669 => Some(EventType::Smtp(SmtpEvent::DailySendLimit)),
             468 => Some(EventType::Smtp(SmtpEvent::RelayNotAllowed)),
@@ -2735,7 +2735,7 @@ impl EventType {
             143 => Some(EventType::Spam(SpamEvent::TrainSampleAdded)),
             491 => Some(EventType::Spam(SpamEvent::TrainSampleNotFound)),
             490 => Some(EventType::Spam(SpamEvent::Classify)),
-            // inbuxa: #397
+            // Hearth Mail: #397
             662 => Some(EventType::Spam(SpamEvent::Result)),
             589 => Some(EventType::Spam(SpamEvent::ModelLoaded)),
             496 => Some(EventType::Spam(SpamEvent::ModelNotReady)),
@@ -2892,9 +2892,9 @@ impl EventType {
             EventType::Acme(AcmeEvent::TlsAlpnReceived) => Level::Info,
             EventType::Auth(AuthEvent::Success) => Level::Info,
             EventType::Auth(AuthEvent::ClientRegistration) => Level::Info,
-            // inbuxa: legacy-protocols LP-6
+            // Hearth Mail: legacy-protocols LP-6
             EventType::Auth(AuthEvent::LegacyProtocolRefused) => Level::Info,
-            // inbuxa: passkeys spec, PK-18
+            // Hearth Mail: passkeys spec, PK-18
             EventType::Auth(AuthEvent::PasskeyCounter) => Level::Warn,
             // Hearth Mail: people can't sign in until it is fixed
             EventType::Auth(AuthEvent::HearthUnavailable) => Level::Warn,
@@ -3009,7 +3009,7 @@ impl EventType {
             EventType::OutgoingReport(OutgoingReportEvent::Locked) => Level::Info,
             EventType::Queue(QueueEvent::Started) => Level::Info,
             EventType::Queue(QueueEvent::MessageQueued) => Level::Info,
-            // inbuxa: inbuxa-admin #228: debug, so info logs never hold subjects
+            // Hearth Mail: hearth-mail-admin #228: debug, so info logs never hold subjects
             EventType::Queue(QueueEvent::MessageSubject) => Level::Debug,
             EventType::Queue(QueueEvent::AuthenticatedMessageQueued) => Level::Info,
             EventType::Queue(QueueEvent::ReportQueued) => Level::Info,
@@ -3030,9 +3030,9 @@ impl EventType {
             EventType::Security(SecurityEvent::IpAllowExpired) => Level::Info,
             EventType::Security(SecurityEvent::IpUnauthorized) => Level::Info,
             EventType::Security(SecurityEvent::Unauthorized) => Level::Info,
-            // inbuxa: legacy-protocols LP-8
+            // Hearth Mail: legacy-protocols LP-8
             EventType::Security(SecurityEvent::LegacyProtocolsChanged) => Level::Info,
-            // inbuxa: the audit log (AU-3, AU-8)
+            // Hearth Mail: the audit log (AU-3, AU-8)
             EventType::Security(SecurityEvent::AuditRecorded) => Level::Info,
             EventType::Security(SecurityEvent::AuditWriteFailed) => Level::Error,
             EventType::Server(ServerEvent::Startup) => Level::Info,
@@ -3067,7 +3067,7 @@ impl EventType {
             EventType::Smtp(SmtpEvent::InvalidEhlo) => Level::Info,
             EventType::Smtp(SmtpEvent::MailFrom) => Level::Info,
             EventType::Smtp(SmtpEvent::MailboxDoesNotExist) => Level::Info,
-            // inbuxa: #364
+            // Hearth Mail: #364
             EventType::Smtp(SmtpEvent::DirectoryNoAnswer) => Level::Info,
             EventType::Smtp(SmtpEvent::DailySendLimit) => Level::Info,
             EventType::Smtp(SmtpEvent::RelayNotAllowed) => Level::Info,
@@ -3090,7 +3090,7 @@ impl EventType {
             EventType::Spam(SpamEvent::ModelNotReady) => Level::Info,
             EventType::Spam(SpamEvent::ModelNotFound) => Level::Info,
             EventType::Spam(SpamEvent::RulesUpdated) => Level::Info,
-            // inbuxa: #397
+            // Hearth Mail: #397
             EventType::Spam(SpamEvent::Result) => Level::Info,
             EventType::Store(StoreEvent::BlobStorePurged) => Level::Info,
             EventType::Store(StoreEvent::DataStorePurged) => Level::Info,
@@ -3142,7 +3142,7 @@ impl EventType {
             EventType::Acme(AcmeEvent::TlsAlpnError) => Level::Warn,
             EventType::Acme(AcmeEvent::TokenNotFound) => Level::Warn,
             EventType::Ai(AiEvent::ApiError) => Level::Warn,
-            // inbuxa: relay spec
+            // Hearth Mail: relay spec
             EventType::Relay(RelayEvent::Session) => Level::Info,
             EventType::Relay(RelayEvent::MessageAccepted) => Level::Info,
             EventType::Relay(RelayEvent::MessageRefused) => Level::Info,
@@ -3153,7 +3153,7 @@ impl EventType {
             EventType::Relay(RelayEvent::LinkDown) => Level::Warn,
             EventType::Relay(RelayEvent::LinkUp) => Level::Info,
             EventType::Relay(RelayEvent::LinkCaReplaced) => Level::Info,
-            // inbuxa: SCIM-54
+            // Hearth Mail: SCIM-54
             EventType::Scim(ScimEvent::ResourceCreated) => Level::Info,
             EventType::Scim(ScimEvent::ResourceUpdated) => Level::Info,
             EventType::Scim(ScimEvent::ResourceSuspended) => Level::Info,
@@ -3162,7 +3162,7 @@ impl EventType {
             EventType::Arc(ArcEvent::SealerNotFound) => Level::Warn,
             EventType::Auth(AuthEvent::TooManyAttempts) => Level::Warn,
             EventType::Cluster(ClusterEvent::SubscriberDisconnected) => Level::Warn,
-            // inbuxa: coordinator connection
+            // Hearth Mail: coordinator connection
             EventType::Cluster(ClusterEvent::CoordinatorConnected) => Level::Info,
             EventType::Cluster(ClusterEvent::CoordinatorDisconnected) => Level::Warn,
             EventType::Cluster(ClusterEvent::CoordinatorError) => Level::Warn,
@@ -3247,7 +3247,7 @@ impl EventType {
             EventType::Acme(AcmeEvent::Error) => "ACME error",
             EventType::Ai(AiEvent::LlmResponse) => "LLM response",
             EventType::Ai(AiEvent::ApiError) => "AI API error",
-            // inbuxa: relay spec
+            // Hearth Mail: relay spec
             EventType::Relay(RelayEvent::Session) => "Relay SMTP session ended",
             EventType::Relay(RelayEvent::MessageAccepted) => "Relay accepted a message",
             EventType::Relay(RelayEvent::MessageRefused) => "Relay refused a message",
@@ -3258,7 +3258,7 @@ impl EventType {
             EventType::Relay(RelayEvent::LinkDown) => "Relay link down for an hour",
             EventType::Relay(RelayEvent::LinkUp) => "Relay link back",
             EventType::Relay(RelayEvent::LinkCaReplaced) => "Relay link CA replaced",
-            // inbuxa: SCIM-54
+            // Hearth Mail: SCIM-54
             EventType::Scim(ScimEvent::ResourceCreated) => "SCIM resource created",
             EventType::Scim(ScimEvent::ResourceUpdated) => "SCIM resource updated",
             EventType::Scim(ScimEvent::ResourceSuspended) => "SCIM user suspended",
@@ -3276,11 +3276,11 @@ impl EventType {
             EventType::Auth(AuthEvent::MfaRequired) => "Missing MFA token for authentication",
             EventType::Auth(AuthEvent::TooManyAttempts) => "Too many authentication attempts",
             EventType::Auth(AuthEvent::ClientRegistration) => "OAuth Client registration",
-            // inbuxa: legacy-protocols LP-6
+            // Hearth Mail: legacy-protocols LP-6
             EventType::Auth(AuthEvent::LegacyProtocolRefused) => {
                 "Legacy mail protocol sign-in refused"
             }
-            // inbuxa: passkeys spec, PK-18
+            // Hearth Mail: passkeys spec, PK-18
             EventType::Auth(AuthEvent::PasskeyCounter) => "Passkey counter went backwards",
             EventType::Auth(AuthEvent::HearthUnavailable) => {
                 "Sign-in could not be checked with Hearth"
@@ -3306,7 +3306,7 @@ impl EventType {
             EventType::Cluster(ClusterEvent::NodeIdReassigned) => {
                 "Node ID reassigned after its lease was taken"
             }
-            // inbuxa: coordinator connection
+            // Hearth Mail: coordinator connection
             EventType::Cluster(ClusterEvent::CoordinatorConnected) => "Coordinator connected",
             EventType::Cluster(ClusterEvent::CoordinatorDisconnected) => "Coordinator unavailable",
             EventType::Cluster(ClusterEvent::CoordinatorError) => "Coordinator error",
@@ -3741,7 +3741,7 @@ impl EventType {
             }
             EventType::Queue(QueueEvent::Started) => "MTA queue started",
             EventType::Queue(QueueEvent::MessageQueued) => "Queued message for delivery",
-            // inbuxa: inbuxa-admin #228
+            // Hearth Mail: hearth-mail-admin #228
             EventType::Queue(QueueEvent::MessageSubject) => "Subject of the queued message",
             EventType::Queue(QueueEvent::AuthenticatedMessageQueued) => {
                 "Queued message submission for delivery"
@@ -3793,15 +3793,15 @@ impl EventType {
             EventType::Security(SecurityEvent::IpAllowExpired) => "IP allow expired",
             EventType::Security(SecurityEvent::IpUnauthorized) => "Unauthorized IP address",
             EventType::Security(SecurityEvent::Unauthorized) => "Unauthorized access",
-            // inbuxa: legacy-protocols LP-8
+            // Hearth Mail: legacy-protocols LP-8
             EventType::Security(SecurityEvent::LegacyProtocolsChanged) => {
                 "Legacy mail protocols switch changed"
             }
-            // inbuxa: the audit log (AU-3, AU-8)
+            // Hearth Mail: the audit log (AU-3, AU-8)
             EventType::Security(SecurityEvent::AuditRecorded) => "Audit record written",
             EventType::Security(SecurityEvent::AuditWriteFailed) => "Audit record not written",
-            EventType::Server(ServerEvent::Startup) => "Starting inbuxa Server",
-            EventType::Server(ServerEvent::Shutdown) => "Shutting down inbuxa Server",
+            EventType::Server(ServerEvent::Startup) => "Starting Hearth Mail Server",
+            EventType::Server(ServerEvent::Shutdown) => "Shutting down Hearth Mail Server",
             EventType::Server(ServerEvent::StartupError) => "Server startup error",
             EventType::Server(ServerEvent::ThreadError) => "Server thread error",
             EventType::Server(ServerEvent::Licensing) => "Server licensing event",
@@ -3862,7 +3862,7 @@ impl EventType {
             EventType::Smtp(SmtpEvent::MailFrom) => "SMTP MAIL FROM command",
             EventType::Smtp(SmtpEvent::MultipleMailFrom) => "Multiple MAIL FROM commands",
             EventType::Smtp(SmtpEvent::MailboxDoesNotExist) => "Mailbox does not exist",
-            // inbuxa: #364
+            // Hearth Mail: #364
             EventType::Smtp(SmtpEvent::DirectoryNoAnswer) => {
                 "Directory had no answer for a recipient"
             }
@@ -3923,7 +3923,7 @@ impl EventType {
             EventType::Spam(SpamEvent::TrainSampleAdded) => "New training sample added",
             EventType::Spam(SpamEvent::TrainSampleNotFound) => "Training sample not found",
             EventType::Spam(SpamEvent::Classify) => "Classifying message for spam",
-            // inbuxa: #397
+            // Hearth Mail: #397
             EventType::Spam(SpamEvent::Result) => "Spam filter result",
             EventType::Spam(SpamEvent::ModelLoaded) => "Spam classifier model loaded",
             EventType::Spam(SpamEvent::ModelNotReady) => "Spam classifier model not ready",
@@ -4043,11 +4043,11 @@ impl EventType {
             }
             EventType::Auth(AuthEvent::TooManyAttempts) => "Too many authentication attempts",
             EventType::Auth(AuthEvent::ClientRegistration) => "Authentication error",
-            // inbuxa: legacy-protocols LP-6
+            // Hearth Mail: legacy-protocols LP-6
             EventType::Auth(AuthEvent::LegacyProtocolRefused) => {
-                "This server allows only inbuxa webmail and JMAP apps"
+                "This server allows only Hearth Mail webmail and JMAP apps"
             }
-            // inbuxa: passkeys spec, PK-18
+            // Hearth Mail: passkeys spec, PK-18
             EventType::Auth(AuthEvent::PasskeyCounter) => "Authentication failed",
             // Hearth Mail: what the mail program is told; a temporary failure
             EventType::Auth(AuthEvent::HearthUnavailable) => {
@@ -4193,11 +4193,11 @@ impl EventType {
             EventType::Security(SecurityEvent::IpAllowExpired) => "Insufficient permissions",
             EventType::Security(SecurityEvent::IpUnauthorized) => "Unauthorized IP address",
             EventType::Security(SecurityEvent::Unauthorized) => "Insufficient permissions",
-            // inbuxa: legacy-protocols LP-8
+            // Hearth Mail: legacy-protocols LP-8
             EventType::Security(SecurityEvent::LegacyProtocolsChanged) => {
                 "Legacy mail protocols switch changed"
             }
-            // inbuxa: the audit log (AU-3, AU-8)
+            // Hearth Mail: the audit log (AU-3, AU-8)
             EventType::Security(SecurityEvent::AuditRecorded) => {
                 "An administrator's action or a sign-in was written to the audit log"
             }
@@ -4245,7 +4245,7 @@ impl EventType {
             EventType::Smtp(SmtpEvent::MailFrom) => "SMTP error",
             EventType::Smtp(SmtpEvent::MultipleMailFrom) => "SMTP error",
             EventType::Smtp(SmtpEvent::MailboxDoesNotExist) => "SMTP error",
-            // inbuxa: #364
+            // Hearth Mail: #364
             EventType::Smtp(SmtpEvent::DirectoryNoAnswer) => "SMTP error",
             EventType::Smtp(SmtpEvent::DailySendLimit) => "SMTP error",
             EventType::Smtp(SmtpEvent::RelayNotAllowed) => "SMTP error",
@@ -4363,7 +4363,7 @@ impl EventType {
             EventType::Acme(AcmeEvent::Error),
             EventType::Ai(AiEvent::LlmResponse),
             EventType::Ai(AiEvent::ApiError),
-            // inbuxa: relay spec
+            // Hearth Mail: relay spec
             EventType::Relay(RelayEvent::Session),
             EventType::Relay(RelayEvent::MessageAccepted),
             EventType::Relay(RelayEvent::MessageRefused),
@@ -4374,7 +4374,7 @@ impl EventType {
             EventType::Relay(RelayEvent::LinkDown),
             EventType::Relay(RelayEvent::LinkUp),
             EventType::Relay(RelayEvent::LinkCaReplaced),
-            // inbuxa: SCIM-54
+            // Hearth Mail: SCIM-54
             EventType::Scim(ScimEvent::ResourceCreated),
             EventType::Scim(ScimEvent::ResourceUpdated),
             EventType::Scim(ScimEvent::ResourceSuspended),
@@ -4392,9 +4392,9 @@ impl EventType {
             EventType::Auth(AuthEvent::MfaRequired),
             EventType::Auth(AuthEvent::TooManyAttempts),
             EventType::Auth(AuthEvent::ClientRegistration),
-            // inbuxa: legacy-protocols LP-6
+            // Hearth Mail: legacy-protocols LP-6
             EventType::Auth(AuthEvent::LegacyProtocolRefused),
-            // inbuxa: passkeys spec, PK-18
+            // Hearth Mail: passkeys spec, PK-18
             EventType::Auth(AuthEvent::PasskeyCounter),
             EventType::Auth(AuthEvent::HearthUnavailable),
             EventType::Auth(AuthEvent::SignInWait),
@@ -4414,7 +4414,7 @@ impl EventType {
             EventType::Cluster(ClusterEvent::MessageInvalid),
             EventType::Cluster(ClusterEvent::NodeIdRenewed),
             EventType::Cluster(ClusterEvent::NodeIdReassigned),
-            // inbuxa: coordinator connection
+            // Hearth Mail: coordinator connection
             EventType::Cluster(ClusterEvent::CoordinatorConnected),
             EventType::Cluster(ClusterEvent::CoordinatorDisconnected),
             EventType::Cluster(ClusterEvent::CoordinatorError),
@@ -4747,7 +4747,7 @@ impl EventType {
             EventType::PushSubscription(PushSubscriptionEvent::NotFound),
             EventType::Queue(QueueEvent::Started),
             EventType::Queue(QueueEvent::MessageQueued),
-            // inbuxa: inbuxa-admin #228
+            // Hearth Mail: hearth-mail-admin #228
             EventType::Queue(QueueEvent::MessageSubject),
             EventType::Queue(QueueEvent::AuthenticatedMessageQueued),
             EventType::Queue(QueueEvent::ReportQueued),
@@ -4785,9 +4785,9 @@ impl EventType {
             EventType::Security(SecurityEvent::IpAllowExpired),
             EventType::Security(SecurityEvent::IpUnauthorized),
             EventType::Security(SecurityEvent::Unauthorized),
-            // inbuxa: legacy-protocols LP-8
+            // Hearth Mail: legacy-protocols LP-8
             EventType::Security(SecurityEvent::LegacyProtocolsChanged),
-            // inbuxa: the audit log (AU-3, AU-8)
+            // Hearth Mail: the audit log (AU-3, AU-8)
             EventType::Security(SecurityEvent::AuditRecorded),
             EventType::Security(SecurityEvent::AuditWriteFailed),
             EventType::Server(ServerEvent::Startup),
@@ -4850,7 +4850,7 @@ impl EventType {
             EventType::Smtp(SmtpEvent::MailFrom),
             EventType::Smtp(SmtpEvent::MultipleMailFrom),
             EventType::Smtp(SmtpEvent::MailboxDoesNotExist),
-            // inbuxa: #364
+            // Hearth Mail: #364
             EventType::Smtp(SmtpEvent::DirectoryNoAnswer),
             EventType::Smtp(SmtpEvent::DailySendLimit),
             EventType::Smtp(SmtpEvent::RelayNotAllowed),
@@ -4907,7 +4907,7 @@ impl EventType {
             EventType::Spam(SpamEvent::TrainSampleAdded),
             EventType::Spam(SpamEvent::TrainSampleNotFound),
             EventType::Spam(SpamEvent::Classify),
-            // inbuxa: #397
+            // Hearth Mail: #397
             EventType::Spam(SpamEvent::Result),
             EventType::Spam(SpamEvent::ModelLoaded),
             EventType::Spam(SpamEvent::ModelNotReady),

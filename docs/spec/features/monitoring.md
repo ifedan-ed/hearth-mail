@@ -13,7 +13,7 @@ Written for the clean room (SPEC.md §3). Sources, and nothing else:
 | The integration suites `tests/src/telemetry/*.rs` | AGPL-3.0-only OR LicenseRef-SEL, taken under the AGPL | Tested behavior of alerts, metrics history, trace history and webhooks |
 | The strip report, `docs/fork/strip-reports/v0.16.22.json` | This repository | Which files and snippets were removed, so which behavior is missing |
 | Stalwart documentation (`website` repo): `docs/telemetry/{index,alerts,history,live,management,webhooks}.md`, `docs/0.15/telemetry/{alerts,live,history}.md`, `docs/ref/object/{trace,metric,log,alert,metrics-store}.md`, blog post "Announcing Dashboards" (0.9.3) | Unlicensed public documentation: facts used, prose not copied | Retention defaults, alert semantics, the live endpoints' parameters, which parts are Enterprise |
-| ihasmail's admin dashboard (`web/src/lib/admin/adminDashboard.ts`, `adminAccess.ts`) | AGPL-3.0, ours | `x:Metric` query behavior as observed against INBUXA's live Enterprise server when ihasmail was built |
+| ihasmail's admin dashboard (`web/src/lib/admin/adminDashboard.ts`, `adminAccess.ts`) | AGPL-3.0, ours | `x:Metric` query behavior as observed against Hearth Mail's live Enterprise server when ihasmail was built |
 | RFC 8620, RFC 5322, RFC 3834 | IETF | JMAP semantics; the alert message format |
 
 No Enterprise-only file or snippet was used. The drafting session never saw
@@ -29,22 +29,22 @@ Three things an operator uses to see what the server is doing:
   events) and a periodic sample of its metrics. Both are kept for a set
   period, searchable, and drawn by the dashboards.
 - **Live telemetry.** An administrator watches events and metrics as they
-  happen, filtered, in INBUXA Admin.
+  happen, filtered, in Hearth Mail Admin.
 - **Alerts.** Rules over metrics that send an email, raise an event (which a
   webhook can forward), or both, when a threshold is crossed.
 
-Upstream ships these only in its Enterprise Edition. inbuxa-server ships them
+Upstream ships these only in its Enterprise Edition. hearth-mail-server ships them
 to everybody. Webhooks, the log tracers, OpenTelemetry and Prometheus export
 and the `x:Log` view are already AGPL and aren't part of this rebuild, except
 where noted.
 
 ## Data model
 
-Registry objects are unchanged from upstream, so INBUXA's existing settings
+Registry objects are unchanged from upstream, so Hearth Mail's existing settings
 open as they are (SPEC.md §7). The upstream schema flags as Enterprise:
 objects `x:Alert`, `x:MetricsStore`, `x:Trace`, `x:TracingStore`; fields
 `x:DataRetention.holdMetricsFor`, `holdTracesFor`, `metricsCollectionInterval`,
-`x:Search.indexTelemetry`, `indexTracingFields`. In inbuxa-server they're
+`x:Search.indexTelemetry`, `indexTracingFields`. In hearth-mail-server they're
 ordinary.
 
 ### Settings
@@ -116,10 +116,10 @@ samples are stored under the AGPL telemetry key classes the surviving code
 reads (`TelemetryClass::Span` and `TelemetryClass::Metric`, used by
 `reindex_telemetry` and the index task), each value encoded as the matching
 registry object (`x:Trace`, `x:Metric`) with the registry's own AGPL encoding,
-so no new format is invented. INBUXA's existing history sits under the same
+so no new format is invented. Hearth Mail's existing history sits under the same
 keys but in the encoding the strip removed (`trc/src/serializers/binary.rs`),
 so it can't be read. Records that can't be decoded are skipped, never an
-error, and are removed by the normal age purge (MON-17), so INBUXA's old
+error, and are removed by the normal age purge (MON-17), so Hearth Mail's old
 history ages out within 30 and 90 days. At cutover, run `reindexTelemetry`
 once so the search index holds only readable traces. Settings, alerts and every other registry object open
 unchanged.
@@ -152,13 +152,13 @@ unchanged.
     start. A counter that didn't move writes nothing.
   - **Gauge:** `count` is the reading at the tick.
   - **Histogram:** `count` and `sum` are the totals since the process
-    started, cumulative. **Decision** (2026-09-19): INBUXA Admin computes the
+    started, cumulative. **Decision** (2026-09-19): Hearth Mail Admin computes the
     per-interval change between consecutive samples itself
     (`features/dashboard/helpers.ts`, `deltaHistograms`), so increases would
     be differenced twice. A histogram that hasn't changed since the node's
     previous sample writes nothing.
   All samples of one tick share its `timestamp`. That's the shape ihasmail
-  already reads from INBUXA: a counter holds what happened in the interval, a
+  already reads from Hearth Mail: a counter holds what happened in the interval, a
   gauge the reading at its end.
 - **MON-5.** Gauges are always written, even when unchanged, so a window with
   no samples at all means history is off, not a quiet period. ihasmail relies
@@ -229,7 +229,7 @@ unchanged.
   `submitted` when it holds `auth.success` and `received` otherwise. A
   delivery attempt is `local` when every `delivery.domain-delivery-start` in
   it names the `local` route in `Type` (`local`, `mx`, `relay` or
-  `inbuxa-relay`), and `remote` when any names another. A trace from before
+  `hearth-mail-relay`), and `remote` when any names another. A trace from before
   those types is `local` when it holds a `message-ingest.*` event and no
   `delivery.connect`, and `remote` otherwise. The inbound list shows
   `received` and the outbound list `remote` by default. A filter shows the
@@ -240,7 +240,7 @@ unchanged.
   with its points, highest first (X-Spam-Result lists them lowest first). When one rule rejects or
   discards a message by itself, `Details` names only that rule. An inbound
   session's trace therefore shows why its message scored the way it did.
-- **MON-42.** (inbuxa-admin #228) A trace's `subject` is the first `subject`
+- **MON-42.** (hearth-mail-admin #228) A trace's `subject` is the first `subject`
   value in its events, or null. While a tracing store is set, the server
   raises `queue.message-subject` (debug level, id 663) with the message's
   `Subject` header, cut to 255 characters: in the SMTP session when it
@@ -273,7 +273,7 @@ unchanged.
   has run.
 - **MON-18.** A null `holdTracesFor` or `holdMetricsFor` means no age limit.
   **Decision**: that's what "unset" means for the other retention durations
-  except the archive ones. INBUXA Admin and ihasmail show a warning next to a
+  except the archive ones. Hearth Mail Admin and ihasmail show a warning next to a
   null value. Confirm upstream's meaning (to observe, 7).
 - **MON-19.** Growth is bounded by settings, not by a byte cap:
   - Metrics: the smallest interval is hourly, so at most 24 ticks a day, each
@@ -295,7 +295,7 @@ unchanged.
   `TraceValue`). While idle it sends `event: ping` with
   `data: {"interval": 30000}` every 30 seconds, as upstream does (observed
   5). **Decision** (2026-09-19), replacing the webhook format first drafted
-  here: this is what INBUXA Admin reads
+  here: this is what Hearth Mail Admin reads
   (`features/tracing/components/LiveTracingPage.tsx`). Query parameters:
   `filter` matches a value in any key; any `Key` name (for example
   `remoteIp`, `domain`, `queueId`) matches that key only; several combine with
@@ -311,21 +311,21 @@ unchanged.
   its data a JSON array of `{"@type": "Counter" | "Gauge", "metric",
   "count"}` and `{"@type": "Histogram", "metric", "count", "sum"}`, holding
   totals since the process started. **Decision** (2026-09-19): this is what
-  upstream sent on INBUXA (observed 5) and what INBUXA Admin reads
+  upstream sent on Hearth Mail (observed 5) and what Hearth Mail Admin reads
   (`features/dashboard/stores/liveMetricsStore.ts`).
 - **MON-23.** **Tokens.** Browsers can't put headers on an event stream, so
   as with the delivery tester, `GET /api/token/tracing` and
   `/api/token/metrics` return a token, valid 60 seconds, bound to
   the account and to grant type `live_tracing` or `live_metrics` (both already
   defined). The token is the response body as plain text, as upstream sends
-  it and INBUXA Admin reads it (observed 5). The stream accepts it as
+  it and Hearth Mail Admin reads it (observed 5). The stream accepts it as
   `?token=`, or a normal `Authorization` header. Issuing the token needs
   `liveTracing` or `liveMetrics`, and on this fork a token with the
-  `inbuxa:admin` scope (contract.md C-18). **Decision** (2026-09-19): the
-  token can be used again within its 60 seconds, not once only. INBUXA Admin
+  `hearth-mail:admin` scope (contract.md C-18). **Decision** (2026-09-19): the
+  token can be used again within its 60 seconds, not once only. Hearth Mail Admin
   reconnects a dropped stream up to five times with the same token URL
-  (`LiveTracingPage.tsx`), in line with the choice to match INBUXA Admin for
-  these streams. The `inbuxa:admin` scope check applies once the auth
+  (`LiveTracingPage.tsx`), in line with the choice to match Hearth Mail Admin for
+  these streams. The `hearth-mail:admin` scope check applies once the auth
   contract's scopes are built; until then the permission is the gate.
 - **MON-24.** A live subscriber is lossy: a slow client loses events, never
   slows the server. At most 8 live streams run at once per node, and each ends
@@ -387,7 +387,7 @@ unchanged.
   destroyed one by one.
 - **MON-33.** Traces are personal data: they hold addresses, IP addresses,
   host names and message ids, never message content (MON-12). Retention
-  (MON-17) is the main control, and INBUXA Admin's retention form says what's
+  (MON-17) is the main control, and Hearth Mail Admin's retention form says what's
   kept. Nothing in this feature sends traces off the host. Webhooks and
   OpenTelemetry send only what an operator configures.
 
@@ -410,7 +410,7 @@ unchanged.
 ### Edition cleanup
 
 - **MON-39.** Remove the `is_enterprise` and `_is_enterprise` parameters and
-  their `inbuxa:` signposts in `telemetry/mod.rs` and `config/telemetry.rs`;
+  their `Hearth Mail:` signposts in `telemetry/mod.rs` and `config/telemetry.rs`;
   `Tracers::parse` uses `storage` again. Drop `Metric` and `Trace` from
   `assert_enterprise_object`. Replace the "Enterprise feature" stubs for
   `/api/token/{tracing,metrics}` and `/api/live/{tracing,metrics}`, and the
@@ -418,7 +418,7 @@ unchanged.
 
 ## Interfaces
 
-- **JMAP, existing names, unchanged.** Over `urn:inbuxa:jmap:registry`:
+- **JMAP, existing names, unchanged.** Over `urn:hearth-mail:jmap:registry`:
   - `x:Alert/get`, `/query`, `/set`, and the `x:TracingStore`,
     `x:MetricsStore`, `x:DataRetention`, `x:Search` singletons.
   - `x:Trace/get` and `/query`. Filters: `text`, `timestamp` (comparison names
@@ -448,24 +448,24 @@ unchanged.
 - **Dashboards.** The schema's six dashboards (Overview, Network, Security,
   Delivery, Performance, Storage) name, per card, `live` (MON-22) or
   `history` (`x:Metric`) and an aggregate. The server serves what they name.
-  INBUXA Admin draws them unchanged.
+  Hearth Mail Admin draws them unchanged.
 
 ## ihasmail changes
 
-These go in inbuxa-webmail, not public ihasmail, which stays Stalwart-facing
+These go in hearth-mail-webmail, not public ihasmail, which stays Stalwart-facing
 (SPEC.md §5).
 
 - The dashboard already reads `x:Metric` for received, sent and memory. Keep
   it. Drop the Enterprise wording from its comments and code paths, and the
   "refused as `forbidden`" branch becomes a plain error.
 - Change the footer line that sends people to "Stalwart's own
-  administration" to name INBUXA Admin, with its link.
+  administration" to name Hearth Mail Admin, with its link.
 - Warn on the dashboard when metric history is off (no samples in the window,
-  MON-5), with a link to INBUXA Admin's Metrics Store page.
-- Live tracing, trace history and alerts stay in INBUXA Admin (SPEC.md §5.4).
+  MON-5), with a link to Hearth Mail Admin's Metrics Store page.
+- Live tracing, trace history and alerts stay in Hearth Mail Admin (SPEC.md §5.4).
   ihasmail doesn't grow screens for them.
 - contract.md C-19 has to list `x:Metric` (get and query) among the object
-  types the `inbuxa:account-admin` scope reaches, or the dashboard loses its
+  types the `hearth-mail:account-admin` scope reaches, or the dashboard loses its
   message cards.
 - Translation work: two changed strings (the footer line and the error that
   replaces the refused case) and one new one (the history-off warning), each
@@ -473,7 +473,7 @@ These go in inbuxa-webmail, not public ihasmail, which stays Stalwart-facing
 
 ## Acceptance tests
 
-Every test runs against inbuxa-server built with no Enterprise code.
+Every test runs against hearth-mail-server built with no Enterprise code.
 
 1. New install: `TracingStore` and `MetricsStore` read `Default`, retention
    30 and 90 days, hourly collection (MON-1).
@@ -523,7 +523,7 @@ Every test runs against inbuxa-server built with no Enterprise code.
     entry. Create and update are refused (MON-32).
 25. A full tracing store buffer drops events without delaying an SMTP session
     (MON-34).
-26. **(compat)** A copy of INBUXA's data opens: alerts, store settings and
+26. **(compat)** A copy of Hearth Mail's data opens: alerts, store settings and
     retention read back unchanged. Old traces and samples it can't decode are
     skipped, and are gone after one purge past their age (Data model).
 
@@ -543,21 +543,21 @@ here), so webhooks are tested while the rest is rebuilt.
 
 ## Open questions / to observe
 
-To check read-only against INBUXA's live Enterprise server later. None of
+To check read-only against Hearth Mail's live Enterprise server later. None of
 these needs a write.
 
-1. How many traces a day INBUXA stores against its SMTP connection count:
+1. How many traces a day Hearth Mail stores against its SMTP connection count:
    whether upstream stores connection-only sessions (MON-11).
 2. Which events and levels a stored trace holds, and whether raw I/O ever
    appears (MON-12, MON-15).
 3. How upstream fills `from`, `to` and `size` on a trace with several
    recipients (MON-14).
-4. Whether INBUXA's samples include `Histogram` records, which gauges appear
+4. Whether Hearth Mail's samples include `Histogram` records, which gauges appear
    every tick, and whether counter samples are per-interval increases
    (MON-4 to MON-6). ihasmail's code says they are.
-5. Whether `queue.count` in INBUXA's history matches the real queue after a
+5. Whether `queue.count` in Hearth Mail's history matches the real queue after a
    restart (MON-7).
-6. INBUXA's current `holdTracesFor`, `holdMetricsFor`,
+6. Hearth Mail's current `holdTracesFor`, `holdMetricsFor`,
    `metricsCollectionInterval`, `indexTelemetry` and store settings, so the
    cutover keeps them.
 7. What a null `holdTracesFor` or `holdMetricsFor` does upstream: keep
@@ -565,16 +565,16 @@ these needs a write.
 8. The `x:Trace/query` filters upstream accepts beyond `text`, `timestamp`,
    `queueId` and `event`, and the `x:Metric/query` comparison names.
 9. The live endpoints: the token response body, the SSE frame shape for
-   tracing and metrics, keep-alive comments, and which path INBUXA Admin
+   tracing and metrics, keep-alive comments, and which path Hearth Mail Admin
    calls (MON-20 to MON-23). A `GET` of each is read-only.
-10. Whether INBUXA has any `x:Alert` objects, and whether their conditions use
-    `metric()` or underscore names (MON-25). Whether INBUXA's logs show
+10. Whether Hearth Mail has any `x:Alert` objects, and whether their conditions use
+    `metric()` or underscore names (MON-25). Whether Hearth Mail's logs show
     `telemetry.alert-event` repeating while a condition held, which settles
     the cadence and repeat behavior (MON-25, MON-26).
 11. Whether upstream's tenant `Admin` role holds any `sysTrace*`,
     `sysMetric*` or live permission, and whether a tenant view of its own
     domains' traces is wanted (MON-31).
-12. Size of INBUXA's `o` and `x` subspaces, to check MON-19's estimate.
+12. Size of Hearth Mail's `o` and `x` subspaces, to check MON-19's estimate.
 
 ## Implementation status
 
@@ -583,8 +583,8 @@ brief's rules. Metric history is in `crates/common/src/telemetry/metrics/store.r
 trace history in `crates/common/src/telemetry/tracers/store.rs`, alerts in
 `crates/common/src/telemetry/alerts.rs`, the live streams in
 `crates/http/src/live.rs`, and `x:Metric` and `x:Trace` in
-`crates/jmap/src/inbuxa/telemetry.rs`, at the paths the shared tests name;
-upstream files carry hooks marked `inbuxa:`. All four suites in
+`crates/jmap/src/hearth-mail/telemetry.rs`, at the paths the shared tests name;
+upstream files carry hooks marked `Hearth Mail:`. All four suites in
 `tests/src/telemetry` are un-gated and pass, so the table above is history:
 they cover tests 10 and 12 (`tracing.rs`), 13 (`metrics.rs`) and 18
 (`alerts.rs`). Tests 1, 3, 5 to 9, 11, 14 to 17, 19 to 21, 23 and 24 pass as
@@ -592,7 +592,7 @@ they cover tests 10 and 12 (`tracing.rs`), 13 (`metrics.rs`) and 18
 
 - **MON-1 to MON-43:** built, with the limits below.
 - **Test 26 (compat)** is written as `monitoring_compat`, ignored, and unrun
-  until a copy of INBUXA's data is provided. It checks observed 1, reads the
+  until a copy of Hearth Mail's data is provided. It checks observed 1, reads the
   old history without an error, and purges it. It deletes history, so only
   ever run it against a copy.
 - **Not exercised by a test:** 2 (an unreachable PostgreSQL tracing store),
@@ -603,7 +603,7 @@ they cover tests 10 and 12 (`tracing.rs`), 13 (`metrics.rs`) and 18
 - **Known limits, not requirements of this spec:**
   - A trace cut at 1000 events (MON-15) carries the number cut as a `total`
     value on its closing event, since no event type fits a separate marker.
-  - The `inbuxa:admin` scope check on live tokens (MON-23) waits for the auth
+  - The `hearth-mail:admin` scope check on live tokens (MON-23) waits for the auth
     contract; until then the permission and server-level checks apply.
   - A live token can be reused within its 60 seconds (Decision, MON-23).
   - The alert edge trigger (MON-26) is held in memory, so an alert whose
@@ -612,7 +612,7 @@ they cover tests 10 and 12 (`tracing.rs`), 13 (`metrics.rs`) and 18
 
 ## Observed
 
-Settled on 2026-09-18 against INBUXA's live Enterprise server (Stalwart
+Settled on 2026-09-18 against Hearth Mail's live Enterprise server (Stalwart
 0.16.22), read-only, as a server-level administrator and the throwaway test
 account. No upstream code was read.
 

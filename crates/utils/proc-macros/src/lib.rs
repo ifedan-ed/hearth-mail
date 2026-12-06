@@ -10,7 +10,7 @@ use proc_macro::TokenStream;
 use quote::quote;
 use syn::{Data, DeriveInput, parse_macro_input};
 
-// inbuxa: the displayed version (see version.rs).
+// Hearth Mail: the displayed version (see version.rs).
 mod version;
 
 /// The workspace version as tags and images name it, as a string literal, so

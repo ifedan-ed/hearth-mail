@@ -308,7 +308,7 @@ fn result_to_trace(rs: &ResultEntry) -> trc::Value {
         .into()
 }
 
-// inbuxa: #364: the mailbox filter as it runs for an address, for the log
+// Hearth Mail: #364: the mailbox filter as it runs for an address, for the log
 // line that explains a refused recipient
 impl LdapDirectory {
     pub fn recipient_query(&self, address: &str) -> String {

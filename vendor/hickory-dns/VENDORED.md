@@ -4,7 +4,7 @@
 builds them since v0.16.26: from its patched branch of
 [hickory-dns](https://github.com/hickory-dns/hickory-dns), `stalwart/0.26`
 at commit `f8b92b17fa6c7d09a6959672592106ca1410937b` (2026-10-11), under
-MIT OR Apache-2.0. INBUXA takes them under MIT. The root `Cargo.toml`
+MIT OR Apache-2.0. Hearth Mail takes them under MIT. The root `Cargo.toml`
 patches them in with `[patch.crates-io]`, so builds never fetch from
 upstream's repositories.
 

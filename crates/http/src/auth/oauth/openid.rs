@@ -20,7 +20,7 @@ pub struct OpenIdMetadata {
     pub jwks_uri: String,
     pub registration_endpoint: String,
     pub device_authorization_endpoint: String,
-    // inbuxa: K-S4
+    // Hearth Mail: K-S4
     pub revocation_endpoint: String,
     pub revocation_endpoint_auth_methods_supported: &'static [&'static str],
     pub scopes_supported: &'static [&'static str],

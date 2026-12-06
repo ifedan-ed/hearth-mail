@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Coffey Labs LLC
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Tell INBUXA Admin what each expression field accepts.
+"""Tell Hearth Mail Admin what each expression field accepts.
 
 Every expression field in the registry has a context: the constants it may
 evaluate to (DKIM verification: relaxed, strict or disable) and the variables

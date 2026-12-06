@@ -15,7 +15,7 @@
 use super::{FEATURE, Json, Relay};
 use serde::Serialize as SerdeSerialize;
 use store::{
-    SUBSPACE_INBUXA, Serialize, Store, ValueKey,
+    SUBSPACE_HEARTH_MAIL, Serialize, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use trc::AddContext;
@@ -142,7 +142,7 @@ fn inputs_hash(relays: &[Relay]) -> u64 {
 
 fn dns_class() -> ValueClass {
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key: vec![FEATURE, KIND_DNS],
     })
 }

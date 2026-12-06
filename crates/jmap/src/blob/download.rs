@@ -125,7 +125,7 @@ impl BlobDownload for Server {
                         document_id,
                     } => {
                         if access_token.reads_as_owner(*account_id) {
-                            // inbuxa: AU-1.6: another account's blob
+                            // Hearth Mail: AU-1.6: another account's blob
                             self.audit_foreign_access(access_token, *account_id, true)
                                 .await;
                             true
@@ -193,7 +193,7 @@ async fn hearth_checked_holds_blob(
 }
 
 impl TenantBlobAccess for Server {
-    /// inbuxa: a superuser-class blob id names a blob by its hash alone, so
+    /// Hearth Mail: a superuser-class blob id names a blob by its hash alone, so
     /// inside a tenant it reaches only blobs the tenant holds: one of its
     /// accounts links the blob, or it is a queued message the tenant sees
     /// (MT-5). Server-level administrators reach any blob.
@@ -224,7 +224,7 @@ impl TenantBlobAccess for Server {
                     let domains = match &tenant_domains {
                         Some(domains) => domains,
                         None => tenant_domains.insert(
-                            inbuxa_features::tenancy::queue::tenant_domains(
+                            hearth_mail_features::tenancy::queue::tenant_domains(
                                 self.registry(),
                                 tenant_id,
                             )

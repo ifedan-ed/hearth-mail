@@ -21,7 +21,7 @@ use types::{collection::Collection, id::Id};
 
 pub trait JmapAuthorization {
     fn assert_is_member(&self, account_id: Id) -> trc::Result<&Self>;
-    /// inbuxa: AL-8: the account's own, or a delegate allowed to send as it.
+    /// Hearth Mail: AL-8: the account's own, or a delegate allowed to send as it.
     fn assert_can_send(&self, account_id: Id) -> trc::Result<&Self>;
     fn assert_has_jmap_permission(
         &self,
@@ -84,30 +84,30 @@ impl JmapAuthorization for AccessToken {
                 GetRequestMethod::PushSubscription(_) => Permission::JmapPushSubscriptionGet,
                 GetRequestMethod::Sieve(_) => Permission::JmapSieveScriptGet,
                 GetRequestMethod::VacationResponse(_) => Permission::JmapVacationResponseGet,
-                // inbuxa: Fastmail's MaskedEmail (ME-18)
+                // Hearth Mail: Fastmail's MaskedEmail (ME-18)
                 GetRequestMethod::MaskedEmail(_) => Permission::SysMaskedEmailGet,
-                // inbuxa: deleted accounts (UD-17)
+                // Hearth Mail: deleted accounts (UD-17)
                 GetRequestMethod::DeletedAccount(_) => Permission::SysAccountGet,
-                // inbuxa: AI call limits, with the classifier's permissions
+                // Hearth Mail: AI call limits, with the classifier's permissions
                 GetRequestMethod::AiLimits(_) => Permission::SysSpamLlmGet,
-                // inbuxa: log file retention, with the tracers' permissions
+                // Hearth Mail: log file retention, with the tracers' permissions
                 GetRequestMethod::LogSettings(_) => Permission::SysTracerGet,
                 GetRequestMethod::DlpSettings(_) => Permission::SysDlpPolicyGet,
-                // inbuxa: personal-data catalog, the inventory and its history
+                // Hearth Mail: personal-data catalog, the inventory and its history
                 GetRequestMethod::DataInventory(_) | GetRequestMethod::InventorySnapshot(_) => {
                     Permission::SysComplianceGet
                 }
-                // inbuxa: the audit log (AU-9)
+                // Hearth Mail: the audit log (AU-9)
                 GetRequestMethod::AuditEvent(_) | GetRequestMethod::AuditSettings(_) => {
                     Permission::SysAuditGet
                 }
-                // inbuxa: account lock (AL-12)
+                // Hearth Mail: account lock (AL-12)
                 GetRequestMethod::AccountLock(_) => Permission::SysAccountLockGet,
                 GetRequestMethod::LegalHold(_) => Permission::SysLegalHoldGet,
-                // inbuxa: DLP and mail flow rules share an object; either
+                // Hearth Mail: DLP and mail flow rules share an object; either
                 // permission reaches it, and the handler shows each kind
                 // only to those who may see it
-                // inbuxa: mail held for review (§2.8)
+                // Hearth Mail: mail held for review (§2.8)
                 GetRequestMethod::HeldMessage(_) => Permission::SysDlpReviewGet,
                 GetRequestMethod::MailRule(_) => {
                     if self.has_permission(Permission::SysMailRuleGet) {
@@ -116,47 +116,47 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysDlpPolicyGet
                     }
                 }
-                // inbuxa: migrations into this server (MG-10)
+                // Hearth Mail: migrations into this server (MG-10)
                 GetRequestMethod::Migration(_) => Permission::SysMigrationRun,
-                // inbuxa: store-check spec, SV-9
+                // Hearth Mail: store-check spec, SV-9
                 GetRequestMethod::StoreCheck(_) => Permission::SysStoreCheck,
-                // inbuxa: store-snapshot spec, SN-8
+                // Hearth Mail: store-snapshot spec, SN-8
                 GetRequestMethod::StoreSnapshot(_) => Permission::SysStoreSnapshot,
-                // inbuxa: blob-store-change spec, BM-9
+                // Hearth Mail: blob-store-change spec, BM-9
                 GetRequestMethod::BlobStoreChange(_) => Permission::SysBlobStoreChange,
-                // inbuxa: inbuxa Relay
+                // Hearth Mail: Hearth Mail Relay
                 GetRequestMethod::Relay(_) => Permission::SysRelayGet,
                 GetRequestMethod::RelayMessage(_) => Permission::SysRelayQueueGet,
-                // inbuxa: journaling (JR-18)
+                // Hearth Mail: journaling (JR-18)
                 GetRequestMethod::Journal(_) => Permission::SysJournalGet,
                 GetRequestMethod::JournalEntry(_) => Permission::SysJournalSearch,
                 GetRequestMethod::HoldExport(_) => Permission::SysLegalHoldExport,
-                // inbuxa: accepted security items are read by whoever may
+                // Hearth Mail: accepted security items are read by whoever may
                 // see the server's security settings
                 GetRequestMethod::SecurityAcceptance(_) => Permission::SysSecurityGet,
-                // inbuxa: passkeys spec, PK-14
+                // Hearth Mail: passkeys spec, PK-14
                 GetRequestMethod::Passkey(_) => Permission::SysPasskeyGet,
-                // inbuxa: deliverability spec; the lists are named on the
+                // Hearth Mail: deliverability spec; the lists are named on the
                 // page that shows the findings, so they read the same way
                 GetRequestMethod::DeliverabilityReport(_)
                 | GetRequestMethod::DeliverabilitySettings(_) => Permission::SysDeliverabilityGet,
-                // inbuxa: scheduled-reports spec; a tenant administrator sees
+                // Hearth Mail: scheduled-reports spec; a tenant administrator sees
                 // their own tenant's reports (RP-22)
                 GetRequestMethod::ScheduledReport(_)
                 | GetRequestMethod::ScheduledReportSettings(_)
                 | GetRequestMethod::ReportExport(_) => Permission::SysScheduledReportGet,
-                // inbuxa: legacy protocols off. It takes listeners away and
+                // Hearth Mail: legacy protocols off. It takes listeners away and
                 // puts them back, so it takes the listener's permissions
                 GetRequestMethod::ProtocolPolicy(_) => Permission::SysNetworkListenerGet,
-                // inbuxa: legacy protocols off, per tenant. It governs
+                // Hearth Mail: legacy protocols off, per tenant. It governs
                 // sign-in on the tenant's domains, so it takes the domain's
                 // permissions, which a tenant administrator already holds.
                 GetRequestMethod::TenantProtocolPolicy(_) => Permission::SysDomainGet,
-                // inbuxa: MA-C, who may share mail: a tenant administrator
+                // Hearth Mail: MA-C, who may share mail: a tenant administrator
                 // manages their tenant's, so the domain's permissions; the
                 // server's own also needs sysSharingUpdate (see the method)
                 GetRequestMethod::SharingPolicy(_) => Permission::SysDomainGet,
-                // inbuxa: C-4, where the front ends are: the HTTP settings'
+                // Hearth Mail: C-4, where the front ends are: the HTTP settings'
                 // (the method also refuses anyone inside a tenant)
                 GetRequestMethod::FrontEnds(_) => Permission::SysHttpGet,
                 GetRequestMethod::Principal(_) => Permission::JmapPrincipalGet,
@@ -167,10 +167,10 @@ impl JmapAuthorization for AccessToken {
                     let MethodObject::Registry(object_type) = object else {
                         unreachable!()
                     };
-                    // inbuxa: MT-2: server-level objects are out of a tenant's reach
+                    // Hearth Mail: MT-2: server-level objects are out of a tenant's reach
                     assert_tenant_reach(
                         self,
-                        inbuxa_features::tenancy::reach::can_read(object_type),
+                        hearth_mail_features::tenancy::reach::can_read(object_type),
                     )?;
                     object_type.get_permission()
                 }
@@ -219,7 +219,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::JmapSieveScriptUpdate,
                         Permission::JmapSieveScriptDestroy,
                     ),
-                    // inbuxa: Fastmail's MaskedEmail (ME-18)
+                    // Hearth Mail: Fastmail's MaskedEmail (ME-18)
                     SetRequestMethod::MaskedEmail(s) => validate_set(
                         s,
                         self,
@@ -227,7 +227,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysMaskedEmailUpdate,
                         Permission::SysMaskedEmailDestroy,
                     ),
-                    // inbuxa: deleted accounts; a restore creates the account again (UD-17)
+                    // Hearth Mail: deleted accounts; a restore creates the account again (UD-17)
                     SetRequestMethod::DeletedAccount(s) => validate_set(
                         s,
                         self,
@@ -235,7 +235,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysAccountCreate,
                         Permission::SysAccountDestroy,
                     ),
-                    // inbuxa: AI call limits, with the classifier's permissions
+                    // Hearth Mail: AI call limits, with the classifier's permissions
                     SetRequestMethod::AiLimits(s) => validate_set(
                         s,
                         self,
@@ -243,7 +243,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysSpamLlmUpdate,
                         Permission::SysSpamLlmUpdate,
                     ),
-                    // inbuxa: log file retention, with the tracers' permissions
+                    // Hearth Mail: log file retention, with the tracers' permissions
                     SetRequestMethod::LogSettings(s) => validate_set(
                         s,
                         self,
@@ -258,7 +258,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysDlpPolicyUpdate,
                         Permission::SysDlpPolicyUpdate,
                     ),
-                    // inbuxa: the audit log (AU-7, AU-9, AU-11)
+                    // Hearth Mail: the audit log (AU-7, AU-9, AU-11)
                     SetRequestMethod::AuditSettings(s) => validate_set(
                         s,
                         self,
@@ -273,7 +273,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysAuditExport,
                         Permission::SysAuditExport,
                     ),
-                    // inbuxa: account lock (AL-12)
+                    // Hearth Mail: account lock (AL-12)
                     SetRequestMethod::AccountLock(s) => validate_set(
                         s,
                         self,
@@ -281,7 +281,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysAccountLockUpdate,
                         Permission::SysAccountLockDestroy,
                     ),
-                    // inbuxa: legal hold (LH-13); holds are never destroyed,
+                    // Hearth Mail: legal hold (LH-13); holds are never destroyed,
                     // and the handler refuses a destroy outright
                     SetRequestMethod::LegalHold(s) => validate_set(
                         s,
@@ -290,7 +290,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysLegalHoldUpdate,
                         Permission::SysLegalHoldUpdate,
                     ),
-                    // inbuxa: releasing or rejecting held mail (§2.8)
+                    // Hearth Mail: releasing or rejecting held mail (§2.8)
                     SetRequestMethod::HeldMessage(s) => validate_set(
                         s,
                         self,
@@ -298,7 +298,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysDlpReviewUpdate,
                         Permission::SysDlpReviewUpdate,
                     ),
-                    // inbuxa: DLP and mail flow rules: either change
+                    // Hearth Mail: DLP and mail flow rules: either change
                     // permission gets in; the handler checks each rule's kind
                     SetRequestMethod::MailRule(_) => {
                         if self.has_permission(Permission::SysMailRuleUpdate)
@@ -311,7 +311,7 @@ impl JmapAuthorization for AccessToken {
                                 .details("You are not authorized to change mail rules"))
                         }
                     }
-                    // inbuxa: migrations into this server (MG-10)
+                    // Hearth Mail: migrations into this server (MG-10)
                     SetRequestMethod::Migration(s) => validate_set(
                         s,
                         self,
@@ -319,7 +319,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysMigrationRun,
                         Permission::SysMigrationRun,
                     ),
-                    // inbuxa: store-check spec, SV-9
+                    // Hearth Mail: store-check spec, SV-9
                     SetRequestMethod::StoreCheck(s) => validate_set(
                         s,
                         self,
@@ -327,7 +327,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysStoreCheck,
                         Permission::SysStoreCheck,
                     ),
-                    // inbuxa: store-snapshot spec, SN-8
+                    // Hearth Mail: store-snapshot spec, SN-8
                     SetRequestMethod::StoreSnapshot(s) => validate_set(
                         s,
                         self,
@@ -335,7 +335,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysStoreSnapshot,
                         Permission::SysStoreSnapshot,
                     ),
-                    // inbuxa: blob-store-change spec, BM-9
+                    // Hearth Mail: blob-store-change spec, BM-9
                     SetRequestMethod::BlobStoreChange(s) => validate_set(
                         s,
                         self,
@@ -343,7 +343,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysBlobStoreChange,
                         Permission::SysBlobStoreChange,
                     ),
-                    // inbuxa: inbuxa Relay; a new join token is an update
+                    // Hearth Mail: Hearth Mail Relay; a new join token is an update
                     SetRequestMethod::Relay(s) => validate_set(
                         s,
                         self,
@@ -351,7 +351,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysRelayUpdate,
                         Permission::SysRelayUpdate,
                     ),
-                    // inbuxa: a relay's queues; set only destroys
+                    // Hearth Mail: a relay's queues; set only destroys
                     SetRequestMethod::RelayMessage(s) => validate_set(
                         s,
                         self,
@@ -359,7 +359,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysRelayQueueUpdate,
                         Permission::SysRelayQueueUpdate,
                     ),
-                    // inbuxa: journaling (JR-18)
+                    // Hearth Mail: journaling (JR-18)
                     SetRequestMethod::Journal(s) => validate_set(
                         s,
                         self,
@@ -381,7 +381,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysJournalGet,
                         Permission::SysJournalGet,
                     ),
-                    // inbuxa: passkeys spec, PK-14
+                    // Hearth Mail: passkeys spec, PK-14
                     SetRequestMethod::Passkey(s) => validate_set(
                         s,
                         self,
@@ -389,7 +389,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysPasskeyUpdate,
                         Permission::SysPasskeyDestroy,
                     ),
-                    // inbuxa: accepting a security to-do item, or removing
+                    // Hearth Mail: accepting a security to-do item, or removing
                     // an acceptance; nothing is ever edited
                     SetRequestMethod::SecurityAcceptance(s) => {
                         if s.update.as_ref().is_some_and(|u| !u.is_empty()) {
@@ -404,7 +404,7 @@ impl JmapAuthorization for AccessToken {
                                 .details("You are not authorized to accept security items"))
                         }
                     }
-                    // inbuxa: DL-15: a create runs the check, a destroy
+                    // Hearth Mail: DL-15: a create runs the check, a destroy
                     // removes a stopped node's report; the handler refuses
                     // the rest
                     SetRequestMethod::DeliverabilityReport(s) => validate_set(
@@ -414,7 +414,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysDeliverabilityCheck,
                         Permission::SysDeliverabilityCheck,
                     ),
-                    // inbuxa: DL-6, which lists are asked
+                    // Hearth Mail: DL-6, which lists are asked
                     SetRequestMethod::DeliverabilitySettings(s) => validate_set(
                         s,
                         self,
@@ -422,7 +422,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysDeliverabilityUpdate,
                         Permission::SysDeliverabilityUpdate,
                     ),
-                    // inbuxa: scheduled reports; Send now is an update (RP-18)
+                    // Hearth Mail: scheduled reports; Send now is an update (RP-18)
                     SetRequestMethod::ScheduledReport(s) => validate_set(
                         s,
                         self,
@@ -437,7 +437,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysScheduledReportUpdate,
                         Permission::SysScheduledReportUpdate,
                     ),
-                    // inbuxa: RP-19, a download reads what the report would send
+                    // Hearth Mail: RP-19, a download reads what the report would send
                     SetRequestMethod::ReportExport(s) => validate_set(
                         s,
                         self,
@@ -445,7 +445,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysScheduledReportGet,
                         Permission::SysScheduledReportGet,
                     ),
-                    // inbuxa: LH-12, exporting held data
+                    // Hearth Mail: LH-12, exporting held data
                     SetRequestMethod::HoldExport(s) => validate_set(
                         s,
                         self,
@@ -460,7 +460,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysAuditGet,
                         Permission::SysAuditGet,
                     ),
-                    // inbuxa: "Explain this" (EX-4)
+                    // Hearth Mail: "Explain this" (EX-4)
                     SetRequestMethod::Explanation(s) => validate_set(
                         s,
                         self,
@@ -468,7 +468,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysAiExplain,
                         Permission::SysAiExplain,
                     ),
-                    // inbuxa: legacy protocols off, with the listener's
+                    // Hearth Mail: legacy protocols off, with the listener's
                     SetRequestMethod::ProtocolPolicy(s) => validate_set(
                         s,
                         self,
@@ -476,7 +476,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysNetworkListenerUpdate,
                         Permission::SysNetworkListenerUpdate,
                     ),
-                    // inbuxa: legacy protocols off, per tenant, with the domain's
+                    // Hearth Mail: legacy protocols off, per tenant, with the domain's
                     SetRequestMethod::TenantProtocolPolicy(s) => validate_set(
                         s,
                         self,
@@ -484,7 +484,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysDomainUpdate,
                         Permission::SysDomainUpdate,
                     ),
-                    // inbuxa: MA-C, who may share mail, with the domain's
+                    // Hearth Mail: MA-C, who may share mail, with the domain's
                     SetRequestMethod::SharingPolicy(s) => validate_set(
                         s,
                         self,
@@ -492,7 +492,7 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysDomainUpdate,
                         Permission::SysDomainUpdate,
                     ),
-                    // inbuxa: C-4, where the front ends are: the HTTP
+                    // Hearth Mail: C-4, where the front ends are: the HTTP
                     // settings' (the method also needs sysOAuthClientUpdate)
                     SetRequestMethod::FrontEnds(s) => validate_set(
                         s,
@@ -519,10 +519,10 @@ impl JmapAuthorization for AccessToken {
                         let MethodObject::Registry(object_type) = object else {
                             unreachable!()
                         };
-                        // inbuxa: MT-2, MT-12: server-level objects are out of a tenant's reach
+                        // Hearth Mail: MT-2, MT-12: server-level objects are out of a tenant's reach
                         assert_tenant_reach(
                             self,
-                            inbuxa_features::tenancy::reach::can_write(object_type),
+                            hearth_mail_features::tenancy::reach::can_write(object_type),
                         )?;
                         let set_permissions = object_type.set_permission();
                         validate_set(
@@ -588,7 +588,7 @@ impl JmapAuthorization for AccessToken {
                 | MethodObject::TenantProtocolPolicy
                 | MethodObject::SharingPolicy
                 | MethodObject::FrontEnds => Permission::JmapEmailChanges,
-                // inbuxa: x:MaskedEmail/changes reads what /get reads
+                // Hearth Mail: x:MaskedEmail/changes reads what /get reads
                 MethodObject::Registry(object_type) => object_type.get_permission(),
             },
             RequestMethod::Copy(m) => match &m {
@@ -619,20 +619,20 @@ impl JmapAuthorization for AccessToken {
                 QueryRequestMethod::Principal(_) => Permission::JmapPrincipalQuery,
                 QueryRequestMethod::Quota(_) => Permission::JmapQuotaQuery,
                 QueryRequestMethod::ShareNotification(_) => Permission::JmapShareNotificationQuery,
-                // inbuxa: the audit log (AU-9)
+                // Hearth Mail: the audit log (AU-9)
                 QueryRequestMethod::AuditEvent(_) => Permission::SysAuditGet,
-                // inbuxa: journaling (JR-15)
+                // Hearth Mail: journaling (JR-15)
                 QueryRequestMethod::JournalEntry(_) => Permission::SysJournalSearch,
-                // inbuxa: a relay's queues
+                // Hearth Mail: a relay's queues
                 QueryRequestMethod::RelayMessage(_) => Permission::SysRelayQueueGet,
                 QueryRequestMethod::Registry(_) => {
                     let MethodObject::Registry(object_type) = object else {
                         unreachable!()
                     };
-                    // inbuxa: MT-2: server-level objects are out of a tenant's reach
+                    // Hearth Mail: MT-2: server-level objects are out of a tenant's reach
                     assert_tenant_reach(
                         self,
-                        inbuxa_features::tenancy::reach::can_read(object_type),
+                        hearth_mail_features::tenancy::reach::can_read(object_type),
                     )?;
                     object_type.query_permission()
                 }
@@ -655,7 +655,7 @@ impl JmapAuthorization for AccessToken {
     }
 }
 
-// inbuxa: MT-2
+// Hearth Mail: MT-2
 fn assert_tenant_reach(access_token: &AccessToken, reachable: bool) -> trc::Result<()> {
     if reachable || access_token.tenant_id().is_none() {
         Ok(())

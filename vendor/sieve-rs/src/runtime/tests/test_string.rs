@@ -61,7 +61,7 @@ impl TestString {
                 let mut captured_values = Vec::new();
                 let sources = ctx.eval_values(&self.source);
 
-                // inbuxa: any key matching any source makes the test true
+                // Hearth Mail: any key matching any source makes the test true
                 // (RFC 5229); a plain break only left the inner loop, and the
                 // next key overwrote the result
                 'keys: for pattern in &self.key_list {

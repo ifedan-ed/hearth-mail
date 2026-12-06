@@ -82,14 +82,14 @@ impl<T: SessionStream> Session<T> {
             }
         };
 
-        // inbuxa: a message whose part ids don't fit the stored structure
+        // Hearth Mail: a message whose part ids don't fit the stored structure
         // couldn't be delivered to a mailbox, so it's refused now rather
         // than bounced later
         if !email::message::metadata::fits_stored_metadata(&parsed_message) {
             return (&b"552 5.3.4 Message has too many MIME parts.\r\n"[..]).into();
         }
 
-        // inbuxa: past its limits the parser leaves header fields out, and
+        // Hearth Mail: past its limits the parser leaves header fields out, and
         // the server would then judge the message by fewer fields than a
         // mail client that reads the raw message sees, so such a message is
         // refused
@@ -97,7 +97,7 @@ impl<T: SessionStream> Session<T> {
             return (&b"552 5.3.4 Message has too many header fields.\r\n"[..]).into();
         }
 
-        // inbuxa: MA-S3: a shared mailbox's people send only as it over SMTP
+        // Hearth Mail: MA-S3: a shared mailbox's people send only as it over SMTP
         // too, so the answer comes back to the mailbox
         if let Some(address) = self.shared_mailbox_foreign_address(&parsed_message).await {
             return format!(
@@ -148,7 +148,7 @@ impl<T: SessionStream> Session<T> {
             .eval_if(&ac.dmarc.verify, self, self.data.session_id)
             .await
             .unwrap_or(VerifyStrategy::Relaxed);
-        // inbuxa: leave out signatures too costly to check
+        // Hearth Mail: leave out signatures too costly to check
         limit_signature_work(&mut auth_message);
 
         let dkim_output = if dkim.verify() || dmarc.verify() {
@@ -400,7 +400,7 @@ impl<T: SessionStream> Session<T> {
                 };
                 let time = Instant::now();
 
-                // inbuxa: a From header naming several domains is checked
+                // Hearth Mail: a From header naming several domains is checked
                 // against each of them and the strictest result applies
                 // (RFC 7489, Section 6.6.1). Only the author address is
                 // copied for each domain, and past MAX_DMARC_AUTHOR_DOMAINS
@@ -464,7 +464,7 @@ impl<T: SessionStream> Session<T> {
 
                 let dmarc_result = dmarc_output.result();
                 let pass = dmarc_result == DmarcResult::Pass;
-                // inbuxa: RL-18, a held message's failures bounce only then
+                // Hearth Mail: RL-18, a held message's failures bounce only then
                 if let Some(relayed) = self.data.relayed.as_mut() {
                     relayed.dmarc_pass = pass;
                 }
@@ -521,7 +521,7 @@ impl<T: SessionStream> Session<T> {
             (None, None)
         };
 
-        // inbuxa (#373): report addresses RCPT took with no account behind them
+        // Hearth Mail (#373): report addresses RCPT took with no account behind them
         let report_only = std::mem::take(&mut self.data.report_only_rcpts);
 
         // Analyze reports
@@ -573,7 +573,7 @@ impl<T: SessionStream> Session<T> {
             }
         }
 
-        // inbuxa (#373): anything other than a report to an address with no
+        // Hearth Mail (#373): anything other than a report to an address with no
         // account is refused as RCPT would have refused it
         if !report_only.is_empty() {
             self.data
@@ -670,7 +670,7 @@ impl<T: SessionStream> Session<T> {
                             | rcpt_spam_flag(scores.spam_percentage(user_score));
                     }
                 }
-                // inbuxa: RL-17: held mail was already accepted, so it is
+                // Hearth Mail: RL-17: held mail was already accepted, so it is
                 // never dropped or refused for spam: it goes to Junk
                 SpamFilterAction::Discard | SpamFilterAction::Reject
                     if self.data.relayed.as_ref().is_some_and(|r| r.held) =>
@@ -682,7 +682,7 @@ impl<T: SessionStream> Session<T> {
                         Result = "junk",
                         Reason = "Held by a relay, over the reject threshold: filed as Junk.",
                     );
-                    headers.extend_from_slice(b"X-Inbuxa-Relay: held, over reject threshold\r\n");
+                    headers.extend_from_slice(b"X-Hearth-Mail-Relay: held, over reject threshold\r\n");
                     for recipient in self.data.rcpt_to.iter_mut() {
                         recipient.flags = (recipient.flags & !RCPT_SPAM_MASK) | rcpt_spam_flag(100);
                     }
@@ -865,7 +865,7 @@ impl<T: SessionStream> Session<T> {
             }
         }
 
-        // inbuxa: DLP (dlp-and-mail-flow-rules spec, §2.1): after the system
+        // Hearth Mail: DLP (dlp-and-mail-flow-rules spec, §2.1): after the system
         // script, before headers and signing
         let mut held_draft = None;
         let (message, envelope) = match self
@@ -880,7 +880,7 @@ impl<T: SessionStream> Session<T> {
                 message,
                 envelope,
             } => {
-                self.data.future_release = inbuxa_features::mailflow::held::HOLD_SECONDS;
+                self.data.future_release = hearth_mail_features::mailflow::held::HOLD_SECONDS;
                 held_draft = Some(draft);
                 (message, envelope)
             }
@@ -984,10 +984,10 @@ impl<T: SessionStream> Session<T> {
         // Update size
         let original_message = raw_message.as_slice();
         let raw_message = edited_message.as_deref().unwrap_or(raw_message.as_slice());
-        // inbuxa: AI-15: a sender can't plant its own X-Spam-LLM
+        // Hearth Mail: AI-15: a sender can't plant its own X-Spam-LLM
         let stripped_message = spam_result
             .is_some()
-            .then(|| inbuxa_features::ai::answer::strip_header(raw_message))
+            .then(|| hearth_mail_features::ai::answer::strip_header(raw_message))
             .flatten();
         let raw_message = stripped_message.as_deref().unwrap_or(raw_message);
         message.message.size = (raw_message.len() + headers.len()) as u64;
@@ -1011,7 +1011,7 @@ impl<T: SessionStream> Session<T> {
                 .server
                 .eval_signers(&ac.dkim.sign, self, self.data.session_id)
                 .await;
-            // inbuxa: §2.6, who the held message is from and to
+            // Hearth Mail: §2.6, who the held message is from and to
             let held_envelope = held_draft.as_ref().map(|_| {
                 (
                     message.message.return_path.to_string(),
@@ -1042,7 +1042,7 @@ impl<T: SessionStream> Session<T> {
             {
                 self.state = State::Accepted(queue_id);
                 self.data.messages_sent += 1;
-                // inbuxa: MA-D0a, AL-9: a send as someone else is recorded
+                // Hearth Mail: MA-D0a, AL-9: a send as someone else is recorded
                 self.audit_queued_send_as(queue_id).await;
                 if let (Some(draft), Some((sender, recipients, size))) = (held_draft, held_envelope)
                 {
@@ -1127,7 +1127,7 @@ impl<T: SessionStream> Session<T> {
             };
 
             // Resolve queue
-            // inbuxa: a mail flow rule's route comes before the strategy
+            // Hearth Mail: a mail flow rule's route comes before the strategy
             let queue_name = match &self.data.mailflow_queue {
                 Some(queue) => queue.clone(),
                 None => self
@@ -1282,7 +1282,7 @@ impl<T: SessionStream> Session<T> {
             headers.extend_from_slice(b")");
         }
         headers.extend_from_slice(b")\r\n\t");
-        // inbuxa: RL-23: a relayed message's TLS is the relay's with the sender
+        // Hearth Mail: RL-23: a relayed message's TLS is the relay's with the sender
         let tls = match self.data.relayed.as_ref().and_then(|r| r.tls.as_ref()) {
             Some((version, cipher)) => Some((version.clone().into(), cipher.clone().into())),
             None if self.stream.is_tls() => Some(self.stream.tls_version_and_cipher()),
@@ -1345,7 +1345,7 @@ fn parse_dkim2_dsn<'x, 'r>(
         }
     }
 
-    // inbuxa: mail-auth parses the returned headers on its own, keeping every
+    // Hearth Mail: mail-auth parses the returned headers on its own, keeping every
     // field, and a text/rfc822-headers part isn't covered by the parser's
     // limits, so one with too many fields isn't looked at
     if !returned.is_empty() && raw_header_fields(returned) <= MAX_PART_HEADER_FIELDS {
@@ -1357,15 +1357,15 @@ fn parse_dkim2_dsn<'x, 'r>(
     }
 }
 
-// inbuxa: the most author domains a From header may name for DMARC to
+// Hearth Mail: the most author domains a From header may name for DMARC to
 // check each of them
 const MAX_DMARC_AUTHOR_DOMAINS: usize = 10;
 
-// inbuxa: the most header fields one part of a message received over SMTP
+// Hearth Mail: the most header fields one part of a message received over SMTP
 // may have. Real mail has tens, a long relay history a few hundred.
 pub const MAX_PART_HEADER_FIELDS: usize = 1_000;
 
-// inbuxa: the header fields of a raw message, counted up to the blank line
+// Hearth Mail: the header fields of a raw message, counted up to the blank line
 // that ends them, and only to one past MAX_PART_HEADER_FIELDS
 fn raw_header_fields(raw: &[u8]) -> usize {
     let mut fields = 0;
@@ -1384,7 +1384,7 @@ fn raw_header_fields(raw: &[u8]) -> usize {
     fields
 }
 
-// inbuxa: whether no part of the message, nested messages included, has
+// Hearth Mail: whether no part of the message, nested messages included, has
 // more than MAX_PART_HEADER_FIELDS header fields and the parser kept every
 // field (it keeps 10,000 per part and MAX_HEADERS_PER_MESSAGE in all)
 pub fn fits_header_limits(message: &mail_parser::Message<'_>) -> bool {
@@ -1404,7 +1404,7 @@ pub fn fits_header_limits(message: &mail_parser::Message<'_>) -> bool {
     total < mail_parser::parsers::message::MAX_HEADERS_PER_MESSAGE
 }
 
-// inbuxa: the most DKIM-Signature fields checked in one message, the most
+// Hearth Mail: the most DKIM-Signature fields checked in one message, the most
 // h= entries in a DKIM or ARC signature, and the most header fields a
 // message may have for its signatures to be checked. Finding the signed
 // headers takes time proportional to the h= entries times the header
@@ -1414,7 +1414,7 @@ pub const MAX_DKIM_SIGNATURES: usize = 10;
 pub const MAX_SIGNED_HEADERS: usize = 128;
 pub const MAX_SIGNED_MESSAGE_HEADERS: usize = 1_000;
 
-// inbuxa: the most values (selector and signature pairs) in one DKIM2
+// Hearth Mail: the most values (selector and signature pairs) in one DKIM2
 // signature's s= list, the most ARC sets or DKIM2 signatures and message
 // instances in a chain (mail-auth allows 50), and the longest ARC or DKIM2
 // header field. Each s= value is a key lookup and a check over all the
@@ -1424,7 +1424,7 @@ pub const MAX_DKIM2_SIGNATURE_VALUES: usize = 4;
 pub const MAX_SIGNATURE_CHAIN: usize = 20;
 pub const MAX_SIGNATURE_HEADER_BYTES: usize = 64 * 1024;
 
-// inbuxa: leaves out the DKIM signatures past the limits above, which are
+// Hearth Mail: leaves out the DKIM signatures past the limits above, which are
 // then not checked at all (RFC 6376, Section 6.1, lets a verifier limit the
 // signatures it checks), leaves out a DKIM2 chain past them (the message
 // then has no DKIM2 result), and marks an ARC chain past them as broken.
@@ -1477,7 +1477,7 @@ pub fn limit_signature_work(message: &mut AuthenticatedMessage<'_>) {
     }
 }
 
-// inbuxa: the distinct author domains of the From header, as DMARC compares
+// Hearth Mail: the distinct author domains of the From header, as DMARC compares
 // them, each with its first address. It stops one past
 // MAX_DMARC_AUTHOR_DOMAINS, so a From header naming thousands costs no more.
 fn dmarc_author_domains<'x>(message: &'x AuthenticatedMessage<'_>) -> Vec<(Cow<'x, str>, &'x str)> {
@@ -1497,7 +1497,7 @@ fn dmarc_author_domains<'x>(message: &'x AuthenticatedMessage<'_>) -> Vec<(Cow<'
     domains
 }
 
-// inbuxa: orders DMARC results so that a failure under the strictest policy
+// Hearth Mail: orders DMARC results so that a failure under the strictest policy
 // wins, then a failure, then no result, then a pass
 fn dmarc_strictness(output: &DmarcOutput) -> (u8, u8, u8) {
     let policy = match output.policy() {
@@ -1529,7 +1529,7 @@ mod tests {
         .into_bytes()
     }
 
-    // inbuxa: the author domains are deduplicated, and a From header naming
+    // Hearth Mail: the author domains are deduplicated, and a From header naming
     // thousands of domains is looked at only up to one past the cap
     #[test]
     fn dmarc_author_domains_are_capped() {
@@ -1553,7 +1553,7 @@ mod tests {
         assert_eq!(domains.len(), 11);
     }
 
-    // inbuxa: an ARC chain is marked broken only when one of its signatures
+    // Hearth Mail: an ARC chain is marked broken only when one of its signatures
     // is too costly to check, and a message without one keeps no ARC error
     #[test]
     fn signature_limits_leave_arc_alone_without_a_chain() {
@@ -1588,7 +1588,7 @@ mod tests {
         assert!(!message.has_arc_errors);
     }
 
-    // inbuxa: a part may have up to MAX_PART_HEADER_FIELDS header fields,
+    // Hearth Mail: a part may have up to MAX_PART_HEADER_FIELDS header fields,
     // nested messages included, and a message whose fields the parser left
     // out doesn't fit either
     #[test]
@@ -1628,7 +1628,7 @@ mod tests {
         assert!(!parse(&raw));
     }
 
-    // inbuxa: the headers a DSN returns as text/rfc822-headers are parsed
+    // Hearth Mail: the headers a DSN returns as text/rfc822-headers are parsed
     // for DKIM2 only up to MAX_PART_HEADER_FIELDS fields
     #[test]
     fn dkim2_dsn_returned_headers_are_limited() {
@@ -1660,7 +1660,7 @@ mod tests {
         }
     }
 
-    // inbuxa: a DKIM2 chain with a signature of more than four s= values,
+    // Hearth Mail: a DKIM2 chain with a signature of more than four s= values,
     // more than MAX_SIGNATURE_CHAIN links or a field over
     // MAX_SIGNATURE_HEADER_BYTES is left out, and an ARC chain past those
     // limits is marked broken

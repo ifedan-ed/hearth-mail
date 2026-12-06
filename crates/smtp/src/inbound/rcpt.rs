@@ -73,7 +73,7 @@ impl<T: SessionStream> Session<T> {
                 .await;
         }
 
-        // inbuxa: xtext decodes "+0D+0A" to a line break; ORCPT has to be
+        // Hearth Mail: xtext decodes "+0D+0A" to a line break; ORCPT has to be
         // printable ASCII (RFC 3461, Section 4)
         if to
             .orcpt
@@ -245,7 +245,7 @@ impl<T: SessionStream> Session<T> {
             Ok(RcptResolution::Expand(members)) => {
                 rcpt_members = Some(members);
             }
-            // inbuxa (#373): DMARC and TLS reports go to postmaster@ (or
+            // Hearth Mail (#373): DMARC and TLS reports go to postmaster@ (or
             // whatever the report addresses say) on every domain, and an admin
             // shouldn't need an account for each. Take them from senders who
             // haven't signed in; DATA reads the report and drops the address.

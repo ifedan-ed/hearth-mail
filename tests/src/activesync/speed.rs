@@ -36,7 +36,7 @@ pub async fn first_sync(account: &Account, cloud_user: &str, events: usize, cont
         .timeout(Duration::from_secs(300))
         .build()
         .expect("client");
-    let base = std::env::var("INBUXA_DAV_URL").expect("INBUXA_DAV_URL");
+    let base = std::env::var("HEARTH_MAIL_DAV_URL").expect("HEARTH_MAIL_DAV_URL");
     let base = base.trim_end_matches('/').to_string();
 
     let started = Instant::now();

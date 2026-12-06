@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: journaling (journaling spec, JR-1 to JR-11): the copy taken as a
+//! Hearth Mail: journaling (journaling spec, JR-1 to JR-11): the copy taken as a
 //! message is queued, after DLP and transport rules, so it has the envelope
 //! the message actually leaves or arrives with; reports to outside archives,
 //! and what happens when an archive doesn't take one.
@@ -14,7 +14,7 @@ use crate::queue::{
     spool::{QueueParams, SmtpSpool},
 };
 use common::Server;
-use inbuxa_features::{
+use hearth_mail_features::{
     audit::{Action, Actor, Outcome, Record, Target},
     hold::Member,
     journal::{
@@ -266,7 +266,7 @@ pub async fn settle(server: &Server, queue_id: u64, message: &Message) -> trc::R
                 remote_ip: None,
                 action: Action::Create,
                 target: Target {
-                    kind: "inbuxa:JournalEntry".into(),
+                    kind: "hearth-mail:JournalEntry".into(),
                     id: Some(format!("{:x}", pending.entry.queue_id)),
                     name: None,
                     account_id: None,

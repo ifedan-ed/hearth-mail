@@ -30,7 +30,7 @@ pub fn binding(parts: &[&str]) -> u64 {
 
 fn tag(key: &[u8], body: &[u8]) -> Vec<u8> {
     let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(key).expect("HMAC takes any key");
-    mac.update(b"inbuxa-scim-cursor");
+    mac.update(b"hearth-mail-scim-cursor");
     mac.update(body);
     mac.finalize().into_bytes()[..TAG_LEN].to_vec()
 }

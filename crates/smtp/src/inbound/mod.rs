@@ -15,10 +15,10 @@ pub mod dkim;
 pub mod ehlo;
 pub mod hooks;
 pub mod mail;
-pub mod mailflow; // inbuxa: DLP and mail flow rules
+pub mod mailflow; // Hearth Mail: DLP and mail flow rules
 pub mod milter;
 pub mod rcpt;
-pub mod relayed; // inbuxa: RL-23, mail an inbuxa Relay took
+pub mod relayed; // Hearth Mail: RL-23, mail an Hearth Mail Relay took
 pub mod send_limit; // Hearth Mail: the daily sending limit
 pub mod session;
 pub mod spam;

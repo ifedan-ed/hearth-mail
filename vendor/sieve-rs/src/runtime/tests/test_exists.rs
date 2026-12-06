@@ -20,7 +20,7 @@ impl TestExists {
 
         while let Some((_, message_part)) = part_iter.next() {
             for (pos, header_name) in header_names.iter().enumerate() {
-                // inbuxa: looking for a header scans the part's headers
+                // Hearth Mail: looking for a header scans the part's headers
                 if !header_exists[pos] && ctx.charge_scan(header_bytes(message_part)) {
                     return TestResult::Bool(false);
                 }

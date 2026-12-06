@@ -1,6 +1,6 @@
 [package]
-name = "inbuxa-features"
-description = "inbuxa's rebuilt features: behavior Stalwart ships only in its Enterprise Edition, rebuilt clean-room"
+name = "hearth-mail-features"
+description = "Hearth Mail's rebuilt features: behavior Stalwart ships only in its Enterprise Edition, rebuilt clean-room"
 license = "AGPL-3.0-only"
 version.workspace = true
 edition = "2024"
@@ -21,18 +21,18 @@ base64 = "0.23"
 sha2 = "0.11"
 flate2 = "1.1"
 tokio = { version = "1.53", features = ["sync", "rt"] }
-# inbuxa: DLP detectors and attachment text (dlp-and-mail-flow-rules spec)
+# Hearth Mail: DLP detectors and attachment text (dlp-and-mail-flow-rules spec)
 regex = "1.13.1"
 aho-corasick = "1.1"
 zip = "8.6"
 quick-xml = "0.41"
 mail-parser = { version = "0.11", features = ["full_encoding"] }
 mail-builder = { version = "1.0" }
-# inbuxa: scheduled reports run at a local time (scheduled-reports spec, RP-15)
+# Hearth Mail: scheduled reports run at a local time (scheduled-reports spec, RP-15)
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 chrono-tz = "0.10"
-# inbuxa: the downstream side of inbuxa Relay (relay spec)
-inbuxa-relay-proto = { path = "../relay-proto" }
+# Hearth Mail: the downstream side of Hearth Mail Relay (relay spec)
+hearth-mail-relay-proto = { path = "../relay-proto" }
 aws-lc-rs = { version = "1" }
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "aws_lc_rs", "x509-parser"] }
 time = "0.3"

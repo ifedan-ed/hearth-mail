@@ -125,7 +125,7 @@ impl<T: AsRef<Event<EventDetails>>> Serialize for JsonEventSerializer<T> {
     }
 }
 
-/// inbuxa (#456): one entry of a Log tracer writing JSON lines:
+/// Hearth Mail (#456): one entry of a Log tracer writing JSON lines:
 /// `{"timestamp", "level", "event", "description", "data"}`, where `data`
 /// holds the event's keys (and its span's) as typed values: nested events as
 /// objects, lists as arrays.

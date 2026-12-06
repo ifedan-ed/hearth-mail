@@ -26,7 +26,7 @@ pub trait SpamFilterInit {
 
 const POSTMASTER_ADDRESSES: [&str; 3] = ["postmaster", "mailer-daemon", "root"];
 
-// inbuxa: the most tokens taken from one part (the Subject counts as one)
+// Hearth Mail: the most tokens taken from one part (the Subject counts as one)
 // and from the whole message, and the most HTML parsed per message. A token
 // takes over 200 bytes and a punctuation mark is a token of its own, so
 // tokenizing a large message in full needed gigabytes. Past these limits the
