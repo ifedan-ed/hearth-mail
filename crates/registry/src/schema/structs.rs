@@ -415,7 +415,7 @@ pub struct Authentication {
     pub max_app_passwords: Option<u64>,
     #[serde(rename = "maxApiKeys")]
     pub max_api_keys: Option<u64>,
-    // inbuxa: passkeys spec, the settings
+    // Hearth Mail: passkeys spec, the settings
     #[serde(rename = "passkeysAllowed")]
     pub passkeys_allowed: bool,
     #[serde(rename = "passkeyRpId")]
@@ -624,7 +624,7 @@ pub struct ClusterNode {
     pub last_renewal: UTCDateTime,
     #[serde(rename = "status")]
     pub status: ClusterNodeStatus,
-    // inbuxa: #485, listeners this node couldn't bind, as "id address: reason"
+    // Hearth Mail: #485, listeners this node couldn't bind, as "id address: reason"
     #[serde(rename = "unboundListeners")]
     pub unbound_listeners: Map<String>,
 }
@@ -2625,13 +2625,13 @@ pub struct Domain {
     pub description: Option<String>,
     #[serde(rename = "logo")]
     pub logo: Option<String>,
-    // inbuxa: branding BT-27
+    // Hearth Mail: branding BT-27
     #[serde(rename = "logoDark")]
     pub logo_dark: Option<String>,
-    // inbuxa: passkeys spec: an off switch for this level's accounts
+    // Hearth Mail: passkeys spec: an off switch for this level's accounts
     #[serde(rename = "passkeysAllowed")]
     pub passkeys_allowed: bool,
-    // inbuxa: MT-24: names a tenant added that nobody has proven it owns
+    // Hearth Mail: MT-24: names a tenant added that nobody has proven it owns
     // yet, and the token its TXT records must carry
     #[serde(rename = "unverifiedNames")]
     pub unverified_names: Map<String>,
@@ -2794,7 +2794,7 @@ pub struct Enterprise {
     pub license_key: SecretKeyOptional,
     #[serde(rename = "logoUrl")]
     pub logo_url: Option<String>,
-    // inbuxa: branding BT-27
+    // Hearth Mail: branding BT-27
     #[serde(rename = "logoUrlDark")]
     pub logo_url_dark: Option<String>,
 }
@@ -3702,8 +3702,8 @@ pub enum MtaRoute {
     Mx(MtaRouteMx),
     Relay(MtaRouteRelay),
     Local(MtaRouteCommon),
-    // inbuxa: relay spec, RL-24
-    InbuxaRelay(MtaRouteInbuxaRelay),
+    // Hearth Mail: relay spec, RL-24
+    HearthMailRelay(MtaRouteHearthMailRelay),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -3715,10 +3715,10 @@ pub struct MtaRouteCommon {
     pub description: Option<String>,
 }
 
-// inbuxa: through inbuxa Relays (relay spec, RL-24)
+// Hearth Mail: through Hearth Mail Relays (relay spec, RL-24)
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct MtaRouteInbuxaRelay {
+pub struct MtaRouteHearthMailRelay {
     #[serde(rename = "relays")]
     pub relays: Map<String>,
     #[serde(rename = "name")]
@@ -4064,7 +4064,7 @@ pub struct OidcDirectory {
     pub claim_groups: Option<String>,
     #[serde(rename = "memberTenantId")]
     pub member_tenant_id: Option<Id>,
-    // inbuxa: http-directory-services-13
+    // Hearth Mail: http-directory-services-13
     #[serde(rename = "opaqueTokens")]
     pub opaque_tokens: Option<OidcOpaqueTokens>,
     #[serde(rename = "introspectionUrl")]
@@ -5290,7 +5290,7 @@ pub struct SpamSettings {
     pub trust_replies: bool,
     #[serde(rename = "spamFilterRulesUrl")]
     pub spam_filter_rules_url: Option<String>,
-    // inbuxa: #401, read links in QR codes in a message's images
+    // Hearth Mail: #401, read links in QR codes in a message's images
     #[serde(rename = "scanQrCodes")]
     pub scan_qr_codes: bool,
 }
@@ -5718,10 +5718,10 @@ pub struct Tenant {
     pub created_at: UTCDateTime,
     #[serde(rename = "logo")]
     pub logo: Option<String>,
-    // inbuxa: branding BT-27
+    // Hearth Mail: branding BT-27
     #[serde(rename = "logoDark")]
     pub logo_dark: Option<String>,
-    // inbuxa: passkeys spec: an off switch for this level's accounts
+    // Hearth Mail: passkeys spec: an off switch for this level's accounts
     #[serde(rename = "passkeysAllowed")]
     pub passkeys_allowed: bool,
     #[serde(rename = "roles")]
@@ -6011,7 +6011,7 @@ pub struct TracerLog {
     pub events: Map<trc::EventType>,
     #[serde(rename = "eventsPolicy")]
     pub events_policy: EventPolicy,
-    // inbuxa: #456
+    // Hearth Mail: #456
     #[serde(rename = "format")]
     pub format: LogFormat,
 }

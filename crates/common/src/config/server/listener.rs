@@ -48,7 +48,7 @@ impl Listeners {
         // Parse servers
         if !bp.registry.is_recovery_mode() {
             let system = bp.setting_infallible::<SystemSettings>().await;
-            // inbuxa: K-C6: PROXY copies of mail listeners, from the environment
+            // Hearth Mail: K-C6: PROXY copies of mail listeners, from the environment
             let proxy = match crate::manager::listener_ports::proxy_listeners(
                 types::branding::env_var("MAIL_PROXY_LISTENERS")
                     .ok()
@@ -104,7 +104,7 @@ impl Listeners {
                         bp.build_warning(
                             ObjectType::NetworkListener.singleton(),
                             format!(
-                                "INBUXA_MAIL_PROXY_LISTENERS names '{name}', but this server \
+                                "HEARTH_MAIL_MAIL_PROXY_LISTENERS names '{name}', but this server \
                                  has no listener of that name to copy"
                             ),
                         );

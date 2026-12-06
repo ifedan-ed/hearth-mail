@@ -6,7 +6,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-// inbuxa: composite stores (sharded members, read replicas) nest store
+// Hearth Mail: composite stores (sharded members, read replicas) nest store
 // futures deeply enough to pass rustc's default query depth
 #![recursion_limit = "512"]
 #![warn(clippy::large_futures)]
@@ -32,7 +32,7 @@ pub mod blob;
 pub mod changes;
 pub mod email;
 pub mod identity;
-pub mod inbuxa; // inbuxa: the fork's own features
+pub mod hearth_mail; // Hearth Mail: the fork's own features
 pub mod mailbox;
 pub mod principal;
 pub mod push;

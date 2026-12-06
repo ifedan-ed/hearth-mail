@@ -4,15 +4,15 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: which legal holds cover an account (audit-hold-lock spec, LH-2,
+//! Hearth Mail: which legal holds cover an account (audit-hold-lock spec, LH-2,
 //! LH-11), for the paths that destroy data. Read from the store every time,
 //! not cached: a hold placed on one node must bind every node at once, and
 //! there are few holds.
 
 use crate::Server;
 use ahash::AHashMap;
-use inbuxa_features::undelete::data::{self as undelete_data, KeptAccount};
-use inbuxa_features::{
+use hearth_mail_features::undelete::data::{self as undelete_data, KeptAccount};
+use hearth_mail_features::{
     hold::{self, HELD_UNTIL, Hold, Keeping, Member, is_held_until},
     undelete::records,
 };
@@ -161,7 +161,7 @@ impl Server {
     /// How `account_id`'s deleted items are kept: its holds' ranges and the
     /// undelete period in force now (LH-4, UD-6a).
     pub async fn keeping(&self, account_id: u32) -> trc::Result<Keeping> {
-        let retention = inbuxa_features::undelete::settings::retention(self.registry())
+        let retention = hearth_mail_features::undelete::settings::retention(self.registry())
             .await?
             .items;
         Ok(Keeping::new(retention, &self.holds_on(account_id).await?))
@@ -182,7 +182,7 @@ impl Server {
         // LH-8: the accounts undelete still keeps after deletion. A gone account
         // can't be looked up to find its domain or tenant, so its kept record
         // carries them; its archived items have to follow the holds all the same.
-        let kept_items_retention = inbuxa_features::undelete::settings::retention(registry)
+        let kept_items_retention = hearth_mail_features::undelete::settings::retention(registry)
             .await?
             .items;
         let kept_accounts: AHashMap<u32, KeptAccount> = undelete_data::kept_accounts(data)
@@ -238,7 +238,7 @@ impl Server {
 
         // LH-8, LH-10: deleted accounts kept by undelete follow the holds
         // too. Their DestroyAccount task defers itself while they're kept.
-        let retention = inbuxa_features::undelete::settings::retention(registry)
+        let retention = hearth_mail_features::undelete::settings::retention(registry)
             .await?
             .accounts;
         for (account_id, mut kept) in undelete_data::kept_accounts(data).await? {

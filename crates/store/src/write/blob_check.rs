@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: what the store-check spec (docs/spec/features/store-check.md)
+//! Hearth Mail: what the store-check spec (docs/spec/features/store-check.md)
 //! reads from the store: each blob the data holds a link to, with who holds
 //! it, one slice of the blob index at a time (SV-3), and whether a blob is
 //! in the blob store without reading all of it (SV-2, quick).
@@ -39,7 +39,7 @@ pub struct LinkedBlob {
     pub hash: BlobHash,
     pub committed: bool,
     pub holders: Vec<BlobHolder>,
-    /// inbuxa: blob-store-change spec, BM-5: a link that hasn't expired
+    /// Hearth Mail: blob-store-change spec, BM-5: a link that hasn't expired
     /// and names nothing: an upload, a cached app bundle, a journal entry.
     pub temporary: bool,
 }
@@ -54,7 +54,7 @@ impl Store {
         Ok(blobs)
     }
 
-    /// inbuxa: blob-store-change spec, BM-5: every blob in one slice of the
+    /// Hearth Mail: blob-store-change spec, BM-5: every blob in one slice of the
     /// blob index that something holds, a plain link that hasn't expired
     /// included. Expired links are left out.
     pub async fn blobs_to_copy(&self, slice: u8) -> trc::Result<Vec<LinkedBlob>> {
@@ -177,7 +177,7 @@ impl BlobStore {
                 Ok(false)
             }
             BlobStore::Store(_) => self.raw_get(key).await.map(|b| b.is_some()),
-            // inbuxa: blob-store-change spec, BM-3
+            // Hearth Mail: blob-store-change spec, BM-3
             BlobStore::Moving(store) => store.blob_present(key).await,
         }
     }

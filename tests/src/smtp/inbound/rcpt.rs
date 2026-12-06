@@ -198,7 +198,7 @@ async fn rcpt() {
     assert!((rcpt.flags & (RCPT_NOTIFY_DELAY | RCPT_NOTIFY_SUCCESS | RCPT_NOTIFY_FAILURE)) != 0);
     assert_eq!(rcpt.dsn_info.as_ref().unwrap(), "Jane.Doe@Foobar.org");
 
-    // inbuxa: an ENVID or ORCPT that decodes to anything but printable ASCII
+    // Hearth Mail: an ENVID or ORCPT that decodes to anything but printable ASCII
     // (RFC 3461) is refused, so a line break can't reach a later command
     session.rset().await;
     session

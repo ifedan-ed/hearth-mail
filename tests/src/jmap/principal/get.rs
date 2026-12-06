@@ -61,9 +61,9 @@ pub async fn test(test: &TestServer) {
           "url": "wss://127.0.0.1:8899/jmap/ws",
           "supportsPush": true
         },
-        // inbuxa: the fork's own capability (contract C-1, multi-tenancy MT-22)
-        "urn:inbuxa:jmap": {},
-        // inbuxa: Fastmail's Masked Email API (masked email)
+        // Hearth Mail: the fork's own capability (contract C-1, multi-tenancy MT-22)
+        "urn:hearth-mail:jmap": {},
+        // Hearth Mail: Fastmail's Masked Email API (masked email)
         "https://www.fastmail.com/dev/maskedemail": {}
       },
       "accounts": {
@@ -184,11 +184,11 @@ pub async fn test(test: &TestServer) {
               "currentUserPrincipalId": john_id
             },
             "urn:ietf:params:jmap:mail:share": {},
-            "urn:inbuxa:jmap:registry": {},
-            // inbuxa: MT-22, the logo that applies to the account, and
+            "urn:hearth-mail:jmap:registry": {},
+            // Hearth Mail: MT-22, the logo that applies to the account, and
             // LP-19, whether the legacy protocols are open to it, and
             // ai-explain EX-1, whether Explain can be offered
-            "urn:inbuxa:jmap": { "logo": null, "legacyProtocols": "enabled", "legacyAllowed": ["imap", "pop3", "manageSieve", "submission"], "aiExplain": false, "mailSharing": true, "addAccounts": true, "passkeysAllowed": true, "maxPasskeys": 10 },
+            "urn:hearth-mail:jmap": { "logo": null, "legacyProtocols": "enabled", "legacyAllowed": ["imap", "pop3", "manageSieve", "submission"], "aiExplain": false, "mailSharing": true, "addAccounts": true, "passkeysAllowed": true, "maxPasskeys": 10 },
             "https://www.fastmail.com/dev/maskedemail": {}
           }
         }
@@ -204,7 +204,7 @@ pub async fn test(test: &TestServer) {
         "urn:ietf:params:jmap:quota": john_id,
         "urn:ietf:params:jmap:principals": john_id,
         "urn:ietf:params:jmap:mail:share": john_id,
-        "urn:inbuxa:jmap:registry": john_id,
+        "urn:hearth-mail:jmap:registry": john_id,
         "https://www.fastmail.com/dev/maskedemail": john_id
       },
       "username": "jdoe@example.com",

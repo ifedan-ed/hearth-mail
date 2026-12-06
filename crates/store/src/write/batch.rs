@@ -26,7 +26,7 @@ use types::{
 };
 use utils::{map::vec_map::VecMap, snowflake::SnowflakeIdGenerator};
 
-/// inbuxa: MT-20: sets each tenant storage change's tenant from the account
+/// Hearth Mail: MT-20: sets each tenant storage change's tenant from the account
 /// it's under; one with no tenant becomes a repeat of its account switch,
 /// which writes nothing.
 fn retarget_tenant_quota(ops: &mut [Operation], tenant_of: impl Fn(u32) -> Option<u32>) {
@@ -61,7 +61,7 @@ fn retarget_tenant_quota(ops: &mut [Operation], tenant_of: impl Fn(u32) -> Optio
     }
 }
 
-/// inbuxa: MT-20: a tenant storage change never resolved is dropped rather
+/// Hearth Mail: MT-20: a tenant storage change never resolved is dropped rather
 /// than written under the placeholder.
 fn drop_unresolved_tenant_quota(ops: &mut [Operation]) {
     let mut current = None;
@@ -491,7 +491,7 @@ impl BatchBuilder {
         }
     }
 
-    /// inbuxa: MT-20: the accounts whose data this batch's tenant storage
+    /// Hearth Mail: MT-20: the accounts whose data this batch's tenant storage
     /// changes are for, so their tenants can be looked up.
     pub fn tenant_quota_accounts(&self) -> Vec<u32> {
         let mut accounts = Vec::new();
@@ -515,7 +515,7 @@ impl BatchBuilder {
         accounts
     }
 
-    /// inbuxa: MT-20: points each tenant storage change at the tenant of the
+    /// Hearth Mail: MT-20: points each tenant storage change at the tenant of the
     /// account whose data it is, whoever made the change, so an account's
     /// usage and its tenant's always move together. A change for an account
     /// with no tenant is dropped.

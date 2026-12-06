@@ -25,17 +25,17 @@ use std::time::Duration;
 use tokio_postgres::NoTls;
 use utils::tls::rustls_client_config;
 
-/// inbuxa: how long a request waits for a pooled connection.
+/// Hearth Mail: how long a request waits for a pooled connection.
 pub(crate) const POOL_WAIT_TIMEOUT: Duration = Duration::from_secs(30);
-/// inbuxa: how long opening a connection may take when the store sets no
+/// Hearth Mail: how long opening a connection may take when the store sets no
 /// timeout of its own.
 pub(crate) const POOL_CREATE_TIMEOUT: Duration = Duration::from_secs(15);
-/// inbuxa: how long checking a pooled connection before reuse may take.
+/// Hearth Mail: how long checking a pooled connection before reuse may take.
 pub(crate) const POOL_RECYCLE_TIMEOUT: Duration = Duration::from_secs(10);
-/// inbuxa: idle time before TCP keepalive probes start.
+/// Hearth Mail: idle time before TCP keepalive probes start.
 pub(crate) const POOL_KEEPALIVE_IDLE: Duration = Duration::from_secs(60);
 
-/// inbuxa: the pool's timeouts. Opening a connection is bounded by the
+/// Hearth Mail: the pool's timeouts. Opening a connection is bounded by the
 /// store's own timeout when it has one; waiting for one covers at least that
 /// long, so a slow connect isn't cut short by the wait.
 pub(crate) fn pool_timeouts(connect_timeout: Option<Duration>) -> Timeouts {
@@ -49,7 +49,7 @@ pub(crate) fn pool_timeouts(connect_timeout: Option<Duration>) -> Timeouts {
 
 impl PostgresStore {
     pub async fn open(config: structs::PostgreSqlStore) -> Result<Store, String> {
-        // inbuxa: ST-15: where the primary is, to tell a replica from it
+        // Hearth Mail: ST-15: where the primary is, to tell a replica from it
         let primary_location = (
             config.host.clone(),
             config.port as u16,
@@ -70,7 +70,7 @@ impl PostgresStore {
                 PostgreSqlRecyclingMethod::Clean => RecyclingMethod::Clean,
             },
         });
-        // inbuxa: upstream set no pool timeouts, so a request waited for a
+        // Hearth Mail: upstream set no pool timeouts, so a request waited for a
         // free connection, or for one to be made or recycled, for as long as
         // it took: forever when the server stopped answering. A worker now
         // gets an error instead and the task or request is retried.
@@ -96,7 +96,7 @@ impl PostgresStore {
         .map_err(|e| format!("Failed to create connection pool: {e}"))?;
         let ts_configs = discover_ts_configs(&primary_pool).await;
 
-        // inbuxa: ST-5 to ST-15: each replica inherits the primary's settings
+        // Hearth Mail: ST-5 to ST-15: each replica inherits the primary's settings
         // except where it is and how to sign in
         let mut replicas = vec![];
         for replica in config.read_replicas {
@@ -157,8 +157,8 @@ impl PostgresStore {
                 SUBSPACE_TASK_QUEUE,
                 SUBSPACE_DELETED_ITEMS,
                 SUBSPACE_SPAM_SAMPLES,
-                crate::SUBSPACE_INBUXA, // inbuxa: masked email
-                // inbuxa: SL-16: the fork's large data, from layout version 3
+                crate::SUBSPACE_HEARTH_MAIL, // Hearth Mail: masked email
+                // Hearth Mail: SL-16: the fork's large data, from layout version 3
                 crate::SUBSPACE_AUDIT,
                 crate::SUBSPACE_JOURNAL,
                 crate::SUBSPACE_HOLDS,
@@ -221,7 +221,7 @@ impl PostgresStore {
                 .map_err(into_error)?;
             }
 
-            // inbuxa: SL-10: in-memory counters keep their expiry in their
+            // Hearth Mail: SL-10: in-memory counters keep their expiry in their
             // row. Added only when missing, so a start doesn't lock the table.
             let table = crate::subspace_name(SUBSPACE_IN_MEMORY_COUNTER).to_string();
             let has_expiry = conn
@@ -302,7 +302,7 @@ async fn create_search_tables<T: SearchableField + PsqlSearchField + 'static>(
     for field in T::all_fields() {
         if field.is_text() || field.is_json() {
             let column_name = field.column();
-            // inbuxa: with GIN's default fastupdate=on, new entries wait in
+            // Hearth Mail: with GIN's default fastupdate=on, new entries wait in
             // an unindexed pending list that every search scans in full
             // until a VACUUM (or 4 MB of backlog) merges it. On a mailbox
             // taking steady mail that list never drains and searches slow
@@ -327,7 +327,7 @@ async fn create_search_tables<T: SearchableField + PsqlSearchField + 'static>(
             conn.execute(&create_index_query, &[])
                 .await
                 .map_err(into_error)?;
-            // inbuxa: every sorted query is for one account, so an index led
+            // Hearth Mail: every sorted query is for one account, so an index led
             // by the account column answers "this account, in this order"
             // with an ordered scan instead of sorting the account's rows.
             // The tracing table has no account column.
@@ -346,7 +346,7 @@ async fn create_search_tables<T: SearchableField + PsqlSearchField + 'static>(
     Ok(())
 }
 
-/// inbuxa: turns fastupdate off on a GIN index made with the default and
+/// Hearth Mail: turns fastupdate off on a GIN index made with the default and
 /// merges the pending list it has built up. Idempotent: an index that already
 /// has the option is left alone, so this costs one catalog read per index at
 /// startup. A failure is logged and startup goes on, since search still works,

@@ -26,12 +26,12 @@ pub mod headers;
 pub mod html;
 pub mod init;
 pub mod ip;
-pub mod llm; // inbuxa: AI spam classification
+pub mod llm; // Hearth Mail: AI spam classification
 pub mod messageid;
 pub mod mime;
 mod mime_types;
 pub mod pyzor;
-pub mod qr; // inbuxa: #401, links in QR codes
+pub mod qr; // Hearth Mail: #401, links in QR codes
 pub mod received;
 pub mod recipient;
 pub mod replyto;

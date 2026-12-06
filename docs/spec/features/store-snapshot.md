@@ -1,7 +1,7 @@
 # Feature spec: a snapshot of the store, without stopping the server
 
-Status: building, 2026-11-09 (inbuxa-server #323). Not a rebuild (SPEC.md
-§4): inbuxa's own design.
+Status: building, 2026-11-09 (hearth-mail-server #323). Not a rebuild (SPEC.md
+§4): Hearth Mail's own design.
 
 ## Provenance
 
@@ -29,7 +29,7 @@ back while the server is stopped.
 
 ## Requirements
 
-- **SN-1.** A snapshot is an `inbuxa:StoreSnapshot` under `urn:inbuxa:jmap`.
+- **SN-1.** A snapshot is an `hearth-mail:StoreSnapshot` under `urn:hearth-mail:jmap`.
   It needs RocksDB as the data store. With any other data store a create
   is refused, and the refusal says to use the database's own backup:
   PostgreSQL's or MySQL's, or FoundationDB's.
@@ -148,6 +148,6 @@ the store is copied twice.
 
 ## Not yet
 
-- The console's page and an `inbuxa-cli` command a backup tool can call
+- The console's page and an `hearth-mail-cli` command a backup tool can call
   and wait on.
 - SQLite as the data store (`VACUUM INTO` would do it).

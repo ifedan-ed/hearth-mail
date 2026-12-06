@@ -60,7 +60,7 @@ ok("re-saving a pre-rename filter", not r.get("notUpdated"), r.get("notUpdated")
 
 # 4. The 0.16 web interface: switched off on first open, record kept.
 A = json.load(open(os.path.join(os.environ["FIXTURE"], "admin.json")))
-adm = Jmap(BASE, A["username"], A["secret"], ["urn:inbuxa:jmap:registry"])
+adm = Jmap(BASE, A["username"], A["secret"], ["urn:hearth-mail:jmap:registry"])
 apps = adm.call(("x:Application/get", {"ids": None}))[0]["list"]
 webui = [a for a in apps if (a.get("resourceUrl") or "").startswith("https://github.com/stalwartlabs/webui/")]
 ok("0.16 web interface switched off, record kept", webui and not any(a.get("enabled") for a in webui),

@@ -182,7 +182,7 @@ impl HttpResponse {
         self
     }
 
-    /// inbuxa: the same, for a response that required authentication.
+    /// Hearth Mail: the same, for a response that required authentication.
     ///
     /// `public` lets any cache keep the body and hand it to anyone, and
     /// `immutable` means a browser will not revalidate it for a year. On a
@@ -199,7 +199,7 @@ impl HttpResponse {
         self
     }
 
-    /// inbuxa: for an anonymous document that echoes what it was asked
+    /// Hearth Mail: for an anonymous document that echoes what it was asked
     /// (autoconfig, autodiscover): never sniffed as, or run as, a page on
     /// this origin, whatever ends up in it (R-13).
     pub fn with_sandbox_policy(self) -> Self {
@@ -288,7 +288,7 @@ impl HttpResponse {
                 ),
         }
         .unwrap_or_else(|_| {
-            // inbuxa: a header that isn't a valid header value (a client's
+            // Hearth Mail: a header that isn't a valid header value (a client's
             // text copied into it) fails the request, not the connection
             let mut response = hyper::Response::new(
                 Full::new(Bytes::new())

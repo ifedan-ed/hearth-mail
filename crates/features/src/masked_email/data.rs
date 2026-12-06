@@ -5,7 +5,7 @@
  */
 
 //! What the fork keeps beside upstream's `x:MaskedEmail` record, in its own
-//! subspace (`store::SUBSPACE_INBUXA`). Every key starts with `M`, so other
+//! subspace (`store::SUBSPACE_HEARTH_MAIL`). Every key starts with `M`, so other
 //! fork features can share the subspace. After it, one byte names the kind:
 //!
 //! - `m` + mask id: the mask's `Record` (state, last mail, pending deadline).
@@ -20,7 +20,7 @@
 
 use crate::masked_email::State;
 use store::{
-    Deserialize, IterateParams, SUBSPACE_INBUXA, Serialize, Store, ValueKey,
+    Deserialize, IterateParams, SUBSPACE_HEARTH_MAIL, Serialize, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use trc::AddContext;
@@ -38,7 +38,7 @@ fn class(kind: u8, rest: &[u8]) -> ValueClass {
     key.push(kind);
     key.extend_from_slice(rest);
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }

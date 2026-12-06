@@ -6,7 +6,7 @@
 
 //! The downstream's relay keys, wrapped (RL-35): the link CA key, the
 //! sealing key and each relay's recipient key are stored encrypted under a
-//! key the store doesn't hold, from the file `INBUXA_RELAY_KEY_FILE` names.
+//! key the store doesn't hold, from the file `HEARTH_MAIL_RELAY_KEY_FILE` names.
 //!
 //! A [`Secret`] is stored as before, a string, while no file is named, and
 //! as `{"wrapped": nonce || ciphertext}` once one is. A secret read in the
@@ -24,14 +24,14 @@ use base64::{
     Engine,
     engine::general_purpose::{STANDARD, URL_SAFE},
 };
-use inbuxa_relay_proto::b64;
+use hearth_mail_relay_proto::b64;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de, ser};
 
 /// Names the key file.
-pub const ENV: &str = "INBUXA_RELAY_KEY_FILE";
+pub const ENV: &str = "HEARTH_MAIL_RELAY_KEY_FILE";
 
 /// Bound to every wrapped secret, so nothing else under the key opens as one.
-const AAD: &[u8] = b"inbuxa relay key v1";
+const AAD: &[u8] = b"Hearth Mail relay key v1";
 
 /// The key from the file, none when no file is named, or why it can't be
 /// read.
@@ -319,7 +319,7 @@ mod tests {
 
     #[test]
     fn key_files() {
-        let dir = std::env::temp_dir().join(format!("inbuxa-relay-key-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hearth-mail-relay-key-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("relay.key");
         for good in [

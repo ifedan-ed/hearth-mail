@@ -560,7 +560,7 @@ pub async fn test(test: &mut TestServer) {
         .await;
     stub.set(Mode::Echo);
     user.activate_script(concat!(
-        "require [\"vnd.inbuxa.expressions\", \"editheader\", \"variables\"];\n",
+        "require [\"vnd.hearth-mail.expressions\", \"editheader\", \"variables\"];\n",
         "let \"a\" \"llm_prompt('echo-test', 'hello world', 0.5)\";\n",
         "let \"b\" \"llm_prompt('no-such-model', 'x', 0.5)\";\n",
         "addheader \"X-Llm-Echo\" \"${a}\";\n",
@@ -717,15 +717,15 @@ pub async fn ai_tests() {
     }
 }
 
-/// Acceptance test 22 (compat): INBUXA's `LLM_*` spam tags read back
-/// unchanged. INBUXA has no models and the classifier off (spec, observed 1
+/// Acceptance test 22 (compat): Hearth Mail's `LLM_*` spam tags read back
+/// unchanged. Hearth Mail has no models and the classifier off (spec, observed 1
 /// and 2), so the tags are all there is. Run against a copy of its data with
-/// `INBUXA_COMPAT_ADMIN` (`name:password`), `NO_INSERT=1`, and the store's
+/// `HEARTH_MAIL_COMPAT_ADMIN` (`name:password`), `NO_INSERT=1`, and the store's
 /// `TMPDIR`/`STORE` pointing at the copy.
 #[ignore]
 #[tokio::test(flavor = "multi_thread")]
 pub async fn ai_compat() {
-    let admin = std::env::var("INBUXA_COMPAT_ADMIN").expect("INBUXA_COMPAT_ADMIN");
+    let admin = std::env::var("HEARTH_MAIL_COMPAT_ADMIN").expect("HEARTH_MAIL_COMPAT_ADMIN");
     assert!(std::env::var("NO_INSERT").is_ok(), "NO_INSERT must be set");
     let _test = TestServerBuilder::new("ai_compat")
         .await
@@ -742,7 +742,7 @@ pub async fn ai_compat() {
         Id::from(u32::MAX),
     );
 
-    admin.assert_authenticates("INBUXA_COMPAT_ADMIN").await;
+    admin.assert_authenticates("HEARTH_MAIL_COMPAT_ADMIN").await;
     let tags = admin
         .jmap_method_call("x:SpamTag/get", json!({"ids": null}))
         .await;
@@ -865,8 +865,8 @@ impl Account {
     pub(super) async fn set_limits(&self, patch: Value) {
         let response = self
             .jmap_request(
-                &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
-                json!([["inbuxa:AiLimits/set", {
+                &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"],
+                json!([["hearth-mail:AiLimits/set", {
                     "accountId": self.id_string(),
                     "update": {"singleton": patch}
                 }, "0"]]),
@@ -877,7 +877,7 @@ impl Account {
                 .0
                 .pointer("/methodResponses/0/1/updated/singleton")
                 .is_some(),
-            "inbuxa:AiLimits/set: {response:?}"
+            "hearth-mail:AiLimits/set: {response:?}"
         );
     }
 

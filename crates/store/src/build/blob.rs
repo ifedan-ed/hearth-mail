@@ -27,7 +27,7 @@ impl BlobStore {
         }
     }
 
-    /// inbuxa: the blob store a setting names. Split out of `build` so a
+    /// Hearth Mail: the blob store a setting names. Split out of `build` so a
     /// blob store the setting no longer names can be opened too, to read
     /// what was left in it (blob-store-change spec, BM-2).
     #[allow(unreachable_patterns)]
@@ -65,7 +65,7 @@ impl BlobStore {
             structs::BlobStore::FileSystem(file_system_store) => {
                 FsStore::open(file_system_store).await
             }
-            // inbuxa: ST-16 to ST-22
+            // Hearth Mail: ST-16 to ST-22
             structs::BlobStore::Sharded(sharded) => {
                 crate::backend::scaleout::ShardedBlobStore::open(sharded, data_store, warnings)
                     .await
@@ -75,7 +75,7 @@ impl BlobStore {
     }
 }
 
-/// inbuxa: blob-store-change spec, BM-1: where a blob store setting puts
+/// Hearth Mail: blob-store-change spec, BM-1: where a blob store setting puts
 /// blobs, without its credentials or tuning. Two settings with the same
 /// place read the same blobs; a different place doesn't have them.
 pub fn blob_store_location(config: &structs::BlobStore) -> String {

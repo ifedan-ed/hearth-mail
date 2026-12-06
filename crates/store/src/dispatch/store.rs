@@ -37,7 +37,7 @@ impl Store {
             #[cfg(feature = "rocks")]
             Self::RocksDb(store) => store.get_value(key).await,
             Self::Ephemeral(store) => store.get_value(key).await,
-            // inbuxa: ST-6 to ST-8, ST-12
+            // Hearth Mail: ST-6 to ST-8, ST-12
             Self::Replicated(store) => match store.read_target(key.subspace()).await {
                 Some(index) => {
                     match crate::sql_backend!(&store.replicas[index].store, db => db.get_value::<U>(key.clone()).await) {
@@ -59,7 +59,7 @@ impl Store {
         .caused_by(trc::location!())
     }
 
-    /// inbuxa: reads a set of keys in one round trip where the backend can
+    /// Hearth Mail: reads a set of keys in one round trip where the backend can
     /// (PostgreSQL: `k = ANY($1)`), one `get_value` per key elsewhere.
     /// Values come back in the keys' order, `None` for a missing key.
     /// Callers bound a batch at [`crate::READ_BATCH_SIZE`] keys so a
@@ -147,7 +147,7 @@ impl Store {
             #[cfg(feature = "rocks")]
             Self::RocksDb(store) => store.key_exists(key).await,
             Self::Ephemeral(store) => store.key_exists(key).await,
-            // inbuxa: ST-6 to ST-8, ST-12
+            // Hearth Mail: ST-6 to ST-8, ST-12
             Self::Replicated(store) => match store.read_target(key.subspace()).await {
                 Some(index) => match crate::sql_backend!(&store.replicas[index].store, db => db.key_exists(key.clone()).await) {
                     Ok(true) => {
@@ -185,7 +185,7 @@ impl Store {
             #[cfg(feature = "rocks")]
             Self::RocksDb(store) => store.iterate(params, cb).await,
             Self::Ephemeral(store) => store.iterate(params, cb).await,
-            // inbuxa: ST-6, ST-12: a failed replica iteration is repeated on
+            // Hearth Mail: ST-6, ST-12: a failed replica iteration is repeated on
             // the primary when nothing was handed to the callback yet
             #[allow(unused_mut, unused_variables)]
             Self::Replicated(store) => {
@@ -245,7 +245,7 @@ impl Store {
             #[cfg(feature = "rocks")]
             Self::RocksDb(store) => store.get_counter(key).await,
             Self::Ephemeral(store) => store.get_counter(key).await,
-            // inbuxa: ST-6, ST-12
+            // Hearth Mail: ST-6, ST-12
             Self::Replicated(store) => {
                 let key: ValueKey<ValueClass> = key.into();
                 match store.read_target(crate::Key::subspace(&key)).await {
@@ -283,7 +283,7 @@ impl Store {
             Self::PostgreSQL(store) => store.sql_query(query, &params).await,
             #[cfg(feature = "mysql")]
             Self::MySQL(store) => store.sql_query(query, &params).await,
-            // inbuxa: ST-5: operator-written statements always go to the primary
+            // Hearth Mail: ST-5: operator-written statements always go to the primary
             Self::Replicated(store) => {
                 crate::sql_backend!(&store.primary, db => db.sql_query(query, &params).await)
             }
@@ -316,7 +316,7 @@ impl Store {
             #[cfg(feature = "rocks")]
             Self::RocksDb(store) => store.write(batch).await,
             Self::Ephemeral(store) => store.write(batch).await,
-            // inbuxa: ST-5, ST-7: writes go to the primary, and record marks
+            // Hearth Mail: ST-5, ST-7: writes go to the primary, and record marks
             Self::Replicated(store) => {
                 crate::backend::scaleout::replica::note_scope_write();
                 let result = crate::sql_backend!(&store.primary, db => db.write(batch).await);
@@ -378,7 +378,7 @@ impl Store {
         .caused_by(trc::location!())
     }
 
-    /// inbuxa: SL-17: on SQL, copies the rows from `from` up to `to` into
+    /// Hearth Mail: SL-17: on SQL, copies the rows from `from` up to `to` into
     /// subspace `dest` without their first `strip` bytes, in one statement on
     /// the server, and returns how many it wrote. None where the backend has
     /// no such statement: the caller copies them itself.
@@ -407,7 +407,7 @@ impl Store {
         .caused_by(trc::location!())
     }
 
-    /// inbuxa: SL-20: drops the legacy `v` and `c` column families on
+    /// Hearth Mail: SL-20: drops the legacy `v` and `c` column families on
     /// RocksDB, which nothing writes. Elsewhere they don't exist. Returns
     /// how many it dropped.
     pub async fn drop_legacy_subspaces(&self) -> trc::Result<u64> {
@@ -520,7 +520,7 @@ impl Store {
     }
 
     pub async fn danger_destroy_account(&self, account_id: u32) -> trc::Result<()> {
-        // inbuxa: MT-20: a tenant's usage counter sits beside the account
+        // Hearth Mail: MT-20: a tenant's usage counter sits beside the account
         // with the same number, [id][u8::MAX - 1], and accounts and tenants
         // are numbered apart, so clearing the account's counters skips it
         let tenant_quota = KeySerializer::new(U32_LEN + 1)
@@ -590,7 +590,7 @@ impl Store {
         Ok(())
     }
 
-    /// inbuxa: SL-10: whether in-memory counters keep their expiry in their
+    /// Hearth Mail: SL-10: whether in-memory counters keep their expiry in their
     /// own row (`ValueOp::AddAndGetExpiring`) instead of in a marker.
     pub fn counters_keep_expiry(&self) -> bool {
         match self {
@@ -605,7 +605,7 @@ impl Store {
         }
     }
 
-    /// inbuxa: SL-12: deletes the in-memory counters whose own expiry has
+    /// Hearth Mail: SL-12: deletes the in-memory counters whose own expiry has
     /// passed, with one statement. Counters without one (written by an
     /// older build) are purged through their markers.
     #[allow(unused_variables)]

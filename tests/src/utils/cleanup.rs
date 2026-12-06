@@ -27,8 +27,8 @@ pub async fn store_destroy(store: &Store) {
         SUBSPACE_INDEXES,
         SUBSPACE_DELETED_ITEMS,
         SUBSPACE_SPAM_SAMPLES,
-        store::SUBSPACE_INBUXA, // inbuxa: masked email
-        // inbuxa: SL-16: the fork's large data
+        store::SUBSPACE_HEARTH_MAIL, // Hearth Mail: masked email
+        // Hearth Mail: SL-16: the fork's large data
         store::SUBSPACE_AUDIT,
         store::SUBSPACE_JOURNAL,
         store::SUBSPACE_HOLDS,

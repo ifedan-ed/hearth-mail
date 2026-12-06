@@ -66,7 +66,7 @@ impl Server {
                 // Domain no longer exists, remove from name cache
                 domain_names.remove(domain);
             }
-            // inbuxa: MT-24: an unproven name is no local domain
+            // Hearth Mail: MT-24: an unproven name is no local domain
             Ok(result.filter(|cached| cached.serves(domain)))
         } else {
             let domain_names_negative = &self.inner.cache.domain_names_negative;
@@ -102,7 +102,7 @@ impl Server {
                         }
                     }
 
-                    // inbuxa: MT-24: an unproven name is no local domain
+                    // Hearth Mail: MT-24: an unproven name is no local domain
                     Ok(found.filter(|cached| cached.serves(domain)))
                 } else {
                     // Cache negative result
@@ -163,7 +163,7 @@ impl Server {
                 if domain.allow_relaying {
                     flags |= DOMAIN_FLAG_RELAY;
                 }
-                // inbuxa: SCIM-15, SCIM-58: the domain is open to SCIM, and SCIM is
+                // Hearth Mail: SCIM-15, SCIM-58: the domain is open to SCIM, and SCIM is
                 // authoritative for its accounts
                 if domain.allow_scim_provisioning {
                     flags |= crate::auth::DOMAIN_FLAG_SCIM;
@@ -172,7 +172,7 @@ impl Server {
                 if domain.hearth_auth_only {
                     flags |= crate::auth::DOMAIN_FLAG_HEARTH_AUTH_ONLY;
                 }
-                // inbuxa: MT-24: names a tenant hasn't proven it owns
+                // Hearth Mail: MT-24: names a tenant hasn't proven it owns
                 if domain.unverified_names.contains(&domain.name) {
                     flags |= crate::auth::DOMAIN_FLAG_UNVERIFIED;
                 }
@@ -312,12 +312,12 @@ impl Server {
 
                     Ok(Some(result))
                 } else {
-                    // inbuxa: ME-4, ME-6: a live masked address reaches its
+                    // Hearth Mail: ME-4, ME-6: a live masked address reaches its
                     // owner; a refused one isn't cached, as it can come back
                     if let Some(domain) = self.domain_by_id(domain_id).await?
                         && let Some(name) = domain.names.first()
                     {
-                        use inbuxa_features::masked_email::ops::{Lookup, lookup};
+                        use hearth_mail_features::masked_email::ops::{Lookup, lookup};
                         match lookup(
                             &self.core.storage.data,
                             self.registry(),
@@ -725,7 +725,7 @@ impl Server {
         let mut addresses =
             Vec::with_capacity(account.id_member_of.len() + account.addresses.len());
         for address in account.addresses.iter() {
-            // inbuxa: MT-24: no addresses on a domain nobody has proven
+            // Hearth Mail: MT-24: no addresses on a domain nobody has proven
             if let Some(domain) = self.domain_by_id(address.domain_id).await?
                 && domain.is_verified()
             {

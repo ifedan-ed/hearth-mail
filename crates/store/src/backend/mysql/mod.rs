@@ -23,19 +23,19 @@ pub mod write;
 
 pub struct MysqlStore {
     pub(crate) conn_pool: Pool,
-    /// inbuxa: client-side query limits (see backend::query_timeout)
+    /// Hearth Mail: client-side query limits (see backend::query_timeout)
     pub(crate) timeouts: QueryTimeouts,
 }
 
-/// inbuxa: how long a request waits for a pooled connection (including
+/// Hearth Mail: how long a request waits for a pooled connection (including
 /// opening one). mysql_async's pool has no wait timeout, so upstream waited
 /// forever when the server stopped answering.
 pub(crate) const POOL_WAIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
-/// inbuxa: idle time before TCP keepalive probes start.
+/// Hearth Mail: idle time before TCP keepalive probes start.
 pub(crate) const POOL_KEEPALIVE_IDLE: std::time::Duration = std::time::Duration::from_secs(60);
 
 impl MysqlStore {
-    /// inbuxa: a pooled connection, or an error once POOL_WAIT_TIMEOUT has
+    /// Hearth Mail: a pooled connection, or an error once POOL_WAIT_TIMEOUT has
     /// passed without one.
     pub(crate) async fn conn(&self) -> trc::Result<mysql_async::Conn> {
         pool_conn(&self.conn_pool, POOL_WAIT_TIMEOUT).await
@@ -54,7 +54,7 @@ pub(crate) async fn pool_conn(
     }
 }
 
-/// inbuxa: the error for an operation that ran past its time limit.
+/// Hearth Mail: the error for an operation that ran past its time limit.
 pub(crate) fn query_timeout_error(limit: Duration) -> trc::Error {
     trc::StoreEvent::MysqlError
         .reason("Query timed out")
@@ -64,7 +64,7 @@ pub(crate) fn query_timeout_error(limit: Duration) -> trc::Error {
         ))
 }
 
-/// inbuxa: ends an operation run on `conn` under `limit`. When it ran out,
+/// Hearth Mail: ends an operation run on `conn` under `limit`. When it ran out,
 /// the connection is closed rather than returned to the pool: a query may
 /// still be in flight on it, or a transaction open. Conn::disconnect marks
 /// the connection closed before it sends anything, so even when the server
@@ -84,7 +84,7 @@ pub(crate) fn bounded<T>(
     }
 }
 
-/// inbuxa: closes a connection whose state is unknown (see bounded).
+/// Hearth Mail: closes a connection whose state is unknown (see bounded).
 pub(crate) fn discard(conn: mysql_async::Conn) {
     tokio::spawn(async move {
         let _ = tokio::time::timeout(Duration::from_secs(1), conn.disconnect()).await;

@@ -8,7 +8,7 @@
 //! published for a domain (Domain, version 5) and what a task that cleans
 //! up after a removed domain carries (Task, version 1). Both are stored
 //! after everything the version before stores, which is what lets the
-//! build before (inbuxa, the rollback) still read them: its reader takes
+//! build before (Hearth Mail, the rollback) still read them: its reader takes
 //! the fields it knows and never looks at what follows.
 
 use crate::{
@@ -55,7 +55,7 @@ fn a_domain_keeps_the_records_published_for_it() {
         ..Default::default()
     };
     let bytes = domain.to_pickled_vec();
-    // 6 since hearthAuthOnly, stored after the list (inbuxa_tests.rs)
+    // 6 since hearthAuthOnly, stored after the list (hearth_mail_tests.rs)
     assert_eq!(bytes[0], 6, "the stored version");
     assert_eq!(read_domain(&bytes), domain);
 }

@@ -1,11 +1,11 @@
-# Feature spec: inbuxa-relay, the edge appliance
+# Feature spec: hearth-mail-relay, the edge appliance
 
-Status: draft, 2026-10-29. Not a rebuild: inbuxa's own design (SPEC.md §4).
+Status: draft, 2026-10-29. Not a rebuild: Hearth Mail's own design (SPEC.md §4).
 Its open questions were settled on 2026-10-29: see "Decisions".
 
 ## Provenance
 
-inbuxa's own design. No upstream Enterprise file or snippet was used, and
+Hearth Mail's own design. No upstream Enterprise file or snippet was used, and
 there is no upstream equivalent to rebuild. Sources:
 
 | Source | Used for |
@@ -16,14 +16,14 @@ there is no upstream equivalent to rebuild. Sources:
 | RFC 7672 (DANE for SMTP), RFC 8461 (MTA-STS), RFC 8460 (TLS-RPT) | Outbound TLS |
 | RFC 9180 (HPKE) | Sealing the inbound spool |
 | RFC 2645 (ODMR/ATRN) | Considered for the link and not chosen (see "The link") |
-| This repository's AGPL code: `crates/smtp` (inbound stages, outbound delivery, DANE and MTA-STS), `crates/jmap-proto` (`urn:inbuxa:jmap:*` capabilities), `crates/jmap/src/inbuxa` (`inbuxa:` objects) | What the relay reuses, and where the downstream hooks in |
+| This repository's AGPL code: `crates/smtp` (inbound stages, outbound delivery, DANE and MTA-STS), `crates/jmap-proto` (`urn:hearth-mail:jmap:*` capabilities), `crates/jmap/src/hearth-mail` (`Hearth Mail:` objects) | What the relay reuses, and where the downstream hooks in |
 | docs.inbuxa.org "An edge server in front" (`run/edge-server`), and the lab behind it, 2026-10-14 | What the settings-only edge does today, and what it costs |
 
 ## What it is
 
-inbuxa-relay is a small, single-purpose appliance that sits on a machine the
+hearth-mail-relay is a small, single-purpose appliance that sits on a machine the
 internet can reach, such as a small cloud server or an edge box. It takes
-mail in on port 25 for one inbuxa server or cluster, called the
+mail in on port 25 for one Hearth Mail server or cluster, called the
 **downstream**, and sends that downstream's outgoing mail on. The downstream
 can sit on a protected network, or on one that can't expose mail ports at
 all. It opens no port to the relay. Instead it dials **out** to the relay and
@@ -32,17 +32,17 @@ keeps that connection open.
 The relay stores no one's mail. It keeps a spool of mail waiting to move in
 either direction, and nothing else.
 
-In copy it is **inbuxa Relay**. The binary and the container image are
-`inbuxa-relay`.
+In copy it is **Hearth Mail Relay**. The binary and the container image are
+`hearth-mail-relay`.
 
 The settings-only edge in the docs works, but leaves the operator to get a
 lot right by hand. The relay removes each of those jobs:
 
-| Settings-only edge (docs, `run/edge-server`) | inbuxa-relay |
+| Settings-only edge (docs, `run/edge-server`) | hearth-mail-relay |
 |---|---|
 | The edge must reach the internal server on port 25 | The downstream dials out; no inbound port on the protected network |
 | No recipient check without LDAP or SQL, so unknown addresses are accepted and bounced later | Unknown addresses refused at RCPT, always (RL-1) |
-| A full second inbuxa with its own console and administrators | No console; administered only from the downstream's inbuxa-admin (RL-2) |
+| A full second Hearth Mail with its own console and administrators | No console; administered only from the downstream's hearth-mail-admin (RL-2) |
 | A relay account with a password, and a "Must match sender" exception | No SMTP AUTH anywhere; outbound only over the pinned link (RL-4) |
 | SPF, DMARC and reverse IP turned off on the internal server for the edge's IP; two spam filters to reconcile | The downstream sees the real sender's session and runs its own checks: one spam brain |
 | A 100 MB server binary and a data store | One small static binary and a spool directory (RL-3) |
@@ -75,14 +75,14 @@ These are invariants. No setting, on either side, turns any of them off.
 ## Roles and topology
 
 ```
- internet ──25──▶ inbuxa-relay ◀══ JMAP over mTLS, dialed OUT by the downstream ══ downstream
+ internet ──25──▶ hearth-mail-relay ◀══ JMAP over mTLS, dialed OUT by the downstream ══ downstream
                    spool only                                                   directory, spam filter,
                                                                                 DKIM keys, mail store
 ```
 
 - One relay serves one downstream. One downstream may have several relays,
   for example two relays as MX 10 and MX 20. Each relay has its own
-  settings, and inbuxa-admin can copy one relay's settings to another.
+  settings, and hearth-mail-admin can copy one relay's settings to another.
 - A downstream cluster is one downstream. Every node that runs the link
   service holds its own link to each relay. The relay treats them as one
   client and hands each message to exactly one of them (RL-15).
@@ -114,7 +114,7 @@ These are invariants. No setting, on either side, turns any of them off.
 
 The link doesn't use WebSockets over HTTP/2 (RFC 8441): few WebSocket
 libraries support them, and the relay would carry more code to save a few
-TLS connections. It is not WireGuard (inbuxa VPN), because a tun device needs
+TLS connections. It is not WireGuard (Hearth Mail VPN), because a tun device needs
 privileges an unprivileged container doesn't have, and a control channel
 would still be needed on top. It is not ATRN (RFC 2645), because ATRN only
 reverses delivery: configuration, recipient sync, status and outbound
@@ -125,7 +125,7 @@ the protocol the rest of the suite already speaks.
   WireGuard network the operator already has, with nothing changed in the
   link itself: the relay and every node are peers on it, the relay runs
   with `--link-listen <its WireGuard address>:443`, and its `address` in
-  inbuxa-admin is that WireGuard address. The link port is then not on the
+  hearth-mail-admin is that WireGuard address. The link port is then not on the
   internet at all, and WireGuard answers nothing to a packet from a key it
   doesn't know. The pins and the join proof stay: WireGuard says which key
   sent a packet, not that it came from this downstream's current node. The
@@ -152,8 +152,8 @@ the protocol the rest of the suite already speaks.
   means anyone, the default, since a cluster's outbound addresses aren't
   always known in advance. Until its first settings, a relay takes the
   link from anyone, so it can join. A list that leaves the downstream out
-  would lock it out for good, so: inbuxa-admin warns when no node's
-  address it knows is in the list, and `inbuxa-relay run --link-allow-any`
+  would lock it out for good, so: hearth-mail-admin warns when no node's
+  address it knows is in the list, and `hearth-mail-relay run --link-allow-any`
   ignores the list until the downstream pushes a new one. The addresses it
   knows are the relay's: `Relay/get` answers each link with `linkFrom`,
   the address that connection comes from, which each node keeps with its
@@ -161,7 +161,7 @@ the protocol the rest of the suite already speaks.
   changes. Entries are addresses or ranges (`192.0.2.0/24`,
   `2001:db8::/48`), at most 64; an IPv4 client of a `[::]` listener is
   matched as IPv4.
-- **RL-34. A new link CA without rejoining.** inbuxa-admin can replace the
+- **RL-34. A new link CA without rejoining.** hearth-mail-admin can replace the
   link CA, for instance when a node's certificate may have leaked, since a
   node certificate can't be revoked one by one. The downstream makes the
   new CA and pushes its pin as `nextLinkCaPin`. A relay then trusts both,
@@ -169,10 +169,10 @@ the protocol the rest of the suite already speaks.
   certificates from the new CA, and the downstream pushes it as the only
   CA. From then on a certificate from the old one fails the handshake.
   A relay that missed the change, because it was down meanwhile, still
-  has the old pin and needs a new join; inbuxa-admin lists it.
+  has the old pin and needs a new join; hearth-mail-admin lists it.
 
   How it goes:
-  - An update of any `inbuxa:Relay` with `replaceLinkCa`, sent on its
+  - An update of any `hearth-mail:Relay` with `replaceLinkCa`, sent on its
     own, acts on the CA they all share: `start` makes the next CA,
     `finish` makes it the link CA without waiting, and `cancel` drops it.
     One that changes nothing (a second `start`, a `finish` with none
@@ -197,11 +197,11 @@ the protocol the rest of the suite already speaks.
 - **RL-35. The downstream's relay keys, wrapped.** The link CA key, the
   sealing key and each relay's recipient key are stored encrypted under a
   wrapping key the store doesn't hold: a file every node reads, named by
-  `INBUXA_RELAY_KEY_FILE`. A copy of the store or a backup alone then
+  `HEARTH_MAIL_RELAY_KEY_FILE`. A copy of the store or a backup alone then
   can't issue node certificates or open held mail. Without the file, relay
   links don't start, and the node says why. The file must be backed up on
   its own: losing it loses held mail, which is sealed to the sealing key,
-  and means a new join for every relay. inbuxa-admin says so when it is
+  and means a new join for every relay. hearth-mail-admin says so when it is
   turned on. Without the setting, keys are stored as today, as registry
   secrets.
 
@@ -216,17 +216,17 @@ the protocol the rest of the suite already speaks.
     can't be read, or it holds another key, starts no link. Each of its
     links shows why in `lastError`. While the setting names a file that
     can't be read, no key is written in the clear.
-  - `inbuxa:Relay` shows `keysWrapped`.
+  - `hearth-mail:Relay` shows `keysWrapped`.
 
 ### Joining and reset
 
-1. In inbuxa-admin, an administrator adds a relay: a name and the address the
+1. In hearth-mail-admin, an administrator adds a relay: a name and the address the
    downstream should dial (host and link port). The downstream creates the
-   `inbuxa:Relay` object and returns a **join token** once, in the create
+   `hearth-mail:Relay` object and returns a **join token** once, in the create
    response. It is never shown again.
 2. The token is base64url of `{v: 1, relayId, caSpki, secret, expiresAt}`,
    where `secret` is 32 random bytes and the token expires after 24 hours.
-3. On the relay host: `inbuxa-relay join <token>`. The relay generates its
+3. On the relay host: `hearth-mail-relay join <token>`. The relay generates its
    link key, stores the CA pin and the secret, and starts listening on the
    link port. Port 25 stays closed.
 4. The downstream dials the relay. It can't check the relay's key yet, so on
@@ -237,16 +237,16 @@ the protocol the rest of the suite already speaks.
    relay deletes the secret, and the downstream pushes the first settings
    and recipient set. The relay opens port 25 only once it has both.
 
-A relay that was reset joins again with a new token. In inbuxa-admin, an
+A relay that was reset joins again with a new token. In hearth-mail-admin, an
 update with `rejoin: true` returns one, once, and forgets the relay's
 pinned link key and its recipient key.
 
 - **RL-8.** A join token works once. A wrong proof, an expired token, or a
   second join attempt fails, and the relay stays unjoined.
-- **RL-9.** `inbuxa-relay status` prints the link state, the number of
+- **RL-9.** `hearth-mail-relay status` prints the link state, the number of
   linked clients, queue counts, the version and the last error. It prints no
   address, subject or message content.
-- **RL-10.** `inbuxa-relay reset` deletes the state directory and returns
+- **RL-10.** `hearth-mail-relay reset` deletes the state directory and returns
   the relay to unjoined. It refuses while held inbound mail is in the spool,
   printing the count, unless `--discard-held` is given. Held mail is sealed
   to the old downstream and is unreadable afterward, so discarding it is
@@ -257,8 +257,8 @@ pinned link key and its recipient key.
 ### Session
 
 The session lists `urn:ietf:params:jmap:core` and
-`urn:inbuxa:jmap:relay`. There is one account, the relay's own. The
-`urn:inbuxa:jmap:relay` capability object:
+`urn:hearth-mail:jmap:relay`. There is one account, the relay's own. The
+`urn:hearth-mail:jmap:relay` capability object:
 
 | Field | Meaning |
 |---|---|
@@ -273,8 +273,8 @@ and a partial claim would mislead real JMAP clients. It reuses RFC 8621's
 `Envelope` and `DeliveryStatus` shapes field for field.
 
 The relay's type names sit in their own capability, so they don't collide
-with the server's own `inbuxa:` objects. In particular, the relay's
-`Inbound` is not the server's `inbuxa:HeldMessage` (the DLP review queue).
+with the server's own `Hearth Mail:` objects. In particular, the relay's
+`Inbound` is not the server's `hearth-mail:HeldMessage` (the DLP review queue).
 
 ### Types
 
@@ -424,7 +424,7 @@ for `Inbound`.
   held mode, and the downstream deduplicates it if it had already taken it
   (RL-16). `liveVerdictTimeout` must be at least the downstream's
   `spamCallCeiling` (20 s by default, see the AI spam classification spec)
-  plus 5 s, so a slow model still answers in time. inbuxa-admin warns when
+  plus 5 s, so a slow model still answers in time. hearth-mail-admin warns when
   it isn't. Senders wait up to 10 minutes after DATA (RFC 5321
   §4.5.3.2.6), so the wait costs nothing.
 - The verdict is for the whole message. If the downstream accepts it for
@@ -433,7 +433,7 @@ for `Inbound`.
 
 So in live mode the downstream's directory, spam filter, AI classifier and
 Sieve decide before the sender is told yes, and a refused message is refused
-by the sender's own server: no bounce from inbuxa.
+by the sender's own server: no bounce from Hearth Mail.
 
 ### Held mode
 
@@ -467,7 +467,7 @@ When no link is up, or after RL-13:
 - **RL-17.** Held mail is never bounced for a spam verdict. Under the
   reject threshold, the downstream files it by its usual rules. Over it, the
   message goes to Junk, never dropped, with the header
-  `X-Inbuxa-Relay: held, over reject threshold`. The sender was already told
+  `X-Hearth-Mail-Relay: held, over reject threshold`. The sender was already told
   `250`, so dropping it would lose mail without anyone knowing. Junk expires
   on the downstream's own schedule. There is no setting for this.
 - **RL-18.** The downstream sends a DSN for held mail only when the sender
@@ -556,8 +556,8 @@ When no link is up, or after RL-13:
 
 | Object | What it holds |
 |---|---|
-| `inbuxa:Relay` | One per relay: `name`, `address`, `linkPort`, `enabled`, the settings pushed to the relay, `sendThrough` (route outbound mail through relays), `inboundOnly` (takes mail in but sends none, e.g. while its IP isn't warmed up or isn't in SPF yet), `mxPreference` (its MX preference, 10 by default, RL-25), `certificateNotAfter` and `certificateError` (when its certificate runs out, and why the last order failed, RL-27), `certificateId` (one of the downstream's certificates it uses, followed to each renewal, RL-36), `olderThanServer` (a link last heard an older release than this server's, RL-28), `linkCa` and `linkCaReplacing` (RL-34), `keysWrapped` (RL-35), and read-only status mirrored from the relay: link state per node, version, queue counts, `lastSeen`. Create, or an update with `rejoin: true`, returns `joinToken` once. An update with `upgrade: {blobId, signature}`, sent on its own, hands the relay a release over the node's link (RL-29). An update with `replaceLinkCa`, sent on its own, starts, finishes or cancels a replacement of the shared link CA (RL-34) |
-| `inbuxa:RelayMessage` | Read-only view of a relay's `Inbound` and `Outbound` queues, fetched over the link when asked. Never message content. `/get`, `/query` (filter `relayId`, `direction`; newest first) and `/set` destroy only: discards held mail, or cancels an outbound message, whose recipients fail here with no DSN as a delivery cancelled in the queue does. Each id is the relay's id and a hash of the relay's own message id, so nothing is stored |
+| `hearth-mail:Relay` | One per relay: `name`, `address`, `linkPort`, `enabled`, the settings pushed to the relay, `sendThrough` (route outbound mail through relays), `inboundOnly` (takes mail in but sends none, e.g. while its IP isn't warmed up or isn't in SPF yet), `mxPreference` (its MX preference, 10 by default, RL-25), `certificateNotAfter` and `certificateError` (when its certificate runs out, and why the last order failed, RL-27), `certificateId` (one of the downstream's certificates it uses, followed to each renewal, RL-36), `olderThanServer` (a link last heard an older release than this server's, RL-28), `linkCa` and `linkCaReplacing` (RL-34), `keysWrapped` (RL-35), and read-only status mirrored from the relay: link state per node, version, queue counts, `lastSeen`. Create, or an update with `rejoin: true`, returns `joinToken` once. An update with `upgrade: {blobId, signature}`, sent on its own, hands the relay a release over the node's link (RL-29). An update with `replaceLinkCa`, sent on its own, starts, finishes or cancels a replacement of the shared link CA (RL-34) |
+| `hearth-mail:RelayMessage` | Read-only view of a relay's `Inbound` and `Outbound` queues, fetched over the link when asked. Never message content. `/get`, `/query` (filter `relayId`, `direction`; newest first) and `/set` destroy only: discards held mail, or cancels an outbound message, whose recipients fail here with no DSN as a delivery cancelled in the queue does. Each id is the relay's id and a hash of the relay's own message id, so nothing is stored |
 
 Permissions: `sysRelayGet`, `sysRelayUpdate`, `sysRelayQueueGet`,
 `sysRelayQueueUpdate` (cancel an outbound message, discard held mail). The
@@ -566,8 +566,8 @@ whole downstream, not a tenant.
 
 Relay settings live in the downstream's registry, so on a cluster they are
 in the shared store, backed up and audited like any other setting.
-inbuxa-admin changes them through `urn:inbuxa:jmap:registry`, and the link
-service applies them to the relay. inbuxa-admin never talks to a relay.
+hearth-mail-admin changes them through `urn:hearth-mail:jmap:registry`, and the link
+service applies them to the relay. hearth-mail-admin never talks to a relay.
 
 ### The link service
 
@@ -601,14 +601,14 @@ allowing the edge's IP and disabling SPF, DMARC and reverse IP for it.
 
 ### Outbound routing
 
-- **RL-24.** A new route type, `InbuxaRelay`, alongside the existing route
-  types, names one or more `inbuxa:Relay`s in `relays`, by name (every
+- **RL-24.** A new route type, `HearthMailRelay`, alongside the existing route
+  types, names one or more `hearth-mail:Relay`s in `relays`, by name (every
   relay with that name), or none, for any relay. The queue's `route`
   expression picks it per recipient like any other route, so some domains
   can go through relays while the rest go direct. Its recipients go through
   the relays named, chosen as below; a relay renamed stops matching. With
   `sendThrough` on, every non-local recipient is routed through relays, to
-  the relays its route names if it is an `InbuxaRelay` route, to any
+  the relays its route names if it is an `HearthMailRelay` route, to any
   otherwise.
 - `sendThrough` on any enabled relay sends every non-local recipient
   through relays: the enabled ones not marked `inboundOnly`, that the node
@@ -665,13 +665,13 @@ allowing the edge's IP and disabling SPF, DMARC and reverse IP for it.
 - **RL-28.** The downstream shows when a relay is older than itself, and
   refuses to link a relay whose link `protocolVersion` it doesn't know.
 - **RL-29.** `Relay/upgrade` takes a release binary as a blob and a
-  signature by the inbuxa release key, which is compiled into the relay. The
+  signature by the Hearth Mail release key, which is compiled into the relay. The
   relay checks the signature, refuses a downgrade, replaces its binary, and
   exits for its supervisor to restart it. In a container image the relay
-  reports `selfUpgrade: false`, and inbuxa-admin says to update the image
+  reports `selfUpgrade: false`, and hearth-mail-admin says to update the image
   instead.
 
-## inbuxa-admin
+## hearth-mail-admin
 
 A **Relays** page under Settings › Mail flow:
 
@@ -681,16 +681,16 @@ A **Relays** page under Settings › Mail flow:
 - The list shows a status line only when something needs attention: link
   down on a node, spool filling, an old version, a certificate near expiry,
   a stale recipient set. No line at all when everything is fine.
-- Each relay has its settings, its queues (from `inbuxa:RelayMessage`), and
+- Each relay has its settings, its queues (from `hearth-mail:RelayMessage`), and
   its events in the existing history view.
-- Every option gets a tooltip, keyed `inbuxa:Relay.<field>`.
+- Every option gets a tooltip, keyed `hearth-mail:Relay.<field>`.
 - Security checks: a relay with `sendThrough` on but not linked from every
   node; MX records that don't match the enabled relays; a relay whose
   version is older than the downstream's.
 
 ## Footprint
 
-- **RL-30.** A separate binary, `inbuxa-relay`, in this workspace, so the
+- **RL-30.** A separate binary, `hearth-mail-relay`, in this workspace, so the
   link protocol and the server's ingest change land in the same PR and ship
   in the same release. It is built
   without the `smtp`, `common`, `jmap`, `store`, `directory` or `spam-filter`
@@ -715,7 +715,7 @@ A **Relays** page under Settings › Mail flow:
 
 - **RL-31.** It ships as its own artifacts, from the same release tag as
   the server: a multi-arch image (linux/amd64, linux/arm64) named
-  `inbuxa-relay`, tagged like the server's, and static `inbuxa-relay`
+  `hearth-mail-relay`, tagged like the server's, and static `hearth-mail-relay`
   binaries for x86_64 and aarch64 attached to the same Release. Running a
   relay never needs the server image or binary. `publish.yml` builds both
   products, so a relay and a server with the same version always speak the
@@ -753,11 +753,11 @@ A **Relays** page under Settings › Mail flow:
   certificate key. It doesn't give them held inbound mail (sealed), DKIM
   keys, the directory as a list, or any way into the downstream. It *can*
   forge session facts for mail it injects. The downstream's DKIM check still
-  holds, and a relay can be disabled from inbuxa-admin at once, which drops
+  holds, and a relay can be disabled from hearth-mail-admin at once, which drops
   its link.
 - **Secrets on the downstream:** the link CA key, the sealing key and the
   recipient key, as registry secrets, or wrapped under a key outside the
-  store (RL-35). inbuxa-admin never shows them.
+  store (RL-35). hearth-mail-admin never shows them.
 - **The join window.** Anyone holding the token who can also take over the
   relay's address before the real relay joins could join a relay of their
   own. Tokens last 24 hours and work once; an IP address in `address`, or
@@ -803,14 +803,14 @@ A **Relays** page under Settings › Mail flow:
 - **RL-T17.** A held message from a sender that fails both SPF and DMARC, to
   a recipient removed since the last sync: no DSN is sent.
 - **RL-T18.** The footprint budgets in RL-30 hold.
-- **RL-T24.** A release tag publishes the `inbuxa-relay` image for both
+- **RL-T24.** A release tag publishes the `hearth-mail-relay` image for both
   architectures and both binaries, and the relay image contains no server
   binary.
 - **RL-T19.** The downstream's DNS publish with two relays keeps both MX
   records, at their preferences.
 - **RL-T20.** Held mail over the downstream's reject threshold lands in
-  Junk with the `X-Inbuxa-Relay` header, and no DSN is sent.
-- **RL-T21.** inbuxa-admin warns when `liveVerdictTimeout` is under the
+  Junk with the `X-Hearth-Mail-Relay` header, and no DSN is sent.
+- **RL-T21.** hearth-mail-admin warns when `liveVerdictTimeout` is under the
   downstream's `spamCallCeiling` plus 5 s.
 - **RL-T22.** With two relays, one marked `inboundOnly`, every outbound
   message goes through the other, and SPF lists only the other's address.
@@ -821,7 +821,7 @@ A **Relays** page under Settings › Mail flow:
 - **RL-T26.** After a link CA replacement (RL-34), every relay stays linked
   without a new join, and a node certificate from the old CA fails the
   handshake.
-- **RL-T27.** With `INBUXA_RELAY_KEY_FILE` set, a copy of the store holds
+- **RL-T27.** With `HEARTH_MAIL_RELAY_KEY_FILE` set, a copy of the store holds
   none of the relay keys in the clear, and a node started without the file
   starts no relay link and says why.
 - **RL-T28.** A relay set to use a downstream wildcard certificate gets it
@@ -832,7 +832,7 @@ A **Relays** page under Settings › Mail flow:
 
 Settled by John on 2026-10-29:
 
-1. **Name.** "inbuxa Relay" in copy; `inbuxa-relay` for the binary and
+1. **Name.** "Hearth Mail Relay" in copy; `hearth-mail-relay` for the binary and
    image. It lives in this workspace, not its own repository (RL-30), and
    ships as its own image and binaries at release time (RL-31).
 2. **Held-mode door checks.** Domain, recipients, size and rate limits;
@@ -863,7 +863,7 @@ In progress. Done so far:
 - `crates/relay-proto`: the link's shared types, joining, recipient
   hashing and sealing (PR #244).
 - `crates/relay`: the relay binary, inbound in held and live mode (PR #245).
-- On the downstream: `inbuxa:Relay` and its permissions, the link CA and
+- On the downstream: `hearth-mail:Relay` and its permissions, the link CA and
   sealing key, and join tokens (PR #249).
 - The downstream's link service: every node dials each enabled relay,
   completes the join and pins its key, pushes settings, domains and the
@@ -911,7 +911,7 @@ In progress. Done so far:
   `outbound.tls` into a session in this server's TLS-RPT reports, with the
   policy, result, MX host, address and reason (tested with a relay's
   STARTTLS failure for REQUIRETLS mail).
-- The `InbuxaRelay` route type (`x:MtaRoute`, stored as its fourth
+- The `HearthMailRelay` route type (`x:MtaRoute`, stored as its fourth
   variant, so routes saved before read as they were), in the served schema
   for the console's route form. Tested end to end with `sendThrough` off:
   a domain routed to a route naming the relay goes through it, and one
@@ -922,7 +922,7 @@ In progress. Done so far:
   `crates/common`. The server keeps its caches, trace events, policy fetch
   and test mocks around them, so its behavior is unchanged. The relay will
   use the same code to deliver.
-- `inbuxa:RelayMessage` (step 5, for inbuxa-admin's Relays page): get,
+- `hearth-mail:RelayMessage` (step 5, for hearth-mail-admin's Relays page): get,
   query and destroy, over the asking node's link, with `sysRelayQueueGet`
   and `sysRelayQueueUpdate`, and every destroy audited. A relay this node
   can't reach is left out of a query of all relays; asked for by name, it
@@ -932,8 +932,8 @@ In progress. Done so far:
   reply and its queue id, then cancelled, gone from both queues, with no
   DSN.
 - The served schema lists the Relays page (`CustomComponent/Relays`) in
-  Settings, beside Routes, so inbuxa-admin can show it.
-- inbuxa-admin's Relays page: the list with what needs attention, adding
+  Settings, beside Routes, so hearth-mail-admin can show it.
+- hearth-mail-admin's Relays page: the list with what needs attention, adding
   a relay with its join token, each relay's settings with their help, its
   queues, a new join, and removing it. Still to come there: the guided
   add, the security checks, and the link to the relay's events.
@@ -985,7 +985,7 @@ In progress. Done so far:
   certificates, shows `certificateNotAfter`, isn't ordered again, and
   its order record goes with it when it's removed.
 - Upgrades (RL-29). A release binary comes with a signature file,
-  `inbuxa-relay-<target>.sig`: four lines, `inbuxa-relay release 1`,
+  `hearth-mail-relay-<target>.sig`: four lines, `hearth-mail-relay release 1`,
   `version <Cargo version>`, `target <arch>-<os>-<libc>` (like
   `x86_64-linux-musl`) and `sha256 <hex>`, then `signature <base64url>`,
   an Ed25519 signature over those four lines.
@@ -1001,7 +1001,7 @@ In progress. Done so far:
   its own, and when the version isn't newer than its own. Otherwise it
   writes the new binary beside its own, runs it with `--version`, which
   must name the signed version within 10 seconds, keeps the old one as
-  `inbuxa-relay.previous`, and moves the new one into place. It answers,
+  `hearth-mail-relay.previous`, and moves the new one into place. It answers,
   records `relay.upgraded` (or `relay.upgrade-refused`, with the reason),
   and exits with status 75 (EX_TEMPFAIL) for its supervisor to start the
   new binary: one set to restart on failure restarts it too.
@@ -1028,29 +1028,29 @@ Packaging (step 6, RL-31):
   binary, natively on each architecture's runner. The image is `FROM
   scratch`: the binary, the CA roots and the state directory, owned by
   uid 2001; about 12 MB. It runs as 2001, with `cap_net_bind_service` on
-  the binary and nothing else, sets `INBUXA_RELAY_CONTAINER` (so
-  `selfUpgrade: false`), and joins from `INBUXA_RELAY_JOIN_TOKEN` on its
-  first run, or from the file `INBUXA_RELAY_JOIN_TOKEN_FILE` names (K-S2).
+  the binary and nothing else, sets `HEARTH_MAIL_RELAY_CONTAINER` (so
+  `selfUpgrade: false`), and joins from `HEARTH_MAIL_RELAY_JOIN_TOKEN` on its
+  first run, or from the file `HEARTH_MAIL_RELAY_JOIN_TOKEN_FILE` names (K-S2).
 - A release tag builds it beside the server, on whichever forge builds:
-  `<registry>/inbuxa/inbuxa-relay` under the server's tags. Before a tag
-  moves, the amd64 image must print `inbuxa-relay <Cargo version>` and
-  hold no `inbuxa` binary (RL-T24). The Release gets the binaries taken
-  out of the image, `inbuxa-relay-x86_64-linux-musl` and
-  `inbuxa-relay-aarch64-linux-musl`, in `SHA256SUMS` with the server's.
+  `<registry>/hearth-mail/hearth-mail-relay` under the server's tags. Before a tag
+  moves, the amd64 image must print `hearth-mail-relay <Cargo version>` and
+  hold no `hearth-mail` binary (RL-T24). The Release gets the binaries taken
+  out of the image, `hearth-mail-relay-x86_64-linux-musl` and
+  `hearth-mail-relay-aarch64-linux-musl`, in `SHA256SUMS` with the server's.
 - Gitea's `relay-sign` job then signs both with `RELAY_RELEASE_KEY`, and
   attaches the `.sig` files, whichever forge built them. Without the
   secret it warns and signs nothing. With GitHub building, a binary is
   only as trustworthy as that build: GitHub uploads it, Gitea signs what
   it finds.
-- `resources/systemd/inbuxa-relay.service` runs a host install from
-  `/opt/inbuxa-relay/bin`, owned by the `inbuxa-relay` user so an upgrade
+- `resources/systemd/hearth-mail-relay.service` runs a host install from
+  `/opt/hearth-mail-relay/bin`, owned by the `hearth-mail-relay` user so an upgrade
   can replace the binary, with `Restart=always`, the one capability, and
   the filesystem read-only but for that directory and the state
   directory.
 - The installer installs a relay on a machine of its own with
-  `inbuxa relay install --token -` (inbuxa-installer #45): the release
+  `hearth-mail relay install --token -` (hearth-mail-installer #45): the release
   binary, checked against a pinned checksum and its signature, the user,
-  the unit, the join. The docs page, "inbuxa Relay" under Running it,
+  the unit, the join. The docs page, "Hearth Mail Relay" under Running it,
   covers the installer, a host by hand, the container image and the
   WireGuard setup (RL-32). Step 6 is done.
 
@@ -1059,12 +1059,12 @@ Order:
 1. This spec (settled 2026-10-29).
 2. The relay: the link (join, pins, settings, recipients) and held-mode
    inbound with the sealed spool. On the downstream: the link service,
-   `inbuxa:Relay`, ingest with session context (RL-23).
+   `hearth-mail:Relay`, ingest with session context (RL-23).
 3. Live mode (RL-12, RL-13). Steps 2 and 3 ship together: held mode alone
    can't refuse spam at the door, which the settings-only edge already can.
-4. Outbound: `Outbound`, the `InbuxaRelay` route, status and DSNs, TLS-RPT
+4. Outbound: `Outbound`, the `HearthMailRelay` route, status and DSNs, TLS-RPT
    events.
-5. inbuxa-admin's Relays page, certificates (RL-27), DNS (RL-25), and
+5. hearth-mail-admin's Relays page, certificates (RL-27), DNS (RL-25), and
    upgrades (RL-29).
 6. Packaging (RL-31, and an installer path) and a docs page. The edge-server page
    points to it. The docs page shows the WireGuard setup (RL-32).

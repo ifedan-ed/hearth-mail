@@ -13,9 +13,9 @@ Written for the record SPEC.md §3 rule 3 asks for. Sources, and nothing else:
 | Source | License | Used for |
 |---|---|---|
 | This repository at `0502eb4` (2026-09-28): `crates/smtp/src/inbound/data.rs`, `crates/smtp/src/queue/`, `crates/jmap/src/submission/set.rs`, `crates/common/src/scripts/`, `vendor/sieve-rs`, `resources/schema/schema.json.gz` | AGPL-3.0-only | Where a check can run, what the queue stores, what a sender sees on a refusal |
-| inbuxa-admin at `b82904c` | AGPL-3.0-only | Where the pages go |
-| inbuxa-webmail (the webmail) at `290bc63` | AGPL-3.0-or-later | How a refused send reaches the person sending |
-| `inbuxa-drafts/queue/dlp.md`, `rule-builder.md` | Own | What John asked for and settled |
+| hearth-mail-admin at `b82904c` | AGPL-3.0-only | Where the pages go |
+| hearth-mail-webmail (the webmail) at `290bc63` | AGPL-3.0-or-later | How a refused send reaches the person sending |
+| `hearth-mail-drafts/queue/dlp.md`, `rule-builder.md` | Own | What John asked for and settled |
 | The personal-data catalog spec and the audit-hold-lock spec | Own | Roles, the audit log, legal holds, the catalog check |
 | RFC 5321, RFC 3463 (enhanced status codes), RFC 8620/8621 (JMAP) | Public | Refusal codes and the submission error shape |
 | The issuing authorities' published formats and check-digit rules for each identifier in §2.3 (ISO 13616, ISO/IEC 7812, ISO 7064, and each national scheme's own publication) | Public | The detector rules; each is implemented from its publication and tested against its published examples |
@@ -86,11 +86,11 @@ as it is: it still runs, first, and the rules see its result.
 
 The engine lives in `crates/features/src/mailflow/` (pure evaluation over a
 parsed message and an envelope, unit-testable), called from `data.rs` behind
-one `// inbuxa:` marked block.
+one `// Hearth Mail:` marked block.
 
 ### 2.2 Rules
 
-A fork-owned JMAP object, `inbuxa:MailRule`, stored in inbuxa's own subspace
+A fork-owned JMAP object, `hearth-mail:MailRule`, stored in Hearth Mail's own subspace
 like legal holds (not a registry object, so upstream schema imports never
 touch it):
 
@@ -249,10 +249,10 @@ When several DLP rules match, the strictest wins: block, then hold, then warn.
 ### 2.5 Warn and override
 
 **Webmail (JMAP).** The first submission fails with a new error type,
-`inbuxa:dlpWarning`, carrying the matched rules' names and notice texts (never
+`hearth-mail:dlpWarning`, carrying the matched rules' names and notice texts (never
 the matched text). The webmail shows them and asks for a reason; it
-resubmits with `inbuxa:dlpOverride: {"reason": "..."}` on the
-`EmailSubmission` create (capability `urn:inbuxa:jmap`). The server passes the
+resubmits with `hearth-mail:dlpOverride: {"reason": "..."}` on the
+`EmailSubmission` create (capability `urn:hearth-mail:jmap`). The server passes the
 reason into the local SMTP session as trusted session data, not as a header,
 so it can't be forged from the message. An override covers only the rules
 that warned; if a block or hold rule also matches, that still applies.
@@ -262,15 +262,15 @@ refusal says how to override: `550 5.7.1 <notice>. To send anyway, start the
 subject with [override: your reason]`. On the next attempt the engine strips
 the tag before DKIM signing, and records the reason (settled answer 1).
 
-A block's refusal uses the same error path with `inbuxa:dlpBlocked` in the
+A block's refusal uses the same error path with `hearth-mail:dlpBlocked` in the
 webmail.
 
 ### 2.6 Hold for review
 
 A held message is queued normally but **not scheduled**: its due time is set
-to never, and a review record `inbuxa:HeldMessage` (queue id, sender,
+to never, and a review record `hearth-mail:HeldMessage` (queue id, sender,
 recipients, subject, size, matched rules and counts, held at, expires at) is
-written in inbuxa's own subspace. The queue's stored format is untouched, so a
+written in Hearth Mail's own subspace. The queue's stored format is untouched, so a
 node still on the previous version during a rolling upgrade reads the message
 fine and simply never sends it.
 
@@ -299,14 +299,14 @@ mechanism: the message is queued with its release a century off, every
 recipient's retry, notice and expiry pushed with it, so the stored format
 doesn't change. Release puts each recipient due now, keeps the gap to its
 next notice, and counts its lifetime from the release. The review record
-(`inbuxa:HeldMessage`, under `R` `h` + queue id) holds the sender,
+(`hearth-mail:HeldMessage`, under `R` `h` + queue id) holds the sender,
 recipients, subject, size, rules and counts. Transport rules still apply to
 held mail, so what's released is what would have gone out. The daily
 clean-up rejects what's past its 7 days (recorded as the server's doing).
 `preview` returns the text (64 KB) only when asked for, and each read is
 recorded as `blobAccess`. Emails › Queue refuses to change or delete held
 mail, and the sender can't unsend it. How many days held mail waits is
-`inbuxa:DlpSettings.keepHeldDays`, 1 to 90, 7 by default; each held message
+`hearth-mail:DlpSettings.keepHeldDays`, 1 to 90, 7 by default; each held message
 keeps the days it was given.
 
 ### 2.7 What's recorded
@@ -320,7 +320,7 @@ sender is what a reviewer wants), the action `create`, the target kind
 `message`. The details say what happened, where to, and each rule with its
 detectors' counts: `DLP warned, to elsewhere.org: "Cards leaving"
 (payment-card 1)`. A block or an unanswered warning is recorded as refused
-(`inbuxa:dlpBlocked`, `inbuxa:dlpWarning`); an override as a success, with
+(`hearth-mail:dlpBlocked`, `hearth-mail:dlpWarning`); an override as a success, with
 the sender's reason. No new audit action was added: an older node reading a
 record with an action it doesn't know fails its daily clean-up, so a new
 action would make rolling back unsafe.
@@ -352,8 +352,8 @@ review queue are server-level (settled answer 3).
 
 ### 2.9 Privacy catalog
 
-New entries, so the catalog check passes: `inbuxa:MailRule` (administrator
-identities), `inbuxa:HeldMessage` (sender, recipients, subject: held until
+New entries, so the catalog check passes: `hearth-mail:MailRule` (administrator
+identities), `hearth-mail:HeldMessage` (sender, recipients, subject: held until
 reviewed or expired, then removed), and the held message's content in the
 queue (content, the sender's and correspondents'). The DLP audit records are
 covered by the audit log's entry.
@@ -390,7 +390,7 @@ async workers.
 Every form previews the rule in words ("If a recipient is outside and the
 message contains 5 or more card numbers, hold it for review").
 
-## 4. Webmail (inbuxa-webmail)
+## 4. Webmail (hearth-mail-webmail)
 
 - A warning dialog: the notice, a reason field, **Send anyway** and **Edit
   message**.
@@ -416,7 +416,7 @@ message queued by a node without the engine (held message format unchanged).
    more than one PR (by region), each with its published test vectors.
 3. Hold for review: review records, release, reject, expiry, queue guard.
 4. Console: DLP rules, held mail, mail flow rules.
-5. Webmail dialogs; docs; a row in `inbuxa-drafts/divergence-log.md`.
+5. Webmail dialogs; docs; a row in `hearth-mail-drafts/divergence-log.md`.
 
 Each phase is its own PR with tests; releases as John decides.
 

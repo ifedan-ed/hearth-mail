@@ -50,7 +50,7 @@ pub struct OAuthConfig {
     pub oidc_jwks: Resource<Vec<u8>>,
 
     /// Hearth Mail: who signs the admin console in, this server or Hearth
-    /// (INBUXA_CONSOLE_SIGNIN; hearth_console.rs).
+    /// (HEARTH_MAIL_CONSOLE_SIGNIN; hearth_console.rs).
     pub console_sign_in: ConsoleSignIn,
 }
 
@@ -72,7 +72,7 @@ impl OAuthConfig {
             JwtSignatureAlgorithm::Hs512 => Algorithm::HS512,
         };
 
-        // inbuxa: every fallback key is its own random value, and an empty
+        // Hearth Mail: every fallback key is its own random value, and an empty
         // secret counts as missing.
         let random_key = || {
             rng()
@@ -117,7 +117,7 @@ impl OAuthConfig {
             )),
         };
 
-        // inbuxa: when the configured key can't be used, sign with a fresh
+        // Hearth Mail: when the configured key can't be used, sign with a fresh
         // ES256 key and publish only its public half. The old fallback was a
         // random HMAC secret published as an "oct" key in the public JWKS,
         // where anyone could take it and sign ID tokens.

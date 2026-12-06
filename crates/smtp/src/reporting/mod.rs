@@ -14,11 +14,11 @@ pub mod analysis;
 pub mod dkim;
 pub mod dmarc;
 pub mod inbound;
-pub mod inbuxa_send; // inbuxa: signed server-built mail (scheduled-reports spec, RP-14)
+pub mod hearth_mail_send; // Hearth Mail: signed server-built mail (scheduled-reports spec, RP-14)
 pub mod index;
 pub mod scheduler;
 pub mod send;
-pub mod shared; // inbuxa: reports written by every node
+pub mod shared; // Hearth Mail: reports written by every node
 pub mod spf;
 pub mod tls;
 

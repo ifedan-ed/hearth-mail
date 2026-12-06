@@ -65,7 +65,7 @@ pub fn spawn_push_router(inner: Arc<Inner>, mut change_rx: mpsc::Receiver<PushEv
                     }
                 }
 
-                // inbuxa: SCIM-52: dropping every sender closes the session's
+                // Hearth Mail: SCIM-52: dropping every sender closes the session's
                 // channel, which ends it
                 PushEvent::Revoke { account_id } => {
                     for subscriber_list in subscribers.values_mut() {

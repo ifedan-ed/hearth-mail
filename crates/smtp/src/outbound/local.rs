@@ -49,7 +49,7 @@ impl MessageWrapper {
         let delivery_result = server
             .deliver_message(IngestMessage {
                 sender_address: self.message.return_path.to_string(),
-                // inbuxa: a signed-in sender is known by its envelope
+                // Hearth Mail: a signed-in sender is known by its envelope
                 // address, any other only by a From header that passed DMARC
                 verified_sender: if self.message.flags & FROM_AUTHENTICATED != 0 {
                     VerifiedSender::Envelope

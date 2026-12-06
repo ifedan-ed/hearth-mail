@@ -40,14 +40,14 @@ pub mod scripts;
 pub mod shipped_limits; // Hearth Mail: no shipped limit refuses ordinary use
 pub mod sign;
 pub mod spam_rules;
-pub mod spam_rules_kept; // inbuxa: spam rules updates keep admin edits
+pub mod spam_rules_kept; // Hearth Mail: spam rules updates keep admin edits
 pub mod throttle;
 pub mod vrfy;
 
 const EVENT_TIMEOUT: Duration = Duration::from_secs(5);
 
 impl TestServer {
-    // inbuxa: registry writes reload the settings, and each reload sends the
+    // Hearth Mail: registry writes reload the settings, and each reload sends the
     // queue a ReloadSettings; read_event, try_read_event and assert_no_events
     // pass over those (expect_reload_settings still waits for one)
     pub async fn read_event(&mut self) -> QueueEvent {

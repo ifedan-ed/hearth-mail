@@ -36,7 +36,7 @@ use utils::map::bitmap::{Bitmap, BitmapItem};
 use xxhash_rust::xxh3;
 
 impl Server {
-    /// inbuxa: MA-C: whether people in `owner`'s tenant may share their mail
+    /// Hearth Mail: MA-C: whether people in `owner`'s tenant may share their mail
     /// (the server's switch, narrowed by the tenant's).
     pub async fn mail_sharing_allowed(&self, owner: u32) -> trc::Result<bool> {
         let tenant_id = self
@@ -45,18 +45,18 @@ impl Server {
             .ok()
             .and_then(|account| account.id_tenant);
         Ok(
-            inbuxa_features::security::sharing_policy::effective_for(self.store(), tenant_id)
+            hearth_mail_features::security::sharing_policy::effective_for(self.store(), tenant_id)
                 .await
                 .caused_by(trc::location!())?
                 .mail_sharing,
         )
     }
 
-    /// inbuxa: MA-C: whether `owner`'s mail shares give access now. A locked
+    /// Hearth Mail: MA-C: whether `owner`'s mail shares give access now. A locked
     /// account's or shared mailbox's grants are an administrator's and always
     /// do; anyone else's only while their tenant allows mail sharing.
     pub async fn mail_shares_honored(&self, owner: u32) -> trc::Result<bool> {
-        if inbuxa_features::lock::get(self.store(), owner)
+        if hearth_mail_features::lock::get(self.store(), owner)
             .await
             .caused_by(trc::location!())?
             .is_some()
@@ -76,7 +76,7 @@ impl Server {
         let mut token = self
             .build_access_token_inner(account, account_id, revision, revision_account)
             .await?;
-        // inbuxa: K-S4: the account's revoked OAuth tokens are cached with
+        // Hearth Mail: K-S4: the account's revoked OAuth tokens are cached with
         // it, so revoking one only has to drop this entry on every node
         token.revoked_tokens = self
             .revoked_oauth_tokens(account_id)
@@ -92,18 +92,18 @@ impl Server {
         revision: u64,
         revision_account: u64,
     ) -> trc::Result<AccessTokenInner> {
-        // inbuxa: AL-2, AL-5: whether this account is locked, and which
+        // Hearth Mail: AL-2, AL-5: whether this account is locked, and which
         // locked accounts are handed to it. The token is their cache: every
         // change to a lock invalidates the tokens it touches.
-        let lock_kind = inbuxa_features::lock::get(self.store(), account_id)
+        let lock_kind = hearth_mail_features::lock::get(self.store(), account_id)
             .await
             .caused_by(trc::location!())?
             .map(|lock| lock.kind);
         let locked = lock_kind.is_some();
-        let shared_mailbox = lock_kind == Some(inbuxa_features::lock::Kind::SharedMailbox);
+        let shared_mailbox = lock_kind == Some(hearth_mail_features::lock::Kind::SharedMailbox);
         let now_secs = now();
         let delegations: Box<[super::Delegation]> =
-            inbuxa_features::lock::delegated_to(self.store(), account_id)
+            hearth_mail_features::lock::delegated_to(self.store(), account_id)
                 .await
                 .caused_by(trc::location!())?
                 .into_iter()
@@ -149,7 +149,7 @@ impl Server {
                     .map(|m| m.id() as u32)
                     .collect::<TinyVec<[u32; 3]>>();
                 let mut access_to: Vec<AccessTo> = Vec::new();
-                // inbuxa: MA-C: whether an owner's mail shares are honored,
+                // Hearth Mail: MA-C: whether an owner's mail shares are honored,
                 // looked up once per owner
                 let mut mail_shares_honored: Vec<(u32, bool)> = Vec::new();
                 for grant_account_id in [account_id].into_iter().chain(member_of.iter().copied()) {
@@ -172,7 +172,7 @@ impl Server {
                                     .caused_by(trc::location!()));
                             }
 
-                            // inbuxa: MA-C: a mail share from an account whose
+                            // Hearth Mail: MA-C: a mail share from an account whose
                             // tenant (or server) has mail sharing off gives
                             // nothing while it is off. It stays stored, so it
                             // comes back when sharing does. A lock's and a
@@ -220,7 +220,7 @@ impl Server {
                         }
                     }
                 }
-                // inbuxa: AL-7: a delegate reaches the whole locked account,
+                // Hearth Mail: AL-7: a delegate reaches the whole locked account,
                 // mail, calendars, contacts and files, even a kind it holds
                 // none of yet, so an empty one reads as empty rather than
                 // refused. What it may see or change there is still each
@@ -313,11 +313,11 @@ impl Server {
                     &credential_scopes[0].permissions,
                 ));
 
-                // inbuxa: passkeys spec, PK-15: removing a passkey moves the
+                // Hearth Mail: passkeys spec, PK-15: removing a passkey moves the
                 // credential version, as a password change does
-                let credential_version = inbuxa_features::passkey::credential_version(
+                let credential_version = hearth_mail_features::passkey::credential_version(
                     credential_version,
-                    inbuxa_features::passkey::epoch(self.store(), account_id)
+                    hearth_mail_features::passkey::epoch(self.store(), account_id)
                         .await
                         .caused_by(trc::location!())?,
                 );
@@ -354,7 +354,7 @@ impl Server {
                     scopes: []
                         .into_iter()
                         .chain(credential_scopes.into_iter().map(|mut scope| {
-                            // inbuxa: AL-2: no credential of a locked
+                            // Hearth Mail: AL-2: no credential of a locked
                             // account authenticates; receiving mail isn't
                             // signing in, so EmailReceive stays
                             if locked {
@@ -456,7 +456,7 @@ impl Server {
                 };
 
                 if account_id == RECOVERY_ADMIN_ID {
-                    // inbuxa: K-S4: the recovery admin's tokens can be revoked too
+                    // Hearth Mail: K-S4: the recovery admin's tokens can be revoked too
                     token.revoked_tokens = self
                         .revoked_oauth_tokens(account_id)
                         .await
@@ -686,7 +686,7 @@ impl AccessToken {
         self.is_member(account_id)
     }
 
-    /// inbuxa: AU-1.6: whether the whole account is the token's without
+    /// Hearth Mail: AU-1.6: whether the whole account is the token's without
     /// impersonation: its own, or a group's it belongs to. A share doesn't
     /// count. It grants some folders or calendars, not the account, and an
     /// `Impersonate` holder reaches everything else in it unchecked, so
@@ -695,7 +695,7 @@ impl AccessToken {
         self.inner.account_id == account_id || self.inner.member_of.contains(&account_id)
     }
 
-    /// inbuxa: #186: an account that shared something with this token and
+    /// Hearth Mail: #186: an account that shared something with this token and
     /// isn't its own or a group's it belongs to. Reads there go through the
     /// share even for an `Impersonate` holder, so an administrator sees what
     /// was shared with them, with the share's rights, like anyone else.
@@ -709,12 +709,12 @@ impl AccessToken {
                 .any(|a| a.account_id == account_id)
     }
 
-    /// inbuxa: #186: reads see the whole account (see `reads_through_share`).
+    /// Hearth Mail: #186: reads see the whole account (see `reads_through_share`).
     pub fn reads_as_owner(&self, account_id: u32) -> bool {
         self.is_member(account_id) && !self.reads_through_share(account_id)
     }
 
-    /// inbuxa: MA-D0: in the account only because it is a group this token
+    /// Hearth Mail: MA-D0: in the account only because it is a group this token
     /// belongs to. Such a member has the group's mailbox but may not share it
     /// on: who is in a group is an administrator's decision, and a share
     /// would let anyone in.
@@ -1008,30 +1008,30 @@ impl AccessToken {
         }
     }
 
-    /// inbuxa: AL-2: the account is locked.
+    /// Hearth Mail: AL-2: the account is locked.
     pub fn is_locked(&self) -> bool {
         self.inner.locked
     }
 
-    /// inbuxa: MA-S: the account is a shared mailbox (a lock of that kind).
+    /// Hearth Mail: MA-S: the account is a shared mailbox (a lock of that kind).
     pub fn is_shared_mailbox(&self) -> bool {
         self.inner.shared_mailbox
     }
 
-    /// inbuxa: MA-S: this account's delegation into `account_id` is to a
+    /// Hearth Mail: MA-S: this account's delegation into `account_id` is to a
     /// shared mailbox, not a locked account.
     pub fn delegated_shared_mailbox(&self, account_id: u32) -> bool {
         self.delegation(account_id)
-            .is_some_and(|d| d.kind == inbuxa_features::lock::Kind::SharedMailbox)
+            .is_some_and(|d| d.kind == hearth_mail_features::lock::Kind::SharedMailbox)
     }
 
-    /// inbuxa: AL-5: this account's delegation into a locked account, if it
+    /// Hearth Mail: AL-5: this account's delegation into a locked account, if it
     /// has one that hasn't ended.
-    /// inbuxa: AL-6, AL-7: a delegate at organize or full, who may add to
+    /// Hearth Mail: AL-6, AL-7: a delegate at organize or full, who may add to
     /// the locked account as its owner could, top-level folders included.
     pub fn delegate_may_write(&self, account_id: u32) -> bool {
         self.delegation(account_id)
-            .is_some_and(|d| d.access != inbuxa_features::lock::Access::Read)
+            .is_some_and(|d| d.access != hearth_mail_features::lock::Access::Read)
     }
 
     pub fn delegation(&self, account_id: u32) -> Option<&super::Delegation> {
@@ -1042,7 +1042,7 @@ impl AccessToken {
             .find(|d| d.account_id == account_id && d.until.is_none_or(|until| until > now))
     }
 
-    /// inbuxa: AL-5: every current delegation this account holds.
+    /// Hearth Mail: AL-5: every current delegation this account holds.
     pub fn delegations(&self) -> impl Iterator<Item = &super::Delegation> {
         let now = now();
         self.inner
@@ -1051,41 +1051,41 @@ impl AccessToken {
             .filter(move |d| d.until.is_none_or(|until| until > now))
     }
 
-    /// inbuxa: how this session signed in (AU-5).
-    pub fn origin(&self) -> Option<&inbuxa_features::audit::Via> {
+    /// Hearth Mail: how this session signed in (AU-5).
+    pub fn origin(&self) -> Option<&hearth_mail_features::audit::Via> {
         self.origin.as_deref()
     }
 
-    /// inbuxa: records how this session signed in (AU-5).
-    pub fn with_origin(mut self, origin: inbuxa_features::audit::Via) -> Self {
+    /// Hearth Mail: records how this session signed in (AU-5).
+    pub fn with_origin(mut self, origin: hearth_mail_features::audit::Via) -> Self {
         self.origin = Some(Arc::new(origin));
         self
     }
 
-    pub fn origin_arc(&self) -> Option<Arc<inbuxa_features::audit::Via>> {
+    pub fn origin_arc(&self) -> Option<Arc<hearth_mail_features::audit::Via>> {
         self.origin.clone()
     }
 
-    /// inbuxa: restores how a cached session signed in (AU-5).
-    pub fn with_origin_arc(mut self, origin: Option<Arc<inbuxa_features::audit::Via>>) -> Self {
+    /// Hearth Mail: restores how a cached session signed in (AU-5).
+    pub fn with_origin_arc(mut self, origin: Option<Arc<hearth_mail_features::audit::Via>>) -> Self {
         self.origin = origin;
         self
     }
 
-    /// inbuxa: when the bearer token this session signed in with expires,
+    /// Hearth Mail: when the bearer token this session signed in with expires,
     /// in seconds since the Unix epoch. None when it signed in otherwise.
     pub fn expires_at(&self) -> Option<u64> {
         self.expires_at
     }
 
-    /// inbuxa: records when the bearer token this session signed in with
+    /// Hearth Mail: records when the bearer token this session signed in with
     /// expires.
     pub fn with_expires_at(mut self, expires_at: Option<u64>) -> Self {
         self.expires_at = expires_at;
         self
     }
 
-    /// inbuxa: the version of the account's password this session's
+    /// Hearth Mail: the version of the account's password this session's
     /// credentials go with; it changes with the password.
     pub fn credential_version(&self) -> u64 {
         self.inner.credential_version
@@ -1140,12 +1140,12 @@ impl AccessToken {
 }
 
 impl AccessTokenInner {
-    /// inbuxa: AL-2: the account is locked.
+    /// Hearth Mail: AL-2: the account is locked.
     pub fn is_locked(&self) -> bool {
         self.locked
     }
 
-    /// inbuxa: SCIM-27: the account's own effective permission, from its
+    /// Hearth Mail: SCIM-27: the account's own effective permission, from its
     /// roles, its own settings and its tenant, before a credential narrows it
     pub fn account_has_permission(&self, permission: Permission) -> bool {
         self.scopes
@@ -1165,7 +1165,7 @@ impl AccessTokenInner {
         self
     }
 
-    /// inbuxa: K-S4: whether this OAuth token of the account was revoked.
+    /// Hearth Mail: K-S4: whether this OAuth token of the account was revoked.
     pub fn is_oauth_token_revoked(&self, token_id: u128) -> bool {
         self.revoked_tokens.binary_search(&token_id).is_ok()
     }
@@ -1313,7 +1313,7 @@ fn hash_credential_permissions(hasher: &mut AHasher, permissions: &structs::Cred
 mod upload_rule_tests {
     use super::*;
     use crate::auth::Delegation;
-    use inbuxa_features::lock::{Access, Kind};
+    use hearth_mail_features::lock::{Access, Kind};
 
     const OWN: u32 = 10;
     const GROUP: u32 = 20;

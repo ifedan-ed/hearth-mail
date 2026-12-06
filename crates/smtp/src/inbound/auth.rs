@@ -19,7 +19,7 @@ use registry::schema::enums::Permission;
 use smtp_proto::{AUTH_LOGIN, AUTH_OAUTHBEARER, AUTH_PLAIN, AUTH_XOAUTH, AUTH_XOAUTH2, IntoString};
 use trc::AuthEvent;
 
-// inbuxa: mechanisms that send a bearer token, a credential on its own
+// Hearth Mail: mechanisms that send a bearer token, a credential on its own
 pub const AUTH_BEARER: u64 = AUTH_OAUTHBEARER | AUTH_XOAUTH | AUTH_XOAUTH2;
 
 pub struct SaslToken {
@@ -139,7 +139,7 @@ impl<T: SessionStream> Session<T> {
     }
 
     pub async fn authenticate(&mut self, credentials: Credentials) -> Result<bool, ()> {
-        // inbuxa: legacy-protocols LP-6. Refused before the password is looked
+        // Hearth Mail: legacy-protocols LP-6. Refused before the password is looked
         // at, and not counted as an authentication error (LP-11). Only mail
         // apps authenticate, so this never touches inbound delivery (LP-3).
         if let Err(err) = self
@@ -166,7 +166,7 @@ impl<T: SessionStream> Session<T> {
             .await
             .and_then(|access_token| access_token.assert_has_permission(Permission::EmailSend));
 
-        // inbuxa: legacy-protocols LP-10, for a bearer token that named no
+        // Hearth Mail: legacy-protocols LP-10, for a bearer token that named no
         // account and so couldn't be judged by its domain beforehand; and
         // LP-15, the sign-in is recorded for the impact panel.
         if let Ok(access_token) = &result
@@ -246,7 +246,7 @@ impl<T: SessionStream> Session<T> {
         Ok(false)
     }
 
-    /// inbuxa: legacy-protocols LP-6, LP-10. A refusal is written with the
+    /// Hearth Mail: legacy-protocols LP-6, LP-10. A refusal is written with the
     /// words the error carries, which know whose switch refused; anything
     /// else that went wrong deciding is a temporary failure. Neither counts
     /// as an authentication error (LP-11).
@@ -299,7 +299,7 @@ impl<T: SessionStream> Session<T> {
         self.data.authenticated_as.as_ref().unwrap().addresses()
     }
 
-    /// inbuxa: MA-S, AL-8: whether the signed-in account holds a current
+    /// Hearth Mail: MA-S, AL-8: whether the signed-in account holds a current
     /// delegation with sendAs into the account that owns `address`: a
     /// shared mailbox, or a locked account handed to it. The address must
     /// be the owner's own; a catch-all doesn't count.
@@ -315,7 +315,7 @@ impl<T: SessionStream> Session<T> {
         }
     }
 
-    /// inbuxa: MA-S3: when the message goes out as a shared mailbox the
+    /// Hearth Mail: MA-S3: when the message goes out as a shared mailbox the
     /// signed-in account was assigned to, the first From or Reply-To
     /// address that isn't the mailbox's own, as JMAP refuses it.
     pub async fn shared_mailbox_foreign_address(
@@ -359,7 +359,7 @@ impl<T: SessionStream> Session<T> {
         None
     }
 
-    /// inbuxa: MA-D0a, AL-9: a message queued from an address that isn't the
+    /// Hearth Mail: MA-D0a, AL-9: a message queued from an address that isn't the
     /// signed-in account's own is recorded: who sent it and as whom. A
     /// locked account's delegate's send is that delegation's record.
     pub async fn audit_queued_send_as(&self, queue_id: u64) {

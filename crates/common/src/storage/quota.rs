@@ -22,7 +22,7 @@ use store::{
 };
 use trc::AddContext;
 
-// inbuxa: the disk quota of the account a request writes into, with the bytes
+// Hearth Mail: the disk quota of the account a request writes into, with the bytes
 // the request has already added. A request commits all its items at once, so
 // each item is checked together with the ones before it, not against the
 // stored usage alone.
@@ -116,7 +116,7 @@ impl Server {
             .add_context(|err| err.caused_by(trc::location!()).account_id(account_id))
     }
 
-    // inbuxa: MT-20: a batch's tenant storage changes go to the tenant of the
+    // Hearth Mail: MT-20: a batch's tenant storage changes go to the tenant of the
     // account whose data changed, not the writer's: a sharee or delegate in
     // another tenant, or a server administrator with none, would otherwise
     // move the wrong counter. A deleted account still kept (UD-15) is its
@@ -130,7 +130,7 @@ impl Server {
         for account_id in accounts {
             let tenant_id = match self.try_account(account_id).await? {
                 Some(account) => account.id_tenant,
-                None => inbuxa_features::undelete::data::kept_account(
+                None => hearth_mail_features::undelete::data::kept_account(
                     &self.core.storage.data,
                     account_id,
                 )
@@ -149,9 +149,9 @@ impl Server {
         Ok(())
     }
 
-    // inbuxa: MT-20: storage used by all a tenant's members together
+    // Hearth Mail: MT-20: storage used by all a tenant's members together
     pub async fn get_used_quota_tenant(&self, tenant_id: u32) -> trc::Result<i64> {
-        inbuxa_features::tenancy::quota::used(&self.core.storage.data, tenant_id).await
+        hearth_mail_features::tenancy::quota::used(&self.core.storage.data, tenant_id).await
     }
 
     pub async fn has_available_quota(
@@ -170,7 +170,7 @@ impl Server {
             }
         }
 
-        // inbuxa: MT-19: the tenant's limit applies too, whichever is reached first
+        // Hearth Mail: MT-19: the tenant's limit applies too, whichever is reached first
         if let Some(tenant_id) = account.id_tenant {
             let tenant = self.tenant(tenant_id).await?;
             if tenant.quota_disk != 0 {
@@ -189,7 +189,7 @@ impl Server {
         Ok(())
     }
 
-    // inbuxa: the disk space an account can really use, for reporting it to
+    // Hearth Mail: the disk space an account can really use, for reporting it to
     // clients (JMAP Quota, IMAP QUOTA, DAV quota properties). Returns what
     // the account uses and, when any limit applies, the limit it will
     // actually meet: its own quota or its tenant's remaining space,
@@ -215,7 +215,7 @@ impl Server {
         Ok((used, effective_limit(used, account.quota_disk, tenant)))
     }
 
-    // inbuxa: checks an item against the account's quota and, when it fits,
+    // Hearth Mail: checks an item against the account's quota and, when it fits,
     // counts it towards the rest of the request
     pub async fn reserve_quota(&self, budget: &mut QuotaBudget, item_size: u64) -> trc::Result<()> {
         if item_size > 0 {

@@ -74,7 +74,7 @@ impl MetricsStore for Store {
     }
 }
 
-/// Decodes a stored sample. Records in any other encoding (INBUXA's history
+/// Decodes a stored sample. Records in any other encoding (Hearth Mail's history
 /// from before the fork) read as `None` and are skipped.
 pub fn decode_metric(bytes: &[u8]) -> Option<Metric> {
     PickledStream::new(bytes)

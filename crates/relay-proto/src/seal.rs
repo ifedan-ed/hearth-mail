@@ -34,7 +34,7 @@ const FORMAT: u8 = 1;
 /// Header length: magic, format, encapsulated key.
 pub const HEADER_LEN: usize = 4 + 1 + 32;
 /// HPKE `info` for the relay's inbound spool.
-pub const INFO: &[u8] = b"inbuxa-relay inbound v1";
+pub const INFO: &[u8] = b"hearth-mail-relay inbound v1";
 
 const LAST_BIT: u32 = 1 << 31;
 

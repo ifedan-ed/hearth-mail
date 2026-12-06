@@ -27,7 +27,7 @@ pub fn spawn_broadcast_subscriber(inner: Arc<Inner>, mut shutdown_rx: watch::Rec
 
     tokio::spawn(async move {
         let mut retry_count: u32 = 0;
-        // inbuxa: whether events may have been published while this node
+        // Hearth Mail: whether events may have been published while this node
         // had no subscription
         let mut lost_events = false;
 
@@ -75,7 +75,7 @@ pub fn spawn_broadcast_subscriber(inner: Arc<Inner>, mut shutdown_rx: watch::Rec
                 }
             };
 
-            // inbuxa: the client subscribes again by itself after a
+            // Hearth Mail: the client subscribes again by itself after a
             // reconnection, but core NATS delivers at most once, so what the
             // cluster published meanwhile never arrives
             let mut reconnects = coordinator.reconnects();
@@ -140,7 +140,7 @@ pub fn spawn_broadcast_subscriber(inner: Arc<Inner>, mut shutdown_rx: watch::Rec
                                             );
                                             match event {
                                                 BroadcastEvent::PushNotification(notification) => {
-                                                    // inbuxa: ST-7: another node's change raises this
+                                                    // Hearth Mail: ST-7: another node's change raises this
                                                     // node's high-water mark for the account
                                                     match &notification {
                                                         common::ipc::PushNotification::StateChange(change) => inner
@@ -205,7 +205,7 @@ pub fn spawn_broadcast_subscriber(inner: Arc<Inner>, mut shutdown_rx: watch::Rec
                                                             .send(QueueEvent::Paused(!is_running))
                                                             .await;
                                                 }
-                                                // inbuxa: AL-3: sessions an account has
+                                                // Hearth Mail: AL-3: sessions an account has
                                                 // open here end too
                                                 BroadcastEvent::EndSessions(account_id) => {
                                                     let _ = inner
@@ -214,10 +214,10 @@ pub fn spawn_broadcast_subscriber(inner: Arc<Inner>, mut shutdown_rx: watch::Rec
                                                         .send(PushEvent::Revoke { account_id })
                                                         .await;
                                                 }
-                                                // inbuxa: DL-15: this node checks
+                                                // Hearth Mail: DL-15: this node checks
                                                 // itself too
                                                 BroadcastEvent::DeliverabilityCheck => {
-                                                    crate::inbuxa_deliverability::CHECK_NOW
+                                                    crate::hearth_mail_deliverability::CHECK_NOW
                                                         .notify_one();
                                                 }
                                                 BroadcastEvent::QueueRefresh => {
@@ -275,7 +275,7 @@ pub fn spawn_broadcast_subscriber(inner: Arc<Inner>, mut shutdown_rx: watch::Rec
     });
 }
 
-/// inbuxa: after a gap in which cluster events may have been missed, drops
+/// Hearth Mail: after a gap in which cluster events may have been missed, drops
 /// every local cache that only those events keep fresh and rebuilds the
 /// settings, certificates and blocked addresses from the registry, as the
 /// missed events would have. The message caches check the change log on

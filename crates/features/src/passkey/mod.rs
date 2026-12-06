@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! Passkeys (passkeys spec, inbuxa-server #334): what the server keeps for
-//! each one, in the fork's subspace (`store::SUBSPACE_INBUXA`). Every key
+//! Passkeys (passkeys spec, hearth-mail-server #334): what the server keeps for
+//! each one, in the fork's subspace (`store::SUBSPACE_HEARTH_MAIL`). Every key
 //! starts with `N`, then one byte names the kind:
 //!
 //! - `p` + account id + number: the passkey's `Passkey` record.
@@ -26,7 +26,7 @@
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
 use sha2::{Digest, Sha256};
 use store::{
-    Deserialize, IterateParams, SUBSPACE_INBUXA, Store, ValueKey,
+    Deserialize, IterateParams, SUBSPACE_HEARTH_MAIL, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass, assert::AssertValue},
 };
 use trc::AddContext;
@@ -181,7 +181,7 @@ fn class(kind: u8, rest: &[u8]) -> ValueClass {
     key.push(kind);
     key.extend_from_slice(rest);
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }
@@ -538,7 +538,7 @@ mod tests {
         let ValueClass::Any(any) = class(KIND_PASSKEY, &pair(7, 3)) else {
             panic!()
         };
-        assert_eq!(any.subspace, SUBSPACE_INBUXA);
+        assert_eq!(any.subspace, SUBSPACE_HEARTH_MAIL);
         assert_eq!(any.key, [b'N', b'p', 0, 0, 0, 7, 0, 0, 0, 3]);
         assert_eq!(unpair(&pair(9, 4)), Some((9, 4)));
         assert_eq!(unpair(&[1, 2, 3]), None);

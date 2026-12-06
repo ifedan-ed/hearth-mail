@@ -103,7 +103,7 @@ impl<'x> Iterator for TypesTokenizer<'x> {
     }
 }
 
-// inbuxa: "[ffff:ffff:ffff:ffff:ffff:ffff:255.255.255.255]"
+// Hearth Mail: "[ffff:ffff:ffff:ffff:ffff:ffff:255.255.255.255]"
 const IPV6_LITERAL_MAX_LEN: usize = 47;
 
 impl<'x> TypesTokenizer<'x> {
@@ -587,7 +587,7 @@ impl<'x> TypesTokenizer<'x> {
         let mut last_ch = u8::MAX;
 
         while let Some(token) = self.peek() {
-            // inbuxa: no IPv6 literal is longer than "[" + 45 characters + "]"
+            // Hearth Mail: no IPv6 literal is longer than "[" + 45 characters + "]"
             if token.to - start_pos > IPV6_LITERAL_MAX_LEN {
                 return None;
             }
@@ -2884,7 +2884,7 @@ mod test {
         }
     }
 
-    // inbuxa: a bracket that never closes used to buffer everything after it,
+    // Hearth Mail: a bracket that never closes used to buffer everything after it,
     // and every token after that was taken off the front of the buffer one at a
     // time, so a long run took time quadratic in its length.
     #[test]

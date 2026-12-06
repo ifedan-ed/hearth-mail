@@ -68,8 +68,8 @@ impl SqliteStore {
             SUBSPACE_TASK_QUEUE,
             SUBSPACE_DELETED_ITEMS,
             SUBSPACE_SPAM_SAMPLES,
-            crate::SUBSPACE_INBUXA, // inbuxa: masked email
-            // inbuxa: SL-16: the fork's large data, from layout version 3
+            crate::SUBSPACE_HEARTH_MAIL, // Hearth Mail: masked email
+            // Hearth Mail: SL-16: the fork's large data, from layout version 3
             crate::SUBSPACE_AUDIT,
             crate::SUBSPACE_JOURNAL,
             crate::SUBSPACE_HOLDS,
@@ -130,7 +130,7 @@ impl SqliteStore {
             .map_err(into_error)?;
         }
 
-        // inbuxa: SL-10: in-memory counters keep their expiry in their row
+        // Hearth Mail: SL-10: in-memory counters keep their expiry in their row
         let table = crate::subspace_name(SUBSPACE_IN_MEMORY_COUNTER);
         let has_expiry = conn
             .prepare(&format!(

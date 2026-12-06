@@ -24,7 +24,7 @@ use types::blob_hash::BlobHash;
 
 pub const ORCPT_ADDR_TYPE: &str = "rfc822;";
 
-// inbuxa: which sender identity of a delivered message has been verified
+// Hearth Mail: which sender identity of a delivered message has been verified
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum VerifiedSender {
     /// Neither the envelope sender nor the From header was verified
@@ -151,8 +151,8 @@ impl MailDelivery for Server {
         };
 
         for rcpt in message.recipients {
-            // inbuxa: ME-4, ME-10: a masked address delivers to its owner
-            let mut mask = match inbuxa_features::masked_email::ops::resolve_recipient(
+            // Hearth Mail: ME-4, ME-10: a masked address delivers to its owner
+            let mut mask = match hearth_mail_features::masked_email::ops::resolve_recipient(
                 &self.core.storage.data,
                 self.registry(),
                 &rcpt.address,
@@ -199,9 +199,9 @@ impl MailDelivery for Server {
                     continue;
                 }
             };
-            // inbuxa: ME-9: rewritten at RCPT TO, the mask is the original recipient
+            // Hearth Mail: ME-9: rewritten at RCPT TO, the mask is the original recipient
             if mask.is_none() {
-                match inbuxa_features::masked_email::ops::resolve_original(
+                match hearth_mail_features::masked_email::ops::resolve_original(
                     &self.core.storage.data,
                     self.registry(),
                     rcpt.orcpt.as_deref(),
@@ -223,10 +223,10 @@ impl MailDelivery for Server {
                 continue;
             }
 
-            // inbuxa: ME-9: the message names the mask it came through
+            // Hearth Mail: ME-9: the message names the mask it came through
             let masked = match &mask {
                 Some(mask) => {
-                    let raw = inbuxa_features::masked_email::ops::with_header(
+                    let raw = hearth_mail_features::masked_email::ops::with_header(
                         &mask.object.email,
                         &raw_message,
                     );
@@ -247,10 +247,10 @@ impl MailDelivery for Server {
                 .as_ref()
                 .map(|(raw, hash)| (raw.as_slice(), hash))
                 .unwrap_or((raw_message.as_slice(), &message.message_blob));
-            // inbuxa: ME-5: a disabled mask files straight to Trash
+            // Hearth Mail: ME-5: a disabled mask files straight to Trash
             let to_trash = mask
                 .as_ref()
-                .is_some_and(|mask| mask.state == inbuxa_features::masked_email::State::Disabled);
+                .is_some_and(|mask| mask.state == hearth_mail_features::masked_email::State::Disabled);
 
             // Obtain access token
             let status = match self.access_token(account_id).await.and_then(|token| {
@@ -309,9 +309,9 @@ impl MailDelivery for Server {
 
             let status = match status {
                 Ok(ingested_message) => {
-                    // inbuxa: ME-7: the mask saw mail, and a pending one is now enabled
+                    // Hearth Mail: ME-7: the mask saw mail, and a pending one is now enabled
                     if let Some(mask) = &mask
-                        && let Err(err) = inbuxa_features::masked_email::ops::delivered(
+                        && let Err(err) = hearth_mail_features::masked_email::ops::delivered(
                             &self.core.storage.data,
                             self.registry(),
                             mask,

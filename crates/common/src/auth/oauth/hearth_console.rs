@@ -7,7 +7,7 @@
 //! Who signs the admin console in: this server itself, or Hearth (README,
 //! "The admin console's sign-in").
 //!
-//! One setting chooses, `INBUXA_CONSOLE_SIGNIN`:
+//! One setting chooses, `HEARTH_MAIL_CONSOLE_SIGNIN`:
 //!
 //! - `own` (also when unset): the console signs in on this server's own
 //!   login page, with a password or passkey. Nothing here knows of Hearth;
@@ -22,12 +22,12 @@
 //!
 //! `hearth` needs three more settings, each checked at the start:
 //!
-//! - `INBUXA_ADMIN_URL`: the console's address, as for any console on a
+//! - `HEARTH_MAIL_ADMIN_URL`: the console's address, as for any console on a
 //!   host of its own; here an origin with no path. It is the assertion's
 //!   `aud`, and what tells the console's requests from other clients'.
-//! - `INBUXA_CONSOLE_HEARTH_URL`: Hearth's address (an origin), the
+//! - `HEARTH_MAIL_CONSOLE_HEARTH_URL`: Hearth's address (an origin), the
 //!   assertion's `iss` and where the console's request is sent.
-//! - `INBUXA_CONSOLE_HEARTH_KEY_FILE`: a file with Hearth's Ed25519 public
+//! - `HEARTH_MAIL_CONSOLE_HEARTH_KEY_FILE`: a file with Hearth's Ed25519 public
 //!   key (PEM, `openssl pkey -pubout`).
 //!
 //! A mistake stops the start (crates/common, manager/boot.rs). Should the
@@ -53,7 +53,7 @@ pub const ASSERTION_PARAM: &str = "hearth_assertion";
 /// Where on Hearth an authorization request is sent for an assertion.
 pub const HEARTH_SIGN_IN_PATH: &str = "/api/v1/admin/mail-console/sign-in";
 
-/// Who signs the admin console in (`INBUXA_CONSOLE_SIGNIN`).
+/// Who signs the admin console in (`HEARTH_MAIL_CONSOLE_SIGNIN`).
 #[derive(Debug, Clone)]
 pub enum ConsoleSignIn {
     /// This server's own login page.
@@ -170,7 +170,7 @@ impl ConsoleSignIn {
         let key_file = var("CONSOLE_HEARTH_KEY_FILE");
         let pem = match &key_file {
             Some(path) => Some(std::fs::read(path).map_err(|err| {
-                format!("INBUXA_CONSOLE_HEARTH_KEY_FILE: cannot read {path}: {err}")
+                format!("HEARTH_MAIL_CONSOLE_HEARTH_KEY_FILE: cannot read {path}: {err}")
             })?),
             None => None,
         };
@@ -194,8 +194,8 @@ impl ConsoleSignIn {
             None | Some("own") => {
                 if hearth_url.is_some() || key_pem.is_some() {
                     return Err(
-                        "INBUXA_CONSOLE_HEARTH_URL and INBUXA_CONSOLE_HEARTH_KEY_FILE are for \
-                         INBUXA_CONSOLE_SIGNIN=hearth; remove them or set it"
+                        "HEARTH_MAIL_CONSOLE_HEARTH_URL and HEARTH_MAIL_CONSOLE_HEARTH_KEY_FILE are for \
+                         HEARTH_MAIL_CONSOLE_SIGNIN=hearth; remove them or set it"
                             .into(),
                     );
                 }
@@ -205,21 +205,21 @@ impl ConsoleSignIn {
                 let (Some(admin_url), Some(hearth_url), Some(pem)) =
                     (admin_url, hearth_url, key_pem)
                 else {
-                    return Err("INBUXA_CONSOLE_SIGNIN=hearth needs INBUXA_ADMIN_URL, \
-                         INBUXA_CONSOLE_HEARTH_URL and INBUXA_CONSOLE_HEARTH_KEY_FILE"
+                    return Err("HEARTH_MAIL_CONSOLE_SIGNIN=hearth needs HEARTH_MAIL_ADMIN_URL, \
+                         HEARTH_MAIL_CONSOLE_HEARTH_URL and HEARTH_MAIL_CONSOLE_HEARTH_KEY_FILE"
                         .into());
                 };
                 let key = DecodingKey::from_ed_pem(pem).map_err(|err| {
-                    format!("INBUXA_CONSOLE_HEARTH_KEY_FILE: not an Ed25519 public key: {err}")
+                    format!("HEARTH_MAIL_CONSOLE_HEARTH_KEY_FILE: not an Ed25519 public key: {err}")
                 })?;
                 let console = HearthConsole {
                     key,
-                    hearth: origin("INBUXA_CONSOLE_HEARTH_URL", hearth_url)?,
-                    console: origin("INBUXA_ADMIN_URL", admin_url)?,
+                    hearth: origin("HEARTH_MAIL_CONSOLE_HEARTH_URL", hearth_url)?,
+                    console: origin("HEARTH_MAIL_ADMIN_URL", admin_url)?,
                 };
                 if console.hearth == console.console {
                     return Err(
-                        "INBUXA_ADMIN_URL and INBUXA_CONSOLE_HEARTH_URL are the same address; \
+                        "HEARTH_MAIL_ADMIN_URL and HEARTH_MAIL_CONSOLE_HEARTH_URL are the same address; \
                          the console has a host of its own"
                             .into(),
                     );
@@ -227,7 +227,7 @@ impl ConsoleSignIn {
                 Ok(ConsoleSignIn::Hearth(Arc::new(console)))
             }
             Some(other) => Err(format!(
-                "INBUXA_CONSOLE_SIGNIN is {other:?}; it takes own or hearth"
+                "HEARTH_MAIL_CONSOLE_SIGNIN is {other:?}; it takes own or hearth"
             )),
         }
     }
@@ -235,7 +235,7 @@ impl ConsoleSignIn {
 
 impl HearthConsole {
     /// Whether a request is the console's: its registered client
-    /// (`inbuxa-admin`, made from `INBUXA_ADMIN_URL`), or any client
+    /// (`hearth-mail-admin`, made from `HEARTH_MAIL_ADMIN_URL`), or any client
     /// returning to the console's origin exactly (scheme, host and port),
     /// so a look-alike host is not.
     pub fn is_console(&self, client_id: &str, redirect_uri: &str) -> bool {

@@ -7,7 +7,7 @@
 //! Calibrating a real model against labelled mail: how often it answers in
 //! the configured format, how often its category is right, and how long it
 //! takes. It sends exactly what the classifier sends (the fork's framing,
-//! markers and limits, `inbuxa_features::ai::request`) and reads the answer
+//! markers and limits, `hearth_mail_features::ai::request`) and reads the answer
 //! exactly as the classifier does (`ai::answer::parse`).
 //!
 //! Not part of any suite. Run with:
@@ -19,7 +19,7 @@
 //! - `CALIB_PROMPT` (optional): a prompt other than the default;
 //! - `CALIB_MAX_BYTES` (optional): text sent per message, default 2048, as the server's.
 
-use inbuxa_features::ai::{answer, request};
+use hearth_mail_features::ai::{answer, request};
 use mail_parser::MessageParser;
 use serde_json::json;
 use std::{

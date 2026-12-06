@@ -26,7 +26,6 @@ LOADWAIT=/usr/local/bin/loadwait
 UNBOUND=klutchell/unbound:v1.26.2@sha256:de8e624f84337bdb2d16540c0b203d5df2a981180421cb50ab4212b67542d8b4
 BUSYBOX=busybox:1.37@sha256:9db7b59979c38555a39def84a31fb98b5296952f9e3afd4f6f11f05b07adfab0
 POSTGRES=postgres:16-alpine@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab
-ADMIN=registry.coffeylabs.org/inbuxa/inbuxa-admin:27.1-rc.24@sha256:7c03ef137f5f0d599d5735f72e5c28ae90851f7906afd206df240a3a86b95afe
 
 work=$(mktemp -d)
 pf_pid=
@@ -83,7 +82,7 @@ pass "cluster $CLUSTER up in $(( $(date +%s) - t0 ))s"
 # Pulled images are multi-platform indexes holding one platform's layers,
 # which kind's import refuses; a one-line local build makes each a plain
 # single-platform image under the name the chart uses.
-for img in "$IMAGE" "$UNBOUND" "$BUSYBOX" "$POSTGRES" "$ADMIN"; do
+for img in "$IMAGE" "$UNBOUND" "$BUSYBOX" "$POSTGRES"; do
   name=${img%@*}
   had_tag=0; docker image inspect "$name" >/dev/null 2>&1 && had_tag=1
   printf 'FROM %s\n' "$img" | $LOADWAIT docker build -q -t "hm-helm-test/$name" - >/dev/null
@@ -114,10 +113,10 @@ spec:
           image: ${POSTGRES%@*}
           imagePullPolicy: Never
           env:
-            - {name: POSTGRES_DB, value: inbuxa}
-            - {name: POSTGRES_USER, value: inbuxa}
+            - {name: POSTGRES_DB, value: hearth_mail}
+            - {name: POSTGRES_USER, value: hearth_mail}
             - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: pg, key: password}}}
-          readinessProbe: {exec: {command: [pg_isready, -U, inbuxa]}, periodSeconds: 3}
+          readinessProbe: {exec: {command: [pg_isready, -U, hearth_mail]}, periodSeconds: 3}
 ---
 apiVersion: v1
 kind: Service
@@ -160,7 +159,7 @@ $K -n "$NS" port-forward "svc/hm-hearth-mail-http" 28380:8080 >/dev/null 2>&1 &
 pf_pid=$!
 for _ in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:28380/healthz/ready 2>/dev/null && break; sleep 1; done
 code=$(curl -s -o /dev/null -w '%{http_code}' -u "admin:$admin_pass" -X POST -H 'Content-Type: application/json' \
-  -d '{"using":["urn:ietf:params:jmap:core","urn:inbuxa:jmap:registry"],"methodCalls":[["x:Domain/get",{"ids":null},"0"]]}' \
+  -d '{"using":["urn:ietf:params:jmap:core","urn:hearth-mail:jmap:registry"],"methodCalls":[["x:Domain/get",{"ids":null},"0"]]}' \
   http://127.0.0.1:28380/jmap/)
 check '[ "$code" = 200 ]' "the recovery administrator signs in to the API (HTTP $code)"
 events=$(curl -s --max-time 60 -u "admin:$admin_pass" "http://127.0.0.1:28380/api/live/delivery/posteo.de?timeout=20" || true)

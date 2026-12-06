@@ -8,7 +8,7 @@
 //! `docs/spec/features/multi-tenancy.md`. Each check names the test number
 //! or the requirement it covers.
 //!
-//! Test 15, INBUXA's own data, is `tenant_compat` below. It needs a copy of
+//! Test 15, Hearth Mail's own data, is `tenant_compat` below. It needs a copy of
 //! production data and is ignored until one is provided.
 
 use crate::utils::{
@@ -1059,7 +1059,7 @@ pub async fn test(test: &mut TestServer) {
         .registry_destroy(ObjectType::QueuedMessage, queued)
         .await;
 
-    // inbuxa-admin#257: an account's disk quota can't exceed its tenant's,
+    // hearth-mail-admin#257: an account's disk quota can't exceed its tenant's,
     // whoever sets it, and neither can its accounts' quotas together
     let d_limit = (two + one / 2) as u64;
     let with_quota = |name: &str, quota: u64| {
@@ -1142,7 +1142,7 @@ pub async fn test(test: &mut TestServer) {
     let expected = d1_used + d_limit.saturating_sub(two as u64);
     assert!(
         response.contains(&format!("\"hardLimit\":{expected}")),
-        "inbuxa-admin#257: Quota/get {response}"
+        "hearth-mail-admin#257: Quota/get {response}"
     );
 
     // Acceptance test 14: recalculateQuota restores a corrupted figure (MT-21)
@@ -1199,14 +1199,14 @@ pub async fn test(test: &mut TestServer) {
         )
         .await
         .assert_type(SetErrorType::InvalidProperties)
-        .assert_description_contains("_inbuxa-verification.claimed.example.net");
+        .assert_description_contains("_hearth-mail-verification.claimed.example.net");
     // A record with another token doesn't do either
-    ::jmap::inbuxa::domain_verification::TEST_RECORDS
+    ::jmap::hearth_mail::domain_verification::TEST_RECORDS
         .lock()
         .unwrap()
         .insert(
-            format!("_inbuxa-verification.{claimed}"),
-            "inbuxa-verification=someone-else".to_string(),
+            format!("_hearth-mail-verification.{claimed}"),
+            "hearth-mail-verification=someone-else".to_string(),
         );
     d_admin
         .registry_update_object_expect_err(
@@ -1217,12 +1217,12 @@ pub async fn test(test: &mut TestServer) {
         .await
         .assert_type(SetErrorType::InvalidProperties);
     // With the record, it's proven and takes mail
-    ::jmap::inbuxa::domain_verification::TEST_RECORDS
+    ::jmap::hearth_mail::domain_verification::TEST_RECORDS
         .lock()
         .unwrap()
         .insert(
-            format!("_inbuxa-verification.{claimed}"),
-            format!("inbuxa-verification={token}"),
+            format!("_hearth-mail-verification.{claimed}"),
+            format!("hearth-mail-verification={token}"),
         );
     d_admin
         .registry_update_object(
@@ -1314,7 +1314,7 @@ pub async fn test(test: &mut TestServer) {
             .unwrap()
             .is_some()
     );
-    ::jmap::inbuxa::domain_verification::TEST_RECORDS
+    ::jmap::hearth_mail::domain_verification::TEST_RECORDS
         .lock()
         .unwrap()
         .clear();
@@ -1364,8 +1364,8 @@ pub async fn test(test: &mut TestServer) {
     );
     let response = admin
         .jmap_request(
-            &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
-            json!([["inbuxa:DeletedAccount/set", {
+            &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"],
+            json!([["hearth-mail:DeletedAccount/set", {
                 "accountId": admin.id_string(), "destroy": [d1.to_string()]
             }, "0"]]),
         )
@@ -1560,14 +1560,14 @@ async fn tenant_outbound_requests(admin: &Account, tenant: Id) {
         .assert_destroyed(&[server_owned]);
 }
 
-/// Acceptance test 15 (compat): INBUXA's existing tenants, their members and
+/// Acceptance test 15 (compat): Hearth Mail's existing tenants, their members and
 /// quotas read back unchanged, and each tenant admin sees what it saw before.
 ///
-/// Needs a copy of INBUXA's data, which isn't in the repository:
+/// Needs a copy of Hearth Mail's data, which isn't in the repository:
 ///
-/// - `INBUXA_COMPAT_ADMIN`: `name:password` of a server-level administrator
+/// - `HEARTH_MAIL_COMPAT_ADMIN`: `name:password` of a server-level administrator
 ///   in that data;
-/// - `INBUXA_COMPAT_EXPECTED`: a JSON file recorded against the Enterprise
+/// - `HEARTH_MAIL_COMPAT_EXPECTED`: a JSON file recorded against the Enterprise
 ///   server before the move, shaped as
 ///   `{"tenants": {"<id>": {"name", "quotas", "members": [ids]}},
 ///     "tenantAdmins": {"<name>": {"password", "accounts": [ids],
@@ -1578,15 +1578,15 @@ async fn tenant_outbound_requests(admin: &Account, tenant: Id) {
 #[ignore]
 #[tokio::test(flavor = "multi_thread")]
 pub async fn tenant_compat() {
-    let admin = std::env::var("INBUXA_COMPAT_ADMIN").expect("INBUXA_COMPAT_ADMIN");
+    let admin = std::env::var("HEARTH_MAIL_COMPAT_ADMIN").expect("HEARTH_MAIL_COMPAT_ADMIN");
     let expected: Value = serde_json::from_slice(
-        &std::fs::read(std::env::var("INBUXA_COMPAT_EXPECTED").expect("INBUXA_COMPAT_EXPECTED"))
+        &std::fs::read(std::env::var("HEARTH_MAIL_COMPAT_EXPECTED").expect("HEARTH_MAIL_COMPAT_EXPECTED"))
             .expect("expected file"),
     )
     .expect("expected JSON");
     assert!(
         std::env::var("NO_INSERT").is_ok(),
-        "NO_INSERT must be set, or the copy of inbuxa's data is wiped"
+        "NO_INSERT must be set, or the copy of Hearth Mail's data is wiped"
     );
 
     let test = TestServerBuilder::new("tenant_compat")
@@ -1604,7 +1604,7 @@ pub async fn tenant_compat() {
         Id::from(u32::MAX),
     );
 
-    admin.assert_authenticates("INBUXA_COMPAT_ADMIN").await;
+    admin.assert_authenticates("HEARTH_MAIL_COMPAT_ADMIN").await;
 
     // Tenants, their quotas and their members read back unchanged
     for (id, tenant) in expected["tenants"].as_object().expect("tenants") {
@@ -1887,7 +1887,7 @@ impl Account {
 
     async fn session_logo(&self) -> Value {
         let session = self.jmap_session_object().await;
-        session.0["accounts"][self.id_string()]["accountCapabilities"]["urn:inbuxa:jmap"]["logo"]
+        session.0["accounts"][self.id_string()]["accountCapabilities"]["urn:hearth-mail:jmap"]["logo"]
             .clone()
     }
 }

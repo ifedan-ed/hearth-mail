@@ -125,10 +125,10 @@ pub(crate) async fn bootstrap_set(
             break;
         }
 
-        // inbuxa: http-directory-services-13: a directory made at setup is a
+        // Hearth Mail: http-directory-services-13: a directory made at setup is a
         // new one, and names its audience
         if let Some(directory) = map_directory(&bootstrap.directory)
-            && let Err(err) = crate::inbuxa::oidc_directory::validate(&directory, None)
+            && let Err(err) = crate::hearth_mail::oidc_directory::validate(&directory, None)
         {
             set.response.not_updated.append(id, err);
             break;
@@ -217,7 +217,7 @@ pub(crate) async fn bootstrap_set(
                         .with_description(concat!(
                             "The selected data store contains information from an older version. ",
                             "Please follow the upgrade instructions at ",
-                            "https://docs.inbuxa.org/install/migrating/"
+                            "https://github.com/ifedan-ed/hearth-mail#stores"
                         )),
                 );
                 break;
@@ -668,9 +668,9 @@ fn map_dns_server(dns_server: &DnsServerBootstrap) -> Option<registry::schema::s
 // FreeBSD keeps variable application data under /var/db (hier(7))
 // rather than FHS /var/lib.
 const DEFAULT_DATA_PATH: &str = if cfg!(target_os = "freebsd") {
-    "/var/db/inbuxa/"
+    "/var/db/hearth-mail/"
 } else {
-    "/var/lib/inbuxa/"
+    "/var/lib/hearth-mail/"
 };
 
 fn build_default_bootstrap(server: &Server) -> Bootstrap {
@@ -689,8 +689,8 @@ fn build_default_bootstrap(server: &Server) -> Bootstrap {
         in_memory_store: InMemoryStore::Default,
         directory: DirectoryBootstrap::Internal,
         tracer: Tracer::Log(TracerLog {
-            path: "/var/log/inbuxa/".to_string(),
-            prefix: "inbuxa".to_string(),
+            path: "/var/log/hearth-mail/".to_string(),
+            prefix: "hearth-mail".to_string(),
             ansi: true,
             enable: true,
             ..Default::default()

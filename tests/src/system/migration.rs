@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! `inbuxa:Migration` (docs/spec/features/migrations.md), with a stand-in
-//! for inbuxa-migrate (`tests/resources/migrations/fake-inbuxa-migrate`)
+//! `hearth-mail:Migration` (docs/spec/features/migrations.md), with a stand-in
+//! for hearth-mail-migrate (`tests/resources/migrations/fake-hearth-mail-migrate`)
 //! that answers like the real one and says what it was given.
 //!
 //! A migration is created and checked; a run needs the secret once, and
@@ -16,7 +16,7 @@
 //! destroy is refused, a tenant is refused, and the audit log never holds
 //! the secret.
 //!
-//! `migration_real_engine_tests` runs the real inbuxa-migrate against a
+//! `migration_real_engine_tests` runs the real hearth-mail-migrate against a
 //! Dovecot (`tests/resources/migrations/dovecot-source`), on demand.
 
 use crate::utils::{
@@ -36,8 +36,8 @@ use std::{
 
 const USING: &[&str] = &[
     "urn:ietf:params:jmap:core",
-    "urn:inbuxa:jmap",
-    "urn:inbuxa:jmap:registry",
+    "urn:hearth-mail:jmap",
+    "urn:hearth-mail:jmap:registry",
 ];
 const SECRET: &str = "s3cret-source-7731";
 
@@ -62,7 +62,7 @@ async fn call(account: &Account, method: &str, mut arguments: Value) -> (String,
 async fn update(account: &Account, id: &str, patch: Value) -> Value {
     call(
         account,
-        "inbuxa:Migration/set",
+        "hearth-mail:Migration/set",
         json!({"update": {id: patch}}),
     )
     .await
@@ -70,7 +70,7 @@ async fn update(account: &Account, id: &str, patch: Value) -> Value {
 }
 
 async fn get(account: &Account, id: &str) -> Value {
-    let (_, response) = call(account, "inbuxa:Migration/get", json!({"ids": [id]})).await;
+    let (_, response) = call(account, "hearth-mail:Migration/get", json!({"ids": [id]})).await;
     response["list"][0].clone()
 }
 
@@ -106,7 +106,7 @@ pub async fn test(test: &mut TestServer, dir: PathBuf) {
     // Created, and checked
     let (_, response) = call(
         admin,
-        "inbuxa:Migration/set",
+        "hearth-mail:Migration/set",
         json!({"create": {
             "m": {"description": "From the old Dovecot", "sourceKind": "imap",
                   "source": source, "accounts": ["A@example.org", "b@example.org"],
@@ -305,7 +305,7 @@ pub async fn test(test: &mut TestServer, dir: PathBuf) {
     // Stopped while it runs
     let (_, response) = call(
         admin,
-        "inbuxa:Migration/set",
+        "hearth-mail:Migration/set",
         json!({"create": {"slow": {"sourceKind": "jmap",
             "source": {"url": "https://old.example.org", "login": ""},
             "accounts": ["slow@example.org"]}}}),
@@ -337,7 +337,7 @@ pub async fn test(test: &mut TestServer, dir: PathBuf) {
             .is_some_and(|d| d.contains("closed")),
         "{response}"
     );
-    let (_, response) = call(admin, "inbuxa:Migration/set", json!({"destroy": [&id]})).await;
+    let (_, response) = call(admin, "hearth-mail:Migration/set", json!({"destroy": [&id]})).await;
     assert!(response["notDestroyed"].get(&id).is_some(), "{response}");
     update(admin, &slow, json!({"action": "close"})).await;
 
@@ -376,9 +376,9 @@ pub async fn test(test: &mut TestServer, dir: PathBuf) {
         )
         .await;
     for (method, arguments) in [
-        ("inbuxa:Migration/get", json!({"ids": null})),
+        ("hearth-mail:Migration/get", json!({"ids": null})),
         (
-            "inbuxa:Migration/set",
+            "hearth-mail:Migration/set",
             json!({"create": {"x": {"sourceKind": "imap", "source": source,
                                     "accounts": ["a@example.org"]}}}),
         ),
@@ -390,8 +390,8 @@ pub async fn test(test: &mut TestServer, dir: PathBuf) {
     // Every change audited, never the secret
     let (_, response) = call(
         admin,
-        "inbuxa:AuditEvent/query",
-        json!({"filter": {"targetKind": "inbuxa:Migration"}}),
+        "hearth-mail:AuditEvent/query",
+        json!({"filter": {"targetKind": "hearth-mail:Migration"}}),
     )
     .await;
     let ids = response["ids"].clone();
@@ -399,7 +399,7 @@ pub async fn test(test: &mut TestServer, dir: PathBuf) {
         ids.as_array().is_some_and(|ids| ids.len() >= 8),
         "creates and actions audited: {response}"
     );
-    let (_, response) = call(admin, "inbuxa:AuditEvent/get", json!({"ids": ids})).await;
+    let (_, response) = call(admin, "hearth-mail:AuditEvent/get", json!({"ids": ids})).await;
     assert!(
         !response.to_string().contains(SECRET),
         "the secret was audited"
@@ -417,11 +417,11 @@ pub async fn migration_tests() {
         .await;
     let dir = test.temp_dir.path.join("migrations");
     let engine =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/migrations/fake-inbuxa-migrate");
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/migrations/fake-hearth-mail-migrate");
     // SAFETY: set before any run reads them, and only this test reads them
     unsafe {
-        std::env::set_var("INBUXA_MIGRATIONS_DIR", &dir);
-        std::env::set_var("INBUXA_MIGRATE_BIN", &engine);
+        std::env::set_var("HEARTH_MAIL_MIGRATIONS_DIR", &dir);
+        std::env::set_var("HEARTH_MAIL_MIGRATE_BIN", &engine);
     }
     let admin = test.create_admin_account("admin@example.com").await;
     test.insert_account(admin);
@@ -433,19 +433,19 @@ pub async fn migration_tests() {
     }
 }
 
-/// The real inbuxa-migrate against a real IMAP source, on demand: a
+/// The real hearth-mail-migrate against a real IMAP source, on demand: a
 /// Dovecot with a master login (`{email}*master`) holding a@example.org
 /// (three messages in INBOX) and b@example.org (one in INBOX, one in
 /// Projects), and the engine's binary.
 ///
 /// ```text
 /// cd tests/resources/migrations/dovecot-source
-/// docker build -t inbuxa-e2e-dovecot . && docker run -d --rm \
-///   --name inbuxa-e2e-dovecot -p 127.0.0.1:11143:143 inbuxa-e2e-dovecot
+/// docker build -t hearth-mail-e2e-dovecot . && docker run -d --rm \
+///   --name hearth-mail-e2e-dovecot -p 127.0.0.1:11143:143 hearth-mail-e2e-dovecot
 /// python3 seed.py 11143
-/// INBUXA_MIGRATE_E2E_BIN=…/inbuxa-migrate \
-/// INBUXA_MIGRATE_E2E_IMAP=imap://127.0.0.1:11143 \
-/// INBUXA_MIGRATE_E2E_SECRET=m4ster-e2e \
+/// HEARTH_MAIL_MIGRATE_E2E_BIN=…/hearth-mail-migrate \
+/// HEARTH_MAIL_MIGRATE_E2E_IMAP=imap://127.0.0.1:11143 \
+/// HEARTH_MAIL_MIGRATE_E2E_SECRET=m4ster-e2e \
 ///   cargo test -p tests system::migration::migration_real_engine_tests -- --ignored
 /// ```
 pub async fn real_engine(test: &mut TestServer, imap: &str, secret: &str) {
@@ -453,7 +453,7 @@ pub async fn real_engine(test: &mut TestServer, imap: &str, secret: &str) {
     let admin = test.account("admin@example.com");
     let (_, response) = call(
         admin,
-        "inbuxa:Migration/set",
+        "hearth-mail:Migration/set",
         json!({"create": {"m": {
             "description": "From Dovecot", "sourceKind": "imap",
             "source": {"url": imap, "login": "{email}*master", "cleartext": true},
@@ -640,9 +640,9 @@ pub async fn migration_real_engine_tests() {
         std::env::var(name).unwrap_or_else(|_| panic!("{name} isn't set; see real_engine()"))
     };
     let (engine, imap, secret) = (
-        var("INBUXA_MIGRATE_E2E_BIN"),
-        var("INBUXA_MIGRATE_E2E_IMAP"),
-        var("INBUXA_MIGRATE_E2E_SECRET"),
+        var("HEARTH_MAIL_MIGRATE_E2E_BIN"),
+        var("HEARTH_MAIL_MIGRATE_E2E_IMAP"),
+        var("HEARTH_MAIL_MIGRATE_E2E_SECRET"),
     );
     let mut test = TestServerBuilder::new("migration_real_engine_tests")
         .await
@@ -653,8 +653,8 @@ pub async fn migration_real_engine_tests() {
     let dir = test.temp_dir.path.join("migrations");
     // SAFETY: set before any run reads them, and only this test reads them
     unsafe {
-        std::env::set_var("INBUXA_MIGRATIONS_DIR", &dir);
-        std::env::set_var("INBUXA_MIGRATE_BIN", &engine);
+        std::env::set_var("HEARTH_MAIL_MIGRATIONS_DIR", &dir);
+        std::env::set_var("HEARTH_MAIL_MIGRATE_BIN", &engine);
     }
     let admin = test.create_admin_account("admin@example.com").await;
     test.insert_account(admin);

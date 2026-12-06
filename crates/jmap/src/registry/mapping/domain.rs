@@ -59,7 +59,7 @@ pub(crate) async fn validate_domain(
             return Ok(Err(SetError::invalid_properties()
                 .with_property(Property::HearthAuthOnly)
                 .with_description(
-                    "Needs the channel to Hearth (INBUXA_HEARTH_URL and INBUXA_HEARTH_KEY_FILE)",
+                    "Needs the channel to Hearth (HEARTH_MAIL_HEARTH_URL and HEARTH_MAIL_HEARTH_KEY_FILE)",
                 )));
         }
         if let Err(settings) =
@@ -94,9 +94,9 @@ pub(crate) async fn validate_domain(
             .with_description(err)));
     }
 
-    // inbuxa: MT-24: a tenant proves the names it adds
+    // Hearth Mail: MT-24: a tenant proves the names it adds
     if let Err(err) =
-        crate::inbuxa::domain_verification::check(set.server, set.access_token, domain, old_domain)
+        crate::hearth_mail::domain_verification::check(set.server, set.access_token, domain, old_domain)
             .await?
     {
         return Ok(Err(err));
@@ -165,7 +165,7 @@ pub(crate) async fn validate_domain(
                 )));
         }
 
-        // inbuxa: CAA and the DNS-PERSIST-01 record name the provider, and the
+        // Hearth Mail: CAA and the DNS-PERSIST-01 record name the provider, and the
         // persist record says whether wildcards are allowed. Publish them
         // before ordering, or the CA refuses the order (#290).
         let publishes_caa = matches!(
@@ -198,7 +198,7 @@ pub(crate) async fn validate_domain(
     Ok(Ok(response))
 }
 
-/// inbuxa: the queued tasks a saved domain should lose (#327): those for
+/// Hearth Mail: the queued tasks a saved domain should lose (#327): those for
 /// something it stopped managing itself, and its DKIM task when the save
 /// queues a new one, which would otherwise run alongside it for good.
 pub(crate) fn domain_tasks_to_clear(
@@ -238,7 +238,7 @@ pub(crate) fn domain_tasks_to_clear(
     types
 }
 
-/// inbuxa: whether a save changed what the domain's certificate is ordered
+/// Hearth Mail: whether a save changed what the domain's certificate is ordered
 /// for. The renewal task decides what to do about it: a certificate that
 /// already has these names just waits for its renewal date (#290).
 fn needs_certificate_order(domain: &Domain, old_domain: Option<&Domain>) -> bool {
@@ -263,7 +263,7 @@ fn needs_certificate_order(domain: &Domain, old_domain: Option<&Domain>) -> bool
         || names(&old.subject_alternative_names) != names(&new.subject_alternative_names)
 }
 
-/// inbuxa: whether a save left the published CAA and DNS-PERSIST-01 records
+/// Hearth Mail: whether a save left the published CAA and DNS-PERSIST-01 records
 /// out of date. Only an empty name list asks for a wildcard, so changing one
 /// list of names for another doesn't touch them.
 fn acme_records_outdated(domain: &Domain, old_domain: Option<&Domain>) -> bool {
@@ -316,7 +316,7 @@ fn schedule_dns_tasks(domain: &Domain, old_domain: Option<&Domain>, tasks: &mut 
         && matches!(domain.dkim_management, DkimManagement::Automatic(_))
         && publishes_dkim(domain)
         && old_domain.is_some_and(|old| !publishes_dkim(old));
-    // inbuxa: an algorithm newly ticked on a domain whose keys are already
+    // Hearth Mail: an algorithm newly ticked on a domain whose keys are already
     // automatic (DKIM2 next to DKIM1, say) gets its key now, not at the next
     // rotation, which can be rotateAfter away. One unticked keeps signing
     // until that rotation, which retires the keys no longer configured.
@@ -346,7 +346,7 @@ fn schedule_dns_tasks(domain: &Domain, old_domain: Option<&Domain>, tasks: &mut 
                 domain.certificate_management,
                 CertificateManagement::Automatic(_)
             );
-        // inbuxa: with nothing to publish and no certificate to order after,
+        // Hearth Mail: with nothing to publish and no certificate to order after,
         // the task would only end as a failure (#304)
         if !update_records.is_empty() || on_success_renew_certificate {
             will_trigger_acme = on_success_renew_certificate;
@@ -371,7 +371,7 @@ fn schedule_dns_tasks(domain: &Domain, old_domain: Option<&Domain>, tasks: &mut 
     will_trigger_acme
 }
 
-/// inbuxa: whether a save of an automatic-DKIM domain ticked an algorithm it
+/// Hearth Mail: whether a save of an automatic-DKIM domain ticked an algorithm it
 /// didn't have before.
 fn dkim_algorithms_added(domain: &Domain, old_domain: Option<&Domain>) -> bool {
     match (

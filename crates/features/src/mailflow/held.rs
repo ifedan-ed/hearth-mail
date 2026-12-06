@@ -18,7 +18,7 @@
 
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize, de::DeserializeOwned};
 use store::{
-    Deserialize, IterateParams, SUBSPACE_INBUXA, Serialize, Store, ValueKey,
+    Deserialize, IterateParams, SUBSPACE_HEARTH_MAIL, Serialize, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use trc::AddContext;
@@ -35,7 +35,7 @@ pub const HOLD_SECONDS: u64 = 100 * 365 * 24 * 60 * 60;
 /// says otherwise (settled answer 5).
 pub const KEEP_DAYS: u64 = 7;
 
-/// `inbuxa:DlpSettings`: how many days held mail waits for a reviewer.
+/// `hearth-mail:DlpSettings`: how many days held mail waits for a reviewer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, SerdeSerialize, SerdeDeserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -132,7 +132,7 @@ fn class(queue_id: u64) -> ValueClass {
     key.push(KIND_HELD);
     key.extend_from_slice(&queue_id.to_be_bytes());
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }
@@ -143,7 +143,7 @@ fn key(queue_id: u64) -> ValueKey<ValueClass> {
 
 fn settings_class() -> ValueClass {
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key: vec![FEATURE, KIND_SETTINGS],
     })
 }

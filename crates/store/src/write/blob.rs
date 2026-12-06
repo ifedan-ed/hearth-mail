@@ -23,7 +23,7 @@ use types::{
     blob_hash::{BLOB_HASH_LEN, BlobHash},
 };
 
-/// inbuxa: what keeps a blob: an account's document or upload, or a
+/// Hearth Mail: what keeps a blob: an account's document or upload, or a
 /// queued message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BlobHolder {
@@ -88,7 +88,7 @@ impl Store {
         self.key_exists(key).await
     }
 
-    /// inbuxa: everything that links `hash`, leaving out expired uploads.
+    /// Hearth Mail: everything that links `hash`, leaving out expired uploads.
     pub async fn blob_holders(
         &self,
         hash: impl AsRef<BlobHash> + Sync + Send,

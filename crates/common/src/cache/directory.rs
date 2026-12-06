@@ -32,9 +32,9 @@ impl Server {
         &self,
         account: directory::Account,
     ) -> trc::Result<AccountWithId> {
-        // inbuxa: AU-1.10: what a directory (LDAP, AD, SQL, OIDC) changed
+        // Hearth Mail: AU-1.10: what a directory (LDAP, AD, SQL, OIDC) changed
         // is recorded as its sync, not as the server acting on its own
-        inbuxa_features::audit::scope::system(
+        hearth_mail_features::audit::scope::system(
             "directory-sync",
             self.synchronize_account_unscoped(account),
         )
@@ -66,7 +66,7 @@ impl Server {
                             .ctx(trc::Key::AccountId, account_id)
                     })?;
 
-                // inbuxa: SCIM-58: SCIM is authoritative; sign-in changes nothing
+                // Hearth Mail: SCIM-58: SCIM is authoritative; sign-in changes nothing
                 if domain.allows_scim() {
                     return Ok(AccountWithId {
                         id: account_id,
@@ -120,7 +120,7 @@ impl Server {
                 if let Some(groups) = account.groups {
                     let mut member_group_ids = Vec::with_capacity(groups.len());
                     for email in groups {
-                        // inbuxa: SCIM-58: no group comes from a claim on a SCIM domain
+                        // Hearth Mail: SCIM-58: no group comes from a claim on a SCIM domain
                         if self.is_scim_address(&email).await?
                             || !self.same_directory(&domain, &email).await?
                         {
@@ -185,7 +185,7 @@ impl Server {
                 }
             }
             None => {
-                // inbuxa: SCIM-58: accounts on this domain come from SCIM only
+                // Hearth Mail: SCIM-58: accounts on this domain come from SCIM only
                 if domain.allows_scim() {
                     return Err(trc::AuthEvent::Failed
                         .into_err()
@@ -213,7 +213,7 @@ impl Server {
                 }
                 let mut member_group_ids = Vec::new();
                 for email in account.groups.unwrap_or_default() {
-                    // inbuxa: SCIM-58: no group comes from a claim on a SCIM domain
+                    // Hearth Mail: SCIM-58: no group comes from a claim on a SCIM domain
                     if self.is_scim_address(&email).await?
                         || !self.same_directory(&domain, &email).await?
                     {
@@ -248,7 +248,7 @@ impl Server {
                     ..Default::default()
                 }));
 
-                // inbuxa: DIR-15, MT-17: checked and saved under the tenant's lock
+                // Hearth Mail: DIR-15, MT-17: checked and saved under the tenant's lock
                 let tenant_lock = self.lock_for_tenant_limits(&account).await?;
                 let written = match self.check_tenant_limits(&account).await {
                     Ok(()) => self
@@ -285,8 +285,8 @@ impl Server {
     }
 
     pub async fn synchronize_group(&self, group: directory::Group) -> trc::Result<u32> {
-        // inbuxa: AU-1.10, as for accounts
-        inbuxa_features::audit::scope::system(
+        // Hearth Mail: AU-1.10, as for accounts
+        hearth_mail_features::audit::scope::system(
             "directory-sync",
             self.synchronize_group_unscoped(group),
         )
@@ -315,7 +315,7 @@ impl Server {
                             .ctx(trc::Key::AccountId, account_id)
                     })?;
 
-                // inbuxa: SCIM-58: SCIM is authoritative; sign-in changes nothing
+                // Hearth Mail: SCIM-58: SCIM is authoritative; sign-in changes nothing
                 if domain.allows_scim() {
                     return Ok(account_id);
                 }
@@ -388,7 +388,7 @@ impl Server {
                 }
             }
             None => {
-                // inbuxa: SCIM-58: groups on this domain come from SCIM only
+                // Hearth Mail: SCIM-58: groups on this domain come from SCIM only
                 if domain.allows_scim() {
                     return Err(trc::AuthEvent::Error
                         .into_err()
@@ -426,7 +426,7 @@ impl Server {
                     ..Default::default()
                 }));
 
-                // inbuxa: DIR-15, MT-17: checked and saved under the tenant's lock
+                // Hearth Mail: DIR-15, MT-17: checked and saved under the tenant's lock
                 let tenant_lock = self.lock_for_tenant_limits(&account).await?;
                 let written = match self.check_tenant_limits(&account).await {
                     Ok(()) => self
@@ -459,7 +459,7 @@ impl Server {
         }
     }
 
-    /// inbuxa: DIR-6: whether an address is on a domain served by the same
+    /// Hearth Mail: DIR-6: whether an address is on a domain served by the same
     /// directory as `domain`; a warning when it isn't.
     async fn same_directory(&self, domain: &DomainCache, address: &str) -> trc::Result<bool> {
         let Some((_, other)) = address.rsplit_once('@') else {
@@ -487,13 +487,13 @@ impl Server {
         Ok(same)
     }
 
-    /// inbuxa: DIR-15, MT-3, MT-17: an object created from a directory
+    /// Hearth Mail: DIR-15, MT-3, MT-17: an object created from a directory
     /// passes the same tenant checks as one created over JMAP.
     /// MT-17: takes the lock of the tenant a new directory account joins,
     /// so parallel sign-ins can't each find room under its limits. Returns
     /// the tenant to unlock, `None` for an account in no tenant.
     async fn lock_for_tenant_limits(&self, object: &Object) -> trc::Result<Option<u32>> {
-        let Some(tenant_id) = inbuxa_features::tenancy::writes::locked_tenant(None, object)
+        let Some(tenant_id) = hearth_mail_features::tenancy::writes::locked_tenant(None, object)
             .map(|tenant_id| tenant_id.document_id())
         else {
             return Ok(None);
@@ -509,7 +509,7 @@ impl Server {
     }
 
     async fn check_tenant_limits(&self, object: &Object) -> trc::Result<()> {
-        match inbuxa_features::tenancy::writes::check(self.registry(), None, None, object).await? {
+        match hearth_mail_features::tenancy::writes::check(self.registry(), None, None, object).await? {
             Ok(_) => Ok(()),
             Err(err) => Err(trc::AuthEvent::Failed
                 .into_err()
@@ -522,7 +522,7 @@ impl Server {
         }
     }
 
-    /// inbuxa: SCIM-58: whether an address is on a domain SCIM manages.
+    /// Hearth Mail: SCIM-58: whether an address is on a domain SCIM manages.
     async fn is_scim_address(&self, address: &str) -> trc::Result<bool> {
         Ok(match address.rsplit_once('@') {
             Some((_, domain)) => self

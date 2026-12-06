@@ -12,7 +12,7 @@
 //! isn't user sign-in and isn't affected, nor are SCIM and the pages.
 //!
 //! Bootstrap and recovery mode accept Basic everywhere, as they keep
-//! permissive CORS (C-16), and `INBUXA_HTTP_BASIC_AUTH=all` puts it back
+//! permissive CORS (C-16), and `HEARTH_MAIL_HTTP_BASIC_AUTH=all` puts it back
 //! everywhere for an operator who needs it.
 
 use crate::auth::authenticate::HttpHeaders;

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! `inbuxa:BlobStoreChange` (docs/spec/features/blob-store-change.md).
+//! `hearth-mail:BlobStoreChange` (docs/spec/features/blob-store-change.md).
 //!
 //! The forum topic 238 case: some mail went to a filesystem blob store,
 //! then the setting went back to the data store. The test records that
@@ -36,7 +36,7 @@ use crate::utils::{
     server::{TestServer, TestServerBuilder},
 };
 use email::{mailbox::INBOX_ID, message::metadata::MessageMetadata};
-use inbuxa_features::blob_move::{self as model, Started};
+use hearth_mail_features::blob_move::{self as model, Started};
 use registry::schema::{
     enums::CompressionAlgo,
     prelude::{Object, ObjectType},
@@ -59,8 +59,8 @@ use types::{blob_hash::BlobHash, collection::Collection, field::EmailField, id::
 
 const USING: &[&str] = &[
     "urn:ietf:params:jmap:core",
-    "urn:inbuxa:jmap",
-    "urn:inbuxa:jmap:registry",
+    "urn:hearth-mail:jmap",
+    "urn:hearth-mail:jmap:registry",
 ];
 
 async fn call(account: &Account, method: &str, mut arguments: Value) -> (String, Value) {
@@ -82,14 +82,14 @@ async fn call(account: &Account, method: &str, mut arguments: Value) -> (String,
 }
 
 async fn get(admin: &Account, id: &str) -> Value {
-    let (_, response) = call(admin, "inbuxa:BlobStoreChange/get", json!({"ids": [id]})).await;
+    let (_, response) = call(admin, "hearth-mail:BlobStoreChange/get", json!({"ids": [id]})).await;
     response["list"][0].clone()
 }
 
 async fn update(admin: &Account, id: &str, patch: Value) -> Value {
     let (_, response) = call(
         admin,
-        "inbuxa:BlobStoreChange/set",
+        "hearth-mail:BlobStoreChange/set",
         json!({"update": {id: patch}}),
     )
     .await;
@@ -276,7 +276,7 @@ pub async fn test(test: &mut TestServer) {
     // Refusals
     let (_, response) = call(
         admin,
-        "inbuxa:BlobStoreChange/set",
+        "hearth-mail:BlobStoreChange/set",
         json!({"create": {"x": {}}}),
     )
     .await;
@@ -299,7 +299,7 @@ pub async fn test(test: &mut TestServer) {
         response["notUpdated"][&id]["type"], "forbidden",
         "{response}"
     );
-    let (name, response) = call(ann, "inbuxa:BlobStoreChange/get", json!({"ids": null})).await;
+    let (name, response) = call(ann, "hearth-mail:BlobStoreChange/get", json!({"ids": null})).await;
     assert_eq!(name, "error", "a user reaches changes: {response}");
 
     // A slow copy stops when asked, and can't be dismissed meanwhile
@@ -315,7 +315,7 @@ pub async fn test(test: &mut TestServer) {
     );
     let (_, response) = call(
         admin,
-        "inbuxa:BlobStoreChange/set",
+        "hearth-mail:BlobStoreChange/set",
         json!({"destroy": [id]}),
     )
     .await;
@@ -413,12 +413,12 @@ pub async fn test(test: &mut TestServer) {
     // Dismissed
     let (_, response) = call(
         admin,
-        "inbuxa:BlobStoreChange/set",
+        "hearth-mail:BlobStoreChange/set",
         json!({"destroy": [id]}),
     )
     .await;
     assert_eq!(response["destroyed"], json!([id]), "{response}");
-    let (_, response) = call(admin, "inbuxa:BlobStoreChange/get", json!({"ids": [id]})).await;
+    let (_, response) = call(admin, "hearth-mail:BlobStoreChange/get", json!({"ids": [id]})).await;
     assert_eq!(response["notFound"], json!([id]), "{response}");
 
     use_blob_store(test, current);
@@ -429,7 +429,7 @@ pub async fn test(test: &mut TestServer) {
 async fn plan(admin: &Account, target: Value) -> Value {
     let (_, response) = call(
         admin,
-        "inbuxa:BlobStoreChange/set",
+        "hearth-mail:BlobStoreChange/set",
         json!({"create": {"p": {"target": target}}}),
     )
     .await;
@@ -517,7 +517,7 @@ async fn copy_ahead(test: &mut TestServer) {
     );
     let (_, response) = call(
         admin,
-        "inbuxa:BlobStoreChange/set",
+        "hearth-mail:BlobStoreChange/set",
         json!({"create": {"p": {"target": target_json, "from": "x"}}}),
     )
     .await;
@@ -690,7 +690,7 @@ async fn copy_ahead(test: &mut TestServer) {
     // Put back as it was
     let (_, response) = call(
         admin,
-        "inbuxa:BlobStoreChange/set",
+        "hearth-mail:BlobStoreChange/set",
         json!({"destroy": [id]}),
     )
     .await;
@@ -705,7 +705,7 @@ async fn copy_ahead(test: &mut TestServer) {
         model::remove(&data, back).await.unwrap();
     }
     // The planned store is gone with the change
-    services::inbuxa_blob_move::refresh(&test.server).await;
+    services::hearth_mail_blob_move::refresh(&test.server).await;
     assert!(
         test.server
             .blob_store()
@@ -859,7 +859,7 @@ async fn clean_up(test: &mut TestServer) {
     );
     let (_, response) = call(
         admin,
-        "inbuxa:BlobStoreChange/set",
+        "hearth-mail:BlobStoreChange/set",
         json!({"destroy": [id]}),
     )
     .await;
@@ -974,7 +974,7 @@ async fn clean_up(test: &mut TestServer) {
     // Dismissed
     let (_, response) = call(
         admin,
-        "inbuxa:BlobStoreChange/set",
+        "hearth-mail:BlobStoreChange/set",
         json!({"destroy": [id]}),
     )
     .await;

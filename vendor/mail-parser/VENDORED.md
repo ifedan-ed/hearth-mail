@@ -4,7 +4,7 @@ The published [mail-parser](https://crates.io/crates/mail-parser) **0.11.9**,
 taken from crates.io (`.crate` sha256
 `4ec00bda90c6e645a54506c630c2820cd6b1890cfd2b0a169b50f74b2b8c7c86`, the
 checksum the server's `Cargo.lock` had for it) under Apache-2.0 OR MIT.
-INBUXA takes it under MIT. The root `Cargo.toml` patches it in with
+Hearth Mail takes it under MIT. The root `Cargo.toml` patches it in with
 `[patch.crates-io]`, so every crate in the build that parses mail (the
 server's own and its dependencies, such as sieve-rs and mail-auth) uses this
 copy.

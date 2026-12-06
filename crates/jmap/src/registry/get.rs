@@ -198,7 +198,7 @@ impl RegistryGet for Server {
                 } else if object_type == ObjectType::Tenant
                     && let Some(tenant_id) = access_token.tenant_id()
                 {
-                    // inbuxa: MT-12: inside a tenant, only its own tenant object
+                    // Hearth Mail: MT-12: inside a tenant, only its own tenant object
                     vec![Id::from(tenant_id)]
                 } else {
                     self.registry()
@@ -225,7 +225,7 @@ impl RegistryGet for Server {
                                 != object.inner.member_tenant_id())
                             || (is_account_filtered
                                 && object.inner.account_id() != Some(Id::from(get.account_id)))
-                            // inbuxa: MT-12: inside a tenant, only its own tenant object
+                            // Hearth Mail: MT-12: inside a tenant, only its own tenant object
                             || (object_type == ObjectType::Tenant
                                 && access_token
                                     .tenant_id()
@@ -242,9 +242,9 @@ impl RegistryGet for Server {
                         continue;
                     };
 
-                    // inbuxa: ME-6a, ME-8
+                    // Hearth Mail: ME-6a, ME-8
                     if let ObjectInner::MaskedEmail(mask) = &mut object.inner
-                        && !crate::inbuxa::masked_email::read(self, id, mask).await?
+                        && !crate::hearth_mail::masked_email::read(self, id, mask).await?
                     {
                         if ids_requested {
                             get.not_found(id);
@@ -353,10 +353,10 @@ impl RegistryGet for Server {
                     get.insert(id, object);
                 }
 
-                // inbuxa: a state for masked email (a fork addition)
+                // Hearth Mail: a state for masked email (a fork addition)
                 if object_type == ObjectType::MaskedEmail {
                     get.response.state =
-                        Some(crate::inbuxa::masked_email::state(self, get.account_id).await?);
+                        Some(crate::hearth_mail::masked_email::state(self, get.account_id).await?);
                 }
 
                 Ok(get.into_response())
@@ -376,11 +376,11 @@ impl RegistryGet for Server {
                 spam_sample_get(get).await.map(|get| get.into_response())
             }
             ObjectType::Log => log_get(get).await.map(|get| get.into_response()),
-            // inbuxa: monitoring history (MON-17, MON-31)
-            ObjectType::Trace => crate::inbuxa::telemetry::trace_get(get)
+            // Hearth Mail: monitoring history (MON-17, MON-31)
+            ObjectType::Trace => crate::hearth_mail::telemetry::trace_get(get)
                 .await
                 .map(|get| get.into_response()),
-            ObjectType::Metric => crate::inbuxa::telemetry::metric_get(get)
+            ObjectType::Metric => crate::hearth_mail::telemetry::metric_get(get)
                 .await
                 .map(|get| get.into_response()),
             ObjectType::Bootstrap => bootstrap_get(get).await.map(|get| get.into_response()),
@@ -389,11 +389,11 @@ impl RegistryGet for Server {
             | ObjectType::AccountPassword
             | ObjectType::AppPassword => account_get(get).await.map(|get| get.into_response()),
             ObjectType::Action => Ok(get.not_found_any().into_response()),
-            // inbuxa: undelete (UD-7, UD-13)
-            ObjectType::ArchivedItem => crate::inbuxa::undelete::get(get)
+            // Hearth Mail: undelete (UD-7, UD-13)
+            ObjectType::ArchivedItem => crate::hearth_mail::undelete::get(get)
                 .await
                 .map(|get| get.into_response()),
-            #[allow(unreachable_patterns)] // inbuxa: every object type has an arm now
+            #[allow(unreachable_patterns)] // Hearth Mail: every object type has an arm now
             _ => Ok(get.not_found_any().into_response()),
         }
     }

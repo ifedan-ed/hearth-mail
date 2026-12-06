@@ -49,7 +49,7 @@ static DNS_LOOKUP_TIME: AtomicHistogram<12> =
 
 static SERVER_MEMORY: AtomicGauge = AtomicGauge::new(MetricType::ServerMemory);
 static QUEUE_COUNT: AtomicGauge = AtomicGauge::new(MetricType::QueueCount);
-// inbuxa: K-C10: in a cluster the queue gauge is only what the node that
+// Hearth Mail: K-C10: in a cluster the queue gauge is only what the node that
 // calculates metrics counted in the store. Each node seeing only its own
 // queued and delivered messages, live changes there were noise: the core
 // subtracted deliveries of messages other nodes had queued.
@@ -57,7 +57,7 @@ static QUEUE_COUNT_FROM_STORE: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 static USER_COUNT: AtomicGauge = AtomicGauge::new(MetricType::UserCount);
 static DOMAIN_COUNT: AtomicGauge = AtomicGauge::new(MetricType::DomainCount);
-// inbuxa: K-C10: gauges for alerts, set where the value is known
+// Hearth Mail: K-C10: gauges for alerts, set where the value is known
 static QUEUE_OLDEST_MESSAGE: AtomicGauge = AtomicGauge::new(MetricType::QueueOldestMessage);
 static CLUSTER_LEASE_RENEWED: AtomicGauge = AtomicGauge::new(MetricType::ClusterLeaseRenewed);
 static TLS_EARLIEST_EXPIRY: AtomicGauge = AtomicGauge::new(MetricType::TlsEarliestExpiry);
@@ -225,7 +225,7 @@ impl Collector {
         METRIC_INTERESTS.update(interests);
     }
 
-    // inbuxa: K-C10: for a scrape, every counter that is collected, at zero
+    // Hearth Mail: K-C10: for a scrape, every counter that is collected, at zero
     // too. Prometheus measures an increase from the first sample, so a
     // counter that first shows up at 3 never reads as having risen.
     pub fn collect_metric_counters() -> impl Iterator<Item = EventCounter> {
@@ -264,7 +264,7 @@ impl Collector {
             })
     }
 
-    // inbuxa: MON-6: one edition, every gauge
+    // Hearth Mail: MON-6: one edition, every gauge
     pub fn collect_gauges() -> impl Iterator<Item = &'static AtomicGauge> {
         static GAUGES: &[&AtomicGauge] = &[
             &SERVER_MEMORY,
@@ -282,7 +282,7 @@ impl Collector {
             .chain(CONNECTION_METRICS.iter().map(|m| &m.active_connections))
     }
 
-    // inbuxa: MON-6: one edition, every histogram
+    // Hearth Mail: MON-6: one edition, every histogram
     pub fn collect_histograms() -> impl Iterator<Item = &'static AtomicHistogram<12>> {
         static HISTOGRAMS: &[&AtomicHistogram<12>] = &[
             &MESSAGE_INGESTION_TIME,

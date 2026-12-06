@@ -144,7 +144,7 @@ impl Scripting {
             .with_max_nested_includes(trusted.max_nested_includes as usize)
             .with_max_received_headers(trusted.max_received_headers as usize)
             .with_default_duplicate_expiry(trusted.duplicate_expiry.into_inner().as_secs())
-            // inbuxa: without it, `environment "name"` answers sieve-rs's default
+            // Hearth Mail: without it, `environment "name"` answers sieve-rs's default
             .with_env_variable("name", types::brand_server!());
         trusted_runtime.set_local_hostname(local_hostname.clone());
         untrusted_runtime.set_local_hostname(local_hostname);
@@ -286,22 +286,22 @@ impl Clone for Scripting {
 mod tests {
     use sieve::compiler::grammar::Capability;
 
-    // inbuxa: sieve-rs is vendored (vendor/sieve-rs) to carry the fork's
+    // Hearth Mail: sieve-rs is vendored (vendor/sieve-rs) to carry the fork's
     // name in its Sieve extensions. If Cargo.lock moves sieve-rs past the
     // vendored version, Cargo drops the patch with only a warning and
     // upstream's spelling comes back; this fails instead.
     #[test]
     fn sieve_extensions_carry_the_fork_name() {
         for (capability, name) in [
-            (Capability::While, "vnd.inbuxa.while"),
-            (Capability::Expressions, "vnd.inbuxa.expressions"),
+            (Capability::While, "vnd.hearth-mail.while"),
+            (Capability::Expressions, "vnd.hearth-mail.expressions"),
         ] {
             assert_eq!(capability.to_string(), name);
             assert_eq!(Capability::parse(name), capability);
         }
     }
 
-    // inbuxa: a :regex key compiles to at most 1 MiB; it could take ten
+    // Hearth Mail: a :regex key compiles to at most 1 MiB; it could take ten
     #[test]
     fn sieve_regexes_are_size_limited() {
         let compile = |pattern: &str| {
@@ -317,7 +317,7 @@ mod tests {
         assert!(err.contains("Invalid regular expression"), "{err}");
     }
 
-    // inbuxa: a pattern built from a variable is compiled once per run, not
+    // Hearth Mail: a pattern built from a variable is compiled once per run, not
     // once for every header it's tested against
     #[test]
     fn sieve_variable_patterns_compile_once() {
@@ -349,7 +349,7 @@ if header :regex "x-h" "${p}" { discard; }
         assert!(many < one * 10, "1 header: {one:?}, 1000 headers: {many:?}");
     }
 
-    // inbuxa: vacation and notify don't answer mail a program sent (RFC 3834),
+    // Hearth Mail: vacation and notify don't answer mail a program sent (RFC 3834),
     // or two autoresponders answer each other
     #[test]
     fn sieve_auto_submitted_mail_gets_no_reply() {
@@ -396,7 +396,7 @@ if header :regex "x-h" "${p}" { discard; }
         }
     }
 
-    // inbuxa: a test is true when any key matches (RFC 5229, 5260), whatever
+    // Hearth Mail: a test is true when any key matches (RFC 5229, 5260), whatever
     // the keys' order, and :regex on a date part is a regular expression,
     // not a wildcard pattern
     #[test]
@@ -444,7 +444,7 @@ if header :regex "x-h" "${p}" { discard; }
         }
     }
 
-    // inbuxa: replace and enclose inside foreverypart change the message's
+    // Hearth Mail: replace and enclose inside foreverypart change the message's
     // parts under the loop; the loop and the parts left stay in step, and
     // nothing panics
     #[test]

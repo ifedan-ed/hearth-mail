@@ -18,7 +18,7 @@ pub const DEFAULT_CREATES_PER_HOUR: u64 = 50;
 
 /// The environment variable that sets the create rate, until the fork has a
 /// settings object of its own. 0 means no limit.
-pub const CREATE_RATE_VAR: &str = "INBUXA_MASKED_EMAIL_CREATE_RATE";
+pub const CREATE_RATE_VAR: &str = "HEARTH_MAIL_MASKED_EMAIL_CREATE_RATE";
 
 /// Creates allowed per account per hour, `None` for no limit. Read once.
 pub fn creates_per_hour() -> Option<u64> {
@@ -35,7 +35,7 @@ fn parse_rate(value: Option<&str>) -> Option<u64> {
             trc::event!(
                 Server(trc::ServerEvent::Startup),
                 Details = concat!(
-                    "INBUXA_MASKED_EMAIL_CREATE_RATE isn't a whole number; ",
+                    "HEARTH_MAIL_MASKED_EMAIL_CREATE_RATE isn't a whole number; ",
                     "using the default of 50 an hour"
                 ),
             );

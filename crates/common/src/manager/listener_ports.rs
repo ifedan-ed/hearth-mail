@@ -4,15 +4,15 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: K-S1: the ports of the default listeners, from the environment.
+//! Hearth Mail: K-S1: the ports of the default listeners, from the environment.
 //!
 //! A new store gets one listener per protocol on its standard port (25, 465,
 //! 993, ...). Ports below 1024 need a privilege that a Kubernetes pod with
-//! every capability dropped doesn't have, so `INBUXA_LISTENER_PORTS` moves
+//! every capability dropped doesn't have, so `HEARTH_MAIL_LISTENER_PORTS` moves
 //! them, or leaves some out:
 //!
 //! ```text
-//! INBUXA_LISTENER_PORTS=smtp=2525,submissions=4465,imaps=9993,pop3s=off,https=8443
+//! HEARTH_MAIL_LISTENER_PORTS=smtp=2525,submissions=4465,imaps=9993,pop3s=off,https=8443
 //! ```
 //!
 //! It is read only when those listeners are created, on a store that has no
@@ -20,7 +20,7 @@
 //! there, like any other setting.
 
 /// The listeners a new store gets: name, port and whether TLS is implicit.
-/// The names are what `INBUXA_LISTENER_PORTS` uses.
+/// The names are what `HEARTH_MAIL_LISTENER_PORTS` uses.
 pub const DEFAULT_LISTENERS: [(&str, u16, bool); 7] = [
     ("smtp", 25, false),
     ("submissions", 465, true),
@@ -31,7 +31,7 @@ pub const DEFAULT_LISTENERS: [(&str, u16, bool); 7] = [
     ("http", 8080, false),
 ];
 
-pub const ENV_VAR: &str = "INBUXA_LISTENER_PORTS";
+pub const ENV_VAR: &str = "HEARTH_MAIL_LISTENER_PORTS";
 
 /// The default listeners after the environment's changes: name, port and
 /// whether TLS is implicit, in [`DEFAULT_LISTENERS`] order. A listener
@@ -95,14 +95,14 @@ pub fn default_listeners(spec: Option<&str>) -> Result<Vec<(&'static str, u16, b
     Ok(listeners)
 }
 
-/// inbuxa: K-C6: PROXY protocol copies of the mail listeners, from the
+/// Hearth Mail: K-C6: PROXY protocol copies of the mail listeners, from the
 /// environment. Behind a load balancer that sends PROXY v2 (a cloud LB,
 /// HAProxy), the server needs listeners that take the client's address from
 /// the header, trusting it only from the load balancer:
 ///
 /// ```text
-/// INBUXA_MAIL_PROXY_LISTENERS=smtp=10025,submissions=10465,imaps=10993
-/// INBUXA_MAIL_PROXY_TRUSTED_NETWORKS=10.0.0.10,10.0.0.11
+/// HEARTH_MAIL_MAIL_PROXY_LISTENERS=smtp=10025,submissions=10465,imaps=10993
+/// HEARTH_MAIL_MAIL_PROXY_TRUSTED_NETWORKS=10.0.0.10,10.0.0.11
 /// ```
 ///
 /// Each named listener in the store gets a copy on the port given, with the
@@ -111,10 +111,10 @@ pub fn default_listeners(spec: Option<&str>) -> Result<Vec<(&'static str, u16, b
 /// they are, without PROXY. A network wider than /8 (IPv4) or /8 (IPv6) is
 /// refused: trusting everyone lets anyone who reaches the port say who they
 /// are.
-pub const PROXY_ENV_VAR: &str = "INBUXA_MAIL_PROXY_LISTENERS";
-pub const PROXY_NETWORKS_ENV_VAR: &str = "INBUXA_MAIL_PROXY_TRUSTED_NETWORKS";
+pub const PROXY_ENV_VAR: &str = "HEARTH_MAIL_MAIL_PROXY_LISTENERS";
+pub const PROXY_NETWORKS_ENV_VAR: &str = "HEARTH_MAIL_MAIL_PROXY_TRUSTED_NETWORKS";
 
-/// The listeners `INBUXA_MAIL_PROXY_LISTENERS` may copy.
+/// The listeners `HEARTH_MAIL_MAIL_PROXY_LISTENERS` may copy.
 pub const MAIL_LISTENERS: [&str; 5] = ["smtp", "submissions", "imaps", "pop3s", "sieve"];
 
 #[derive(Debug, PartialEq, Eq)]
@@ -225,9 +225,9 @@ mod tests {
             (
                 "smtp=10025",
                 "",
-                "without INBUXA_MAIL_PROXY_TRUSTED_NETWORKS",
+                "without HEARTH_MAIL_MAIL_PROXY_TRUSTED_NETWORKS",
             ),
-            ("", "10.0.0.1", "without INBUXA_MAIL_PROXY_LISTENERS"),
+            ("", "10.0.0.1", "without HEARTH_MAIL_MAIL_PROXY_LISTENERS"),
             ("http=10080", "10.0.0.1", "not a mail listener"),
             ("smtp=0", "10.0.0.1", "not a port"),
             ("smtp=1,smtp=2", "10.0.0.1", "given twice"),

@@ -46,7 +46,7 @@ impl Coordinator {
         matches!(self, Coordinator::None)
     }
 
-    /// inbuxa: whether the coordinator is connected right now, for the
+    /// Hearth Mail: whether the coordinator is connected right now, for the
     /// backends that track it (NATS); `None` for the others and when no
     /// coordinator is configured.
     pub fn is_connected(&self) -> Option<bool> {
@@ -57,7 +57,7 @@ impl Coordinator {
         }
     }
 
-    /// inbuxa: a watch on the number of reconnections, for backends that
+    /// Hearth Mail: a watch on the number of reconnections, for backends that
     /// report them (NATS); `None` for the others.
     pub fn reconnects(&self) -> Option<tokio::sync::watch::Receiver<u64>> {
         match self {

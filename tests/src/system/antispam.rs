@@ -29,7 +29,7 @@ pub async fn test(test: &mut TestServer) {
     // Create test accounts
     let admin = test.account("admin@example.org");
 
-    // inbuxa: the quota test leaves uploads expiring after one second, at
+    // Hearth Mail: the quota test leaves uploads expiring after one second, at
     // most three at a time. This test imports twenty samples, and a debug
     // build can take longer than that between upload and import.
     admin

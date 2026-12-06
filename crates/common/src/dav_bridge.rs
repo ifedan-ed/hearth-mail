@@ -13,26 +13,26 @@
 //! Hearth checking (`hearthAuthOnly`) needs the bridge set for Hearth
 //! ([`check_for_hearth`]).
 //!
-//! The settings, all from the environment. Without `INBUXA_DAV_URL` the
+//! The settings, all from the environment. Without `HEARTH_MAIL_DAV_URL` the
 //! bridge is off and devices get mail only; with it, every setting marked
 //! required must be there too. A missing or unreadable one stops the
 //! server at start with the reason ([`DavSettings::check_at_start`]): the
 //! bridge never falls back to a value nobody chose.
 //!
-//! - `INBUXA_DAV_URL`: the cloud's DAV root. `https`, or `http` only with
-//!   `INBUXA_DAV_PRIVATE_NETWORK=true`.
-//! - `INBUXA_DAV_AUTH` (required): `passthrough` (the credentials the
+//! - `HEARTH_MAIL_DAV_URL`: the cloud's DAV root. `https`, or `http` only with
+//!   `HEARTH_MAIL_DAV_PRIVATE_NETWORK=true`.
+//! - `HEARTH_MAIL_DAV_AUTH` (required): `passthrough` (the credentials the
 //!   device signed in with are used for the cloud too, for a cloud on the
 //!   same sign-in: Hearth, or a Nextcloud on the same directory; a device
 //!   signed in with a token gets mail only) or `app-password` (each person
 //!   links the cloud once on `/setup`; the app password Nextcloud hands
 //!   over is kept in the key-value store, can be revoked in Nextcloud at
 //!   any time, and unlinking removes it here).
-//! - `INBUXA_DAV_SCHEDULING` (required): who sends meeting mail,
+//! - `HEARTH_MAIL_DAV_SCHEDULING` (required): who sends meeting mail,
 //!   [`Scheduling`].
-//! - `INBUXA_DAV_MISSING_FOLDERS` (required): what happens when the cloud
+//! - `HEARTH_MAIL_DAV_MISSING_FOLDERS` (required): what happens when the cloud
 //!   lists no collection for tasks or for notes, [`MissingFolders`].
-//! - `INBUXA_DAV_PRIVATE_NETWORK` (`true` or `false`; unset is `false`):
+//! - `HEARTH_MAIL_DAV_PRIVATE_NETWORK` (`true` or `false`; unset is `false`):
 //!   the cloud is on a private network with the mail server. Only then is
 //!   an `http` address taken, and then the bridge connects to private
 //!   addresses only ([`dav_client::Limits::private_only`]), so the
@@ -177,7 +177,7 @@ fn choice<T: Copy>(name: &str, value: Option<&str>, values: &[(&str, T)]) -> Res
         .join(" or ");
     match value {
         None | Some("") => Err(format!(
-            "INBUXA_DAV_URL is set, so {name} must be set too ({takes})"
+            "HEARTH_MAIL_DAV_URL is set, so {name} must be set too ({takes})"
         )),
         Some(value) => values
             .iter()
@@ -201,21 +201,21 @@ pub fn parse(raw: RawSettings<'_>) -> Result<Option<DavSettings>, String> {
     };
     let Some(url) = raw.url.filter(|url| !url.is_empty()) else {
         // Off. A setting of the bridge without its address is a mistake
-        // (a misspelt INBUXA_DAV_URL, most likely), not "off".
+        // (a misspelt HEARTH_MAIL_DAV_URL, most likely), not "off".
         for (name, value) in [
-            ("INBUXA_DAV_AUTH", raw.auth),
-            ("INBUXA_DAV_SCHEDULING", raw.scheduling),
-            ("INBUXA_DAV_MISSING_FOLDERS", raw.missing_folders),
-            ("INBUXA_DAV_PRIVATE_NETWORK", raw.private_network),
+            ("HEARTH_MAIL_DAV_AUTH", raw.auth),
+            ("HEARTH_MAIL_DAV_SCHEDULING", raw.scheduling),
+            ("HEARTH_MAIL_DAV_MISSING_FOLDERS", raw.missing_folders),
+            ("HEARTH_MAIL_DAV_PRIVATE_NETWORK", raw.private_network),
         ] {
             if value.is_some_and(|value| !value.is_empty()) {
-                return Err(format!("{name} is set without INBUXA_DAV_URL"));
+                return Err(format!("{name} is set without HEARTH_MAIL_DAV_URL"));
             }
         }
         return Ok(None);
     };
     let auth = choice(
-        "INBUXA_DAV_AUTH",
+        "HEARTH_MAIL_DAV_AUTH",
         raw.auth,
         &[
             ("passthrough", DavAuth::Passthrough),
@@ -223,7 +223,7 @@ pub fn parse(raw: RawSettings<'_>) -> Result<Option<DavSettings>, String> {
         ],
     )?;
     let scheduling = choice(
-        "INBUXA_DAV_SCHEDULING",
+        "HEARTH_MAIL_DAV_SCHEDULING",
         raw.scheduling,
         &[
             ("server", Scheduling::Server),
@@ -231,7 +231,7 @@ pub fn parse(raw: RawSettings<'_>) -> Result<Option<DavSettings>, String> {
         ],
     )?;
     let missing_folders = choice(
-        "INBUXA_DAV_MISSING_FOLDERS",
+        "HEARTH_MAIL_DAV_MISSING_FOLDERS",
         raw.missing_folders,
         &[
             ("create", MissingFolders::Create),
@@ -243,26 +243,26 @@ pub fn parse(raw: RawSettings<'_>) -> Result<Option<DavSettings>, String> {
         Some("true") => true,
         Some(other) => {
             return Err(format!(
-                "INBUXA_DAV_PRIVATE_NETWORK is {other:?}; it takes true or false"
+                "HEARTH_MAIL_DAV_PRIVATE_NETWORK is {other:?}; it takes true or false"
             ));
         }
     };
-    let parsed = Url::parse(url).map_err(|err| format!("INBUXA_DAV_URL: {err}"))?;
+    let parsed = Url::parse(url).map_err(|err| format!("HEARTH_MAIL_DAV_URL: {err}"))?;
     match (parsed.scheme(), private_network) {
         ("https", _) | ("http", true) => {}
         ("http", false) => {
             return Err(
-                "INBUXA_DAV_URL is an http address: passwords would travel in clear. Use https, \
+                "HEARTH_MAIL_DAV_URL is an http address: passwords would travel in clear. Use https, \
                  or, when the cloud is on a private network with this server, say so with \
-                 INBUXA_DAV_PRIVATE_NETWORK=true"
+                 HEARTH_MAIL_DAV_PRIVATE_NETWORK=true"
                     .into(),
             );
         }
-        _ => return Err("INBUXA_DAV_URL must be an https (or private http) URL".into()),
+        _ => return Err("HEARTH_MAIL_DAV_URL must be an https (or private http) URL".into()),
     }
     if private_network {
         check_private_host(&parsed)
-            .map_err(|err| format!("INBUXA_DAV_URL with INBUXA_DAV_PRIVATE_NETWORK=true: {err}"))?;
+            .map_err(|err| format!("HEARTH_MAIL_DAV_URL with HEARTH_MAIL_DAV_PRIVATE_NETWORK=true: {err}"))?;
     }
     Ok(Some(DavSettings {
         url: url.trim_end_matches('/').to_string(),
@@ -293,20 +293,20 @@ pub fn parse(raw: RawSettings<'_>) -> Result<Option<DavSettings>, String> {
 pub fn check_for_hearth(settings: Option<&DavSettings>) -> Result<(), String> {
     let Some(settings) = settings else {
         return Err(
-            "INBUXA_DAV_URL (Hearth's DAV address), INBUXA_DAV_AUTH=passthrough, \
-                    INBUXA_DAV_SCHEDULING=server and INBUXA_DAV_MISSING_FOLDERS=leave"
+            "HEARTH_MAIL_DAV_URL (Hearth's DAV address), HEARTH_MAIL_DAV_AUTH=passthrough, \
+                    HEARTH_MAIL_DAV_SCHEDULING=server and HEARTH_MAIL_DAV_MISSING_FOLDERS=leave"
                 .into(),
         );
     };
     let mut wrong = Vec::new();
     if settings.auth != DavAuth::Passthrough {
-        wrong.push("INBUXA_DAV_AUTH=passthrough");
+        wrong.push("HEARTH_MAIL_DAV_AUTH=passthrough");
     }
     if settings.scheduling != Scheduling::Server {
-        wrong.push("INBUXA_DAV_SCHEDULING=server");
+        wrong.push("HEARTH_MAIL_DAV_SCHEDULING=server");
     }
     if settings.missing_folders != MissingFolders::Leave {
-        wrong.push("INBUXA_DAV_MISSING_FOLDERS=leave");
+        wrong.push("HEARTH_MAIL_DAV_MISSING_FOLDERS=leave");
     }
     if wrong.is_empty() {
         Ok(())
@@ -360,7 +360,7 @@ mod tests {
             },
         ] {
             let reason = parse(alone).expect_err("a setting without the address");
-            assert!(reason.contains("without INBUXA_DAV_URL"), "{reason}");
+            assert!(reason.contains("without HEARTH_MAIL_DAV_URL"), "{reason}");
         }
     }
 
@@ -389,21 +389,21 @@ mod tests {
         // and the reason names it.
         for (name, without) in [
             (
-                "INBUXA_DAV_AUTH",
+                "HEARTH_MAIL_DAV_AUTH",
                 RawSettings {
                     auth: None,
                     ..raw(url)
                 },
             ),
             (
-                "INBUXA_DAV_SCHEDULING",
+                "HEARTH_MAIL_DAV_SCHEDULING",
                 RawSettings {
                     scheduling: None,
                     ..raw(url)
                 },
             ),
             (
-                "INBUXA_DAV_MISSING_FOLDERS",
+                "HEARTH_MAIL_DAV_MISSING_FOLDERS",
                 RawSettings {
                     missing_folders: Some(""),
                     ..raw(url)
@@ -452,7 +452,7 @@ mod tests {
         let hearth = "http://hearth:8080/remote.php/dav";
         let reason = parse(raw(hearth)).expect_err("plain http, nothing said");
         assert!(
-            reason.contains("INBUXA_DAV_PRIVATE_NETWORK=true"),
+            reason.contains("HEARTH_MAIL_DAV_PRIVATE_NETWORK=true"),
             "{reason}"
         );
         assert!(
@@ -504,10 +504,10 @@ mod tests {
     fn hearth_checking_needs_the_bridge_set_for_hearth() {
         let reason = check_for_hearth(None).expect_err("no bridge");
         for name in [
-            "INBUXA_DAV_URL",
-            "INBUXA_DAV_AUTH=passthrough",
-            "INBUXA_DAV_SCHEDULING=server",
-            "INBUXA_DAV_MISSING_FOLDERS=leave",
+            "HEARTH_MAIL_DAV_URL",
+            "HEARTH_MAIL_DAV_AUTH=passthrough",
+            "HEARTH_MAIL_DAV_SCHEDULING=server",
+            "HEARTH_MAIL_DAV_MISSING_FOLDERS=leave",
         ] {
             assert!(reason.contains(name), "{reason}");
         }
@@ -534,8 +534,8 @@ mod tests {
         assert_eq!(
             check_for_hearth(Some(&nextcloud)),
             Err(
-                "INBUXA_DAV_AUTH=passthrough, INBUXA_DAV_SCHEDULING=server, \
-                 INBUXA_DAV_MISSING_FOLDERS=leave"
+                "HEARTH_MAIL_DAV_AUTH=passthrough, HEARTH_MAIL_DAV_SCHEDULING=server, \
+                 HEARTH_MAIL_DAV_MISSING_FOLDERS=leave"
                     .into()
             )
         );
@@ -547,7 +547,7 @@ mod tests {
         .expect("on");
         assert_eq!(
             check_for_hearth(Some(&app_password)),
-            Err("INBUXA_DAV_AUTH=passthrough".into())
+            Err("HEARTH_MAIL_DAV_AUTH=passthrough".into())
         );
     }
 }

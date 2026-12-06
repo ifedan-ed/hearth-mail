@@ -199,7 +199,7 @@ impl Capability {
             ]);
         } else if allow_auth {
             capabilities.push(Capability::Auth(Mechanism::Plain));
-            // inbuxa: bearer tokens are only offered over TLS
+            // Hearth Mail: bearer tokens are only offered over TLS
             if allow_bearer {
                 capabilities.extend([
                     Capability::Auth(Mechanism::OAuthBearer),

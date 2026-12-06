@@ -238,7 +238,7 @@ async fn update(client: &Client, root_mailbox_id: &str) {
     )
     .await;
 
-    // inbuxa: a keyword must be a valid name (RFC 8621 section 4.1.1),
+    // Hearth Mail: a keyword must be a valid name (RFC 8621 section 4.1.1),
     // whether the keywords are set whole or patched one at a time
     for keywords in [&["test1", "x)\r\n* 1 EXPUNGE"][..], &["two words"]] {
         let mut request = client.build();

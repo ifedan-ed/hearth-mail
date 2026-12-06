@@ -1,8 +1,8 @@
 [package]
 name = "smtp"
-description = "inbuxa SMTP server"
+description = "Hearth Mail SMTP server"
 authors = [ "Stalwart Labs LLC <hello@stalw.art>"]
-homepage = "https://inbuxa.org"
+homepage = "https://github.com/ifedan-ed/hearth-mail"
 keywords = ["smtp", "email", "mail", "server"]
 categories = ["email"]
 license = "AGPL-3.0-only OR LicenseRef-SEL"
@@ -15,12 +15,12 @@ types = { path =  "../types" }
 utils = { path =  "../utils" }
 directory = { path =  "../directory" }
 common = { path =  "../common" }
-inbuxa-outbound-tls = { path = "../outbound-tls" }
+hearth-mail-outbound-tls = { path = "../outbound-tls" }
 email = { path =  "../email" }
 registry = { path =  "../registry" }
-inbuxa-features = { path = "../features" }
-# inbuxa: outbound through inbuxa Relay (relay spec, RL-24)
-inbuxa-relay-proto = { path = "../relay-proto" }
+hearth-mail-features = { path = "../features" }
+# Hearth Mail: outbound through Hearth Mail Relay (relay spec, RL-24)
+hearth-mail-relay-proto = { path = "../relay-proto" }
 spam-filter = { path =  "../spam-filter" }
 trc = { path = "../trc" }
 mail-auth = { version = "0.13", features = ["rkyv"] }

@@ -438,7 +438,7 @@ impl<T: SessionStream> SessionData<T> {
                 })?)
     }
 
-    /// inbuxa: whether a selected mailbox can still be read. A mailbox in
+    /// Hearth Mail: whether a selected mailbox can still be read. A mailbox in
     /// another account stops being readable while selected when the share
     /// is revoked (or the mailbox is deleted), and from then on none of its
     /// messages, flags or counts are served.

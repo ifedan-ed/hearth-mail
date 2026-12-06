@@ -54,13 +54,13 @@ impl DestroyAccountTask for Server {
 async fn destroy_account(server: &Server, task: &TaskDestroyAccount) -> trc::Result<TaskResult> {
     let account_id = task.account_id.document_id();
 
-    // inbuxa: LH-8, LH-10: a kept account waits for its time, and a held one
+    // Hearth Mail: LH-8, LH-10: a kept account waits for its time, and a held one
     // for its release; "destroy now" clears the kept record first
-    let kept = inbuxa_features::undelete::data::kept_account(&server.core.storage.data, account_id)
+    let kept = hearth_mail_features::undelete::data::kept_account(&server.core.storage.data, account_id)
         .await?;
     if let Some(kept) = &kept {
         let now = store::write::now();
-        let held = inbuxa_features::hold::is_held_until(kept.kept_until)
+        let held = hearth_mail_features::hold::is_held_until(kept.kept_until)
             || server.is_kept_held(account_id, kept).await?;
         if held || kept.kept_until > now {
             let retry = if held { now + 86_400 } else { kept.kept_until };
@@ -109,16 +109,16 @@ async fn destroy_account(server: &Server, task: &TaskDestroyAccount) -> trc::Res
         }
     }
 
-    // inbuxa: UD-15: the account's hold and undelete's own records go first
-    inbuxa_features::undelete::accounts::forget(
+    // Hearth Mail: UD-15: the account's hold and undelete's own records go first
+    hearth_mail_features::undelete::accounts::forget(
         &server.core.storage.data,
         server.registry(),
         account_id,
     )
     .await?;
 
-    // inbuxa: passkeys spec, PK-16: its passkeys and user handle go too
-    inbuxa_features::passkey::forget_account(&server.core.storage.data, account_id).await?;
+    // Hearth Mail: passkeys spec, PK-16: its passkeys and user handle go too
+    hearth_mail_features::passkey::forget_account(&server.core.storage.data, account_id).await?;
 
     // Remove archived items
     let mut batch = BatchBuilder::new();
@@ -174,7 +174,7 @@ async fn destroy_account(server: &Server, task: &TaskDestroyAccount) -> trc::Res
     // Unlink all accounts's blobs
     destroy_account_blobs(server, account_id).await?;
 
-    // inbuxa: MT-20: what the account stored leaves its tenant's usage with
+    // Hearth Mail: MT-20: what the account stored leaves its tenant's usage with
     // it. Read before the data goes and taken off after, so a retry after a
     // failed destroy (the counter still there) or a finished one (gone, so
     // zero) takes it off once.

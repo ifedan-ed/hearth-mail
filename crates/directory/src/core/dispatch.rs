@@ -31,7 +31,7 @@ impl Directory {
         .caused_by(trc::location!())
     }
 
-    /// inbuxa: #364: what a recipient lookup asks the directory (the LDAP
+    /// Hearth Mail: #364: what a recipient lookup asks the directory (the LDAP
     /// mailbox filter for this address, or the SQL query), for the log line
     /// that explains a refused recipient.
     pub fn recipient_query(&self, address: &str) -> Option<String> {

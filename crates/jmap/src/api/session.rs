@@ -9,7 +9,7 @@
 use common::{Server, auth::AccessToken};
 use jmap_proto::request::capability::{
     Account, Capabilities, Capability, DelegationInfo, EmptyCapabilities,
-    InbuxaAccountCapabilities, InbuxaDelegatedCapabilities, Session,
+    HearthMailAccountCapabilities, HearthMailDelegatedCapabilities, Session,
 };
 use registry::schema::enums::Permission;
 use std::future::Future;
@@ -58,16 +58,16 @@ impl SessionHandler for Server {
                     .unwrap_or_else(|| Capabilities::Empty(EmptyCapabilities::default())),
             );
         }
-        // inbuxa: MT-22: the logo that applies to the signed-in principal
+        // Hearth Mail: MT-22: the logo that applies to the signed-in principal
         let logo =
-            inbuxa_features::tenancy::logo::for_account(self.registry(), access_token.account_id())
+            hearth_mail_features::tenancy::logo::for_account(self.registry(), access_token.account_id())
                 .await
                 .caused_by(trc::location!())?;
         session.capabilities.append(
-            Capability::Inbuxa,
+            Capability::HearthMail,
             Capabilities::Empty(EmptyCapabilities::default()),
         );
-        // inbuxa: legacy-protocols, Interfaces: whichever switch is stricter,
+        // Hearth Mail: legacy-protocols, Interfaces: whichever switch is stricter,
         // per protocol. `legacyProtocols` stays for older webmail builds:
         // `disabled` only when every protocol is off.
         let legacy_off = self.legacy_off_for_account(access_token).await?;
@@ -77,32 +77,32 @@ impl SessionHandler for Server {
             "enabled"
         };
         let legacy_allowed = legacy_off.allowed();
-        // inbuxa: ai-explain, EX-1 to EX-4: whether Explain can be offered
+        // Hearth Mail: ai-explain, EX-1 to EX-4: whether Explain can be offered
         let ai_explain = access_token.has_permission(Permission::SysAiExplain)
             && access_token.tenant_id().is_none()
             && self
                 .ai_explain_model(&self.ai_limits().await)
                 .await
                 .is_some();
-        // inbuxa: MA-C: what the sharing switches leave this principal
-        let sharing = inbuxa_features::security::sharing_policy::effective_for(
+        // Hearth Mail: MA-C: what the sharing switches leave this principal
+        let sharing = hearth_mail_features::security::sharing_policy::effective_for(
             self.store(),
             access_token.tenant_id(),
         )
         .await
         .caused_by(trc::location!())?;
-        // inbuxa: PK-19: whether adding a passkey would be refused
-        let passkey_settings = crate::inbuxa::passkey::settings(self).await?;
+        // Hearth Mail: PK-19: whether adding a passkey would be refused
+        let passkey_settings = crate::hearth_mail::passkey::settings(self).await?;
         let passkeys_allowed = access_token.has_permission(Permission::SysPasskeyCreate)
-            && crate::inbuxa::passkey::allowed_for(
+            && crate::hearth_mail::passkey::allowed_for(
                 self,
                 &passkey_settings,
                 access_token.account_id(),
             )
             .await?;
         account.account_capabilities.append(
-            Capability::Inbuxa,
-            Capabilities::Inbuxa(InbuxaAccountCapabilities {
+            Capability::HearthMail,
+            Capabilities::HearthMail(HearthMailAccountCapabilities {
                 logo,
                 legacy_protocols,
                 legacy_allowed,
@@ -113,7 +113,7 @@ impl SessionHandler for Server {
                 max_passkeys: passkey_settings.max_passkeys.clamp(1, 100),
             }),
         );
-        // inbuxa: Fastmail's Masked Email API, for accounts that may hold masks
+        // Hearth Mail: Fastmail's Masked Email API, for accounts that may hold masks
         if access_token.has_permission(Permission::SysMaskedEmailGet) {
             session.capabilities.append(
                 Capability::FastmailMaskedEmail,
@@ -144,7 +144,7 @@ impl SessionHandler for Server {
                 continue;
             };
 
-            // inbuxa: AL-6, AL-7: a delegated locked account says so, and is
+            // Hearth Mail: AL-6, AL-7: a delegated locked account says so, and is
             // read-only at the read level
             let delegation = access_token.delegation(account_id).cloned();
             let account_id = Id::from(account_id);
@@ -153,7 +153,7 @@ impl SessionHandler for Server {
                 is_personal: false,
                 is_read_only: delegation
                     .as_ref()
-                    .is_some_and(|d| d.access == inbuxa_features::lock::Access::Read),
+                    .is_some_and(|d| d.access == hearth_mail_features::lock::Access::Read),
                 account_capabilities: VecMap::with_capacity(account_capabilities.len()),
             };
             for capability in access_token.account_capabilities() {
@@ -167,8 +167,8 @@ impl SessionHandler for Server {
             }
             if let Some(delegation) = delegation {
                 account.account_capabilities.append(
-                    Capability::Inbuxa,
-                    Capabilities::InbuxaDelegated(InbuxaDelegatedCapabilities {
+                    Capability::HearthMail,
+                    Capabilities::HearthMailDelegated(HearthMailDelegatedCapabilities {
                         delegation: DelegationInfo {
                             locked: true,
                             kind: delegation.kind.as_str(),
@@ -213,7 +213,7 @@ impl AccountCapabilities for AccessToken {
                     Capability::Core
                     | Capability::PrincipalsOwner
                     | Capability::WebPushVapid
-                    | Capability::Inbuxa
+                    | Capability::HearthMail
                     | Capability::FastmailMaskedEmail => {
                         return false;
                     }

@@ -48,7 +48,7 @@
   {
     "id": "expressions",
     "title": "Expressions and loops",
-    "description": "The vnd.inbuxa.expressions and vnd.inbuxa.while extensions: let, eval, loops and built-in functions.",
+    "description": "The vnd.hearth-mail.expressions and vnd.hearth-mail.while extensions: let, eval, loops and built-in functions.",
     "scripts": [{ "name": "main", "file": "expressions.sieve" }],
     "messages": [{ "name": "meeting.eml", "file": "expressions.eml" }]
   }

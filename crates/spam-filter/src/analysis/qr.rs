@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: #401: links in QR codes in a message's images ("quishing").
+//! Hearth Mail: #401: links in QR codes in a message's images ("quishing").
 //!
 //! A phishing message can carry its link only as a QR code in an image, where
 //! the URL checks, which read text, never see it. When `scanQrCodes` is on,

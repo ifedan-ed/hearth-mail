@@ -11,7 +11,7 @@
 //! `Relay/set`, answer; everything else is `forbidden`.
 
 use crate::{app::App, link::tls::cert_pin, outbound::Destroyed, state::JoinStage};
-use inbuxa_relay_proto::{
+use hearth_mail_relay_proto::{
     CAPABILITY, CORE_CAPABILITY, b64,
     jmap::{Invocation, MethodError, Request, Response, method},
     pin::pins_match,
@@ -44,7 +44,7 @@ pub struct Caller {
     pub conn: u64,
     pub peer: std::net::IpAddr,
     /// The link CA its certificate is from (RL-34).
-    pub ca: inbuxa_relay_proto::pin::Pin,
+    pub ca: hearth_mail_relay_proto::pin::Pin,
 }
 
 type Failure = (MethodError, Option<String>);
@@ -58,7 +58,7 @@ pub fn handle(app: &App, caller: &Caller, request: Request) -> Result<Response, 
     for cap in [CORE_CAPABILITY, CAPABILITY] {
         if !request.using.iter().any(|u| u == cap) {
             return Err(RequestError {
-                kind: inbuxa_relay_proto::jmap::request_error::UNKNOWN_CAPABILITY,
+                kind: hearth_mail_relay_proto::jmap::request_error::UNKNOWN_CAPABILITY,
                 status: 400,
                 detail: format!("the request must use {cap}"),
             });
@@ -66,7 +66,7 @@ pub fn handle(app: &App, caller: &Caller, request: Request) -> Result<Response, 
     }
     if request.method_calls.len() > MAX_CALLS {
         return Err(RequestError {
-            kind: inbuxa_relay_proto::jmap::request_error::LIMIT,
+            kind: hearth_mail_relay_proto::jmap::request_error::LIMIT,
             status: 400,
             detail: format!("at most {MAX_CALLS} method calls a request"),
         });

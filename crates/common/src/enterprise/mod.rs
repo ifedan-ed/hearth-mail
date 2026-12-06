@@ -5,6 +5,6 @@
  */
 
 //! Rebuilt features that sit on the server itself, at the paths the shared
-//! tests name. The rules live in `inbuxa_features`.
+//! tests name. The rules live in `hearth_mail_features`.
 
 pub mod llm;

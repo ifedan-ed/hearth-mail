@@ -1373,13 +1373,13 @@ dependencies = [
  "dns-update",
  "futures",
  "hashify",
+ "hearth-mail-features",
+ "hearth-mail-outbound-tls",
  "hickory-proto",
  "hostname",
  "hyper",
  "idna",
  "imagesize",
- "inbuxa-features",
- "inbuxa-outbound-tls",
  "infer 0.22.0",
  "jmap_proto",
  "jsonwebtoken",
@@ -2539,7 +2539,7 @@ dependencies = [
  "chacha20poly1305",
  "common",
  "hashify",
- "inbuxa-features",
+ "hearth-mail-features",
  "jmap-tools",
  "jmap_proto",
  "mail-builder 1.0.0",
@@ -3342,6 +3342,121 @@ dependencies = [
 ]
 
 [[package]]
+name = "hearth-mail"
+version = "27.1.0-rc.39"
+dependencies = [
+ "common",
+ "coordinator",
+ "directory",
+ "email",
+ "http 27.1.0-rc.39",
+ "http_proto",
+ "imap",
+ "jmap",
+ "libc",
+ "managesieve",
+ "migration",
+ "pop3",
+ "registry",
+ "rustls",
+ "scim",
+ "serde_json",
+ "services",
+ "smtp",
+ "smtp-proto",
+ "spam-filter",
+ "store",
+ "tikv-jemallocator",
+ "tokio",
+ "trc",
+ "types",
+ "utils",
+]
+
+[[package]]
+name = "hearth-mail-features"
+version = "27.1.0-rc.39"
+dependencies = [
+ "ahash",
+ "aho-corasick",
+ "aws-lc-rs",
+ "base64 0.23.1",
+ "chrono",
+ "chrono-tz",
+ "flate2",
+ "hearth-mail-relay-proto",
+ "jmap_proto",
+ "mail-builder 1.0.0",
+ "mail-parser",
+ "quick-xml 0.41.0",
+ "rcgen",
+ "regex",
+ "registry",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "store",
+ "time",
+ "tokio",
+ "toml",
+ "trc",
+ "types",
+ "utils",
+ "x509-parser",
+ "xxhash-rust",
+ "zip",
+]
+
+[[package]]
+name = "hearth-mail-outbound-tls"
+version = "27.1.0-rc.39"
+dependencies = [
+ "idna",
+ "mail-auth",
+ "rustls-pki-types",
+ "rustls-webpki",
+ "serde",
+ "sha2 0.11.1",
+ "tokio",
+ "x509-parser",
+]
+
+[[package]]
+name = "hearth-mail-relay"
+version = "27.1.0-rc.39"
+dependencies = [
+ "aws-lc-rs",
+ "futures-util",
+ "hearth-mail-outbound-tls",
+ "hearth-mail-relay-proto",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "rcgen",
+ "rustls",
+ "rustls-native-certs",
+ "rustls-pki-types",
+ "rustls-webpki",
+ "serde",
+ "serde_json",
+ "smtp-proto",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite 0.30.0",
+ "x509-parser",
+]
+
+[[package]]
+name = "hearth-mail-relay-proto"
+version = "27.1.0-rc.39"
+dependencies = [
+ "aws-lc-rs",
+ "base64 0.23.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "heck"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3531,11 +3646,11 @@ dependencies = [
  "flate2",
  "form-data",
  "hashify",
+ "hearth-mail-features",
  "http-body-util",
  "http_proto",
  "hyper",
  "hyper-util",
- "inbuxa-features",
  "jmap",
  "jmap_proto",
  "mail-auth",
@@ -3996,8 +4111,8 @@ dependencies = [
  "compact_str",
  "directory",
  "email",
+ "hearth-mail-features",
  "imap_proto",
- "inbuxa-features",
  "mail-parser",
  "md5",
  "nlp",
@@ -4025,121 +4140,6 @@ dependencies = [
  "trc",
  "types",
  "utils",
-]
-
-[[package]]
-name = "inbuxa"
-version = "27.1.0-rc.39"
-dependencies = [
- "common",
- "coordinator",
- "directory",
- "email",
- "http 27.1.0-rc.39",
- "http_proto",
- "imap",
- "jmap",
- "libc",
- "managesieve",
- "migration",
- "pop3",
- "registry",
- "rustls",
- "scim",
- "serde_json",
- "services",
- "smtp",
- "smtp-proto",
- "spam-filter",
- "store",
- "tikv-jemallocator",
- "tokio",
- "trc",
- "types",
- "utils",
-]
-
-[[package]]
-name = "inbuxa-features"
-version = "27.1.0-rc.39"
-dependencies = [
- "ahash",
- "aho-corasick",
- "aws-lc-rs",
- "base64 0.23.1",
- "chrono",
- "chrono-tz",
- "flate2",
- "inbuxa-relay-proto",
- "jmap_proto",
- "mail-builder 1.0.0",
- "mail-parser",
- "quick-xml 0.41.0",
- "rcgen",
- "regex",
- "registry",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "store",
- "time",
- "tokio",
- "toml",
- "trc",
- "types",
- "utils",
- "x509-parser",
- "xxhash-rust",
- "zip",
-]
-
-[[package]]
-name = "inbuxa-outbound-tls"
-version = "27.1.0-rc.39"
-dependencies = [
- "idna",
- "mail-auth",
- "rustls-pki-types",
- "rustls-webpki",
- "serde",
- "sha2 0.11.1",
- "tokio",
- "x509-parser",
-]
-
-[[package]]
-name = "inbuxa-relay"
-version = "27.1.0-rc.39"
-dependencies = [
- "aws-lc-rs",
- "futures-util",
- "http-body-util",
- "hyper",
- "hyper-util",
- "inbuxa-outbound-tls",
- "inbuxa-relay-proto",
- "rcgen",
- "rustls",
- "rustls-native-certs",
- "rustls-pki-types",
- "rustls-webpki",
- "serde",
- "serde_json",
- "smtp-proto",
- "tokio",
- "tokio-rustls",
- "tokio-tungstenite 0.30.0",
- "x509-parser",
-]
-
-[[package]]
-name = "inbuxa-relay-proto"
-version = "27.1.0-rc.39"
-dependencies = [
- "aws-lc-rs",
- "base64 0.23.1",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -4386,12 +4386,12 @@ dependencies = [
  "email",
  "futures-util",
  "hashify",
+ "hearth-mail-features",
+ "hearth-mail-relay-proto",
  "http-body-util",
  "http_proto",
  "hyper",
  "hyper-util",
- "inbuxa-features",
- "inbuxa-relay-proto",
  "jmap-tools",
  "jmap_proto",
  "mail-auth",
@@ -8194,12 +8194,12 @@ dependencies = [
  "dns-update",
  "email",
  "futures",
+ "hearth-mail-features",
+ "hearth-mail-relay-proto",
  "hkdf 0.13.0",
  "http-body-util",
  "hyper",
  "hyper-util",
- "inbuxa-features",
- "inbuxa-relay-proto",
  "jmap-tools",
  "jmap_proto",
  "mail-auth",
@@ -8518,9 +8518,9 @@ dependencies = [
  "directory",
  "email",
  "hashify",
- "inbuxa-features",
- "inbuxa-outbound-tls",
- "inbuxa-relay-proto",
+ "hearth-mail-features",
+ "hearth-mail-outbound-tls",
+ "hearth-mail-relay-proto",
  "mail-auth",
  "mail-builder 1.0.0",
  "mail-parser",
@@ -8608,10 +8608,10 @@ dependencies = [
  "decancer",
  "futures",
  "hashify",
+ "hearth-mail-features",
  "hyper",
  "idna",
  "image",
- "inbuxa-features",
  "infer 0.22.0",
  "mail-auth",
  "mail-parser",
@@ -9029,14 +9029,14 @@ dependencies = [
  "flate2",
  "form_urlencoded",
  "futures",
+ "hearth-mail-features",
+ "hearth-mail-relay-proto",
  "http 27.1.0-rc.39",
  "http_proto",
  "hyper",
  "hyper-util",
  "imap",
  "imap_proto",
- "inbuxa-features",
- "inbuxa-relay-proto",
  "jmap",
  "jmap-client",
  "jmap-tools",
@@ -9935,8 +9935,8 @@ dependencies = [
  "farmhash",
  "form_urlencoded",
  "futures",
+ "hearth-mail-outbound-tls",
  "idna",
- "inbuxa-outbound-tls",
  "mail-auth",
  "nohash-hasher",
  "privdrop",

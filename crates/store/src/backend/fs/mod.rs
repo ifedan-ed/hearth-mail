@@ -79,7 +79,7 @@ impl FsStore {
             fs::create_dir_all(blob_path.parent().unwrap())
                 .await
                 .map_err(into_error)?;
-            // inbuxa: store-snapshot spec, SN-10: written beside it and
+            // Hearth Mail: store-snapshot spec, SN-10: written beside it and
             // renamed into place, never rewritten in place. A snapshot holds
             // blobs by hard link, and a rewrite would change its copy too; a
             // stop mid-write would leave half a blob under its id.
@@ -110,7 +110,7 @@ impl FsStore {
         }
     }
 
-    /// inbuxa: the directory the blobs are under (store-snapshot spec).
+    /// Hearth Mail: the directory the blobs are under (store-snapshot spec).
     pub fn root(&self) -> &std::path::Path {
         &self.path
     }
@@ -126,7 +126,7 @@ impl FsStore {
     }
 }
 
-/// inbuxa: SN-10. A blob's name is base32, so a name starting with a dot
+/// Hearth Mail: SN-10. A blob's name is base32, so a name starting with a dot
 /// is never a blob: the snapshot's copy and anything listing blobs skip it.
 fn temp_path_for(blob_path: &std::path::Path) -> PathBuf {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -148,7 +148,7 @@ mod tests {
 
     #[tokio::test]
     async fn writes_go_through_a_temporary_file() {
-        let dir = std::env::temp_dir().join(format!("inbuxa-fs-sn10-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hearth-mail-fs-sn10-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let BlobStore::Fs(store) = FsStore::open(structs::FileSystemStore {
             path: dir.to_string_lossy().to_string(),

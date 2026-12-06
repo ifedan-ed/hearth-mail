@@ -1,7 +1,7 @@
 # Feature spec: checking the store's blobs
 
-Status: building, 2026-11-08 (inbuxa-server #322). Not a rebuild (SPEC.md
-§4): inbuxa's own design.
+Status: building, 2026-11-08 (hearth-mail-server #322). Not a rebuild (SPEC.md
+§4): Hearth Mail's own design.
 
 ## Provenance
 
@@ -9,7 +9,7 @@ Status: building, 2026-11-08 (inbuxa-server #322). Not a rebuild (SPEC.md
 |---|---|
 | Forum topic 238 | The need: a mail whose metadata was there and whose blob wasn't, on a server that looked healthy, and a backup that copied it |
 | This server's blob links (`crates/store/src/write/blob.rs`) and `BlobHash` (`crates/types/src/blob_hash.rs`) | What a document holds on to, and how a blob proves its content |
-| This server's `inbuxa:HoldExport` and `inbuxa:Migration` | How a fork object, a background job and their permission are built |
+| This server's `hearth-mail:HoldExport` and `hearth-mail:Migration` | How a fork object, a background job and their permission are built |
 
 Upstream's open code has nothing like it, and nothing here comes from
 Enterprise code.
@@ -26,7 +26,7 @@ store, and a cluster's data store and blob store may be on other machines.
 
 ## Requirements
 
-- **SV-1.** A check is an `inbuxa:StoreCheck` under `urn:inbuxa:jmap`. It's
+- **SV-1.** A check is an `hearth-mail:StoreCheck` under `urn:hearth-mail:jmap`. It's
   kept in the fork's subspace under `Vc` and its problems under `Vp`,
   never in the registry. The latest 20 checks are kept; starting a 21st
   forgets the oldest.
@@ -125,7 +125,7 @@ committed, detail}`.
 
 ## Not yet
 
-- The console's page and an `inbuxa-cli` command.
+- The console's page and an `hearth-mail-cli` command.
 - A test with a queued message and a kept archived item holding a blob.
 - Metadata for files and Sieve scripts, as for mail (SV-3): their links are
   checked, but not that each one holds the blob its record names.

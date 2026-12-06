@@ -27,7 +27,7 @@ const INBOX_ID: u32 = 0;
 const USING: &[&str] = &[
     "urn:ietf:params:jmap:core",
     "urn:ietf:params:jmap:mail",
-    "urn:inbuxa:jmap",
+    "urn:hearth-mail:jmap",
 ];
 
 impl Account {
@@ -50,8 +50,8 @@ impl Account {
     }
 
     async fn hold_set(&self, arguments: Value) -> Value {
-        let (name, response) = self.hold_call("inbuxa:LegalHold/set", arguments).await;
-        assert_eq!(name, "inbuxa:LegalHold/set", "{response}");
+        let (name, response) = self.hold_call("hearth-mail:LegalHold/set", arguments).await;
+        assert_eq!(name, "hearth-mail:LegalHold/set", "{response}");
         response
     }
 
@@ -64,9 +64,9 @@ impl Account {
 
     async fn hold_get(&self, id: &str) -> Value {
         let (name, response) = self
-            .hold_call("inbuxa:LegalHold/get", json!({"ids": [id]}))
+            .hold_call("hearth-mail:LegalHold/get", json!({"ids": [id]}))
             .await;
-        assert_eq!(name, "inbuxa:LegalHold/get", "{response}");
+        assert_eq!(name, "hearth-mail:LegalHold/get", "{response}");
         response["list"][0].clone()
     }
 }
@@ -234,7 +234,7 @@ pub async fn test(test: &mut TestServer) {
 
     // LH-13: only server-level administrators see holds, never a plain user
     let (name, response) = custodian
-        .hold_call("inbuxa:LegalHold/get", json!({"ids": null}))
+        .hold_call("hearth-mail:LegalHold/get", json!({"ids": null}))
         .await;
     assert_eq!(name, "error", "LH-13: a user read holds: {response}");
 
@@ -274,7 +274,7 @@ pub async fn test(test: &mut TestServer) {
         )
         .await;
     let (name, response) = t_admin
-        .hold_call("inbuxa:LegalHold/get", json!({"ids": null}))
+        .hold_call("hearth-mail:LegalHold/get", json!({"ids": null}))
         .await;
     assert_eq!(
         name, "error",
@@ -282,7 +282,7 @@ pub async fn test(test: &mut TestServer) {
     );
     let (name, response) = t_admin
         .hold_call(
-            "inbuxa:LegalHold/set",
+            "hearth-mail:LegalHold/set",
             json!({"reason": "Mine", "create": {"h": {"name": "Tenant matter",
                 "scope": {"accounts": [t_admin.id_string()]}}}}),
         )
@@ -472,7 +472,7 @@ pub async fn test(test: &mut TestServer) {
     // LH-9: what the hold keeps, for the console
     let (_, response) = admin
         .hold_call(
-            "inbuxa:LegalHold/get",
+            "hearth-mail:LegalHold/get",
             json!({"ids": [first], "properties": ["accountsCovered", "itemsHeld", "sizeHeld"]}),
         )
         .await;
@@ -486,7 +486,7 @@ pub async fn test(test: &mut TestServer) {
     // LH-14: the holds on one account, for the console's Held badge
     let (_, response) = admin
         .hold_call(
-            "inbuxa:LegalHold/get",
+            "hearth-mail:LegalHold/get",
             json!({"coveringAccount": frozen.id_string(), "properties": ["name"]}),
         )
         .await;
@@ -509,7 +509,7 @@ pub async fn test(test: &mut TestServer) {
     import(&frozen_client, "Still in the inbox", None).await;
     let (_, response) = admin
         .hold_call(
-            "inbuxa:HoldExport/set",
+            "hearth-mail:HoldExport/set",
             json!({"create": {"x": {"holdId": first, "accountIds": [frozen.id_string()]}}}),
         )
         .await;
@@ -519,7 +519,7 @@ pub async fn test(test: &mut TestServer) {
     );
     let (_, response) = admin
         .hold_call(
-            "inbuxa:HoldExport/set",
+            "hearth-mail:HoldExport/set",
             json!({"reason": "Production to opposing counsel",
                 "create": {"x": {"holdId": first,
                     "accountIds": [frozen.id_string(), admin.id_string()]}}}),
@@ -532,7 +532,7 @@ pub async fn test(test: &mut TestServer) {
     let mut export = Value::Null;
     for _ in 0..60 {
         let (_, got) = admin
-            .hold_call("inbuxa:HoldExport/get", json!({"ids": [export_id]}))
+            .hold_call("hearth-mail:HoldExport/get", json!({"ids": [export_id]}))
             .await;
         export = got["list"][0].clone();
         if export["status"] != "running" {
@@ -602,7 +602,7 @@ pub async fn test(test: &mut TestServer) {
     // LH-13: only sysLegalHoldExport starts one
     let (_, response) = frozen
         .hold_call(
-            "inbuxa:HoldExport/set",
+            "hearth-mail:HoldExport/set",
             json!({"reason": "Mine", "create": {"x": {"holdId": first}}}),
         )
         .await;
@@ -655,7 +655,7 @@ pub async fn test(test: &mut TestServer) {
     );
     let (_, response) = admin
         .hold_call(
-            "inbuxa:HoldExport/set",
+            "hearth-mail:HoldExport/set",
             json!({"reason": "Too late", "create": {"x": {"holdId": first}}}),
         )
         .await;
@@ -683,7 +683,7 @@ pub async fn test(test: &mut TestServer) {
             .and_then(|l| l.iter().find(|a| a["id"] == held_id.as_str()).cloned())
     };
     let (_, list) = admin
-        .hold_call("inbuxa:DeletedAccount/get", json!({"ids": null}))
+        .hold_call("hearth-mail:DeletedAccount/get", json!({"ids": null}))
         .await;
     let entry = kept(list.clone()).unwrap_or_else(|| panic!("test 8, LH-8: not kept: {list}"));
     assert!(
@@ -693,7 +693,7 @@ pub async fn test(test: &mut TestServer) {
         "test 8, LH-8: kept with an expiry: {entry}"
     );
     let (_, response) = admin
-        .hold_call("inbuxa:DeletedAccount/set", json!({"destroy": [held_id]}))
+        .hold_call("hearth-mail:DeletedAccount/set", json!({"destroy": [held_id]}))
         .await;
     assert_eq!(
         response["notDestroyed"][held_id.as_str()]["type"],
@@ -714,7 +714,7 @@ pub async fn test(test: &mut TestServer) {
         )
         .await;
     let (_, list) = admin
-        .hold_call("inbuxa:DeletedAccount/get", json!({"ids": null}))
+        .hold_call("hearth-mail:DeletedAccount/get", json!({"ids": null}))
         .await;
     let entry =
         kept(list.clone()).unwrap_or_else(|| panic!("test 8, LH-10: gone at release: {list}"));
@@ -767,13 +767,13 @@ pub async fn test(test: &mut TestServer) {
     // AU-12: placing, widening and releasing are recorded with their reasons
     let (_, query) = admin
         .hold_call(
-            "inbuxa:AuditEvent/query",
-            json!({"filter": {"targetKind": "inbuxa:LegalHold"}}),
+            "hearth-mail:AuditEvent/query",
+            json!({"filter": {"targetKind": "hearth-mail:LegalHold"}}),
         )
         .await;
     let ids = query["ids"].clone();
     let (_, records) = admin
-        .hold_call("inbuxa:AuditEvent/get", json!({"ids": ids}))
+        .hold_call("hearth-mail:AuditEvent/get", json!({"ids": ids}))
         .await;
     let reasons = records["list"]
         .as_array()
@@ -794,13 +794,13 @@ pub async fn test(test: &mut TestServer) {
     // AU-1.9: an export is recorded with its reason
     let (_, query) = admin
         .hold_call(
-            "inbuxa:AuditEvent/query",
-            json!({"filter": {"targetKind": "inbuxa:HoldExport"}}),
+            "hearth-mail:AuditEvent/query",
+            json!({"filter": {"targetKind": "hearth-mail:HoldExport"}}),
         )
         .await;
     let (_, exports) = admin
         .hold_call(
-            "inbuxa:AuditEvent/get",
+            "hearth-mail:AuditEvent/get",
             json!({"ids": query["ids"].clone()}),
         )
         .await;
@@ -827,13 +827,13 @@ pub async fn test(test: &mut TestServer) {
     // Accounts are named by their full address, not the bare local part
     let (_, query) = admin
         .hold_call(
-            "inbuxa:AuditEvent/query",
+            "hearth-mail:AuditEvent/query",
             json!({"filter": {"targetKind": "x:Account"}}),
         )
         .await;
     let (_, accounts) = admin
         .hold_call(
-            "inbuxa:AuditEvent/get",
+            "hearth-mail:AuditEvent/get",
             json!({"ids": query["ids"].clone()}),
         )
         .await;
@@ -910,7 +910,7 @@ pub async fn test(test: &mut TestServer) {
 
     let (_, response) = admin
         .hold_call(
-            "inbuxa:LegalHold/get",
+            "hearth-mail:LegalHold/get",
             json!({"ids": [late], "properties": ["accountsCovered", "itemsHeld", "sizeHeld"]}),
         )
         .await;

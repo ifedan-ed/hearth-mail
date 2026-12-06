@@ -15,7 +15,7 @@ pub trait TaskLockManager: Sync + Send {
 
 impl TaskLockManager for Server {
     async fn try_lock_task(&self, id: u64) -> bool {
-        // inbuxa: a node that is stopping claims nothing new
+        // Hearth Mail: a node that is stopping claims nothing new
         let locks = &self.inner.ipc.task_locks;
         if locks.is_stopping() {
             return false;
@@ -62,7 +62,7 @@ impl TaskLockManager for Server {
     }
 }
 
-/// inbuxa: on a graceful stop, stops claiming tasks and releases every task
+/// Hearth Mail: on a graceful stop, stops claiming tasks and releases every task
 /// lock this node holds, so the rest of the cluster can pick the tasks up at
 /// once instead of after the lock expires. Returns how many were released.
 pub async fn release_task_locks(server: &Server) -> usize {
@@ -83,7 +83,7 @@ pub async fn release_task_locks(server: &Server) -> usize {
     ids.len()
 }
 
-/// inbuxa: renews the lease on every task this node is running, so it stays
+/// Hearth Mail: renews the lease on every task this node is running, so it stays
 /// claimed for as long as it runs while a node that dies loses its claims
 /// within one lock lifetime. Returns how many leases were renewed and how
 /// many were found lost (expired, perhaps taken by another node).

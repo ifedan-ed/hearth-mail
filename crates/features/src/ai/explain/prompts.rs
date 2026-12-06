@@ -10,7 +10,7 @@
 //! between markers carrying a random code, because some of it (a remote
 //! server's reply, a log line) was written by someone else.
 //!
-//! inbuxa: EX-28, the system prompt is the same for every question of a kind:
+//! Hearth Mail: EX-28, the system prompt is the same for every question of a kind:
 //! the marker and the reference notes live in the user message, so a model
 //! server can reuse the system prompt it has already read.
 

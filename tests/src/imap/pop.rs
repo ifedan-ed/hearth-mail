@@ -205,7 +205,7 @@ pub async fn test(test: &TestServer) {
         .assert_contains("+OK 0 0");
     pop3.send("QUIT").await;
 
-    // inbuxa: with plain-text sign-in turned off, a clear-text connection is
+    // Hearth Mail: with plain-text sign-in turned off, a clear-text connection is
     // offered no mechanism and accepts none, bearer tokens included
     let admin = test.account("admin@example.com");
     admin

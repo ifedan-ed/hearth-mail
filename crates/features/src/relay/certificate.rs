@@ -12,7 +12,7 @@
 use super::{FEATURE, Json};
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
 use store::{
-    Deserialize, SUBSPACE_INBUXA, Serialize, Store, ValueKey,
+    Deserialize, SUBSPACE_HEARTH_MAIL, Serialize, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass, assert::AssertValue},
 };
 use trc::AddContext;
@@ -61,7 +61,7 @@ pub(super) fn certificate_class(relay_id: u32) -> ValueClass {
     key.push(KIND_CERTIFICATE);
     key.extend_from_slice(&relay_id.to_be_bytes());
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }

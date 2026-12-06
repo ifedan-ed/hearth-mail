@@ -110,8 +110,8 @@ pub fn check_hearth_only_domains<'x>(
     let mut missing = Vec::new();
     if !channel_configured {
         missing.push(
-            "the channel to Hearth is not configured (INBUXA_HEARTH_URL and \
-             INBUXA_HEARTH_KEY_FILE): every mail program's sign-in there would be refused"
+            "the channel to Hearth is not configured (HEARTH_MAIL_HEARTH_URL and \
+             HEARTH_MAIL_HEARTH_KEY_FILE): every mail program's sign-in there would be refused"
                 .to_string(),
         );
     }
@@ -562,25 +562,25 @@ pub(crate) mod testing {
         let err = check(["only.example.org", "b.example"], false, Some(&hearth))
             .expect_err("must stop the start");
         assert!(err.contains("only.example.org, b.example"), "{err}");
-        assert!(err.contains("INBUXA_HEARTH_URL"), "{err}");
-        assert!(!err.contains("INBUXA_DAV"), "{err}");
+        assert!(err.contains("HEARTH_MAIL_HEARTH_URL"), "{err}");
+        assert!(!err.contains("HEARTH_MAIL_DAV"), "{err}");
 
         // The channel but no bridge: the bridge's settings are named
         let err = check(["only.example.org"], true, None).expect_err("must stop the start");
         assert!(err.contains("only.example.org"), "{err}");
-        assert!(err.contains("INBUXA_DAV_URL"), "{err}");
-        assert!(err.contains("INBUXA_DAV_AUTH=passthrough"), "{err}");
-        assert!(!err.contains("INBUXA_HEARTH_URL"), "{err}");
+        assert!(err.contains("HEARTH_MAIL_DAV_URL"), "{err}");
+        assert!(err.contains("HEARTH_MAIL_DAV_AUTH=passthrough"), "{err}");
+        assert!(!err.contains("HEARTH_MAIL_HEARTH_URL"), "{err}");
 
         // A bridge set for another sign-in: the value that differs is named
         let err = check(["only.example.org"], true, Some(&bridge("app-password")))
             .expect_err("must stop the start");
-        assert!(err.contains("INBUXA_DAV_AUTH=passthrough"), "{err}");
+        assert!(err.contains("HEARTH_MAIL_DAV_AUTH=passthrough"), "{err}");
 
         // Neither: both are named
         let err = check(["only.example.org"], false, None).expect_err("must stop the start");
         assert!(
-            err.contains("INBUXA_HEARTH_URL") && err.contains("INBUXA_DAV_URL"),
+            err.contains("HEARTH_MAIL_HEARTH_URL") && err.contains("HEARTH_MAIL_DAV_URL"),
             "{err}"
         );
 

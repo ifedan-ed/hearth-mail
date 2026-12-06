@@ -35,7 +35,7 @@ impl Server {
                     .details("Failed to parse autodiscover request")
                     .ctx(trc::Key::Reason, err)
             })?;
-        // inbuxa: legacy-protocols LP-7, LP-14a
+        // Hearth Mail: legacy-protocols LP-7, LP-14a
         let legacy_off = match request.email.rsplit_once('@') {
             Some((_, domain)) => self.legacy_off_for(domain).await?,
             None => self.legacy_off_for("").await?,
@@ -44,7 +44,7 @@ impl Server {
         let response = match request.response_schema {
             // Hearth Mail: ActiveSync devices (docs/activesync.md)
             ResponseSchema::MobileSync => match request.email.rsplit_once('@') {
-                // With ActiveSync turned off (INBUXA_ACTIVESYNC=off) no
+                // With ActiveSync turned off (HEARTH_MAIL_ACTIVESYNC=off) no
                 // address is served by it
                 Some((_, domain))
                     if crate::manager::store_support::activesync_enabled()

@@ -57,13 +57,13 @@ impl SpamFilterAnalyzeScore for Server {
         let mut rbl_count = 0;
 
         for tag in &ctx.result.tags {
-            // inbuxa: AI-13: the model's tag moves the score only so far, and
+            // Hearth Mail: AI-13: the model's tag moves the score only so far, and
             // never discards or rejects on its own
-            if inbuxa_features::ai::answer::is_llm_tag(tag) {
+            if hearth_mail_features::ai::answer::is_llm_tag(tag) {
                 let (max_added, max_subtracted) = ctx.result.llm_bounds.unwrap_or((2.0, 1.0));
                 let score = match self.core.spam.lists.scores.get(tag) {
                     Some(SpamFilterAction::Allow(score)) => {
-                        inbuxa_features::ai::answer::clamp(*score, max_added, max_subtracted)
+                        hearth_mail_features::ai::answer::clamp(*score, max_added, max_subtracted)
                     }
                     _ => 0.0,
                 };
@@ -184,9 +184,9 @@ impl SpamFilterAnalyzeScore for Server {
             }
             headers.push_str("\r\n");
 
-            // inbuxa: AI-15: sanitized, encoded and folded
+            // Hearth Mail: AI-15: sanitized, encoded and folded
             if let Some((tag, explanation)) = &ctx.result.llm_result {
-                headers.push_str(&inbuxa_features::ai::answer::header(
+                headers.push_str(&hearth_mail_features::ai::answer::header(
                     tag,
                     Some(explanation.as_str()).filter(|e| !e.is_empty()),
                 ));
@@ -284,7 +284,7 @@ impl SpamFilterAnalyzeScore for Server {
         // Model classification
         self.spam_filter_analyze_classify(ctx).await;
 
-        // inbuxa: AI-17: the language model, after every other analysis and
+        // Hearth Mail: AI-17: the language model, after every other analysis and
         // before user-defined rules, so rules can test its tags
         self.spam_filter_analyze_llm(ctx).await;
 
@@ -296,7 +296,7 @@ impl SpamFilterAnalyzeScore for Server {
     }
 }
 
-/// inbuxa: #397: the verdict, the score and the rules the message hit, at
+/// Hearth Mail: #397: the verdict, the score and the rules the message hit, at
 /// info level, so a stored trace shows why a message scored the way it did.
 /// `rules` is the X-Spam-Result list (highest points first), or, when one rule rejects or discards
 /// on its own, that rule's name.

@@ -33,21 +33,21 @@ from pathlib import Path
 # Plain substrings, in code and data: (old, new, the roots it applies under).
 TEXT_RENAMES = [
     # Upstream's JMAP capability for its registry (`x:`) objects. Not plain
-    # `urn:inbuxa:jmap`, which is the fork's own capability (contract C-1);
+    # `urn:hearth-mail:jmap`, which is the fork's own capability (contract C-1);
     # listed before the general prefix below so it wins.
-    ('urn:stalwart:jmap', 'urn:inbuxa:jmap:registry', None),
-    ('urn:stalwart:', 'urn:inbuxa:', None),
-    ('vnd.stalwart.', 'vnd.inbuxa.', None),
-    ('(vnd.stalwart)', '(vnd.inbuxa)', None),
-    ('stalwart-webui', 'inbuxa-webui', None),
-    ('STALWART_SPAM_', 'INBUXA_SPAM_', None),
-    ('STALWART_INCLUDE_SECRETS', 'INBUXA_INCLUDE_SECRETS', ('crates',)),
+    ('urn:stalwart:jmap', 'urn:hearth-mail:jmap:registry', None),
+    ('urn:stalwart:', 'urn:hearth-mail:', None),
+    ('vnd.stalwart.', 'vnd.hearth-mail.', None),
+    ('(vnd.stalwart)', '(vnd.hearth-mail)', None),
+    ('stalwart-webui', 'hearth-mail-webui', None),
+    ('STALWART_SPAM_', 'HEARTH_MAIL_SPAM_', None),
+    ('STALWART_INCLUDE_SECRETS', 'HEARTH_MAIL_INCLUDE_SECRETS', ('crates',)),
     # Configuration defaults, as upstream's generated registry code spells
     # them. Server code only: the tests use the same spelling for fixtures
     # that must match their containers and identity provider (database users,
     # passwords, an OIDC audience), and name their databases explicitly.
-    ('"stalwart".to_string()', '"inbuxa".to_string()', ('crates',)),
-    ('"/var/log/stalwart', '"/var/log/inbuxa', ('crates',)),
+    ('"stalwart".to_string()', '"hearth_mail".to_string()', ('crates',)),
+    ('"/var/log/stalwart', '"/var/log/hearth-mail', ('crates',)),
     # The spam filter rules ship with the server (common::manager::spam_rules);
     # upstream's default of fetching its latest from GitHub becomes unset.
     ('spam_filter_rules_url: Some("https://github.com/stalwartlabs/spam-filter/releases/latest/download/spam-filter-rules.json.gz".to_string()),',
@@ -58,14 +58,14 @@ SKIP_SUFFIXES = {'.md', '.txt'}
 TEXT_SUFFIXES = {'.rs', '.toml', '.py', '.sh', '.json', '.yml', '.yaml', '.js', '.ts', '.html', '.sieve', '.sql'}
 COPYRIGHT = re.compile(r'(?i)(?:SPDX-FileCopyrightText:|\bcopyright\b|©)')
 
-# The JSON Schema the server serves to INBUXA Admin, and its checksum.
+# The JSON Schema the server serves to Hearth Mail Admin, and its checksum.
 SCHEMA = Path('resources/schema/schema.json.gz')
 SCHEMA_HASH = Path('resources/schema/schema.json.sha256')
 SCHEMA_RENAMES = [
-    ('"stalwart"', '"inbuxa"'),
-    ('vnd.stalwart', 'vnd.inbuxa'),
+    ('"stalwart"', '"hearth_mail"'),
+    ('vnd.stalwart', 'vnd.hearth-mail'),
     # Sieve extension labels, "(vnd.stalwart)" until upstream v0.16.24.
-    ('(Stalwart)"', '(vnd.inbuxa)"'),
+    ('(Stalwart)"', '(vnd.hearth-mail)"'),
     # The bundled spam rules: no default URL, and say what empty means.
     ('"spamFilterRulesUrl":"https://github.com/stalwartlabs/spam-filter/releases/latest/download/spam-filter-rules.json.gz",', ''),
     ('"URL to download spam filter rules from"',

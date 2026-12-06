@@ -33,10 +33,10 @@ retention = { setting = "x:Widget.keepFor" }
 [object."x:Widget".properties]
 owner = ["identifier"]
 
-[object."inbuxa:Gadget"]
-file = "inbuxa_gadget.rs"
+[object."hearth-mail:Gadget"]
+file = "hearth_mail_gadget.rs"
 default = "none"
-[object."inbuxa:Gadget".properties]
+[object."hearth-mail:Gadget".properties]
 remoteIp = ["network"]
 
 [source."widget-log"]
@@ -44,7 +44,7 @@ categories = ["network"]
 where = ["log-file"]
 scope = "server"
 retention = "unbounded"
-enabled_by = ["x:Widget.enable", "inbuxa:Gadget.remoteIp"]
+enabled_by = ["x:Widget.enable", "hearth-mail:Gadget.remoteIp"]
 leaves_host = false
 written_by = ["crates/widget.rs"]
 """
@@ -56,11 +56,11 @@ def make_tree(fields):
     with gzip.open(os.path.join(root, check.SCHEMA), 'wt') as f:
         json.dump({'fields': fields}, f)
     os.makedirs(os.path.join(root, check.OBJECTS_DIR))
-    with open(os.path.join(root, check.OBJECTS_DIR, 'inbuxa_gadget.rs'), 'w') as f:
+    with open(os.path.join(root, check.OBJECTS_DIR, 'hearth_mail_gadget.rs'), 'w') as f:
         f.write('Property::RemoteIp => "remoteIp",\nProperty::Id => "id",\n')
     os.makedirs(os.path.join(root, 'crates/jmap-proto/src/request'), exist_ok=True)
     with open(os.path.join(root, check.METHODS), 'w') as f:
-        f.write('"inbuxa:Gadget" => MethodObject::Gadget,\n')
+        f.write('"hearth-mail:Gadget" => MethodObject::Gadget,\n')
     with open(os.path.join(root, 'crates/widget.rs'), 'w') as f:
         f.write('')
     return root
@@ -132,7 +132,7 @@ class PrivacyCheck(unittest.TestCase):
         found = self.run_check(GOOD.replace('crates/widget.rs', 'crates/gone.rs'))
         self.assertEqual(found, ['source "widget-log": written_by crates/gone.rs doesn\'t exist (stale)'])
 
-    def test_an_unlisted_inbuxa_object_fails(self):
+    def test_an_unlisted_hearth_mail_object_fails(self):
         catalog = VOCAB + """
 [object."x:Widget"]
 default = "none"
@@ -140,7 +140,7 @@ default = "none"
 owner = ["identifier"]
 """
         found = self.run_check(catalog)
-        self.assertEqual(found, ['inbuxa:Gadget: inbuxa object has no catalog entry'])
+        self.assertEqual(found, ['hearth-mail:Gadget: Hearth Mail object has no catalog entry'])
 
     def test_words_outside_the_vocabulary_fail(self):
         found = self.run_check(GOOD.replace('owner = ["identifier"]', 'owner = ["personal"]'))

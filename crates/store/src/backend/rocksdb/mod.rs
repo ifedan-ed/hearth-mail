@@ -13,7 +13,7 @@ use rocksdb::{BoundColumnFamily, MultiThreaded, OptimisticTransactionDB};
 use crate::{SUBSPACE_BLOBS, SUBSPACE_INDEXES, SUBSPACE_LOGS};
 
 pub mod blob;
-pub mod checkpoint; // inbuxa: store-snapshot spec
+pub mod checkpoint; // Hearth Mail: store-snapshot spec
 pub mod main;
 pub mod read;
 pub mod write;

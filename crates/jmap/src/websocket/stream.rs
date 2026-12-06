@@ -98,7 +98,7 @@ impl WebSocketHandler for Server {
                                         self.core.jmap.request_max_size,
                                     ) {
                                         Ok(WebSocketMessage::Request(request)) => {
-                                            // inbuxa: each request is served as the
+                                            // Hearth Mail: each request is served as the
                                             // session stands now, and counts toward
                                             // the account's request limits
                                             let access_token = match current_websocket_token(
@@ -255,7 +255,7 @@ impl WebSocketHandler for Server {
                 // Send any queued changes
                 let elapsed = last_changes_sent.elapsed();
                 if elapsed >= throttle {
-                    // inbuxa: only while the session is still valid
+                    // Hearth Mail: only while the session is still valid
                     if let Err(err) =
                         current_websocket_token(self, &access_token, session.remote_ip).await
                     {
@@ -301,7 +301,7 @@ impl WebSocketHandler for Server {
     }
 }
 
-/// inbuxa: the WebSocket's access token as it stands now. The socket
+/// Hearth Mail: the WebSocket's access token as it stands now. The socket
 /// outlives the request that opened it, so it ends when the bearer token it
 /// signed in with expires, the account is locked or removed, the password
 /// changes, or the app password or API key it used goes; and each request
@@ -339,7 +339,7 @@ async fn current_websocket_token(
     })
 }
 
-/// inbuxa: tells the client its session is over and closes the socket.
+/// Hearth Mail: tells the client its session is over and closes the socket.
 async fn end_websocket(
     stream: &mut WebSocketStream<TokioIo<Upgraded>>,
     err: trc::Error,

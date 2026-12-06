@@ -115,7 +115,7 @@ impl TestDate {
                                             &mut captured_values,
                                         )
                                     }
-                                    // inbuxa: :regex compared as a wildcard pattern
+                                    // Hearth Mail: :regex compared as a wildcard pattern
                                     MatchType::Regex(capture_positions) => self.comparator.regex(
                                         &ctx.regex_cache,
                                         pattern,
@@ -205,7 +205,7 @@ impl TestCurrentDate {
                             *capture_positions,
                             &mut captured_values,
                         ),
-                        // inbuxa: :regex compared as a wildcard pattern
+                        // Hearth Mail: :regex compared as a wildcard pattern
                         MatchType::Regex(capture_positions) => self.comparator.regex(
                             &ctx.regex_cache,
                             pattern,

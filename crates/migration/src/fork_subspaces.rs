@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: store layout step 2 -> 3 (store-layout spec SL-16, SL-17, SL-20).
+//! Hearth Mail: store layout step 2 -> 3 (store-layout spec SL-16, SL-17, SL-20).
 //! The audit log, the journal, holds and undelete notes move out of the
 //! fork's `_` subspace into subspaces of their own, each key without the
 //! letter that named its feature. Their settings stay in `_`, where a
@@ -15,7 +15,7 @@
 //! anything: it would mean a feature this step doesn't know about.
 
 use store::{
-    IterateParams, SUBSPACE_AUDIT, SUBSPACE_HOLDS, SUBSPACE_INBUXA, SUBSPACE_JOURNAL,
+    IterateParams, SUBSPACE_AUDIT, SUBSPACE_HOLDS, SUBSPACE_HEARTH_MAIL, SUBSPACE_JOURNAL,
     SUBSPACE_UNDELETE, Store, ValueKey,
     write::{AnyClass, AnyKey, BatchBuilder, ValueClass},
 };
@@ -52,7 +52,7 @@ pub const OWNERS: &[(u8, Owner)] = &[
     (b'B', Owner::Stays("first boot defaults")),
     (b'C', Owner::Stays("account snapshots")),
     (b'D', Owner::Stays("deliverability reports")),
-    (b'E', Owner::Stays("inbuxa relay")),
+    (b'E', Owner::Stays("Hearth Mail relay")),
     (b'F', Owner::Stays("front ends")),
     (b'G', Owner::Stays("scheduled reports")),
     (
@@ -126,7 +126,7 @@ pub async fn fork_data_own_subspaces(store: &Store) -> trc::Result<u64> {
     }
 
     let checked = store
-        .key_exists(inbuxa_key(CHECKED_KEY))
+        .key_exists(hearth_mail_key(CHECKED_KEY))
         .await
         .caused_by(trc::location!())?;
     let mut moved = 0;
@@ -135,7 +135,7 @@ pub async fn fork_data_own_subspaces(store: &Store) -> trc::Result<u64> {
             moved += check(store, prefix).await?;
         }
         let mut batch = BatchBuilder::new();
-        batch.set(inbuxa_class(CHECKED_KEY), vec![1]);
+        batch.set(hearth_mail_class(CHECKED_KEY), vec![1]);
         store
             .write(batch.build_all())
             .await
@@ -146,11 +146,11 @@ pub async fn fork_data_own_subspaces(store: &Store) -> trc::Result<u64> {
         store
             .delete_range(
                 AnyKey {
-                    subspace: SUBSPACE_INBUXA,
+                    subspace: SUBSPACE_HEARTH_MAIL,
                     key: prefix.from.clone(),
                 },
                 AnyKey {
-                    subspace: SUBSPACE_INBUXA,
+                    subspace: SUBSPACE_HEARTH_MAIL,
                     key: prefix.to.clone(),
                 },
             )
@@ -171,7 +171,7 @@ pub async fn fork_data_own_subspaces(store: &Store) -> trc::Result<u64> {
     }
 
     let mut batch = BatchBuilder::new();
-    batch.clear(inbuxa_class(CHECKED_KEY));
+    batch.clear(hearth_mail_class(CHECKED_KEY));
     store
         .write(batch.build_all())
         .await
@@ -205,7 +205,7 @@ pub async fn moving_prefixes(store: &Store) -> trc::Result<Vec<Prefix>> {
         let mut first = None;
         store
             .iterate(
-                IterateParams::new(inbuxa_key(&begin), inbuxa_key(&[u8::MAX; 64]))
+                IterateParams::new(hearth_mail_key(&begin), hearth_mail_key(&[u8::MAX; 64]))
                     .no_values()
                     .only_first(),
                 |key, _| {
@@ -313,11 +313,11 @@ async fn copy(store: &Store, prefix: &Prefix) -> trc::Result<()> {
     let copied = store
         .copy_range(
             AnyKey {
-                subspace: SUBSPACE_INBUXA,
+                subspace: SUBSPACE_HEARTH_MAIL,
                 key: prefix.from.clone(),
             },
             AnyKey {
-                subspace: SUBSPACE_INBUXA,
+                subspace: SUBSPACE_HEARTH_MAIL,
                 key: prefix.to.clone(),
             },
             prefix.dest,
@@ -335,7 +335,7 @@ async fn copy(store: &Store, prefix: &Prefix) -> trc::Result<()> {
         let mut rows = Vec::new();
         store
             .iterate(
-                IterateParams::new(inbuxa_key(&begin), inbuxa_key(&prefix.to)),
+                IterateParams::new(hearth_mail_key(&begin), hearth_mail_key(&prefix.to)),
                 |key, value| {
                     if key.starts_with(&prefix.from) {
                         rows.push((key.to_vec(), value.to_vec()));
@@ -389,7 +389,7 @@ async fn check(store: &Store, prefix: &Prefix) -> trc::Result<u64> {
     let dest_to = next_prefix(&dest_from).unwrap_or_else(|| vec![u8::MAX; 64]);
     let originals = rows(
         store,
-        SUBSPACE_INBUXA,
+        SUBSPACE_HEARTH_MAIL,
         &prefix.from,
         &prefix.to,
         prefix.compared,
@@ -445,7 +445,7 @@ async fn rows(
         values: Vec::new(),
     };
     // In `_`, the feature's letter comes first
-    let skip = usize::from(subspace == SUBSPACE_INBUXA);
+    let skip = usize::from(subspace == SUBSPACE_HEARTH_MAIL);
     store
         .iterate(
             IterateParams::new(
@@ -474,13 +474,13 @@ async fn rows(
     Ok(rows)
 }
 
-fn inbuxa_key(key: &[u8]) -> ValueKey<ValueClass> {
-    ValueKey::from(inbuxa_class(key))
+fn hearth_mail_key(key: &[u8]) -> ValueKey<ValueClass> {
+    ValueKey::from(hearth_mail_class(key))
 }
 
-fn inbuxa_class(key: &[u8]) -> ValueClass {
+fn hearth_mail_class(key: &[u8]) -> ValueClass {
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key: key.to_vec(),
     })
 }

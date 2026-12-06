@@ -27,16 +27,16 @@ use std::{borrow::Cow, future::Future, time::Duration};
 
 const HTTPS_SCHEME: &str = "https://";
 
-// inbuxa: the most redirector lookups one message can cause
+// Hearth Mail: the most redirector lookups one message can cause
 const MAX_REDIRECT_LOOKUPS: usize = 10;
 
-// inbuxa: the most distinct names one message's URLs can have looked up
+// Hearth Mail: the most distinct names one message's URLs can have looked up
 // for the homograph check. Each lookup is one or two DNS queries at a name
 // the sender picks, and every distinct non-ASCII host used to cause one, so
 // a message listing a million of them made up to two million queries.
 const MAX_HOMOGRAPH_LOOKUPS: usize = 10;
 
-// inbuxa: the ASCII names whose existence the homograph check looks up for
+// Hearth Mail: the ASCII names whose existence the homograph check looks up for
 // one message: each only once, and no more than MAX_HOMOGRAPH_LOOKUPS
 #[derive(Default)]
 pub(crate) struct HomographLookups {
@@ -178,7 +178,7 @@ impl SpamFilterAnalyzeUrl for Server {
 
         urls.extend(inferred_urls);
 
-        // inbuxa: #401, the web links in QR codes in the message's images go
+        // Hearth Mail: #401, the web links in QR codes in the message's images go
         // through the same checks, at location qr_code
         if self.core.spam.scan_qr_codes {
             let images = super::qr::images(ctx);
@@ -396,7 +396,7 @@ async fn http_get_header(
             Ok(None)
         };
     }
-    // inbuxa: host names are checked when they resolve
+    // Hearth Mail: host names are checked when they resolve
     if !has_public_host(url) {
         return Ok(None);
     }
@@ -604,7 +604,7 @@ mod tests {
         assert_eq!(url.request_url(), "https://Bit.ly/3AbCdEf");
     }
 
-    // inbuxa: a message's URLs cause at most MAX_HOMOGRAPH_LOOKUPS homograph
+    // Hearth Mail: a message's URLs cause at most MAX_HOMOGRAPH_LOOKUPS homograph
     // lookups, each name once, however many non-ASCII hosts they name
     #[test]
     fn homograph_lookups_are_capped() {

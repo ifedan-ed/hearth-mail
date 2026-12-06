@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! `inbuxa:MailRule` (dlp-and-mail-flow-rules spec, §2.2, §2.8): rules are
+//! `hearth-mail:MailRule` (dlp-and-mail-flow-rules spec, §2.2, §2.8): rules are
 //! stored, listed in the order they run, checked when written, kept apart
 //! by kind for permissions, and every change is audited.
 
@@ -25,8 +25,8 @@ const USING: &[&str] = &[
     "urn:ietf:params:jmap:core",
     "urn:ietf:params:jmap:mail",
     "urn:ietf:params:jmap:submission",
-    "urn:inbuxa:jmap",
-    "urn:inbuxa:jmap:registry",
+    "urn:hearth-mail:jmap",
+    "urn:hearth-mail:jmap:registry",
 ];
 
 async fn call(account: &Account, method: &str, mut arguments: Value) -> (String, Value) {
@@ -73,8 +73,8 @@ fn transport_rule() -> Value {
 }
 
 async fn names(account: &Account) -> Vec<String> {
-    let (name, response) = call(account, "inbuxa:MailRule/get", json!({"ids": null})).await;
-    assert_eq!(name, "inbuxa:MailRule/get", "{response}");
+    let (name, response) = call(account, "hearth-mail:MailRule/get", json!({"ids": null})).await;
+    assert_eq!(name, "hearth-mail:MailRule/get", "{response}");
     response["list"]
         .as_array()
         .unwrap()
@@ -90,7 +90,7 @@ pub async fn test(test: &mut TestServer) {
     // Created, then listed in the order they run
     let (_, response) = call(
         &admin,
-        "inbuxa:MailRule/set",
+        "hearth-mail:MailRule/set",
         json!({"create": {"d": dlp_rule(), "t": transport_rule()}}),
     )
     .await;
@@ -101,7 +101,7 @@ pub async fn test(test: &mut TestServer) {
     let transport_id = response["created"]["t"]["id"].as_str().unwrap().to_string();
     assert_eq!(names(&admin).await, vec!["Disclaimer", "Cards leaving"]);
 
-    let (_, response) = call(&admin, "inbuxa:MailRule/get", json!({"ids": [dlp_id]})).await;
+    let (_, response) = call(&admin, "hearth-mail:MailRule/get", json!({"ids": [dlp_id]})).await;
     let rule = &response["list"][0];
     assert_eq!(
         rule["conditions"][1]["detectors"][0]["atLeast"], 5,
@@ -120,7 +120,7 @@ pub async fn test(test: &mut TestServer) {
     by_tenant["conditions"] = json!([{"type": "senderTenant", "tenants": ["b"]}]);
     let (_, response) = call(
         &admin,
-        "inbuxa:MailRule/set",
+        "hearth-mail:MailRule/set",
         json!({"create": {"g": by_tenant}}),
     )
     .await;
@@ -128,7 +128,7 @@ pub async fn test(test: &mut TestServer) {
         .as_str()
         .unwrap_or_else(|| panic!("{response}"))
         .to_string();
-    let (_, response) = call(&admin, "inbuxa:MailRule/get", json!({"ids": [tenant_rule]})).await;
+    let (_, response) = call(&admin, "hearth-mail:MailRule/get", json!({"ids": [tenant_rule]})).await;
     assert_eq!(
         response["list"][0]["conditions"][0]["tenants"],
         json!(["b"]),
@@ -136,7 +136,7 @@ pub async fn test(test: &mut TestServer) {
     );
     call(
         &admin,
-        "inbuxa:MailRule/set",
+        "hearth-mail:MailRule/set",
         json!({"destroy": [tenant_rule]}),
     )
     .await;
@@ -148,7 +148,7 @@ pub async fn test(test: &mut TestServer) {
     unknown["conditions"][1]["detectors"][0]["id"] = "no-such-detector".into();
     let (_, response) = call(
         &admin,
-        "inbuxa:MailRule/set",
+        "hearth-mail:MailRule/set",
         json!({"create": {"a": inbound, "b": unknown, "c": {"name": "x", "kind": "dlp"}}}),
     )
     .await;
@@ -168,7 +168,7 @@ pub async fn test(test: &mut TestServer) {
     // Changed in place; what the server sets can't be sent
     let (_, response) = call(
         &admin,
-        "inbuxa:MailRule/set",
+        "hearth-mail:MailRule/set",
         json!({"update": {
             transport_id.as_str(): {"name": "Footer", "priority": 50},
             dlp_id.as_str(): {"createdBy": "someone else"}
@@ -223,7 +223,7 @@ pub async fn test(test: &mut TestServer) {
     assert_eq!(names(&officer).await, vec!["Cards leaving"]);
     let (name, response) = call(
         &officer,
-        "inbuxa:MailRule/set",
+        "hearth-mail:MailRule/set",
         json!({"create": {"d": dlp_rule()}}),
     )
     .await;
@@ -232,7 +232,7 @@ pub async fn test(test: &mut TestServer) {
     // Deleted
     let (_, response) = call(
         &admin,
-        "inbuxa:MailRule/set",
+        "hearth-mail:MailRule/set",
         json!({"destroy": [transport_id]}),
     )
     .await;
@@ -246,8 +246,8 @@ pub async fn test(test: &mut TestServer) {
     // Every change is in the audit log
     let (_, response) = call(
         &admin,
-        "inbuxa:AuditEvent/query",
-        json!({"filter": {"targetKind": "inbuxa:MailRule"}, "calculateTotal": true}),
+        "hearth-mail:AuditEvent/query",
+        json!({"filter": {"targetKind": "hearth-mail:MailRule"}, "calculateTotal": true}),
     )
     .await;
     assert!(
@@ -285,7 +285,7 @@ async fn submit(
         .to_string();
     let mut create = json!({"emailId": email, "identityId": identity});
     if let Some(reason) = dlp_override {
-        create["inbuxa:dlpOverride"] = json!({"reason": reason});
+        create["hearth-mail:dlpOverride"] = json!({"reason": reason});
     }
     call(
         sender,
@@ -340,12 +340,12 @@ pub async fn dlp(test: &mut TestServer) {
         response["created"].get("s").is_some(),
         "no rules: {response}"
     );
-    assert_eq!(response["created"]["s"]["inbuxa:held"], false, "{response}");
+    assert_eq!(response["created"]["s"]["hearth-mail:held"], false, "{response}");
 
     // A warning: refused with the rule and its notice, then sent with a reason
     let (_, response) = call(
         &admin,
-        "inbuxa:MailRule/set",
+        "hearth-mail:MailRule/set",
         json!({"create": {"w": {
             "name": "Cards leaving", "kind": "dlp", "direction": "outgoing",
             "conditions": [{"type": "recipientOutside"},
@@ -363,7 +363,7 @@ pub async fn dlp(test: &mut TestServer) {
     )
     .await;
     let refused = &response["notCreated"]["s"];
-    assert_eq!(refused["type"], "inbuxa:dlpWarning", "{response}");
+    assert_eq!(refused["type"], "hearth-mail:dlpWarning", "{response}");
     assert_eq!(refused["rules"][0]["name"], "Cards leaving");
     assert_eq!(refused["description"], "This looks like a card number.");
     // Inside the server: no warning
@@ -399,7 +399,7 @@ pub async fn dlp(test: &mut TestServer) {
     // A block: no reason gets past it
     let (_, response) = call(
         &admin,
-        "inbuxa:MailRule/set",
+        "hearth-mail:MailRule/set",
         json!({"create": {"b": {
             "name": "Keys", "kind": "dlp", "direction": "outgoing",
             "conditions": [{"type": "detected", "detectors": [{"id": "private-key"}]}],
@@ -420,7 +420,7 @@ pub async fn dlp(test: &mut TestServer) {
     )
     .await;
     assert_eq!(
-        response["notCreated"]["s"]["type"], "inbuxa:dlpBlocked",
+        response["notCreated"]["s"]["type"], "hearth-mail:dlpBlocked",
         "{response}"
     );
 
@@ -479,12 +479,12 @@ pub async fn dlp(test: &mut TestServer) {
     // the number itself
     let (_, response) = call(
         &admin,
-        "inbuxa:AuditEvent/query",
+        "hearth-mail:AuditEvent/query",
         json!({"filter": {"targetKind": "message"}}),
     )
     .await;
     let ids = response["ids"].clone();
-    let (_, response) = call(&admin, "inbuxa:AuditEvent/get", json!({"ids": ids})).await;
+    let (_, response) = call(&admin, "hearth-mail:AuditEvent/get", json!({"ids": ids})).await;
     let events = response["list"].as_array().unwrap();
     let details: Vec<&str> = events
         .iter()
@@ -526,7 +526,7 @@ pub async fn dlp(test: &mut TestServer) {
     // Rules off again for the tests that follow
     call(
         &admin,
-        "inbuxa:MailRule/set",
+        "hearth-mail:MailRule/set",
         json!({"destroy": [warn_rule]}),
     )
     .await;
@@ -631,7 +631,7 @@ pub async fn transport(test: &mut TestServer) {
 
     let (_, response) = call(
         &admin,
-        "inbuxa:MailRule/set",
+        "hearth-mail:MailRule/set",
         json!({"create": {
             "d": {"name": "Footer and tag", "kind": "transport", "direction": "outgoing",
                   "conditions": [{"type": "senderAddress", "addresses": ["flow-sender@example.com"]}],
@@ -783,12 +783,12 @@ pub async fn transport(test: &mut TestServer) {
     // The redirect and the refusal are recorded; the footer isn't
     let (_, response) = call(
         &admin,
-        "inbuxa:AuditEvent/query",
+        "hearth-mail:AuditEvent/query",
         json!({"filter": {"targetKind": "message", "text": "Mail flow"}}),
     )
     .await;
     let ids = response["ids"].clone();
-    let (_, response) = call(&admin, "inbuxa:AuditEvent/get", json!({"ids": ids})).await;
+    let (_, response) = call(&admin, "hearth-mail:AuditEvent/get", json!({"ids": ids})).await;
     let details: Vec<String> = response["list"]
         .as_array()
         .unwrap()
@@ -815,7 +815,7 @@ pub async fn transport(test: &mut TestServer) {
     // Off again
     let (_, response) = call(
         &admin,
-        "inbuxa:MailRule/get",
+        "hearth-mail:MailRule/get",
         json!({"ids": null, "properties": ["id", "kind"]}),
     )
     .await;
@@ -826,7 +826,7 @@ pub async fn transport(test: &mut TestServer) {
         .filter(|r| r["kind"] == "transport")
         .map(|r| r["id"].clone())
         .collect();
-    call(&admin, "inbuxa:MailRule/set", json!({"destroy": transport})).await;
+    call(&admin, "hearth-mail:MailRule/set", json!({"destroy": transport})).await;
 }
 
 /// Hold for review (§2.6): held mail waits, shows in the review queue,
@@ -859,7 +859,7 @@ pub async fn hold(test: &mut TestServer) {
     let mailbox = response["created"]["m"]["id"].as_str().unwrap().to_string();
     let (_, response) = call(
         &admin,
-        "inbuxa:MailRule/set",
+        "hearth-mail:MailRule/set",
         json!({"create": {"h": {
             "name": "Hold cards", "kind": "dlp", "direction": "outgoing",
             "conditions": [{"type": "words", "words": ["hold-me"]},
@@ -873,11 +873,11 @@ pub async fn hold(test: &mut TestServer) {
         .unwrap_or_else(|| panic!("{response}"))
         .to_string();
     // How long held mail waits: 7 days unless set, from 1 to 90
-    let (_, response) = call(&admin, "inbuxa:DlpSettings/get", json!({"ids": null})).await;
+    let (_, response) = call(&admin, "hearth-mail:DlpSettings/get", json!({"ids": null})).await;
     assert_eq!(response["list"][0]["keepHeldDays"], 7, "{response}");
     let (_, response) = call(
         &admin,
-        "inbuxa:DlpSettings/set",
+        "hearth-mail:DlpSettings/set",
         json!({"update": {"singleton": {"keepHeldDays": 0}}}),
     )
     .await;
@@ -887,7 +887,7 @@ pub async fn hold(test: &mut TestServer) {
     );
     let (_, response) = call(
         &admin,
-        "inbuxa:DlpSettings/set",
+        "hearth-mail:DlpSettings/set",
         json!({"update": {"singleton": {"keepHeldDays": 3}}}),
     )
     .await;
@@ -909,8 +909,8 @@ pub async fn hold(test: &mut TestServer) {
         .as_str()
         .unwrap_or_else(|| panic!("held, not refused: {response}"))
         .to_string();
-    assert_eq!(response["created"]["s"]["inbuxa:held"], true, "{response}");
-    let (_, response) = call(&admin, "inbuxa:HeldMessage/get", json!({"ids": null})).await;
+    assert_eq!(response["created"]["s"]["hearth-mail:held"], true, "{response}");
+    let (_, response) = call(&admin, "hearth-mail:HeldMessage/get", json!({"ids": null})).await;
     let list = response["list"]
         .as_array()
         .unwrap_or_else(|| panic!("{response}"));
@@ -984,7 +984,7 @@ pub async fn hold(test: &mut TestServer) {
     // Reading it is recorded
     let (_, response) = call(
         &admin,
-        "inbuxa:HeldMessage/get",
+        "hearth-mail:HeldMessage/get",
         json!({"ids": [first], "properties": ["id", "preview"]}),
     )
     .await;
@@ -997,8 +997,8 @@ pub async fn hold(test: &mut TestServer) {
     );
     let (_, response) = call(
         &admin,
-        "inbuxa:AuditEvent/query",
-        json!({"filter": {"targetKind": "inbuxa:HeldMessage", "action": "blobAccess"}}),
+        "hearth-mail:AuditEvent/query",
+        json!({"filter": {"targetKind": "hearth-mail:HeldMessage", "action": "blobAccess"}}),
     )
     .await;
     assert_eq!(
@@ -1010,7 +1010,7 @@ pub async fn hold(test: &mut TestServer) {
     // Rejected: a reason is required; the sender gets the note
     let (_, response) = call(
         &admin,
-        "inbuxa:HeldMessage/set",
+        "hearth-mail:HeldMessage/set",
         json!({"update": {first.as_str(): {"decision": "reject"}}}),
     )
     .await;
@@ -1020,7 +1020,7 @@ pub async fn hold(test: &mut TestServer) {
     );
     let (_, response) = call(
         &admin,
-        "inbuxa:HeldMessage/set",
+        "hearth-mail:HeldMessage/set",
         json!({"reason": "Card data may not leave by mail", "update": {first.as_str(): {"decision": "reject", "note": "Use the payments portal."}}}),
     )
     .await;
@@ -1052,14 +1052,14 @@ pub async fn hold(test: &mut TestServer) {
     )
     .await;
     assert!(response["created"].get("s").is_some(), "{response}");
-    let (_, response) = call(&admin, "inbuxa:HeldMessage/get", json!({"ids": null})).await;
+    let (_, response) = call(&admin, "hearth-mail:HeldMessage/get", json!({"ids": null})).await;
     let second = response["list"][0]["id"]
         .as_str()
         .unwrap_or_else(|| panic!("{response}"))
         .to_string();
     let (_, response) = call(
         &admin,
-        "inbuxa:HeldMessage/set",
+        "hearth-mail:HeldMessage/set",
         json!({"reason": "Finance approved", "update": {second.as_str(): {"decision": "release"}}}),
     )
     .await;
@@ -1076,7 +1076,7 @@ pub async fn hold(test: &mut TestServer) {
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     }
     assert!(delivered.iter().any(|s| s == "Held two"), "{delivered:?}");
-    let (_, response) = call(&admin, "inbuxa:HeldMessage/get", json!({"ids": null})).await;
+    let (_, response) = call(&admin, "hearth-mail:HeldMessage/get", json!({"ids": null})).await;
     assert_eq!(
         response["list"].as_array().map(|l| l.len()),
         Some(0),
@@ -1086,12 +1086,12 @@ pub async fn hold(test: &mut TestServer) {
     // Both decisions are in the audit log, with their reasons
     let (_, response) = call(
         &admin,
-        "inbuxa:AuditEvent/query",
-        json!({"filter": {"targetKind": "inbuxa:HeldMessage", "action": "update"}}),
+        "hearth-mail:AuditEvent/query",
+        json!({"filter": {"targetKind": "hearth-mail:HeldMessage", "action": "update"}}),
     )
     .await;
     let ids = response["ids"].clone();
-    let (_, response) = call(&admin, "inbuxa:AuditEvent/get", json!({"ids": ids})).await;
+    let (_, response) = call(&admin, "hearth-mail:AuditEvent/get", json!({"ids": ids})).await;
     let reasons: Vec<&str> = response["list"]
         .as_array()
         .unwrap()
@@ -1117,18 +1117,18 @@ pub async fn hold(test: &mut TestServer) {
     .await;
     assert!(response["created"].get("s").is_some(), "{response}");
     let store = test.server.store();
-    let mut record = inbuxa_features::mailflow::held::all(store)
+    let mut record = hearth_mail_features::mailflow::held::all(store)
         .await
         .unwrap()
         .pop()
         .expect("held");
     record.expires_at = 0;
-    inbuxa_features::mailflow::held::create(store, &record)
+    hearth_mail_features::mailflow::held::create(store, &record)
         .await
         .unwrap();
     assert_eq!(smtp::queue::held::expire(&test.server).await.unwrap(), 1);
     assert!(
-        inbuxa_features::mailflow::held::all(store)
+        hearth_mail_features::mailflow::held::all(store)
             .await
             .unwrap()
             .is_empty()
@@ -1140,8 +1140,8 @@ pub async fn hold(test: &mut TestServer) {
     );
     let (_, response) = call(
         &admin,
-        "inbuxa:AuditEvent/query",
-        json!({"filter": {"targetKind": "inbuxa:HeldMessage", "action": "destroy"}}),
+        "hearth-mail:AuditEvent/query",
+        json!({"filter": {"targetKind": "hearth-mail:HeldMessage", "action": "destroy"}}),
     )
     .await;
     assert_eq!(
@@ -1150,7 +1150,7 @@ pub async fn hold(test: &mut TestServer) {
         "expiry recorded: {response}"
     );
 
-    call(&admin, "inbuxa:MailRule/set", json!({"destroy": [rule]})).await;
+    call(&admin, "hearth-mail:MailRule/set", json!({"destroy": [rule]})).await;
 }
 
 /// Seconds since the epoch of a UTC date the server wrote.

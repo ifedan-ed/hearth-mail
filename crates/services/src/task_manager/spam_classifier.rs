@@ -77,8 +77,8 @@ async fn spam_filter_maintenance(
             }
         }
         TaskSpamFilterMaintenanceType::UpdateRules => {
-            // inbuxa: AU-1.10: one summary record, not one per rule
-            return inbuxa_features::audit::scope::quiet(update_spam_rules(server)).await;
+            // Hearth Mail: AU-1.10: one summary record, not one per rule
+            return hearth_mail_features::audit::scope::quiet(update_spam_rules(server)).await;
         }
     }
 
@@ -105,7 +105,7 @@ trait UpstreamObject: ObjectImpl + PartialEq + From<Object> + Into<ObjectInner> 
         Some(self)
     }
 
-    // inbuxa: the object as its fingerprint sees it. Switching a rule on or
+    // Hearth Mail: the object as its fingerprint sees it. Switching a rule on or
     // off isn't an edit, so `enable` is left out.
     fn without_enable(self) -> Self {
         self
@@ -233,7 +233,7 @@ async fn update_spam_rules(server: &Server) -> trc::Result<TaskResult> {
         .map(|result| result.failed)
         .sum();
 
-    // inbuxa: AU-1.10: what the update changed, as one audit record
+    // Hearth Mail: AU-1.10: what the update changed, as one audit record
     let summary = |count: fn(&RuleUpdateResult) -> usize| {
         let mut parts = settings
             .iter()
@@ -260,15 +260,15 @@ async fn update_spam_rules(server: &Server) -> trc::Result<TaskResult> {
         .any(RuleUpdateResult::has_changes)
     {
         server
-            .audit_note(inbuxa_features::audit::Record {
+            .audit_note(hearth_mail_features::audit::Record {
                 at: std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .map_or(0, |d| d.as_millis() as u64),
-                actor: inbuxa_features::audit::Actor::system("SpamFilterMaintenance"),
+                actor: hearth_mail_features::audit::Actor::system("SpamFilterMaintenance"),
                 via: None,
                 remote_ip: None,
-                action: inbuxa_features::audit::Action::Update,
-                target: inbuxa_features::audit::Target {
+                action: hearth_mail_features::audit::Action::Update,
+                target: hearth_mail_features::audit::Target {
                     kind: "x:SpamRule".into(),
                     name: Some("Spam filter rules".into()),
                     ..Default::default()
@@ -276,7 +276,7 @@ async fn update_spam_rules(server: &Server) -> trc::Result<TaskResult> {
                 changes: vec![],
                 details: Some(format!("Rules update {}", details.join("; "))),
                 reason: None,
-                outcome: inbuxa_features::audit::Outcome::success(),
+                outcome: hearth_mail_features::audit::Outcome::success(),
             })
             .await;
     }
@@ -310,13 +310,13 @@ async fn update_spam_rules(server: &Server) -> trc::Result<TaskResult> {
             "{failed} spam filter objects failed to import or update"
         )))
     } else {
-        // inbuxa: so the next start knows these bundled rules are in. Only
+        // Hearth Mail: so the next start knows these bundled rules are in. Only
         // once they all are: a failed update runs again on the next start.
         if bundled {
             spam_rules::set_applied_version(server.store(), spam_rules::BUNDLED_SPAM_RULES_APPLIED)
                 .await?;
         }
-        // inbuxa: personal-data catalog, D5: a new install's first rules
+        // Hearth Mail: personal-data catalog, D5: a new install's first rules
         // leave the hashed-address blocklist off
         if spam_rules::apply_new_install(server.registry(), server.store()).await?
             && let Err(err) = reload_and_broadcast(server, ObjectType::SpamDnsblServer).await
@@ -359,7 +359,7 @@ async fn apply_upstream<T: UpstreamObject>(
     let mut result = RuleUpdateResult::new(T::OBJECT);
 
     for upstream in objects {
-        // inbuxa: every object the update writes is fingerprinted, and an
+        // Hearth Mail: every object the update writes is fingerprinted, and an
         // existing object is replaced only while it still matches: one an
         // admin edited is kept as it is.
         let upstream_print = fingerprint(&upstream);
@@ -452,7 +452,7 @@ async fn apply_upstream<T: UpstreamObject>(
     Ok(result)
 }
 
-/// inbuxa: a digest of an object's content, `enable` aside, in hex.
+/// Hearth Mail: a digest of an object's content, `enable` aside, in hex.
 fn fingerprint<T: UpstreamObject>(object: &T) -> String {
     use sha2::Digest;
     sha2::Sha256::digest(serde_json::to_vec(&object.clone().without_enable()).unwrap_or_default())
@@ -462,7 +462,7 @@ fn fingerprint<T: UpstreamObject>(object: &T) -> String {
 }
 
 async fn fetch_spam_rules(server: &Server) -> Result<Rules, RuleUpdateError> {
-    // inbuxa: no URL means the rules bundled with the server
+    // Hearth Mail: no URL means the rules bundled with the server
     let bytes = match server.core.spam.spam_rules_url.as_ref() {
         Some(rules_url) => fetch_resource(rules_url, None, Duration::from_secs(60), 1024 * 500)
             .await

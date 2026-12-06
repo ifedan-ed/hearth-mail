@@ -5,11 +5,11 @@
  */
 
 //! Migrations into this server (docs/spec/features/migrations.md): the
-//! `inbuxa:Migration` objects. The server runs the bundled inbuxa-migrate
+//! `hearth-mail:Migration` objects. The server runs the bundled hearth-mail-migrate
 //! on a migration's answers; this module keeps what a migration is and how
 //! far it got, never a secret.
 //!
-//! Kept in the fork's subspace (`store::SUBSPACE_INBUXA`), never in the
+//! Kept in the fork's subspace (`store::SUBSPACE_HEARTH_MAIL`), never in the
 //! registry. Every key starts with `I` (import), then one byte for the kind:
 //!
 //! - `m` + migration id (u32): a migration ([`Migration`]), as JSON.
@@ -19,7 +19,7 @@
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 use store::{
-    Deserialize, IterateParams, SUBSPACE_INBUXA, Serialize, Store, ValueKey,
+    Deserialize, IterateParams, SUBSPACE_HEARTH_MAIL, Serialize, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass, assert::AssertValue},
 };
 use trc::AddContext;
@@ -240,7 +240,7 @@ pub struct Migration {
 }
 
 impl Migration {
-    /// The answers `inbuxa-migrate plan` reads, for a target this server
+    /// The answers `hearth-mail-migrate plan` reads, for a target this server
     /// gives it (MG-4). The secret isn't among them.
     pub fn answers(&self, target_url: &str, allow_invalid_certs: bool) -> Value {
         let mut source = Map::new();
@@ -397,7 +397,7 @@ fn class(id: u32) -> ValueClass {
     key.push(KIND_MIGRATION);
     key.extend_from_slice(&id.to_be_bytes());
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }

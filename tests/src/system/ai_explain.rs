@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! "Explain this" acceptance tests, from `inbuxa-drafts/specs/ai-explain.md`.
+//! "Explain this" acceptance tests, from `hearth-mail-drafts/specs/ai-explain.md`.
 //! The model is the AI suite's loopback stub. Each check names the test
 //! number or requirement. Test 4 (a delivery failure's facts) is a unit test
 //! beside the handler; test 13 is the console's; test 14 is John's, against
@@ -30,7 +30,7 @@ use registry::{
 use serde_json::{Value, json};
 use std::time::Duration;
 use store::{
-    SUBSPACE_INBUXA,
+    SUBSPACE_HEARTH_MAIL,
     registry::bootstrap::Bootstrap,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
@@ -194,10 +194,10 @@ pub async fn test(test: &mut TestServer) {
     // Acceptance test 12: nothing but create
     let response = admin
         .jmap_request(
-            &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
+            &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"],
             json!([
-                ["inbuxa:Explanation/get", {"accountId": admin.id_string(), "ids": null}, "g"],
-                ["inbuxa:Explanation/set", {"accountId": admin.id_string(),
+                ["hearth-mail:Explanation/get", {"accountId": admin.id_string(), "ids": null}, "g"],
+                ["hearth-mail:Explanation/set", {"accountId": admin.id_string(),
                     "update": {"a": {"text": "x"}}, "destroy": ["a"]}, "s"]
             ]),
         )
@@ -243,8 +243,8 @@ pub async fn test(test: &mut TestServer) {
     let (t_admin, _, _) = admin.brand_new_tenant_admin().await;
     let response = t_admin
         .jmap_request(
-            &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
-            json!([["inbuxa:Explanation/set", {"accountId": t_admin.id_string(),
+            &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"],
+            json!([["hearth-mail:Explanation/set", {"accountId": t_admin.id_string(),
                 "create": {"e": {"subject": setting}}}, "0"]]),
         )
         .await;
@@ -300,7 +300,7 @@ pub async fn test(test: &mut TestServer) {
     let mut bp = Bootstrap::new_uninitialized(test.server.registry().clone());
     let mut batch = BatchBuilder::new();
     batch.clear(ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key: b"PgsysAiExplain".to_vec(),
     }));
     bp.data_store.write(batch.build_all()).await.unwrap();
@@ -347,8 +347,8 @@ impl Account {
     async fn explain(&self, subject: Value) -> (Option<Value>, Value) {
         let response = self
             .jmap_request(
-                &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
-                json!([["inbuxa:Explanation/set", {
+                &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"],
+                json!([["hearth-mail:Explanation/set", {
                     "accountId": self.id_string(),
                     "create": {"e": {"subject": subject}}
                 }, "0"]]),
@@ -374,7 +374,7 @@ impl Account {
             .as_str()
             .unwrap_or_default()
             .to_string();
-        session.0["accounts"][&primary]["accountCapabilities"]["urn:inbuxa:jmap"]["aiExplain"]
+        session.0["accounts"][&primary]["accountCapabilities"]["urn:hearth-mail:jmap"]["aiExplain"]
             == true
     }
 }

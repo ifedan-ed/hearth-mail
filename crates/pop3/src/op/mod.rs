@@ -23,10 +23,10 @@ impl<T: SessionStream> Session<T> {
         let mechanisms = if self.stream.is_tls() {
             vec![Mechanism::Plain, Mechanism::OAuthBearer, Mechanism::XOauth2]
         } else if self.server.core.imap.allow_plain_auth {
-            // inbuxa: bearer tokens are only offered over TLS
+            // Hearth Mail: bearer tokens are only offered over TLS
             vec![Mechanism::Plain]
         } else {
-            // inbuxa: no mechanism is offered where none would be accepted
+            // Hearth Mail: no mechanism is offered where none would be accepted
             vec![]
         };
 

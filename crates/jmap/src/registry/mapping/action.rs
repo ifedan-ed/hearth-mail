@@ -585,7 +585,7 @@ async fn dmarc_troubleshoot(
     Some(request)
 }
 
-/// inbuxa: a refused reload names the object that stopped it and says the
+/// Hearth Mail: a refused reload names the object that stopped it and says the
 /// settings weren't applied; upstream passed on the first error's bare message
 /// ("Invalid address: ..."), which read like a problem with the request.
 fn reload_refused(errors: Vec<registry::types::error::Error>) -> SetError<Property> {

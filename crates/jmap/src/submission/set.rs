@@ -88,7 +88,7 @@ impl EmailSubmissionSet for Server {
             match self
                 .send_message(
                     account_id,
-                    // inbuxa: MA-S3: a shared mailbox's people send only as it
+                    // Hearth Mail: MA-S3: a shared mailbox's people send only as it
                     access_token.delegated_shared_mailbox(account_id),
                     &response,
                     instance,
@@ -104,10 +104,10 @@ impl EmailSubmissionSet for Server {
                     );
 
                     let send_at = submission.send_at;
-                    // inbuxa: DLP (§2.6): the sender learns it's held
+                    // Hearth Mail: DLP (§2.6): the sender learns it's held
                     let held = match submission.queue_id {
                         Some(queue_id) => {
-                            inbuxa_features::mailflow::held::is_held(self.store(), queue_id).await?
+                            hearth_mail_features::mailflow::held::is_held(self.store(), queue_id).await?
                         }
                         None => false,
                     };
@@ -124,7 +124,7 @@ impl EmailSubmissionSet for Server {
                         .await
                         .caused_by(trc::location!())?;
 
-                    // inbuxa: MA-D0a: who sent it, when it went out as someone else
+                    // Hearth Mail: MA-D0a: who sent it, when it went out as someone else
                     self.audit_send_as(
                         access_token,
                         account_id,
@@ -247,10 +247,10 @@ impl EmailSubmissionSet for Server {
             }
 
             match undo_status {
-                // inbuxa: held for review: the review decides, not an unsend
+                // Hearth Mail: held for review: the review decides, not an unsend
                 // (dlp-and-mail-flow-rules spec, §2.6)
                 Some(email_submission::UndoStatus::Canceled)
-                    if inbuxa_features::mailflow::held::is_held(self.store(), queue_id).await? =>
+                    if hearth_mail_features::mailflow::held::is_held(self.store(), queue_id).await? =>
                 {
                     response.not_updated.append(
                         id,
@@ -418,7 +418,7 @@ impl EmailSubmissionSet for Server {
         };
         let mut mail_from: Option<MailFrom<Cow<'_, str>>> = None;
         let mut rcpt_to: Vec<RcptTo<Cow<'_, str>>> = Vec::new();
-        // inbuxa: DLP (dlp-and-mail-flow-rules spec, §2.5)
+        // Hearth Mail: DLP (dlp-and-mail-flow-rules spec, §2.5)
         let mut dlp_override: Option<String> = None;
 
         for (property, mut value) in object.into_expanded_object() {
@@ -534,7 +534,7 @@ impl EmailSubmissionSet for Server {
                 (Key::Property(EmailSubmissionProperty::UndoStatus), Value::Element(_)) => {
                     continue;
                 }
-                // inbuxa: the sender's reason to send despite a DLP warning
+                // Hearth Mail: the sender's reason to send despite a DLP warning
                 (Key::Property(EmailSubmissionProperty::DlpOverride), Value::Object(value)) => {
                     let reason = value
                         .iter()
@@ -635,7 +635,7 @@ impl EmailSubmissionSet for Server {
             .unarchive::<MessageMetadata>()
             .caused_by(trc::location!())?;
 
-        // inbuxa: MA-S3: mail that came to a shared mailbox goes out as it,
+        // Hearth Mail: MA-S3: mail that came to a shared mailbox goes out as it,
         // so the answer comes back to the mailbox and not to whoever sent
         // it: every From and Reply-To address must be the mailbox's own
         if own_addresses_only {
@@ -827,7 +827,7 @@ impl EmailSubmissionSet for Server {
                         smtp::inbound::send_limit::daily_limit_description(limit),
                     ))
                 } else if let Some(refusal) = session.data.dlp_refusal.take() {
-                    // inbuxa: DLP (§2.5): which rules, and what they say
+                    // Hearth Mail: DLP (§2.5): which rules, and what they say
                     let description = refusal
                         .rules
                         .iter()
@@ -997,7 +997,7 @@ fn rcpt_into_static(rcpt: RcptTo<Cow<'_, str>>) -> RcptTo<Cow<'static, str>> {
     }
 }
 
-// inbuxa: removes every Bcc header of the message root, found on a fresh parse
+// Hearth Mail: removes every Bcc header of the message root, found on a fresh parse
 // so that the offsets are exact whatever the size of the header
 fn strip_bcc_headers(message: Vec<u8>) -> Vec<u8> {
     let ranges = MessageParser::new()

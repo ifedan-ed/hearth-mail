@@ -62,7 +62,7 @@ pub async fn test(test: &TestServer) {
     account.dkim_signatures().await.assert_total(0, 0);
 
     // Create a domain and trigger DKIM key generation
-    // inbuxa: the selector's epoch is when the DKIM task ran, which can be a
+    // Hearth Mail: the selector's epoch is when the DKIM task ran, which can be a
     // second or more after this under load, so any time from here to the
     // keys showing up is right
     let created_from = now();
@@ -534,7 +534,7 @@ async fn unscheduled_keys_test(
     account.registry_destroy_all(ObjectType::DnsServer).await;
 }
 
-// inbuxa: keys left with no rotation schedule and no DKIM task (a domain
+// Hearth Mail: keys left with no rotation schedule and no DKIM task (a domain
 // switched to automatic before scheduling existed) are picked up by the
 // scheduler's domain task check, and a second check queues nothing more
 async fn orphaned_keys_test(test: &TestServer) {
@@ -960,7 +960,7 @@ impl Account {
         panic!("DKIM signatures did not reach {expected}: {signatures:#?}");
     }
 
-    // inbuxa: settles on exactly `count` DKIM tasks for the domain
+    // Hearth Mail: settles on exactly `count` DKIM tasks for the domain
     async fn wait_for_dkim_task_count(&self, domain_id: Id, count: usize) {
         let mut last = None;
         for _ in 0..60 {

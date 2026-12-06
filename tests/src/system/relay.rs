@@ -4,15 +4,15 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! `inbuxa:Relay` (docs/spec/features/relay.md, "Registry objects"): a
+//! `hearth-mail:Relay` (docs/spec/features/relay.md, "Registry objects"): a
 //! create returns a join token once, every relay is pinned to the one link
 //! CA, settings change one at a time, a private key reads back as `****`
 //! and is kept when written back that way, a rejoin issues a new token,
 //! nobody in a tenant reaches relays, and the audit log never holds the
 //! key or a token.
 //!
-//! `relay_link_tests` runs a real `inbuxa-relay` (build it first with
-//! `cargo build -p inbuxa-relay --features test-mx`, which sends all of its
+//! `relay_link_tests` runs a real `hearth-mail-relay` (build it first with
+//! `cargo build -p hearth-mail-relay --features test-mx`, which sends all of its
 //! outbound mail to the test's own MX; a build without the feature looks
 //! that MX up in DNS, gets nowhere, and the test waits for a bounce that
 //! never comes): the server joins it, sets it up, and its
@@ -27,7 +27,7 @@ use crate::utils::{
     dns::DnsCache,
     server::{TestServer, TestServerBuilder},
 };
-use inbuxa_relay_proto::{b64, time, token::JoinToken};
+use hearth_mail_relay_proto::{b64, time, token::JoinToken};
 use mail_auth::{common::parse::TxtRecordParser, mta_sts::TlsRpt};
 use registry::{
     schema::{
@@ -35,7 +35,7 @@ use registry::{
         prelude::{ObjectType, Property},
         structs::{
             Certificate, CertificateManagement, DkimManagement, DnsManagement, Domain, Expression,
-            ExpressionMatch, MtaOutboundStrategy, MtaRoute, MtaRouteInbuxaRelay, MtaStageData,
+            ExpressionMatch, MtaOutboundStrategy, MtaRoute, MtaRouteHearthMailRelay, MtaStageData,
             PublicText, PublicTextValue, SecretText, SecretTextValue, Tenant, TlsInternalReport,
             UserRoles,
         },
@@ -50,8 +50,8 @@ const USING: &[&str] = &[
     "urn:ietf:params:jmap:core",
     "urn:ietf:params:jmap:mail",
     "urn:ietf:params:jmap:submission",
-    "urn:inbuxa:jmap",
-    "urn:inbuxa:jmap:registry",
+    "urn:hearth-mail:jmap",
+    "urn:hearth-mail:jmap:registry",
 ];
 
 const KEY_PEM: &str =
@@ -85,20 +85,20 @@ fn relay(name: &str) -> Value {
 }
 
 async fn get(account: &Account, id: &str) -> Value {
-    let (name, response) = call(account, "inbuxa:Relay/get", json!({"ids": [id]})).await;
-    assert_eq!(name, "inbuxa:Relay/get", "{response}");
+    let (name, response) = call(account, "hearth-mail:Relay/get", json!({"ids": [id]})).await;
+    assert_eq!(name, "hearth-mail:Relay/get", "{response}");
     response["list"][0].clone()
 }
 
 pub async fn test(test: &mut TestServer) {
-    println!("Running inbuxa Relay tests...");
+    println!("Running Hearth Mail Relay tests...");
     let admin = test.account("admin@example.com");
     let now = time::now();
 
     // Created with a join token, shown once, for the shared link CA
     let (_, response) = call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"create": {"a": relay("Edge one"), "b": relay("Edge two")}}),
     )
     .await;
@@ -134,7 +134,7 @@ pub async fn test(test: &mut TestServer) {
     assert!(relay_a.get("joinToken").is_none(), "{relay_a}");
     let (_, response) = call(
         admin,
-        "inbuxa:Relay/get",
+        "hearth-mail:Relay/get",
         json!({"ids": [&id], "properties": ["joinToken"]}),
     )
     .await;
@@ -156,7 +156,7 @@ pub async fn test(test: &mut TestServer) {
     keys["settings"]["sealingKey"] = "AAAA".into();
     let (_, response) = call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"create": {
             "a": no_hostname, "b": unknown_setting, "c": server_set,
             "d": rejoin, "e": masked, "f": keys
@@ -186,7 +186,7 @@ pub async fn test(test: &mut TestServer) {
     // One setting at a time; the rest stay as they were
     let (_, response) = call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"update": {&id: {
             "settings/heldMaxAge": 10,
             "settings/maxRecipients": 20,
@@ -208,13 +208,13 @@ pub async fn test(test: &mut TestServer) {
     // A setting put back to its default, and the key written back masked
     let (_, response) = call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"update": {&id: {"settings/heldMaxAge": null, "smtpPrivateKey": "****"}}}),
     )
     .await;
     assert!(response["updated"].get(&id).is_some(), "{response}");
     assert_eq!(get(admin, &id).await["settings"]["heldMaxAge"], 30);
-    let stored = inbuxa_features::relay::get(
+    let stored = hearth_mail_features::relay::get(
         test.server.store(),
         u32::try_from(types::id::Id::from_str(&id).unwrap().id()).unwrap(),
     )
@@ -230,18 +230,18 @@ pub async fn test(test: &mut TestServer) {
     // A change made from a stale read is refused, so a join being recorded
     // and an administrator's edit can't overwrite each other
     let (mut stored, version) =
-        inbuxa_features::relay::get_versioned(test.server.store(), stored.id)
+        hearth_mail_features::relay::get_versioned(test.server.store(), stored.id)
             .await
             .unwrap()
             .unwrap();
     stored.description = "changed".into();
     assert!(
-        !inbuxa_features::relay::replace(test.server.store(), &stored, version ^ 1)
+        !hearth_mail_features::relay::replace(test.server.store(), &stored, version ^ 1)
             .await
             .unwrap()
     );
     assert!(
-        inbuxa_features::relay::replace(test.server.store(), &stored, version)
+        hearth_mail_features::relay::replace(test.server.store(), &stored, version)
             .await
             .unwrap()
     );
@@ -250,7 +250,7 @@ pub async fn test(test: &mut TestServer) {
     // Out of range, a bad setting name, and a server property: refused
     let (_, response) = call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"update": {
             &id: {"settings/heldMaxAge": 91},
             &other: {"settings/nope": 1}
@@ -261,7 +261,7 @@ pub async fn test(test: &mut TestServer) {
     assert_eq!(response["notUpdated"][&other]["properties"][0], "settings");
     let (_, response) = call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"update": {&id: {"settings/linkAllowFrom": ["192.0.2.0/24", "relay.example"]}}}),
     )
     .await;
@@ -274,7 +274,7 @@ pub async fn test(test: &mut TestServer) {
     // The next link CA is the server's to push (RL-34)
     let (_, response) = call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"update": {&id: {"settings/nextLinkCaPin": "K28RckuyO0ozszKIofsQT6Ka3nR2k76IuCMLtio1hEU"}}}),
     )
     .await;
@@ -288,7 +288,7 @@ pub async fn test(test: &mut TestServer) {
     assert_eq!(get(admin, &id).await["keysWrapped"], false);
     let (_, response) = call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"update": {&id: {"linkKeyPin": "AAAA"}}}),
     )
     .await;
@@ -300,7 +300,7 @@ pub async fn test(test: &mut TestServer) {
     // A rejoin issues a new token for the same relay
     let (_, response) = call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"update": {&id: {"rejoin": true}}}),
     )
     .await;
@@ -328,14 +328,14 @@ pub async fn test(test: &mut TestServer) {
         .await
         .upload(
             None,
-            b"#!/bin/sh\necho 'inbuxa-relay 99.0.0'\n".to_vec(),
+            b"#!/bin/sh\necho 'hearth-mail-relay 99.0.0'\n".to_vec(),
             None,
         )
         .await
         .unwrap()
         .take_blob_id();
     let signature = format!(
-        "inbuxa-relay release 1\nversion 99.0.0\ntarget x86_64-linux-musl\n\
+        "hearth-mail-relay release 1\nversion 99.0.0\ntarget x86_64-linux-musl\n\
          sha256 {}\nsignature {}\n",
         "0".repeat(64),
         "A".repeat(86)
@@ -345,7 +345,7 @@ pub async fn test(test: &mut TestServer) {
     created_upgraded["upgrade"] = upgrade.clone();
     let (_, response) = call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"create": {"u": created_upgraded}}),
     )
     .await;
@@ -369,7 +369,7 @@ pub async fn test(test: &mut TestServer) {
         ),
         (json!({"upgrade": upgrade}), "release key"),
     ] {
-        let (_, response) = call(admin, "inbuxa:Relay/set", json!({"update": {&id: patch}})).await;
+        let (_, response) = call(admin, "hearth-mail:Relay/set", json!({"update": {&id: patch}})).await;
         let refused = &response["notUpdated"][&id];
         assert_eq!(refused["properties"][0], "upgrade", "{response}");
         assert!(
@@ -415,9 +415,9 @@ pub async fn test(test: &mut TestServer) {
         )
         .await;
     for (method, arguments) in [
-        ("inbuxa:Relay/get", json!({"ids": null})),
+        ("hearth-mail:Relay/get", json!({"ids": null})),
         (
-            "inbuxa:Relay/set",
+            "hearth-mail:Relay/set",
             json!({"create": {"x": relay("Tenant's own")}}),
         ),
     ] {
@@ -428,16 +428,16 @@ pub async fn test(test: &mut TestServer) {
     server_certificate(test, &other).await;
 
     // Destroyed
-    let (_, response) = call(admin, "inbuxa:Relay/set", json!({"destroy": [&other]})).await;
+    let (_, response) = call(admin, "hearth-mail:Relay/set", json!({"destroy": [&other]})).await;
     assert_eq!(response["destroyed"][0], other.as_str(), "{response}");
-    let (_, response) = call(admin, "inbuxa:Relay/get", json!({"ids": [&other]})).await;
+    let (_, response) = call(admin, "hearth-mail:Relay/get", json!({"ids": [&other]})).await;
     assert_eq!(response["notFound"][0], other.as_str(), "{response}");
 
     // Every change audited, with neither the key nor a token in it
     let (_, response) = call(
         admin,
-        "inbuxa:AuditEvent/query",
-        json!({"filter": {"targetKind": "inbuxa:Relay"}}),
+        "hearth-mail:AuditEvent/query",
+        json!({"filter": {"targetKind": "hearth-mail:Relay"}}),
     )
     .await;
     let ids = response["ids"].clone();
@@ -445,13 +445,13 @@ pub async fn test(test: &mut TestServer) {
         ids.as_array().is_some_and(|ids| ids.len() >= 6),
         "creates, updates, rejoin and destroy audited: {response}"
     );
-    let (_, response) = call(admin, "inbuxa:AuditEvent/get", json!({"ids": ids})).await;
+    let (_, response) = call(admin, "hearth-mail:AuditEvent/get", json!({"ids": ids})).await;
     let text = response.to_string();
     assert!(!text.contains("TUFSS0VS"), "the private key was audited");
     assert!(!text.contains(&token), "a join token was audited");
     assert!(!text.contains(&again.encode()), "a join token was audited");
 
-    call(admin, "inbuxa:Relay/set", json!({"destroy": [&id]})).await;
+    call(admin, "hearth-mail:Relay/set", json!({"destroy": [&id]})).await;
 }
 
 /// A server certificate with `names`, running out in `days`, stored as
@@ -500,7 +500,7 @@ async fn server_certificate(test: &TestServer, id: &str) {
         server_certificate_with(test, &["*.example.com", "example.com"], 60).await;
     let (elsewhere, _) = server_certificate_with(test, &["mail.example.org"], 60).await;
     let update = async |patch: Value| {
-        call(admin, "inbuxa:Relay/set", json!({"update": {id: patch}}))
+        call(admin, "hearth-mail:Relay/set", json!({"update": {id: patch}}))
             .await
             .1
     };
@@ -565,13 +565,13 @@ pub async fn relay_tests() {
     }
 }
 
-/// The `inbuxa-relay` binary: `INBUXA_RELAY_BIN`, or the workspace's debug
+/// The `hearth-mail-relay` binary: `HEARTH_MAIL_RELAY_BIN`, or the workspace's debug
 /// build.
 fn relay_binary() -> std::path::PathBuf {
-    std::env::var_os("INBUXA_RELAY_BIN")
+    std::env::var_os("HEARTH_MAIL_RELAY_BIN")
         .map(Into::into)
         .unwrap_or_else(|| {
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/debug/inbuxa-relay")
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/debug/hearth-mail-relay")
         })
 }
 
@@ -599,8 +599,8 @@ async fn relay_dns_recorded(test: &TestServer) {
     let data = test.server.store();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
     loop {
-        let relays = inbuxa_features::relay::all(data).await.unwrap();
-        if inbuxa_features::relay::dns::dns_change(data, &relays)
+        let relays = hearth_mail_features::relay::all(data).await.unwrap();
+        if hearth_mail_features::relay::dns::dns_change(data, &relays)
             .await
             .unwrap()
             .is_none()
@@ -843,7 +843,7 @@ async fn submit_with(
     assert!(response["created"].get("s").is_some(), "{response}");
 }
 
-/// The destination the relay sends to (`INBUXA_RELAY_TEST_MX`): takes
+/// The destination the relay sends to (`HEARTH_MAIL_RELAY_TEST_MX`): takes
 /// `bob`, refuses `nobody`, defers `later`. The messages it took.
 async fn scripted_mx() -> (u16, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -917,12 +917,12 @@ fn message(subject: &str, extra_headers: &str) -> String {
 }
 
 pub async fn link(test: &mut TestServer) {
-    println!("Running inbuxa Relay link tests...");
+    println!("Running Hearth Mail Relay link tests...");
     let admin = test.account("admin@example.com");
     let binary = relay_binary();
     assert!(
         binary.exists(),
-        "{} is missing: run cargo build -p inbuxa-relay --features test-mx",
+        "{} is missing: run cargo build -p hearth-mail-relay --features test-mx",
         binary.display()
     );
     let jane = admin
@@ -940,7 +940,7 @@ pub async fn link(test: &mut TestServer) {
 
     let (_, response) = call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"create": {"r": {
             "name": "Edge",
             "address": "127.0.0.1",
@@ -979,7 +979,7 @@ pub async fn link(test: &mut TestServer) {
                 "--state",
             ])
             .arg(&state)
-            .env("INBUXA_RELAY_TEST_MX", mx_port.to_string())
+            .env("HEARTH_MAIL_RELAY_TEST_MX", mx_port.to_string())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .spawn()
@@ -1055,7 +1055,7 @@ pub async fn link(test: &mut TestServer) {
     // Its preference is the relay's, and changing it changes the records
     call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"update": {&id: {"mxPreference": 20}}}),
     )
     .await;
@@ -1138,7 +1138,7 @@ pub async fn link(test: &mut TestServer) {
     // A setting reaches it too
     call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"update": {&id: {"settings/maxRecipients": 1}}}),
     )
     .await;
@@ -1158,7 +1158,7 @@ pub async fn link(test: &mut TestServer) {
     // Turned off, the link ends and says why
     call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"update": {&id: {"enabled": false}}}),
     )
     .await;
@@ -1181,7 +1181,7 @@ pub async fn link(test: &mut TestServer) {
     );
     call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"update": {&id: {"enabled": true}}}),
     )
     .await;
@@ -1204,7 +1204,7 @@ pub async fn link(test: &mut TestServer) {
     // and each recipient's reply recorded here, with one DSN (RL-T11)
     call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"update": {&id: {"sendThrough": true, "settings/maxRecipients": 10}}}),
     )
     .await;
@@ -1347,19 +1347,19 @@ pub async fn link(test: &mut TestServer) {
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
     }
 
-    // The relay's queues, read over the link (inbuxa:RelayMessage): the
+    // The relay's queues, read over the link (hearth-mail:RelayMessage): the
     // deferred message, with the remote server's reply and its place in
     // this server's queue, and never the message itself
     let (name, response) = call(
         admin,
-        "inbuxa:RelayMessage/query",
+        "hearth-mail:RelayMessage/query",
         json!({"filter": {"relayId": &id, "direction": "outbound"}, "calculateTotal": true}),
     )
     .await;
-    assert_eq!(name, "inbuxa:RelayMessage/query", "{response}");
+    assert_eq!(name, "hearth-mail:RelayMessage/query", "{response}");
     let ids = response["ids"].as_array().cloned().unwrap_or_default();
     assert!(ids.len() >= 2, "{response}");
-    let (_, response) = call(admin, "inbuxa:RelayMessage/get", json!({"ids": ids})).await;
+    let (_, response) = call(admin, "hearth-mail:RelayMessage/get", json!({"ids": ids})).await;
     assert!(!response.to_string().contains("blobId"), "{response}");
     let later = response["list"]
         .as_array()
@@ -1385,7 +1385,7 @@ pub async fn link(test: &mut TestServer) {
     // DSN (the count below)
     let (_, response) = call(
         admin,
-        "inbuxa:RelayMessage/set",
+        "hearth-mail:RelayMessage/set",
         json!({"destroy": [&later["id"]], "reason": "Sent by mistake"}),
     )
     .await;
@@ -1395,7 +1395,7 @@ pub async fn link(test: &mut TestServer) {
         let (_, queued) = call(admin, "x:QueuedMessage/get", json!({"ids": null})).await;
         let (_, at_relay) = call(
             admin,
-            "inbuxa:RelayMessage/get",
+            "hearth-mail:RelayMessage/get",
             json!({"ids": [&later["id"]]}),
         )
         .await;
@@ -1419,7 +1419,7 @@ pub async fn link(test: &mut TestServer) {
         .to_string();
     let (_, response) = call(
         admin,
-        "inbuxa:RelayMessage/set",
+        "hearth-mail:RelayMessage/set",
         json!({"destroy": [&later["id"]], "update": {&other: {"size": 1}}}),
     )
     .await;
@@ -1438,13 +1438,13 @@ pub async fn link(test: &mut TestServer) {
     // One named relay that isn't there: the mail waits, saying so
     call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"update": {&id: {"sendThrough": false}}}),
     )
     .await;
     for (name, relay) in [("through-edge", "Edge"), ("through-nowhere", "Nowhere")] {
         admin
-            .registry_create_object(MtaRoute::InbuxaRelay(MtaRouteInbuxaRelay {
+            .registry_create_object(MtaRoute::HearthMailRelay(MtaRouteHearthMailRelay {
                 relays: Map::new(vec![relay.to_string()]),
                 name: name.to_string(),
                 description: None,
@@ -1552,7 +1552,7 @@ pub async fn link(test: &mut TestServer) {
         if let Value::Object(extra) = extra {
             update.as_object_mut().unwrap().extend(extra);
         }
-        let (_, response) = call(admin, "inbuxa:Relay/set", json!({"update": {&id: update}})).await;
+        let (_, response) = call(admin, "hearth-mail:Relay/set", json!({"update": {&id: update}})).await;
         response["updated"].get(&id).is_some()
     };
     assert!(!replace(json!("start"), json!({"description": "and this"})).await);
@@ -1591,7 +1591,7 @@ pub async fn link(test: &mut TestServer) {
 
     // RL-T27: with a key file, a copy of the store holds none of the relay
     // keys in the clear...
-    use inbuxa_features::relay as relays;
+    use hearth_mail_features::relay as relays;
     let data = test.server.store().clone();
     let keys = relays::keys(&data).await.unwrap().unwrap();
     let mut clear = vec![
@@ -1642,7 +1642,7 @@ pub async fn link(test: &mut TestServer) {
     // ...and a node without the file starts no relay link, and says why
     call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"update": {&id: {"enabled": false}}}),
     )
     .await;
@@ -1655,7 +1655,7 @@ pub async fn link(test: &mut TestServer) {
     assert!(reply.starts_with("250"), "held: {reply}");
     call(
         admin,
-        "inbuxa:Relay/set",
+        "hearth-mail:Relay/set",
         json!({"update": {&id: {"enabled": true}}}),
     )
     .await;
@@ -1663,7 +1663,7 @@ pub async fn link(test: &mut TestServer) {
         relay["links"][0]["state"] == "down"
             && relay["links"][0]["lastError"]
                 .as_str()
-                .is_some_and(|e| e.contains("INBUXA_RELAY_KEY_FILE"))
+                .is_some_and(|e| e.contains("HEARTH_MAIL_RELAY_KEY_FILE"))
     })
     .await;
     // With it again, the link is back, and the mail held meanwhile opens
@@ -1695,7 +1695,7 @@ pub async fn link(test: &mut TestServer) {
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
     }
 
-    call(admin, "inbuxa:Relay/set", json!({"destroy": [&id]})).await;
+    call(admin, "hearth-mail:Relay/set", json!({"destroy": [&id]})).await;
 }
 
 #[ignore]

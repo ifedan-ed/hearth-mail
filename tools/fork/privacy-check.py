@@ -14,7 +14,7 @@ and fields nobody has classified, and a refactor can leave the catalog naming
 things that are gone; either way the catalog stops being true without anyone
 noticing, so this runs in CI on every push and pull request. It fails when:
 
-  1. an object in the schema's `fields`, or one of inbuxa's own JMAP objects,
+  1. an object in the schema's `fields`, or one of Hearth Mail's own JMAP objects,
      has no catalog entry;
   2. a property the schema types as an email address, an IP address or
      network, or a secret is covered only by its object's `default` -- it
@@ -48,7 +48,7 @@ SENSITIVE_FORMATS = {
     'secret': 'credential',
     'secretText': 'credential',
 }
-INBUXA_OBJECT = re.compile(r'"(inbuxa:[A-Z][A-Za-z]*)"')
+HEARTH_MAIL_OBJECT = re.compile(r'"(hearth-mail:[A-Z][A-Za-z]*)"')
 PROPERTY_NAME = re.compile(r'=> "([a-z][A-Za-z0-9]*)"')
 
 
@@ -68,13 +68,13 @@ def load_schema(root):
         return json.load(f)['fields']
 
 
-def load_inbuxa_objects(root):
-    """inbuxa's own objects, from the method names jmap-proto parses."""
+def load_hearth_mail_objects(root):
+    """Hearth Mail's own objects, from the method names jmap-proto parses."""
     with open(os.path.join(root, METHODS), encoding='utf-8') as f:
-        return set(INBUXA_OBJECT.findall(f.read()))
+        return set(HEARTH_MAIL_OBJECT.findall(f.read()))
 
 
-def inbuxa_properties(root, file_name):
+def hearth_mail_properties(root, file_name):
     """The property names a jmap-proto object file maps, or None if it's gone."""
     path = os.path.join(root, OBJECTS_DIR, file_name)
     if not os.path.isfile(path):
@@ -86,12 +86,12 @@ def inbuxa_properties(root, file_name):
 def findings(root, catalog):
     """Everything wrong with `catalog` against the tree at `root`."""
     fields = load_schema(root)
-    inbuxa = load_inbuxa_objects(root)
+    ours = load_hearth_mail_objects(root)
     vocab = catalog.get('vocabulary', {})
     objects = catalog.get('object', {})
     sources = catalog.get('source', {})
     out = []
-    inbuxa_props = {}
+    hearth_mail_props = {}
 
     def vocabulary(where, key, values):
         allowed = set(vocab.get(key, []))
@@ -104,8 +104,8 @@ def findings(root, catalog):
         if obj in fields:
             if prop not in fields[obj].get('properties', {}):
                 out.append(f'{where}: setting {setting} names no property of {obj}')
-        elif obj in inbuxa:
-            props = inbuxa_props.get(obj)
+        elif obj in ours:
+            props = hearth_mail_props.get(obj)
             if props is not None and prop not in props:
                 out.append(f'{where}: setting {setting} names no property of {obj}')
         else:
@@ -124,25 +124,25 @@ def findings(root, catalog):
             for setting in entry.get(key, []):
                 setting_exists(where, setting)
 
-    # inbuxa objects' properties first, so settings can name them
+    # Hearth Mail objects' properties first, so settings can name them
     for name, entry in objects.items():
-        if name.startswith('inbuxa:'):
-            inbuxa_props[name] = inbuxa_properties(root, entry.get('file', ''))
+        if name.startswith('hearth-mail:'):
+            hearth_mail_props[name] = hearth_mail_properties(root, entry.get('file', ''))
 
     # 1: nothing unlisted
     for name in sorted(fields):
         if name not in objects:
             out.append(f'{name}: schema object has no catalog entry')
-    for name in sorted(inbuxa):
+    for name in sorted(ours):
         if name not in objects:
-            out.append(f'{name}: inbuxa object has no catalog entry')
+            out.append(f'{name}: Hearth Mail object has no catalog entry')
 
     for name, entry in sorted(objects.items()):
         props = entry.get('properties', {})
-        if name.startswith('inbuxa:'):
-            known = inbuxa_props.get(name)
-            if name not in inbuxa:
-                out.append(f'{name}: no such inbuxa object (stale)')
+        if name.startswith('hearth-mail:'):
+            known = hearth_mail_props.get(name)
+            if name not in ours:
+                out.append(f'{name}: no such Hearth Mail object (stale)')
             if known is None:
                 out.append(f'{name}: file "{entry.get("file", "")}" not found in {OBJECTS_DIR}')
                 known = set()

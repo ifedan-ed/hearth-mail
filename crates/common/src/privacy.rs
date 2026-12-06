@@ -10,7 +10,7 @@
 //! Read from the registry on each request, so every node answers alike.
 
 use crate::Server;
-use inbuxa_features::privacy::{
+use hearth_mail_features::privacy::{
     self, Days, Inventory, LiveFacts, is_loopback,
     snapshot::{self, Snapshot, Trigger},
 };
@@ -47,9 +47,9 @@ pub const INVENTORY_OBJECTS: &[&str] = &[
     "x:BlobStore",
     "x:SearchStore",
     "x:InMemoryStore",
-    "inbuxa:AuditSettings",
-    "inbuxa:LogSettings",
-    "inbuxa:AiLimits",
+    "hearth-mail:AuditSettings",
+    "hearth-mail:LogSettings",
+    "hearth-mail:AiLimits",
 ];
 
 /// A store or endpoint object's type and host, from its JSON: local types
@@ -186,14 +186,14 @@ impl Server {
         facts
             .durations
             .insert("x:Jmap.uploadTtl".into(), days(Some(&jmap.upload_ttl)));
-        let audit = inbuxa_features::audit::log::settings(data).await?;
+        let audit = hearth_mail_features::audit::log::settings(data).await?;
         facts.durations.insert(
-            "inbuxa:AuditSettings.keepForDays".into(),
+            "hearth-mail:AuditSettings.keepForDays".into(),
             Days::Days(audit.keep_for_secs.div_ceil(86_400)),
         );
-        let logs = inbuxa_features::security::log_files::get(data).await?;
+        let logs = hearth_mail_features::security::log_files::get(data).await?;
         facts.durations.insert(
-            "inbuxa:LogSettings.keepForDays".into(),
+            "hearth-mail:LogSettings.keepForDays".into(),
             logs.keep_for_days.map_or(Days::Unbounded, Days::Days),
         );
 
@@ -221,7 +221,7 @@ impl Server {
             facts.collected.insert(id.into(), archive_on);
         }
         facts.collected.insert(
-            "inbuxa:DeletedAccount".into(),
+            "hearth-mail:DeletedAccount".into(),
             retention.archive_deleted_accounts_for.is_some(),
         );
         let reports_on = retention.hold_mta_reports_for.is_some();
@@ -301,14 +301,14 @@ impl Server {
         let limits = self.ai_limits().await;
         let explain = self.ai_explain_model(&limits).await;
         if let Some((_, model)) = &explain {
-            endpoint(&mut facts, "inbuxa:Explanation", model.url.clone());
+            endpoint(&mut facts, "hearth-mail:Explanation", model.url.clone());
         }
         facts
             .collected
             .insert("explain-cache".into(), explain.is_some());
         facts
             .collected
-            .insert("inbuxa:Explanation".into(), explain.is_some());
+            .insert("hearth-mail:Explanation".into(), explain.is_some());
 
         // Spam lookups off the host
         let mut dnsbl_on = false;
@@ -455,7 +455,7 @@ impl Server {
     /// 2026-09-28: snapshots are kept as long as audit records).
     pub async fn purge_inventory_snapshots(&self) -> trc::Result<usize> {
         let data = &self.core.storage.data;
-        let keep = inbuxa_features::audit::log::settings(data)
+        let keep = hearth_mail_features::audit::log::settings(data)
             .await?
             .keep_for_secs;
         snapshot::purge(data, store::write::now().saturating_sub(keep)).await

@@ -8,14 +8,14 @@ services:
     image: postgres:16-alpine@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab
     restart: unless-stopped
     environment:
-      POSTGRES_DB: inbuxa
-      POSTGRES_USER: inbuxa
+      POSTGRES_DB: hearth_mail
+      POSTGRES_USER: hearth_mail
       POSTGRES_PASSWORD_FILE: /run/secrets/pg-password
     volumes:
       - pg:/var/lib/postgresql/data
       - ./secrets/pg-password:/run/secrets/pg-password:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U inbuxa -d inbuxa"]
+      test: ["CMD-SHELL", "pg_isready -U hearth_mail -d hearth_mail"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -71,25 +71,25 @@ services:
       - "${HEARTH_MAIL_DNS_IP:-172.30.53.53}"
     environment:
       # The mail host name: EHLO, the default certificate name, the node.
-      INBUXA_HOSTNAME: ${HEARTH_MAIL_HOSTNAME:?set HEARTH_MAIL_HOSTNAME in .env}
-      INBUXA_PUBLIC_URL: ${HEARTH_MAIL_PUBLIC_URL:?set HEARTH_MAIL_PUBLIC_URL in .env}
-      INBUXA_ADMIN_URL: ${HEARTH_MAIL_ADMIN_URL:-}
+      HEARTH_MAIL_HOSTNAME: ${HEARTH_MAIL_HOSTNAME:?set HEARTH_MAIL_HOSTNAME in .env}
+      HEARTH_MAIL_PUBLIC_URL: ${HEARTH_MAIL_PUBLIC_URL:?set HEARTH_MAIL_PUBLIC_URL in .env}
+      HEARTH_MAIL_ADMIN_URL: ${HEARTH_MAIL_ADMIN_URL:-}
       # Who signs the admin console in: "own" (this server's sign-in page)
       # or "hearth" (with docker-compose.hearth.yml; README, "The admin
       # console's sign-in").
-      INBUXA_CONSOLE_SIGNIN: ${HEARTH_MAIL_CONSOLE_SIGNIN:?set HEARTH_MAIL_CONSOLE_SIGNIN in .env (own or hearth)}
+      HEARTH_MAIL_CONSOLE_SIGNIN: ${HEARTH_MAIL_CONSOLE_SIGNIN:?set HEARTH_MAIL_CONSOLE_SIGNIN in .env (own or hearth)}
       # "all" lets JMAP and the API take passwords too (webmail and tools
       # that can't use OAuth); unset, they take tokens only.
-      INBUXA_HTTP_BASIC_AUTH: ${HEARTH_MAIL_HTTP_BASIC_AUTH:-}
+      HEARTH_MAIL_HTTP_BASIC_AUTH: ${HEARTH_MAIL_HTTP_BASIC_AUTH:-}
       # Optional: the channel to Hearth, for a server that belongs to a
       # Hearth installation (README, "The channel to Hearth"). Both lines
       # or neither; the URL is Hearth's internal listener on a network the
       # two share, never a public address.
-      # INBUXA_HEARTH_URL: http://hearth:8081
-      # INBUXA_HEARTH_KEY_FILE: /run/secrets/hearth-key
+      # HEARTH_MAIL_HEARTH_URL: http://hearth:8081
+      # HEARTH_MAIL_HEARTH_KEY_FILE: /run/secrets/hearth-key
     volumes:
-      - ./etc:/etc/inbuxa
-      - ./data:/var/lib/inbuxa
+      - ./etc:/etc/hearth-mail
+      - ./data:/var/lib/hearth-mail
       # The channel's key, with the two settings above (the same key as
       # Hearth's MAIL_SERVICE_KEY_FILE):
       # - ./secrets/hearth-key:/run/secrets/hearth-key:ro
@@ -113,20 +113,6 @@ services:
     pids_limit: 512
     networks: [default, dns]
 
-  # The admin console: static pages that call the server's API from the
-  # browser. Put it behind the same reverse proxy, on its own host name.
-  # Its port is on 127.0.0.1 only: nothing reaches it but that proxy.
-  admin:
-    image: registry.coffeylabs.org/inbuxa/inbuxa-admin:27.1-rc.24@sha256:7c03ef137f5f0d599d5735f72e5c28ae90851f7906afd206df240a3a86b95afe
-    restart: unless-stopped
-    environment:
-      API_BASE_URL: ${HEARTH_MAIL_PUBLIC_URL}
-    ports:
-      - "127.0.0.1:${HEARTH_MAIL_PORT_ADMIN:-8081}:8080"
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    mem_limit: 128m
-    networks: [default]
 
 volumes:
   pg:

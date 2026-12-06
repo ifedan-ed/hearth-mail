@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! Passkeys (passkeys spec): `inbuxa:Passkey` management (PK-5, PK-14 to
+//! Passkeys (passkeys spec): `hearth-mail:Passkey` management (PK-5, PK-14 to
 //! PK-17): starting a registration, the limit per account, renaming,
 //! removing, who reaches whose passkeys, and the audit log. Registration on
 //! the server's page (PK-6 to PK-8) and sign-in (PK-9 to PK-12), with a
@@ -32,7 +32,7 @@ use ring::{
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use store::{
-    SUBSPACE_INBUXA,
+    SUBSPACE_HEARTH_MAIL,
     registry::bootstrap::Bootstrap,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
@@ -44,8 +44,8 @@ const RP_ID: &str = "localhost";
 
 const USING: &[&str] = &[
     "urn:ietf:params:jmap:core",
-    "urn:inbuxa:jmap",
-    "urn:inbuxa:jmap:registry",
+    "urn:hearth-mail:jmap",
+    "urn:hearth-mail:jmap:registry",
 ];
 
 async fn call(account: &Account, method: &str, mut arguments: Value) -> (String, Value) {
@@ -69,17 +69,17 @@ async fn call(account: &Account, method: &str, mut arguments: Value) -> (String,
 /// PK-19: the session's flag for the signed-in account.
 async fn session_allows(account: &Account) -> Value {
     let session = account.jmap_session_object().await;
-    session.0["accounts"][account.id_string()]["accountCapabilities"]["urn:inbuxa:jmap"].clone()
+    session.0["accounts"][account.id_string()]["accountCapabilities"]["urn:hearth-mail:jmap"].clone()
 }
 
 async fn list(account: &Account, of: &Account) -> Vec<Value> {
     let (name, response) = call(
         account,
-        "inbuxa:Passkey/get",
+        "hearth-mail:Passkey/get",
         json!({"accountId": of.id_string(), "ids": null}),
     )
     .await;
-    assert_eq!(name, "inbuxa:Passkey/get", "{response}");
+    assert_eq!(name, "hearth-mail:Passkey/get", "{response}");
     response["list"].as_array().unwrap().clone()
 }
 
@@ -109,7 +109,7 @@ pub async fn test(test: &mut TestServer) {
     // that finishes it
     let (_, response) = call(
         &user,
-        "inbuxa:Passkey/set",
+        "hearth-mail:Passkey/set",
         json!({"create": {"phone": {"name": "  Phone  "}}}),
     )
     .await;
@@ -137,7 +137,7 @@ pub async fn test(test: &mut TestServer) {
     // A name is required, and what the server sets can't be sent
     let (_, response) = call(
         &user,
-        "inbuxa:Passkey/set",
+        "hearth-mail:Passkey/set",
         json!({"create": {
             "blank": {"name": "   "},
             "none": {},
@@ -161,7 +161,7 @@ pub async fn test(test: &mut TestServer) {
     // PK-14: only the name changes
     let (_, response) = call(
         &user,
-        "inbuxa:Passkey/set",
+        "hearth-mail:Passkey/set",
         json!({"update": {
             phone_id.as_str(): {"name": "Work phone"}
         }}),
@@ -173,7 +173,7 @@ pub async fn test(test: &mut TestServer) {
     );
     let (_, response) = call(
         &user,
-        "inbuxa:Passkey/set",
+        "hearth-mail:Passkey/set",
         json!({"update": {phone_id.as_str(): {"rpId": "example.com"}}}),
     )
     .await;
@@ -189,7 +189,7 @@ pub async fn test(test: &mut TestServer) {
     for n in 0..10 {
         create.insert(format!("k{n}"), json!({"name": format!("Key {n}")}));
     }
-    let (_, response) = call(&user, "inbuxa:Passkey/set", json!({"create": create})).await;
+    let (_, response) = call(&user, "hearth-mail:Passkey/set", json!({"create": create})).await;
     let made = response["created"].as_object().map_or(0, |m| m.len());
     assert_eq!(made, 9, "{response}");
     let over = response["notCreated"]
@@ -204,14 +204,14 @@ pub async fn test(test: &mut TestServer) {
     // Someone else's passkeys are out of reach for an ordinary account
     let (name, response) = call(
         &other,
-        "inbuxa:Passkey/get",
+        "hearth-mail:Passkey/get",
         json!({"accountId": user.id_string(), "ids": null}),
     )
     .await;
     assert_eq!(name, "error", "another user read passkeys: {response}");
     let (_, response) = call(
         &other,
-        "inbuxa:Passkey/set",
+        "hearth-mail:Passkey/set",
         json!({"accountId": user.id_string(), "destroy": [phone_id]}),
     )
     .await;
@@ -232,7 +232,7 @@ pub async fn test(test: &mut TestServer) {
         .collect::<Vec<_>>();
     let (_, response) = call(
         &admin,
-        "inbuxa:Passkey/set",
+        "hearth-mail:Passkey/set",
         json!({"accountId": user.id_string(), "destroy": all_ids}),
     )
     .await;
@@ -246,12 +246,12 @@ pub async fn test(test: &mut TestServer) {
     // PK-17: made and removed are in the audit log, by name
     let (_, response) = call(
         &admin,
-        "inbuxa:AuditEvent/query",
-        json!({"filter": {"targetKind": "inbuxa:Passkey"}}),
+        "hearth-mail:AuditEvent/query",
+        json!({"filter": {"targetKind": "hearth-mail:Passkey"}}),
     )
     .await;
     let ids = response["ids"].clone();
-    let (_, response) = call(&admin, "inbuxa:AuditEvent/get", json!({"ids": ids})).await;
+    let (_, response) = call(&admin, "hearth-mail:AuditEvent/get", json!({"ids": ids})).await;
     let events = response["list"].as_array().unwrap();
     assert!(
         events
@@ -477,7 +477,7 @@ async fn register(body: Value) -> Value {
 async fn start_registration(user: &Account, name: &str) -> (String, String) {
     let (_, response) = call(
         user,
-        "inbuxa:Passkey/set",
+        "hearth-mail:Passkey/set",
         json!({"create": {"k": {"name": name}}}),
     )
     .await;
@@ -773,7 +773,7 @@ async fn policy(admin: &Account, user: &Account, key: &SoftKey, client_id: &str)
         .await;
     let (_, response) = call(
         user,
-        "inbuxa:Passkey/set",
+        "hearth-mail:Passkey/set",
         json!({"create": {"k": {"name": "Fourth"}}}),
     )
     .await;
@@ -807,7 +807,7 @@ async fn policy(admin: &Account, user: &Account, key: &SoftKey, client_id: &str)
         .await;
     let (_, response) = call(
         user,
-        "inbuxa:Passkey/set",
+        "hearth-mail:Passkey/set",
         json!({"create": {"k": {"name": "Off"}}}),
     )
     .await;
@@ -944,7 +944,7 @@ async fn upgraded_install(test: &TestServer, admin: &Account) {
             .await;
         for permission in PASSKEY_PERMISSIONS {
             batch.clear(ValueClass::Any(AnyClass {
-                subspace: SUBSPACE_INBUXA,
+                subspace: SUBSPACE_HEARTH_MAIL,
                 key: format!("{prefix}{}", permission.as_str()).into_bytes(),
             }));
         }
@@ -963,7 +963,7 @@ async fn upgraded_install(test: &TestServer, admin: &Account) {
             vec![],
         )
         .await;
-    let (name, response) = call(&before, "inbuxa:Passkey/get", json!({"ids": null})).await;
+    let (name, response) = call(&before, "hearth-mail:Passkey/get", json!({"ids": null})).await;
     assert_eq!(name, "error", "refused before the upgrade: {response}");
 
     // The upgrade: start-up grants them once

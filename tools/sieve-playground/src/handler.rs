@@ -7,7 +7,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-// inbuxa: the server's sieve-rs (0.7) hands the host one Event at a time and
+// Hearth Mail: the server's sieve-rs (0.7) hands the host one Event at a time and
 // takes an Input back, where the playground this came from implemented a
 // Handler trait; the answers and the events recorded are the same.
 

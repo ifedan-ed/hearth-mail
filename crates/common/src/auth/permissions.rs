@@ -23,7 +23,7 @@ use types::id::Id;
 use utils::map::vec_map::VecMap;
 
 impl Server {
-    /// inbuxa: whether this account may look through the server's accounts.
+    /// Hearth Mail: whether this account may look through the server's accounts.
     /// `allowDirectoryQueries` decides, except for those who can list accounts
     /// anyway. The `jmapPrincipal*` and `davPrincipal*` permissions don't count
     /// here: every default user role holds them.
@@ -75,7 +75,7 @@ impl Server {
                 .caused_by(trc::location!())?
         }
 
-        // inbuxa: MT-13, MT-14, MT-15: cut down to what the tenant allows
+        // Hearth Mail: MT-13, MT-14, MT-15: cut down to what the tenant allows
         if let Some(tenant_id) = tenant_id {
             self.apply_tenant_ceiling(&mut permissions, tenant_id)
                 .await
@@ -85,14 +85,14 @@ impl Server {
         Ok(permissions)
     }
 
-    /// inbuxa: MT-13. The tenant's roles give the base; its own permission
-    /// lists adjust it (`inbuxa_features::tenancy::ceiling`).
+    /// Hearth Mail: MT-13. The tenant's roles give the base; its own permission
+    /// lists adjust it (`hearth_mail_features::tenancy::ceiling`).
     async fn apply_tenant_ceiling(
         &self,
         permissions: &mut PermissionsGroup,
         tenant_id: u32,
     ) -> trc::Result<()> {
-        use inbuxa_features::tenancy::ceiling::{Policy, ceiling};
+        use hearth_mail_features::tenancy::ceiling::{Policy, ceiling};
 
         let tenant = self.tenant(tenant_id).await?;
         let base = self
@@ -111,19 +111,19 @@ impl Server {
             },
         };
         ceiling(base, policy).apply(&mut permissions.enabled, &mut permissions.disabled);
-        // inbuxa: MT-1, MT-15: impersonation would reach beyond the tenant
+        // Hearth Mail: MT-1, MT-15: impersonation would reach beyond the tenant
         permissions.disabled.set(Permission::Impersonate as usize);
-        // inbuxa: LH-13: only server-level administrators see or place
+        // Hearth Mail: LH-13: only server-level administrators see or place
         // holds, and a hold may concern the tenant's own administrator
         for permission in [
             Permission::SysLegalHoldGet,
             Permission::SysLegalHoldCreate,
             Permission::SysLegalHoldUpdate,
             Permission::SysLegalHoldExport,
-            // inbuxa: DL-20: the lists and the check are the server's
+            // Hearth Mail: DL-20: the lists and the check are the server's
             Permission::SysDeliverabilityUpdate,
             Permission::SysDeliverabilityCheck,
-            // inbuxa: system Sieve scripts run with the trusted functions,
+            // Hearth Mail: system Sieve scripts run with the trusted functions,
             // whose `exec` starts any program as the server's user: no tenant
             // policy hands that out
             Permission::SysSieveSystemScriptCreate,
@@ -146,7 +146,7 @@ impl Server {
             .map(|permissions| access_token.can_grant_permissions(permissions))
     }
 
-    /// inbuxa: SCIM-13: only the permissions a change adds to an account
+    /// Hearth Mail: SCIM-13: only the permissions a change adds to an account
     pub async fn can_change_permissions(
         &self,
         access_token: &AccessToken,
@@ -225,7 +225,7 @@ impl AccessToken {
         } else {
             requested_permissions.difference(self.permissions_bits());
         }
-        // inbuxa: journaling, JR-18: whoever sets up journals may give
+        // Hearth Mail: journaling, JR-18: whoever sets up journals may give
         // others (or, through a role, themselves) the reading of them,
         // which administrators don't hold by default; the role change is
         // in the audit log. Hearth Mail: not from a console session on a
@@ -334,7 +334,7 @@ impl Default for DefaultPermissions {
                     default.tenant.push(permission);
                 }
                 Permission::Impersonate
-                // inbuxa: LH-13: holds are the server administrator's alone
+                // Hearth Mail: LH-13: holds are the server administrator's alone
                 | Permission::SysLegalHoldGet
                 | Permission::SysLegalHoldCreate
                 | Permission::SysLegalHoldUpdate
@@ -349,24 +349,24 @@ impl Default for DefaultPermissions {
                     default.superuser.push(permission);
                     default.tenant.push(permission);
                 }
-                // inbuxa: MT-12: a tenant administrator reads its own tenant
+                // Hearth Mail: MT-12: a tenant administrator reads its own tenant
                 Permission::SysTenantGet | Permission::SysTenantQuery => {
                     default.superuser.push(permission);
                     default.tenant.push(permission);
                 }
-                // inbuxa: AU-9: a tenant administrator reads and exports
+                // Hearth Mail: AU-9: a tenant administrator reads and exports
                 // its tenant's audit log; retention stays the server's
                 Permission::SysAuditGet | Permission::SysAuditExport => {
                     default.superuser.push(permission);
                     default.tenant.push(permission);
                 }
-                // inbuxa: personal-data catalog: the data inventory, the
+                // Hearth Mail: personal-data catalog: the data inventory, the
                 // server's or, inside a tenant, the tenant's slice
                 Permission::SysComplianceGet => {
                     default.superuser.push(permission);
                     default.tenant.push(permission);
                 }
-                // inbuxa: deliverability spec, DL-20: a tenant administrator
+                // Hearth Mail: deliverability spec, DL-20: a tenant administrator
                 // reads its own domains' findings; the lists and the check
                 // itself are the server's
                 Permission::SysDeliverabilityGet => {
@@ -376,13 +376,13 @@ impl Default for DefaultPermissions {
                 Permission::SysDeliverabilityUpdate | Permission::SysDeliverabilityCheck => {
                     default.superuser.push(permission);
                 }
-                // inbuxa: scheduled-reports spec, RP-22: a tenant administrator
+                // Hearth Mail: scheduled-reports spec, RP-22: a tenant administrator
                 // makes reports for their own tenant, which the server limits
                 Permission::SysScheduledReportGet | Permission::SysScheduledReportUpdate => {
                     default.superuser.push(permission);
                     default.tenant.push(permission);
                 }
-                // inbuxa: DLP and mail flow rules, and held mail, are the
+                // Hearth Mail: DLP and mail flow rules, and held mail, are the
                 // server's: never a tenant's (dlp-and-mail-flow-rules spec,
                 // settled answer 3)
                 Permission::SysMailRuleGet
@@ -391,19 +391,19 @@ impl Default for DefaultPermissions {
                 | Permission::SysDlpPolicyUpdate
                 | Permission::SysDlpReviewGet
                 | Permission::SysDlpReviewUpdate
-                // inbuxa: every security check is server-wide (security
+                // Hearth Mail: every security check is server-wide (security
                 // to-do list spec)
                 | Permission::SysSecurityAccept => {
                     default.superuser.push(permission);
                 }
-                // inbuxa: journals are the server's; administrators set them
+                // Hearth Mail: journals are the server's; administrators set them
                 // up but read what's journaled only if granted it
                 // (journaling spec, JR-18, settled answer 5)
                 Permission::SysJournalGet | Permission::SysJournalUpdate => {
                     default.superuser.push(permission);
                 }
                 Permission::SysJournalSearch | Permission::SysJournalExport => {}
-                // inbuxa: a relay serves the whole downstream, never a
+                // Hearth Mail: a relay serves the whole downstream, never a
                 // tenant (relay spec, "Registry objects")
                 Permission::SysRelayGet
                 | Permission::SysRelayUpdate
@@ -411,27 +411,27 @@ impl Default for DefaultPermissions {
                 | Permission::SysRelayQueueUpdate => {
                     default.superuser.push(permission);
                 }
-                // inbuxa: migrations spec, MG-10: a migration writes into
+                // Hearth Mail: migrations spec, MG-10: a migration writes into
                 // the whole server, so only its administrators run one
                 Permission::SysMigrationRun => {
                     default.superuser.push(permission);
                 }
-                // inbuxa: store-check spec, SV-9: a check reads every
+                // Hearth Mail: store-check spec, SV-9: a check reads every
                 // account's data, so only the server's administrators run one
                 Permission::SysStoreCheck => {
                     default.superuser.push(permission);
                 }
-                // inbuxa: store-snapshot spec, SN-8: a snapshot holds every
+                // Hearth Mail: store-snapshot spec, SN-8: a snapshot holds every
                 // account's data, so only the server's administrators take one
                 Permission::SysStoreSnapshot => {
                     default.superuser.push(permission);
                 }
-                // inbuxa: blob-store-change spec, BM-9: a copy reads and
+                // Hearth Mail: blob-store-change spec, BM-9: a copy reads and
                 // writes every account's blobs
                 Permission::SysBlobStoreChange => {
                     default.superuser.push(permission);
                 }
-                // inbuxa: AL-12: tenant administrators lock and delegate
+                // Hearth Mail: AL-12: tenant administrators lock and delegate
                 // within their tenant
                 Permission::SysAccountLockGet
                 | Permission::SysAccountLockCreate
@@ -466,7 +466,7 @@ impl Default for DefaultPermissions {
                         default.user.push(permission);
                         default.superuser.push(permission);
                     } else if name.starts_with("sysPasskey") {
-                        // inbuxa: passkeys spec: people manage their own,
+                        // Hearth Mail: passkeys spec: people manage their own,
                         // and administrators remove them for recovery (PK-16)
                         default.user.push(permission);
                         default.tenant.push(permission);

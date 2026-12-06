@@ -7,7 +7,7 @@
 //! Turning the legacy-protocols switch, and making it true of the running
 //! server (legacy-protocols spec, LP-1, LP-2 and LP-5).
 //!
-//! Two halves meet here. `inbuxa_features::security` decides what the policy
+//! Two halves meet here. `hearth_mail_features::security` decides what the policy
 //! means and owns the listener **objects**; [`ListenerControl`] owns the
 //! running **sockets**. Neither can do the job alone, and only `Server` has
 //! both, so the join lives here.
@@ -32,7 +32,7 @@
 
 use crate::{Server, auth::AccessToken, config::server::Listeners, network::TcpAcceptor};
 use directory::Credentials;
-use inbuxa_features::security::{
+use hearth_mail_features::security::{
     legacy_use::{self, LegacyUse},
     listeners,
     protocol_policy::{self, ProtocolPolicy, SUBMISSION, SWITCHED, SavedListener, Switches},
@@ -328,28 +328,28 @@ impl LegacyProtocol {
     pub fn refusal(&self, scope: RefusalScope) -> &'static str {
         match (scope, self) {
             (RefusalScope::Server, LegacyProtocol::Imap) => {
-                "This server allows only inbuxa webmail and JMAP apps. This mail app can't sign in."
+                "This server allows only Hearth Mail webmail and JMAP apps. This mail app can't sign in."
             }
             (RefusalScope::Server, LegacyProtocol::Pop3) => {
-                "[AUTH] This server allows only inbuxa webmail and JMAP apps. This mail app can't sign in."
+                "[AUTH] This server allows only Hearth Mail webmail and JMAP apps. This mail app can't sign in."
             }
             (RefusalScope::Server, LegacyProtocol::ManageSieve) => {
-                "This server allows only inbuxa webmail and JMAP apps."
+                "This server allows only Hearth Mail webmail and JMAP apps."
             }
             (RefusalScope::Server, LegacyProtocol::Submission) => {
-                "535 5.7.0 This server allows only inbuxa webmail and JMAP apps. This mail app can't send.\r\n"
+                "535 5.7.0 This server allows only Hearth Mail webmail and JMAP apps. This mail app can't send.\r\n"
             }
             (RefusalScope::Tenant(_), LegacyProtocol::Imap) => {
-                "Your organization allows only inbuxa webmail and JMAP apps. This mail app can't sign in."
+                "Your organization allows only Hearth Mail webmail and JMAP apps. This mail app can't sign in."
             }
             (RefusalScope::Tenant(_), LegacyProtocol::Pop3) => {
-                "[AUTH] Your organization allows only inbuxa webmail and JMAP apps. This mail app can't sign in."
+                "[AUTH] Your organization allows only Hearth Mail webmail and JMAP apps. This mail app can't sign in."
             }
             (RefusalScope::Tenant(_), LegacyProtocol::ManageSieve) => {
-                "Your organization allows only inbuxa webmail and JMAP apps."
+                "Your organization allows only Hearth Mail webmail and JMAP apps."
             }
             (RefusalScope::Tenant(_), LegacyProtocol::Submission) => {
-                "535 5.7.0 Your organization allows only inbuxa webmail and JMAP apps. This mail app can't send.\r\n"
+                "535 5.7.0 Your organization allows only Hearth Mail webmail and JMAP apps. This mail app can't send.\r\n"
             }
         }
     }
@@ -643,7 +643,7 @@ mod tests {
         let server = RefusalScope::Server;
         assert_eq!(
             LegacyProtocol::Imap.refusal(server),
-            "This server allows only inbuxa webmail and JMAP apps. This mail app can't sign in."
+            "This server allows only Hearth Mail webmail and JMAP apps. This mail app can't sign in."
         );
         assert!(
             LegacyProtocol::Pop3
@@ -652,11 +652,11 @@ mod tests {
         );
         assert_eq!(
             LegacyProtocol::ManageSieve.refusal(server),
-            "This server allows only inbuxa webmail and JMAP apps."
+            "This server allows only Hearth Mail webmail and JMAP apps."
         );
         assert_eq!(
             LegacyProtocol::Submission.refusal(server),
-            "535 5.7.0 This server allows only inbuxa webmail and JMAP apps. This mail app can't send.\r\n"
+            "535 5.7.0 This server allows only Hearth Mail webmail and JMAP apps. This mail app can't send.\r\n"
         );
     }
 
@@ -666,19 +666,19 @@ mod tests {
         let tenant = RefusalScope::Tenant(7);
         assert_eq!(
             LegacyProtocol::Imap.refusal(tenant),
-            "Your organization allows only inbuxa webmail and JMAP apps. This mail app can't sign in."
+            "Your organization allows only Hearth Mail webmail and JMAP apps. This mail app can't sign in."
         );
         assert_eq!(
             LegacyProtocol::Pop3.refusal(tenant),
-            "[AUTH] Your organization allows only inbuxa webmail and JMAP apps. This mail app can't sign in."
+            "[AUTH] Your organization allows only Hearth Mail webmail and JMAP apps. This mail app can't sign in."
         );
         assert_eq!(
             LegacyProtocol::ManageSieve.refusal(tenant),
-            "Your organization allows only inbuxa webmail and JMAP apps."
+            "Your organization allows only Hearth Mail webmail and JMAP apps."
         );
         assert_eq!(
             LegacyProtocol::Submission.refusal(tenant),
-            "535 5.7.0 Your organization allows only inbuxa webmail and JMAP apps. This mail app can't send.\r\n"
+            "535 5.7.0 Your organization allows only Hearth Mail webmail and JMAP apps. This mail app can't send.\r\n"
         );
         let err = LegacyProtocol::Imap.refused(tenant, Some("example.org".into()));
         assert_eq!(err.value_as_str(trc::Key::Policy), Some("tenant"));
@@ -718,7 +718,7 @@ mod tests {
 
     #[test]
     fn what_is_off_for_one_account_or_domain() {
-        use inbuxa_features::security::protocol_policy::LegacyProtocols;
+        use hearth_mail_features::security::protocol_policy::LegacyProtocols;
         let mut server = ProtocolPolicy::default();
         server.set("pop3", LegacyProtocols::Disabled);
         let mut tenant = TenantProtocolPolicy::default();

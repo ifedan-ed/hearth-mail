@@ -6,49 +6,49 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-pub mod account_lock; // inbuxa: account lock with delegation
+pub mod account_lock; // Hearth Mail: account lock with delegation
 pub mod ai;
 pub mod ai_calibration;
 pub mod ai_explain;
 pub mod antispam;
-pub mod audit; // inbuxa: the audit log
+pub mod audit; // Hearth Mail: the audit log
 pub mod authentication;
 pub mod authorization;
-pub mod auto_reload; // inbuxa: registry writes apply at once
-pub mod blob_store_change; // inbuxa: a change of blob store
+pub mod auto_reload; // Hearth Mail: registry writes apply at once
+pub mod blob_store_change; // Hearth Mail: a change of blob store
 pub mod branding;
-pub mod compliance; // inbuxa: the compliance roles
+pub mod compliance; // Hearth Mail: the compliance roles
 pub mod console_signin; // Hearth Mail: the admin console through Hearth
 pub mod crypto;
-pub mod deliverability; // inbuxa: the deliverability check
+pub mod deliverability; // Hearth Mail: the deliverability check
 pub mod delivery;
 pub mod directory;
-pub mod front_ends; // inbuxa: C-4, where the front ends are
+pub mod front_ends; // Hearth Mail: C-4, where the front ends are
 pub mod hearth_auth; // Hearth Mail: sign-ins with a Hearth app password
 pub mod hearth_password; // Hearth Mail: Hearth reading an account's own password hash
-pub mod journal; // inbuxa: journaling
-pub mod legal_hold; // inbuxa: legal hold
-pub mod mail_rules; // inbuxa: DLP and mail flow rules
+pub mod journal; // Hearth Mail: journaling
+pub mod legal_hold; // Hearth Mail: legal hold
+pub mod mail_rules; // Hearth Mail: DLP and mail flow rules
 pub mod masked_email;
-pub mod masked_secrets; // inbuxa: "****" is never saved as a secret
-pub mod migration; // inbuxa: migrations into this server
+pub mod masked_secrets; // Hearth Mail: "****" is never saved as a secret
+pub mod migration; // Hearth Mail: migrations into this server
 pub mod monitoring;
 pub mod oidc;
-pub mod passkeys; // inbuxa: passkeys
+pub mod passkeys; // Hearth Mail: passkeys
 pub mod purge;
 pub mod quota;
-pub mod relay; // inbuxa: inbuxa Relay
-pub mod reload; // inbuxa: reloads and build errors
-pub mod scheduled_reports; // inbuxa: scheduled reports and the weekly digest
+pub mod relay; // Hearth Mail: Hearth Mail Relay
+pub mod reload; // Hearth Mail: reloads and build errors
+pub mod scheduled_reports; // Hearth Mail: scheduled reports and the weekly digest
 pub mod security;
-pub mod security_acceptances; // inbuxa: accepted security to-do items
+pub mod security_acceptances; // Hearth Mail: accepted security to-do items
 pub mod send_limit; // Hearth Mail: the daily sending limit
-pub mod sharing_policy; // inbuxa: MA-C, who may share mail
-pub mod store_check; // inbuxa: checking the store's blobs
-pub mod store_snapshot; // inbuxa: a snapshot of the store
+pub mod sharing_policy; // Hearth Mail: MA-C, who may share mail
+pub mod store_check; // Hearth Mail: checking the store's blobs
+pub mod store_snapshot; // Hearth Mail: a snapshot of the store
 pub mod task;
 pub mod tenant;
-pub mod tracer_reload; // inbuxa: tracers start over when their settings change
+pub mod tracer_reload; // Hearth Mail: tracers start over when their settings change
 pub mod undelete;
 
 use crate::utils::server::TestServerBuilder;
@@ -73,7 +73,7 @@ pub async fn system_tests() {
             ..Default::default()
         })
         .await
-        // inbuxa: these share with accounts they have nothing else to do with
+        // Hearth Mail: these share with accounts they have nothing else to do with
         .with_object(registry::schema::structs::Sharing {
             allow_directory_queries: true,
             ..Default::default()

@@ -28,7 +28,7 @@ impl<T: SessionStream> Session<T> {
         if !self.stream.is_tls() {
             response.extend_from_slice(b"\"STARTTLS\"\r\n");
         }
-        // inbuxa: bearer tokens are only offered over TLS, and nothing is
+        // Hearth Mail: bearer tokens are only offered over TLS, and nothing is
         // offered on clear text with plain-text sign-in off (STARTTLS is)
         if self.stream.is_tls() {
             response.extend_from_slice(b"\"SASL\" \"PLAIN OAUTHBEARER XOAUTH2\"\r\n");

@@ -45,7 +45,7 @@ impl PostgresStore {
         bounded(conn, result, limit)
     }
 
-    /// inbuxa: reads every key in one round trip (`k = ANY($1)`) and
+    /// Hearth Mail: reads every key in one round trip (`k = ANY($1)`) and
     /// returns the values in the keys' order, `None` for a missing key.
     /// All keys must live in the same subspace; the dispatcher checks.
     pub(crate) async fn get_values<U>(&self, keys: &[impl Key]) -> trc::Result<Vec<Option<U>>>
@@ -115,7 +115,7 @@ impl PostgresStore {
         let end = params.end.serialize(0);
         let keys = if params.values { "k, v" } else { "k" };
 
-        // inbuxa: a scan may run for hours, so the query limit bounds each
+        // Hearth Mail: a scan may run for hours, so the query limit bounds each
         // wait for the database (preparing, the query starting, the next
         // row) rather than the scan. A wait that runs out closes the
         // connection.

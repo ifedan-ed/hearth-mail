@@ -227,7 +227,7 @@ impl<T: SessionStream> Session<T> {
                     Rights::DeleteMailbox,
                     Rights::Post,
                 ];
-                // inbuxa: MA-D0: a group's members don't share its mailboxes on.
+                // Hearth Mail: MA-D0: a group's members don't share its mailboxes on.
                 if !access_token.is_group_member_only(mailbox_id.account_id) {
                     rights.push(Rights::Administer);
                 }
@@ -279,7 +279,7 @@ impl<T: SessionStream> Session<T> {
                 .await
                 .imap_ctx(&arguments.tag, trc::location!())?;
 
-            // inbuxa: MA-D0: a group's members don't share its mailboxes on.
+            // Hearth Mail: MA-D0: a group's members don't share its mailboxes on.
             if access_token.is_group_member_only(mailbox_id.account_id) {
                 return Err(trc::ImapEvent::Error
                     .into_err()
@@ -306,7 +306,7 @@ impl<T: SessionStream> Session<T> {
                         .caused_by(trc::location!())
                 })?;
 
-            // inbuxa: MT-3: grants stay within the owner's tenant, refused
+            // Hearth Mail: MT-3: grants stay within the owner's tenant, refused
             // as if the account didn't exist
             let owner_tenant = data
                 .server
@@ -328,7 +328,7 @@ impl<T: SessionStream> Session<T> {
                     .caused_by(trc::location!()));
             }
 
-            // inbuxa: with directory queries off, nobody new can be added, or
+            // Hearth Mail: with directory queries off, nobody new can be added, or
             // SETACL followed by GETACL would name any account. Refused as if
             // the account didn't exist.
             if !data.server.can_read_directory(&access_token)
@@ -404,7 +404,7 @@ impl<T: SessionStream> Session<T> {
                 }
             }
 
-            // inbuxa: MA-C: with mail sharing off, nobody here starts or
+            // Hearth Mail: MA-C: with mail sharing off, nobody here starts or
             // widens a share (narrowing or ending one is always allowed)
             let had = current_mailbox
                 .inner

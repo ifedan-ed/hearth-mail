@@ -9,7 +9,7 @@
 #
 # Three kinds of entry:
 #   [object."x:Name"]      a registry object from resources/schema/schema.json.gz
-#   [object."inbuxa:Name"] one of inbuxa's own JMAP objects (crates/jmap-proto)
+#   [object."hearth-mail:Name"] one of Hearth Mail's own JMAP objects (crates/jmap-proto)
 #   [source."name"]        anything that is no object: files, exporters, lookups
 #
 # An object's `default = "none"` covers every property not listed under its
@@ -25,17 +25,17 @@ scope = ["tenant", "server"]
 retention = ["unbounded", "object-life", "receiver"]
 
 # ---------------------------------------------------------------------------
-# inbuxa's own objects. `file` names the jmap-proto source whose property
+# Hearth Mail's own objects. `file` names the jmap-proto source whose property
 # names the check reads.
 
-[object."inbuxa:AuditEvent"]
-file = "inbuxa_audit.rs"
+[object."hearth-mail:AuditEvent"]
+file = "hearth_mail_audit.rs"
 default = "none"
 whose = ["administrator", "holder", "correspondent"]
 where = ["data-store"]
 scope = "tenant"
-retention = { setting = "inbuxa:AuditSettings.keepForDays" }
-[object."inbuxa:AuditEvent".properties]
+retention = { setting = "hearth-mail:AuditSettings.keepForDays" }
+[object."hearth-mail:AuditEvent".properties]
 actor = ["identifier"]
 via = ["identifier"]
 remoteIp = ["network"]
@@ -45,33 +45,33 @@ details = ["content"]
 reason = ["content"]
 at = ["metadata"]
 
-[object."inbuxa:AuditExport"]
-file = "inbuxa_audit.rs"
+[object."hearth-mail:AuditExport"]
+file = "hearth_mail_audit.rs"
 default = "none"
 whose = ["administrator", "holder", "correspondent"]
 where = ["blob-store"]
 scope = "tenant"
 retention = { setting = "x:Jmap.uploadTtl" }
-[object."inbuxa:AuditExport".properties]
+[object."hearth-mail:AuditExport".properties]
 blobId = ["identifier", "network", "content"]
 filter = ["identifier"]
 
-[object."inbuxa:AuditSettings"]
-file = "inbuxa_audit.rs"
+[object."hearth-mail:AuditSettings"]
+file = "hearth_mail_audit.rs"
 default = "none"
 
-[object."inbuxa:AuditVerification"]
-file = "inbuxa_audit.rs"
+[object."hearth-mail:AuditVerification"]
+file = "hearth_mail_audit.rs"
 default = "none"
 
-[object."inbuxa:AccountLock"]
-file = "inbuxa_account_lock.rs"
+[object."hearth-mail:AccountLock"]
+file = "hearth_mail_account_lock.rs"
 default = "none"
 whose = ["holder", "administrator"]
 where = ["data-store"]
 scope = "tenant"
 retention = "unbounded"
-[object."inbuxa:AccountLock".properties]
+[object."hearth-mail:AccountLock".properties]
 accountId = ["identifier"]
 name = ["identifier"]
 reason = ["content"]
@@ -79,18 +79,18 @@ lockedAt = ["metadata"]
 lockedBy = ["identifier"]
 delegates = ["identifier"]
 
-[object."inbuxa:DlpSettings"]
-file = "inbuxa_dlp_settings.rs"
+[object."hearth-mail:DlpSettings"]
+file = "hearth_mail_dlp_settings.rs"
 default = "none"
 
-[object."inbuxa:HeldMessage"]
-file = "inbuxa_held_message.rs"
+[object."hearth-mail:HeldMessage"]
+file = "hearth_mail_held_message.rs"
 default = "none"
 whose = ["holder", "correspondent"]
 where = ["data-store", "blob-store"]
 scope = "server"
 retention = "object-life"
-[object."inbuxa:HeldMessage".properties]
+[object."hearth-mail:HeldMessage".properties]
 sender = ["identifier", "contact"]
 recipients = ["identifier", "contact"]
 subject = ["content"]
@@ -98,14 +98,14 @@ preview = ["content"]
 note = ["content"]
 counts = ["metadata"]
 
-[object."inbuxa:MailRule"]
-file = "inbuxa_mail_rule.rs"
+[object."hearth-mail:MailRule"]
+file = "hearth_mail_mail_rule.rs"
 default = "none"
 whose = ["administrator", "holder", "correspondent"]
 where = ["data-store"]
 scope = "server"
 retention = "unbounded"
-[object."inbuxa:MailRule".properties]
+[object."hearth-mail:MailRule".properties]
 name = ["content"]
 description = ["content"]
 conditions = ["contact", "content"]
@@ -113,14 +113,14 @@ exceptions = ["contact", "content"]
 actions = ["contact", "content"]
 createdBy = ["identifier"]
 
-[object."inbuxa:Relay"]
-file = "inbuxa_relay.rs"
+[object."hearth-mail:Relay"]
+file = "hearth_mail_relay.rs"
 default = "none"
 whose = ["administrator"]
 where = ["data-store"]
 scope = "server"
 retention = "unbounded"
-[object."inbuxa:Relay".properties]
+[object."hearth-mail:Relay".properties]
 name = ["content"]
 description = ["content"]
 address = ["network"]
@@ -132,39 +132,39 @@ links = ["network"]
 createdBy = ["identifier"]
 
 # Kept at the relay, read over the link when asked; nothing stored here
-[object."inbuxa:RelayMessage"]
-file = "inbuxa_relay_message.rs"
+[object."hearth-mail:RelayMessage"]
+file = "hearth_mail_relay_message.rs"
 default = "none"
 whose = ["holder", "correspondent"]
 where = ["external"]
 scope = "server"
 retention = "object-life"
-[object."inbuxa:RelayMessage".properties]
+[object."hearth-mail:RelayMessage".properties]
 envelope = ["identifier", "contact"]
 session = ["network", "identifier"]
 deliveryStatus = ["identifier", "network"]
 doorChecks = ["network"]
 
-[object."inbuxa:Journal"]
-file = "inbuxa_journal.rs"
+[object."hearth-mail:Journal"]
+file = "hearth_mail_journal.rs"
 default = "none"
 whose = ["administrator"]
 where = ["data-store"]
 scope = "server"
 retention = "unbounded"
-[object."inbuxa:Journal".properties]
+[object."hearth-mail:Journal".properties]
 name = ["content"]
 description = ["content"]
 createdBy = ["identifier"]
 
-[object."inbuxa:Passkey"]
-file = "inbuxa_passkey.rs"
+[object."hearth-mail:Passkey"]
+file = "hearth_mail_passkey.rs"
 default = "none"
 whose = ["holder"]
 where = ["data-store"]
 scope = "tenant"
 retention = "object-life"
-[object."inbuxa:Passkey".properties]
+[object."hearth-mail:Passkey".properties]
 accountId = ["identifier"]
 name = ["content"]
 registrationUrl = ["credential"]
@@ -172,97 +172,97 @@ transports = ["metadata"]
 createdAt = ["metadata"]
 lastUsedAt = ["metadata"]
 
-[object."inbuxa:SecurityAcceptance"]
-file = "inbuxa_security_acceptance.rs"
+[object."hearth-mail:SecurityAcceptance"]
+file = "hearth_mail_security_acceptance.rs"
 default = "none"
 whose = ["administrator"]
 where = ["data-store"]
 scope = "server"
 retention = "object-life"
-[object."inbuxa:SecurityAcceptance".properties]
+[object."hearth-mail:SecurityAcceptance".properties]
 note = ["content"]
 acceptedBy = ["identifier"]
 
-[object."inbuxa:JournalEntry"]
-file = "inbuxa_journal_entry.rs"
+[object."hearth-mail:JournalEntry"]
+file = "hearth_mail_journal_entry.rs"
 default = "none"
 whose = ["holder", "correspondent"]
 where = ["data-store", "blob-store"]
 scope = "server"
-retention = { setting = "inbuxa:Journal.retentionDays" }
-[object."inbuxa:JournalEntry".properties]
+retention = { setting = "hearth-mail:Journal.retentionDays" }
+[object."hearth-mail:JournalEntry".properties]
 sender = ["identifier", "contact"]
 recipients = ["identifier", "contact"]
 subject = ["content"]
 messageId = ["identifier"]
 report = ["content", "identifier", "contact", "metadata"]
 
-[object."inbuxa:JournalExport"]
-file = "inbuxa_journal_entry.rs"
+[object."hearth-mail:JournalExport"]
+file = "hearth_mail_journal_entry.rs"
 default = "none"
 whose = ["holder", "correspondent"]
 where = ["blob-store"]
 scope = "server"
 retention = { setting = "x:Jmap.uploadTtl" }
-[object."inbuxa:JournalExport".properties]
+[object."hearth-mail:JournalExport".properties]
 blobId = ["identifier", "contact", "content"]
 filter = ["identifier", "contact"]
 reason = ["content"]
 
-[object."inbuxa:JournalVerification"]
-file = "inbuxa_journal_entry.rs"
+[object."hearth-mail:JournalVerification"]
+file = "hearth_mail_journal_entry.rs"
 default = "none"
 
 # The deliverability check (deliverability spec): facts about the server's own
 # addresses, names and domains. The blocklists it asks see those addresses and
 # domains, as they would whenever anyone checks mail from the server; nothing
 # about people is sent or kept.
-[object."inbuxa:DeliverabilityReport"]
-file = "inbuxa_deliverability_report.rs"
+[object."hearth-mail:DeliverabilityReport"]
+file = "hearth_mail_deliverability_report.rs"
 default = "none"
 
-[object."inbuxa:DeliverabilitySettings"]
-file = "inbuxa_deliverability_settings.rs"
+[object."hearth-mail:DeliverabilitySettings"]
+file = "hearth_mail_deliverability_settings.rs"
 default = "none"
 
-[object."inbuxa:ScheduledReport"]
-file = "inbuxa_scheduled_report.rs"
+[object."hearth-mail:ScheduledReport"]
+file = "hearth_mail_scheduled_report.rs"
 default = "none"
 whose = ["administrator"]
 where = ["data-store"]
 scope = "tenant"
 retention = "object-life"
-[object."inbuxa:ScheduledReport".properties]
+[object."hearth-mail:ScheduledReport".properties]
 recipients = ["contact"]
 
-[object."inbuxa:ReportExport"]
-file = "inbuxa_report_export.rs"
+[object."hearth-mail:ReportExport"]
+file = "hearth_mail_report_export.rs"
 default = "none"
 whose = ["administrator", "holder", "correspondent"]
 where = ["blob-store"]
 scope = "tenant"
 retention = { setting = "x:Jmap.uploadTtl" }
-[object."inbuxa:ReportExport".properties]
+[object."hearth-mail:ReportExport".properties]
 blobId = ["contact", "network", "metadata"]
 
-[object."inbuxa:ScheduledReportSettings"]
-file = "inbuxa_scheduled_report_settings.rs"
+[object."hearth-mail:ScheduledReportSettings"]
+file = "hearth_mail_scheduled_report_settings.rs"
 default = "none"
 whose = ["administrator"]
 where = ["data-store"]
 scope = "server"
 retention = "unbounded"
-[object."inbuxa:ScheduledReportSettings".properties]
+[object."hearth-mail:ScheduledReportSettings".properties]
 fromAddress = ["contact"]
 
-[object."inbuxa:LegalHold"]
-file = "inbuxa_legal_hold.rs"
+[object."hearth-mail:LegalHold"]
+file = "hearth_mail_legal_hold.rs"
 default = "none"
 whose = ["administrator", "holder"]
 where = ["data-store"]
 scope = "server"
 retention = "unbounded"
-[object."inbuxa:LegalHold".properties]
+[object."hearth-mail:LegalHold".properties]
 name = ["content"]
 reference = ["content"]
 description = ["content"]
@@ -272,60 +272,60 @@ placedBy = ["identifier"]
 releasedBy = ["identifier"]
 releaseReason = ["content"]
 
-[object."inbuxa:HoldExport"]
-file = "inbuxa_hold_export.rs"
+[object."hearth-mail:HoldExport"]
+file = "hearth_mail_hold_export.rs"
 default = "none"
 whose = ["holder", "correspondent", "administrator"]
 where = ["data-store", "blob-store"]
 scope = "server"
 retention = "unbounded"
-[object."inbuxa:HoldExport".properties]
+[object."hearth-mail:HoldExport".properties]
 accountIds = ["identifier"]
 reason = ["content"]
 createdBy = ["identifier"]
 blobId = ["content", "identifier", "contact", "metadata"]
 
-[object."inbuxa:StoreCheck"]
-file = "inbuxa_store_check.rs"
+[object."hearth-mail:StoreCheck"]
+file = "hearth_mail_store_check.rs"
 default = "none"
 whose = ["holder", "administrator"]
 where = ["data-store"]
 scope = "server"
 retention = "object-life"
-[object."inbuxa:StoreCheck".properties]
+[object."hearth-mail:StoreCheck".properties]
 createdBy = ["identifier"]
 problems = ["identifier", "metadata"]
 
-[object."inbuxa:BlobStoreChange"]
-file = "inbuxa_blob_store_change.rs"
+[object."hearth-mail:BlobStoreChange"]
+file = "hearth_mail_blob_store_change.rs"
 default = "none"
 whose = ["holder", "administrator"]
 where = ["data-store"]
 scope = "server"
 retention = "object-life"
-[object."inbuxa:BlobStoreChange".properties]
+[object."hearth-mail:BlobStoreChange".properties]
 copyStartedBy = ["identifier"]
 appliedBy = ["identifier"]
 problems = ["identifier", "metadata"]
 
-[object."inbuxa:StoreSnapshot"]
-file = "inbuxa_store_snapshot.rs"
+[object."hearth-mail:StoreSnapshot"]
+file = "hearth_mail_store_snapshot.rs"
 default = "none"
 whose = ["administrator"]
 where = ["data-directory"]
 scope = "server"
 retention = "object-life"
-[object."inbuxa:StoreSnapshot".properties]
+[object."hearth-mail:StoreSnapshot".properties]
 createdBy = ["identifier"]
 
-[object."inbuxa:Migration"]
-file = "inbuxa_migration.rs"
+[object."hearth-mail:Migration"]
+file = "hearth_mail_migration.rs"
 default = "none"
 whose = ["holder", "administrator"]
 where = ["data-store", "blob-store", "memory"]
 scope = "server"
 retention = "object-life"
-[object."inbuxa:Migration".properties]
+[object."hearth-mail:Migration".properties]
 description = ["content"]
 source = ["network", "identifier"]
 accounts = ["identifier"]
@@ -335,96 +335,96 @@ reportBlobId = ["identifier", "metadata"]
 passwordsBlobId = ["credential"]
 secret = ["credential"]
 
-[object."inbuxa:DeletedAccount"]
-file = "inbuxa_deleted_account.rs"
+[object."hearth-mail:DeletedAccount"]
+file = "hearth_mail_deleted_account.rs"
 default = "none"
 whose = ["holder"]
 where = ["data-store"]
 scope = "tenant"
 retention = { setting = "x:DataRetention.archiveDeletedAccountsFor" }
-[object."inbuxa:DeletedAccount".properties]
+[object."hearth-mail:DeletedAccount".properties]
 name = ["identifier"]
 addresses = ["identifier"]
 password = ["credential"]
 deletedAt = ["metadata"]
 keptUntil = ["metadata"]
 
-[object."inbuxa:Explanation"]
-file = "inbuxa_explanation.rs"
+[object."hearth-mail:Explanation"]
+file = "hearth_mail_explanation.rs"
 default = "none"
 whose = ["correspondent", "holder"]
 where = ["memory", "external"]
 scope = "server"
 retention = "receiver"
-[object."inbuxa:Explanation".properties]
+[object."hearth-mail:Explanation".properties]
 subject = ["identifier", "network", "metadata"]
 text = ["identifier", "network", "metadata"]
 preparedFor = ["identifier"]
 
-[object."inbuxa:ProtocolPolicy"]
-file = "inbuxa_protocol_policy.rs"
+[object."hearth-mail:ProtocolPolicy"]
+file = "hearth_mail_protocol_policy.rs"
 default = "none"
 whose = ["administrator", "holder"]
 where = ["data-store"]
 scope = "server"
 retention = "unbounded"
-[object."inbuxa:ProtocolPolicy".properties]
+[object."hearth-mail:ProtocolPolicy".properties]
 changedBy = ["identifier"]
 recentLegacyUse = ["identifier", "metadata"]
 
-[object."inbuxa:TenantProtocolPolicy"]
-file = "inbuxa_tenant_protocol_policy.rs"
+[object."hearth-mail:TenantProtocolPolicy"]
+file = "hearth_mail_tenant_protocol_policy.rs"
 default = "none"
 whose = ["administrator", "holder"]
 where = ["data-store"]
 scope = "tenant"
 retention = "unbounded"
-[object."inbuxa:TenantProtocolPolicy".properties]
+[object."hearth-mail:TenantProtocolPolicy".properties]
 changedBy = ["identifier"]
 recentLegacyUse = ["identifier", "metadata"]
 
-[object."inbuxa:SharingPolicy"]
-file = "inbuxa_sharing_policy.rs"
+[object."hearth-mail:SharingPolicy"]
+file = "hearth_mail_sharing_policy.rs"
 default = "none"
 whose = ["administrator", "holder"]
 where = ["data-store"]
 scope = "tenant"
 retention = "unbounded"
-[object."inbuxa:SharingPolicy".properties]
+[object."hearth-mail:SharingPolicy".properties]
 changedBy = ["identifier"]
 
-[object."inbuxa:FrontEnds"]
-file = "inbuxa_front_ends.rs"
+[object."hearth-mail:FrontEnds"]
+file = "hearth_mail_front_ends.rs"
 default = "none"
 whose = ["administrator"]
 where = ["data-store"]
 scope = "server"
 retention = "unbounded"
-[object."inbuxa:FrontEnds".properties]
+[object."hearth-mail:FrontEnds".properties]
 webmailClientSecret = ["credential"]
 changedBy = ["identifier"]
 
-[object."inbuxa:AiLimits"]
-file = "inbuxa_ai_limits.rs"
+[object."hearth-mail:AiLimits"]
+file = "hearth_mail_ai_limits.rs"
 default = "none"
 
-[object."inbuxa:LogSettings"]
-file = "inbuxa_log_settings.rs"
+[object."hearth-mail:LogSettings"]
+file = "hearth_mail_log_settings.rs"
 default = "none"
 
 # The inventory itself: which kinds of data the server holds, where, and the
 # hosts that receive them. Facts about the server, not about people.
-[object."inbuxa:DataInventory"]
-file = "inbuxa_data_inventory.rs"
+[object."hearth-mail:DataInventory"]
+file = "hearth_mail_data_inventory.rs"
 default = "none"
 
-[object."inbuxa:InventorySnapshot"]
-file = "inbuxa_inventory_snapshot.rs"
+[object."hearth-mail:InventorySnapshot"]
+file = "hearth_mail_inventory_snapshot.rs"
 default = "none"
 
 # ---------------------------------------------------------------------------
 # Sources that are no object. Settings are `<object>.<property>`: a schema
-# field object, or one of inbuxa's own.
+# field object, or one of Hearth Mail's own.
 
 [source."mail"]
 categories = ["content", "identifier", "contact", "metadata"]
@@ -446,7 +446,7 @@ where = ["data-store", "blob-store"]
 scope = "tenant"
 retention = "receiver"
 leaves_host = false
-written_by = ["crates/services/src/inbuxa_scheduled_reports.rs"]
+written_by = ["crates/services/src/hearth_mail_scheduled_reports.rs"]
 
 # A migration's work directory on the node that runs it: an archive per
 # account, which is a full copy of the mailbox, logs and the report. Gone
@@ -458,7 +458,7 @@ where = ["data-directory"]
 scope = "server"
 retention = "object-life"
 leaves_host = false
-written_by = ["crates/services/src/inbuxa_migrations.rs"]
+written_by = ["crates/services/src/hearth_mail_migrations.rs"]
 
 # A store snapshot: a copy of the whole data store, and of a filesystem
 # blob store's files, under snapshots/ in the RocksDB directory. The latest
@@ -471,7 +471,7 @@ where = ["data-directory"]
 scope = "server"
 retention = "object-life"
 leaves_host = false
-written_by = ["crates/services/src/inbuxa_store_snapshot.rs"]
+written_by = ["crates/services/src/hearth_mail_store_snapshot.rs"]
 
 # A change of blob store keeps the old store's settings, credentials
 # included, until it's resolved or dismissed, so the old store can be read
@@ -514,11 +514,11 @@ whose = ["correspondent", "holder", "administrator"]
 where = ["log-file"]
 scope = "server"
 # Unset, every file is kept; a new install keeps 30 days
-retention = { setting = "inbuxa:LogSettings.keepForDays" }
+retention = { setting = "hearth-mail:LogSettings.keepForDays" }
 enabled_by = ["x:TracerLog.enable"]
 captures = ["x:TracerLog.level", "x:TracerLog.events", "x:EventTracingLevel.level"]
 leaves_host = false
-written_by = ["crates/common/src/telemetry/tracers/log.rs", "crates/services/src/inbuxa_log_retention.rs"]
+written_by = ["crates/common/src/telemetry/tracers/log.rs", "crates/services/src/hearth_mail_log_retention.rs"]
 
 [source."console-and-journal"]
 categories = ["network", "identifier", "metadata"]
@@ -570,7 +570,7 @@ where = ["external"]
 scope = "server"
 retention = "receiver"
 enabled_by = ["x:SpamLlmProperties.modelId"]
-captures = ["inbuxa:AiLimits.maxContentBytes"]
+captures = ["hearth-mail:AiLimits.maxContentBytes"]
 leaves_host = true
 written_by = ["crates/spam-filter/src/analysis/llm.rs", "crates/common/src/enterprise/llm.rs"]
 
@@ -580,7 +580,7 @@ whose = ["correspondent", "holder"]
 where = ["memory"]
 scope = "server"
 retention = "unbounded"
-enabled_by = ["inbuxa:AiLimits.explainEnabled"]
+enabled_by = ["hearth-mail:AiLimits.explainEnabled"]
 leaves_host = false
 written_by = ["crates/features/src/ai/explain/memory.rs"]
 
@@ -680,7 +680,7 @@ categories = ["content", "identifier", "contact", "metadata"]
 whose = ["holder", "correspondent"]
 where = ["data-store", "blob-store"]
 scope = "server"
-retention = { setting = "inbuxa:Journal.retentionDays" }
+retention = { setting = "hearth-mail:Journal.retentionDays" }
 leaves_host = false
 written_by = ["crates/features/src/journal/entries.rs", "crates/smtp/src/queue/journal.rs"]
 
@@ -1485,7 +1485,7 @@ default = "none"
 whose = ["correspondent", "holder", "administrator"]
 where = ["log-file"]
 scope = "server"
-retention = { setting = "inbuxa:LogSettings.keepForDays" }
+retention = { setting = "hearth-mail:LogSettings.keepForDays" }
 [object."x:Log".properties]
 details = ["network", "identifier", "metadata"]
 timestamp = ["metadata"]
@@ -1621,7 +1621,7 @@ default = "none"
 [object."x:MtaRouteCommon"]
 default = "none"
 
-[object."x:MtaRouteInbuxaRelay"]
+[object."x:MtaRouteHearthMailRelay"]
 default = "none"
 
 [object."x:MtaRouteMx"]
@@ -2178,7 +2178,7 @@ retention = { setting = "x:DataRetention.holdTracesFor" }
 events = ["network", "identifier", "metadata", "content"]
 from = ["identifier"]
 size = ["metadata"]
-# inbuxa-admin #228: the message's Subject header
+# hearth-mail-admin #228: the message's Subject header
 subject = ["content"]
 timestamp = ["metadata"]
 to = ["identifier"]

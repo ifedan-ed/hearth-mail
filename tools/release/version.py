@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Coffey Labs LLC
 # SPDX-License-Identifier: AGPL-3.0-only
-"""inbuxa's version, for the release workflows and for cutting a release by hand.
+"""Hearth Mail's version, for the release workflows and for cutting a release by hand.
 
 The one version is [workspace.package] in Cargo.toml: 27.1.0 for a series,
 27.1.3 for its patches, 27.1.0-rc.1 for a release candidate. Tags, images and

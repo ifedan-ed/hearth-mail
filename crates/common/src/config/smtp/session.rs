@@ -386,7 +386,7 @@ impl SessionConfig {
                     Some(Milter {
                         enable: bp.compile_expr(id, &milter.ctx_enable()),
                         id,
-                        // inbuxa: upstream resolved the hostname here (a
+                        // Hearth Mail: upstream resolved the hostname here (a
                         // blocking lookup) and made a failure a build error,
                         // which refused the whole settings reload. An IP
                         // address is kept as is; a name is resolved on each

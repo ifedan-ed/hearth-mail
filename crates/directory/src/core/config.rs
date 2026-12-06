@@ -35,7 +35,7 @@ impl Directories {
             let directory = match result {
                 Ok(directory) => directory,
                 Err(err) => {
-                    // inbuxa: DIR-21: logged against the directory, which becomes
+                    // Hearth Mail: DIR-21: logged against the directory, which becomes
                     // unavailable; the rest of the reload carries on
                     bp.build_warning(id, err.clone());
                     Directory::Unavailable(UnavailableDirectory::new(directory_type, err))
@@ -53,7 +53,7 @@ impl Directories {
                         ObjectType::Authentication.singleton(),
                         format!("Default directory with ID {} not found", directory_id),
                     );
-                    // inbuxa: DIR-5: a missing default is unavailable, never the
+                    // Hearth Mail: DIR-5: a missing default is unavailable, never the
                     // internal directory
                     Some(Arc::new(Directory::Unavailable(UnavailableDirectory::new(
                         registry::schema::enums::DirectoryType::Ldap,

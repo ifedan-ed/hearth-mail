@@ -64,7 +64,7 @@ pub struct SpamFilterConfig {
     pub scores: SpamFilterScoreConfig,
     pub spam_rules_url: Option<String>,
     pub url_client: reqwest::Client,
-    // inbuxa: #401, read links in QR codes in a message's images
+    // Hearth Mail: #401, read links in QR codes in a message's images
     pub scan_qr_codes: bool,
 }
 
@@ -165,7 +165,7 @@ pub struct FtrlParameters {
 
 #[derive(Debug, Clone)]
 pub struct PyzorConfig {
-    // inbuxa: the server is resolved when a message is checked, not while the
+    // Hearth Mail: the server is resolved when a message is checked, not while the
     // settings are built (see PyzorConfig::address)
     pub host: String,
     pub port: u16,
@@ -226,7 +226,7 @@ pub enum Location {
     BodyHtml,
     Attachment,
     Tcp,
-    // inbuxa: #401, a link read from a QR code in an image
+    // Hearth Mail: #401, a link read from a QR code in an image
     QrCode,
 }
 
@@ -257,10 +257,10 @@ impl SpamFilterConfig {
                 spam_threshold: spam.score_spam.into_inner() as f32,
             },
             grey_list_expiry: spam.greylist_for.map(|d| d.into_inner().as_secs()),
-            // inbuxa: unset, empty or upstream's old default means the bundled rules
+            // Hearth Mail: unset, empty or upstream's old default means the bundled rules
             spam_rules_url: crate::manager::spam_rules::rules_url(spam.spam_filter_rules_url),
             scan_qr_codes: spam.scan_qr_codes,
-            // inbuxa: redirectors are looked up over verified https, at
+            // Hearth Mail: redirectors are looked up over verified https, at
             // public addresses only
             url_client: utils::http::http_client_builder(false)
                 .pool_max_idle_per_host(0)
@@ -463,7 +463,7 @@ impl SpamFilterLists {
             }
         }
 
-        // inbuxa: AI-2: at start and each reload, models off this network are flagged
+        // Hearth Mail: AI-2: at start and each reload, models off this network are flagged
         for model in bp
             .list_infallible::<registry::schema::structs::AiModel>()
             .await
@@ -496,7 +496,7 @@ impl PyzorConfig {
             return None;
         }
 
-        // inbuxa: upstream resolved the host here and reported a failed lookup
+        // Hearth Mail: upstream resolved the host here and reported a failed lookup
         // as a build error, so a DNS hiccup on one node refused every settings
         // reload on it (and, from the node that ran ReloadSettings, across the
         // cluster). The lookup now happens when a message is checked; a
@@ -514,7 +514,7 @@ impl PyzorConfig {
     }
 }
 
-// inbuxa: how long a resolved Pyzor address is reused
+// Hearth Mail: how long a resolved Pyzor address is reused
 const PYZOR_RESOLVE_TTL: Duration = Duration::from_secs(300);
 
 impl PyzorConfig {
@@ -791,9 +791,9 @@ mod tests {
     }
 }
 
-// inbuxa: AI-13: a Discard or Reject on the model's tag counts as no entry
+// Hearth Mail: AI-13: a Discard or Reject on the model's tag counts as no entry
 fn warn_llm_refusal(tag: &str) {
-    if inbuxa_features::ai::answer::is_llm_tag(tag) {
+    if hearth_mail_features::ai::answer::is_llm_tag(tag) {
         trc::event!(
             Registry(trc::RegistryEvent::BuildWarning),
             Details = format!(

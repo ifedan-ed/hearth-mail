@@ -11,8 +11,8 @@ Written for the record SPEC.md §3 rule 3 asks for. Sources, and nothing else:
 
 | Source | License | Used for |
 |---|---|---|
-| This repository at `94a3a76` (2026-09-28): `crates/smtp/src/inbound/data.rs`, `inbound/rcpt.rs`, `queue/spool.rs`, `outbound/delivery.rs`, `crates/common/src/network/mta.rs`, `crates/features/src/{hold,audit,mailflow,undelete}`, `crates/store/src/write/{mod,blob}.rs`, `crates/jmap/src/inbuxa/hold_export.rs` | AGPL-3.0-only | Where every message passes, what the envelope holds, how holds keep blobs, how the audit chain and hold export work |
-| `inbuxa-drafts/queue/journaling.md` | Own | What John asked for, and the gaps to settle |
+| This repository at `94a3a76` (2026-09-28): `crates/smtp/src/inbound/data.rs`, `inbound/rcpt.rs`, `queue/spool.rs`, `outbound/delivery.rs`, `crates/common/src/network/mta.rs`, `crates/features/src/{hold,audit,mailflow,undelete}`, `crates/store/src/write/{mod,blob}.rs`, `crates/jmap/src/hearth-mail/hold_export.rs` | AGPL-3.0-only | Where every message passes, what the envelope holds, how holds keep blobs, how the audit chain and hold export work |
+| `hearth-mail-drafts/queue/journaling.md` | Own | What John asked for, and the gaps to settle |
 | The DLP and mail flow rules spec, the audit-hold-lock spec, the personal-data catalog spec | Own | Conditions, the audit log, legal holds, roles, the catalog check |
 | RFC 5321, RFC 3461 (DSN, ORCPT), RFC 2046 (`message/rfc822`), RFC 5322 | Public | The envelope, the original recipient of an expanded list, the report's shape |
 | RFC 6522 (`multipart/report`), RFC 5965 (field names), RFC 8460 (the report-type registry), RFC 6152 and RFC 3030 (8BITMIME, BINARYMIME) | Public | The report's layout since the public specification |
@@ -64,7 +64,7 @@ Checked by reading the code at `94a3a76`:
 ### 2.1 Where the copy is taken (JR-1, JR-2)
 
 **JR-1.** The journal is taken in `MessageWrapper::queue`, after the message
-is spooled, behind one `// inbuxa:` marked block. That's after DLP and
+is spooled, behind one `// Hearth Mail:` marked block. That's after DLP and
 transport rules, so the envelope is the one the message actually leaves or
 arrives with, and it covers every path that queues mail.
 
@@ -119,7 +119,7 @@ the scope matched on (§2.4). A message to 40 recipients is one report, not
 Each journal has a **destination** (question 1):
 
 **JR-5. The built-in journal.** Records under a new prefix `J` in
-`SUBSPACE_INBUXA`: queue id, received time, direction, sender, recipients,
+`SUBSPACE_HEARTH_MAIL`: queue id, received time, direction, sender, recipients,
 the tenant(s), which journal matched, the report's blob hash and size, its
 SHA-256, and the time it may be purged. The report blob is kept by a
 `BlobLink::Temporary { until }` set to the end of its retention. There is no
@@ -144,7 +144,7 @@ apply; a queue route can be chosen for it.
 
 ### 2.4 Which mail: journals and their scope (JR-9 to JR-11)
 
-**JR-9.** A **journal** is a named object (`inbuxa:Journal`): on or off, a
+**JR-9.** A **journal** is a named object (`hearth-mail:Journal`): on or off, a
 destination, a retention, and a scope. The scope is who: **everyone**, or
 senders and recipients in chosen **accounts, groups, domains or tenants**,
 and which **direction**: outgoing, incoming, internal, any. A message is
@@ -205,7 +205,7 @@ tenant scope, as DLP rules are; nobody in a tenant reaches them.
 ### 2.8 Privacy catalog
 
 New objects get catalog entries (`resources/privacy/catalog.toml`):
-`inbuxa:Journal` (none), `inbuxa:JournalEntry` (mail content and envelope,
+`hearth-mail:Journal` (none), `hearth-mail:JournalEntry` (mail content and envelope,
 kept for the journal's retention, access audited, not erased with the
 account). `privacy-check.py` enforces it.
 
@@ -261,11 +261,11 @@ read, export.
 
 1. This spec, approved.
 2. Capture at the queue, the report, the built-in journal with its chain,
-   retention and purge, holds; `inbuxa:Journal` and `inbuxa:JournalEntry`;
+   retention and purge, holds; `hearth-mail:Journal` and `hearth-mail:JournalEntry`;
    catalog entries; tests.
 3. Outside archive and the fallback; **Journal it** in mail flow rules.
 4. Search, read and export (a task), audit records.
-5. Console pages; docs; a row in `inbuxa-drafts/divergence-log.md`.
+5. Console pages; docs; a row in `hearth-mail-drafts/divergence-log.md`.
 
 Each phase is its own PR with tests; releases as John decides. Like DLP, it
 stays out of production until John says.
@@ -296,9 +296,9 @@ fills in what it left open:
   administrator can still appoint an officer (and grant reading as settled
   answer 5 describes), whoever holds `sysJournalUpdate` may grant `Search`
   and `Export` without holding them; the role change is in the audit log.
-- **`inbuxa:JournalEntry`** (get, query) and **Check the journal** over
+- **`hearth-mail:JournalEntry`** (get, query) and **Check the journal** over
   JMAP come in phase 4 with search, so every read is audited from the first
-  version that allows one. Phase 2 has `inbuxa:Journal` only.
+  version that allows one. Phase 2 has `hearth-mail:Journal` only.
 
 Phase 3 (`feature/journal-archive`):
 
@@ -324,7 +324,7 @@ Phase 3 (`feature/journal-archive`):
 
 Phase 4 (`feature/journal-search`):
 
-- `inbuxa:JournalEntry/query` (after, before, sender, recipient, address,
+- `hearth-mail:JournalEntry/query` (after, before, sender, recipient, address,
   direction, subject words, Message-ID, journal; newest first, pages of up
   to 500) and `/get` (`report`, the whole journal report up to 10 MB of
   text, only when asked for), with `sysJournalSearch`.
@@ -334,16 +334,16 @@ Phase 4 (`feature/journal-search`):
   action reads of someone's mail already use), each export with its
   reason (`export`), each check (`verify`). No new audit actions, so an
   older version reads every record.
-- `inbuxa:JournalExport/set` builds the ZIP in the request, like the audit
+- `hearth-mail:JournalExport/set` builds the ZIP in the request, like the audit
   log's export, rather than as a task: at most 10,000 reports and 1 GB,
   and a search that matches more is refused with the count, to narrow.
   The ZIP has the reports as `.eml`, `manifest.csv` with the envelope and
   a SHA-256 per file, `exceptions.csv` for reports that couldn't be read,
   and `manifest.sha256`.
-- `inbuxa:JournalVerification/set` rechecks the chains and every report
+- `hearth-mail:JournalVerification/set` rechecks the chains and every report
   against its entry, with `sysJournalGet`.
 
-Phase 5 (inbuxa-admin #62, server #119 for the menu, docs inbuxa.org #32):
+Phase 5 (hearth-mail-admin #62, server #119 for the menu, docs inbuxa.org #32):
 
 - One console page, **Management › Compliance › Journal**, with two tabs
   instead of the two pages §3 named: **Search** (for those who may search)

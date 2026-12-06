@@ -261,29 +261,29 @@ impl<T: CacheItemWeight> CacheItemWeight for Arc<T> {
     }
 }
 
-// inbuxa: the outbound TLS types moved to their own crate (RL-30), so
+// Hearth Mail: the outbound TLS types moved to their own crate (RL-30), so
 // their weights live here, with the trait.
-impl CacheItemWeight for inbuxa_outbound_tls::Tlsa {
+impl CacheItemWeight for hearth_mail_outbound_tls::Tlsa {
     fn weight(&self) -> u64 {
         self.entries
             .iter()
             .map(|entry| {
-                (entry.data.len() + std::mem::size_of::<inbuxa_outbound_tls::TlsaEntry>()) as u64
+                (entry.data.len() + std::mem::size_of::<hearth_mail_outbound_tls::TlsaEntry>()) as u64
             })
             .sum::<u64>()
-            + std::mem::size_of::<inbuxa_outbound_tls::Tlsa>() as u64
+            + std::mem::size_of::<hearth_mail_outbound_tls::Tlsa>() as u64
     }
 }
 
-impl CacheItemWeight for inbuxa_outbound_tls::Policy {
+impl CacheItemWeight for hearth_mail_outbound_tls::Policy {
     fn weight(&self) -> u64 {
-        (std::mem::size_of::<inbuxa_outbound_tls::Policy>()
+        (std::mem::size_of::<hearth_mail_outbound_tls::Policy>()
             + self
                 .mx
                 .iter()
                 .map(|mx| match mx {
-                    inbuxa_outbound_tls::MxPattern::Equals(t) => t.len(),
-                    inbuxa_outbound_tls::MxPattern::StartsWith(t) => t.len(),
+                    hearth_mail_outbound_tls::MxPattern::Equals(t) => t.len(),
+                    hearth_mail_outbound_tls::MxPattern::StartsWith(t) => t.len(),
                 })
                 .sum::<usize>()) as u64
     }

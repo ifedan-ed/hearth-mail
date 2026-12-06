@@ -8,4 +8,4 @@
 
 pub mod otel;
 pub mod prometheus;
-pub mod store; // inbuxa: monitoring history (MON-4 to MON-9)
+pub mod store; // Hearth Mail: monitoring history (MON-4 to MON-9)

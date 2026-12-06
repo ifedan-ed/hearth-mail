@@ -76,10 +76,10 @@ impl Server {
             }
         }
 
-        // inbuxa: ME-4, ME-9: a live masked address is rewritten to its
+        // Hearth Mail: ME-4, ME-9: a live masked address is rewritten to its
         // owner's, which keeps the mask as the original recipient
-        if let inbuxa_features::masked_email::ops::Lookup::Accepts(mask) =
-            inbuxa_features::masked_email::ops::lookup(
+        if let hearth_mail_features::masked_email::ops::Lookup::Accepts(mask) =
+            hearth_mail_features::masked_email::ops::lookup(
                 &self.core.storage.data,
                 self.registry(),
                 &format!("{local_part}@{domain_part}"),
@@ -102,7 +102,7 @@ impl Server {
         let directory = self
             .get_directory_for_cached_domain(&domain)
             .filter(|directory| directory.can_lookup_recipients());
-        // inbuxa: #364: why the directory had no answer, logged only if the
+        // Hearth Mail: #364: why the directory had no answer, logged only if the
         // address ends up refused (a mailing list or catch-all may still take it)
         let mut directory_miss: Option<(&'static str, String)> = None;
         if let Some(directory) = directory {
@@ -113,7 +113,7 @@ impl Server {
                 Cow::Borrowed(rcpt)
             };
             match directory.recipient(address.as_ref()).await? {
-                // inbuxa: DIR-6: an answer for another directory's domain is no answer
+                // Hearth Mail: DIR-6: an answer for another directory's domain is no answer
                 Recipient::Account(account)
                     if self
                         .assert_directory_serves(directory, &account.email)
@@ -505,7 +505,7 @@ impl Server {
         Ok(())
     }
 
-    // inbuxa: K-C10: also when the oldest message arrived. Queue ids are
+    // Hearth Mail: K-C10: also when the oldest message arrived. Queue ids are
     // snowflakes, so the first key is the oldest message and its id holds
     // the time, without reading any message.
     pub async fn total_queued_messages(&self) -> trc::Result<(u64, Option<u64>)> {

@@ -1,4 +1,4 @@
-# What inbuxa adds when it first starts on a 0.16.27 store: its own
+# What Hearth Mail adds when it first starts on a 0.16.27 store: its own
 # Compliance Officer role, and its own permissions on the built-in
 # administrator roles. Read by tools/import-check/compare.py; one
 # difference per line, as it prints them.

@@ -16,7 +16,7 @@ use crate::icalendar::ICalendarFrequency;
 use chrono::NaiveTime;
 use std::collections::VecDeque;
 
-// inbuxa: passes plus skipped times, counted for the expansion budget tests
+// Hearth Mail: passes plus skipped times, counted for the expansion budget tests
 #[cfg(test)]
 thread_local! {
     pub(crate) static ITERATIONS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
@@ -33,7 +33,7 @@ pub(crate) struct RRuleIter {
     pub(crate) count: Option<u32>,
     pub(crate) limited: bool,
     pub(crate) was_limited: bool,
-    // inbuxa: work left from the expansion budget, see `MAX_EXPANSION_WORK`
+    // Hearth Mail: work left from the expansion budget, see `MAX_EXPANSION_WORK`
     pub(crate) budget: u32,
     pub(crate) budget_exhausted: bool,
 }
@@ -63,7 +63,7 @@ impl RRuleIter {
         }
     }
 
-    /// inbuxa: limits the work this iterator may spend to `budget` units; once
+    /// Hearth Mail: limits the work this iterator may spend to `budget` units; once
     /// it runs out, the iterator ends and `budget_exhausted` is set.
     pub(crate) fn with_budget(mut self, budget: u32) -> Self {
         self.budget = budget;
@@ -184,7 +184,7 @@ impl RRuleIter {
                 }
             }
 
-            // inbuxa: what this pass cost; the buffer was empty when it began
+            // Hearth Mail: what this pass cost; the buffer was empty when it began
             let produced = self.buffer.len();
             let candidates = dayset.len().saturating_mul(self.timeset.len());
             let mut work = if produced == 0 {

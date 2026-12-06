@@ -6,30 +6,30 @@
 
 //! First-party OAuth clients (docs/spec/contract.md C-6).
 //!
-//! INBUXA requires OAuth clients to be registered (C-5), so the front ends
+//! Hearth Mail requires OAuth clients to be registered (C-5), so the front ends
 //! that ship with it are registered for it, on every start:
 //!
 //! - the web interface the server serves itself (`Application`, `/admin` and
-//!   `/account`), as its OAuth client id, `inbuxa-webui` unless the
+//!   `/account`), as its OAuth client id, `hearth-mail-webui` unless the
 //!   application names another;
-//! - INBUXA Admin hosted elsewhere, as `inbuxa-admin`, when `INBUXA_ADMIN_URL`
+//! - Hearth Mail Admin hosted elsewhere, as `hearth-mail-admin`, when `HEARTH_MAIL_ADMIN_URL`
 //!   is set;
-//! - inbuxa-webmail, as the confidential client `ihasmail-inbuxa`, when
-//!   `INBUXA_WEBMAIL_URL` and `INBUXA_WEBMAIL_CLIENT_SECRET` are set.
+//! - hearth-mail-webmail, as the confidential client `ihasmail-hearth-mail`, when
+//!   `HEARTH_MAIL_WEBMAIL_URL` and `HEARTH_MAIL_WEBMAIL_CLIENT_SECRET` are set.
 //!
-//! inbuxa: `inbuxa:FrontEnds` (C-4) holds the same addresses, set over JMAP
-//! by the installer (`inbuxa join`) or INBUXA Admin; the environment
+//! Hearth Mail: `hearth-mail:FrontEnds` (C-4) holds the same addresses, set over JMAP
+//! by the installer (`hearth-mail join`) or Hearth Mail Admin; the environment
 //! variables keep working beside it, and both are registered. Where both
 //! give the webmail a secret, the environment's wins, so a server configured
 //! through its environment is never changed by what was stored.
 //!
 //! A missing client is created. An existing one gains any redirect URI it
-//! lacks and, for inbuxa-webmail, the configured secret; nothing an operator
+//! lacks and, for hearth-mail-webmail, the configured secret; nothing an operator
 //! added is removed. This runs on every start, and again whenever
-//! `inbuxa:FrontEnds` is set.
+//! `hearth-mail:FrontEnds` is set.
 
 use directory::core::secret::{hash_secret, verify_secret_hash};
-use inbuxa_features::security::front_ends::{self, FrontEnds};
+use hearth_mail_features::security::front_ends::{self, FrontEnds};
 use registry::{
     schema::{
         enums::{PasswordHashAlgorithm, ServiceProtocol},
@@ -39,7 +39,7 @@ use registry::{
     types::map::Map,
 };
 use store::{
-    SUBSPACE_INBUXA,
+    SUBSPACE_HEARTH_MAIL,
     registry::{
         bootstrap::Bootstrap,
         write::{RegistryWrite, RegistryWriteResult},
@@ -48,9 +48,9 @@ use store::{
 };
 
 /// The client id the upstream web interface uses when its application names none.
-pub const WEB_INTERFACE_CLIENT_ID: &str = "inbuxa-webui";
-pub const ADMIN_CLIENT_ID: &str = "inbuxa-admin";
-pub const WEBMAIL_CLIENT_ID: &str = "ihasmail-inbuxa";
+pub const WEB_INTERFACE_CLIENT_ID: &str = "hearth-mail-webui";
+pub const ADMIN_CLIENT_ID: &str = "hearth-mail-admin";
+pub const WEBMAIL_CLIENT_ID: &str = "ihasmail-hearth-mail";
 /// The web interface's client id before the fork renamed it (SPEC §2.4).
 /// Only ever read to retire it.
 const LEGACY_WEB_INTERFACE_CLIENT_ID: &str = "stalwart-webui";
@@ -67,7 +67,7 @@ pub struct FirstPartyClient {
 }
 
 /// A confidential client's secret: given in the clear (the environment), or
-/// already hashed (`inbuxa:FrontEnds`, which never keeps it in the clear).
+/// already hashed (`hearth-mail:FrontEnds`, which never keeps it in the clear).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ClientSecret {
     Plain(String),
@@ -76,7 +76,7 @@ pub enum ClientSecret {
 
 /// The first-party clients this server should have, from its applications and
 /// the front-end addresses it was given. Each front end may have several
-/// addresses (the environment's and `inbuxa:FrontEnds`'), each a redirect URI
+/// addresses (the environment's and `hearth-mail:FrontEnds`'), each a redirect URI
 /// of the same client.
 pub fn first_party_clients(
     base_url: &str,
@@ -135,7 +135,7 @@ pub fn first_party_clients(
     if !admin.is_empty() {
         clients.push(FirstPartyClient {
             client_id: ADMIN_CLIENT_ID.to_string(),
-            description: "inbuxa Admin".to_string(),
+            description: "Hearth Mail Admin".to_string(),
             redirect_uris: admin,
             secret: None,
         });
@@ -198,9 +198,9 @@ pub fn origin_of(url: &str) -> Option<String> {
     })
 }
 
-/// The origins allowed to make cross-origin requests (contract C-14): INBUXA
-/// Admin's, the webmail's, and `INBUXA_CORS_EXTRA_ORIGINS` (comma-separated),
-/// from the environment and from `inbuxa:FrontEnds` alike.
+/// The origins allowed to make cross-origin requests (contract C-14): Hearth Mail
+/// Admin's, the webmail's, and `HEARTH_MAIL_CORS_EXTRA_ORIGINS` (comma-separated),
+/// from the environment and from `hearth-mail:FrontEnds` alike.
 pub fn front_end_origins(stored: &FrontEnds) -> Vec<String> {
     let mut origins = Vec::new();
     for url in [env("ADMIN_URL"), env("WEBMAIL_URL")]
@@ -220,14 +220,14 @@ pub fn front_end_origins(stored: &FrontEnds) -> Vec<String> {
     origins
 }
 
-/// Whether the environment gives the webmail its secret. `inbuxa:FrontEnds`
+/// Whether the environment gives the webmail its secret. `hearth-mail:FrontEnds`
 /// can't set one then: the environment's would be put back at every start.
 pub fn webmail_secret_from_environment() -> bool {
     webmail_secret_env().is_some()
 }
 
-/// inbuxa: K-S2: INBUXA_WEBMAIL_CLIENT_SECRET, or the file
-/// INBUXA_WEBMAIL_CLIENT_SECRET_FILE names. Boot refuses a bad one, so this
+/// Hearth Mail: K-S2: HEARTH_MAIL_WEBMAIL_CLIENT_SECRET, or the file
+/// HEARTH_MAIL_WEBMAIL_CLIENT_SECRET_FILE names. Boot refuses a bad one, so this
 /// only fails if the file went away since; that is reported, and the secret
 /// treated as unset.
 fn webmail_secret_env() -> Option<String> {
@@ -250,7 +250,7 @@ fn env(name: &str) -> Option<String> {
 }
 
 /// Registers the first-party clients: at every start, and again whenever
-/// `inbuxa:FrontEnds` is set.
+/// `hearth-mail:FrontEnds` is set.
 pub async fn ensure_first_party_clients(bp: &mut Bootstrap) -> trc::Result<()> {
     retire_legacy_web_interface_client(bp).await?;
     let system = bp.setting_infallible::<SystemSettings>().await;
@@ -297,7 +297,7 @@ pub async fn ensure_first_party_clients(bp: &mut Bootstrap) -> trc::Result<()> {
 
 /// A store brought over from Stalwart still lists upstream's web interface,
 /// which would be downloaded and served at `/admin` (docs/spec/import-0.16.md).
-/// The first time inbuxa opens a store, before it has inbuxa's store version,
+/// The first time Hearth Mail opens a store, before it has Hearth Mail's store version,
 /// that application is switched off, and the record is kept so an operator can
 /// switch it back on. The version is written later in the same start, so an
 /// application switched back on stays on.
@@ -305,8 +305,8 @@ pub async fn disable_imported_web_interface(bp: &mut Bootstrap) -> trc::Result<(
     let marked = bp
         .data_store
         .get_value::<u32>(AnyKey {
-            subspace: SUBSPACE_INBUXA,
-            key: crate::INBUXA_STORE_VERSION_KEY.to_vec(),
+            subspace: SUBSPACE_HEARTH_MAIL,
+            key: crate::HEARTH_MAIL_STORE_VERSION_KEY.to_vec(),
         })
         .await?
         .is_some();
@@ -415,7 +415,7 @@ async fn ensure_client(bp: &mut Bootstrap, client: FirstPartyClient) -> trc::Res
         )
         .await?
     {
-        // inbuxa: read as an Object, keeping the revision the update below
+        // Hearth Mail: read as an Object, keeping the revision the update below
         // asserts on (a bare OAuthClient converts back with revision 0, which
         // never matches, so any update failed start-up).
         Some(object_id) => bp
@@ -521,7 +521,7 @@ mod tests {
 
     fn web_interface() -> Application {
         Application {
-            description: "inbuxa Web Interface".to_string(),
+            description: "Hearth Mail Web Interface".to_string(),
             enabled: true,
             url_prefix: Map::new(vec!["/admin".into(), "/account".into()]),
             ..Default::default()
@@ -541,7 +541,7 @@ mod tests {
             clients,
             vec![FirstPartyClient {
                 client_id: WEB_INTERFACE_CLIENT_ID.to_string(),
-                description: "inbuxa Web Interface (served by this server)".to_string(),
+                description: "Hearth Mail Web Interface (served by this server)".to_string(),
                 redirect_uris: vec![
                     "https://mail.example.org/admin/oauth/callback".to_string(),
                     "https://mail.example.org/account/oauth/callback".to_string(),
@@ -633,7 +633,7 @@ mod tests {
 
     #[test]
     fn both_addresses_of_a_front_end_are_registered() {
-        // The environment's and inbuxa:FrontEnds', once each
+        // The environment's and hearth-mail:FrontEnds', once each
         let clients = first_party_clients(
             "https://h",
             &[],

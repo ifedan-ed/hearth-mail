@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use std::str::FromStr;
 use types::id::Id;
 
-const USING: &[&str] = &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap:registry"];
+const USING: &[&str] = &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap:registry"];
 
 async fn webhook_set(admin: &Account, arguments: Value) -> Value {
     let mut arguments = arguments;
@@ -82,9 +82,9 @@ pub async fn masked_secrets_tests() {
     let response = webhook_set(
         &admin,
         json!({"create": {"hook": {
-            "url": "https://hooks.example.org/inbuxa",
+            "url": "https://hooks.example.org/hearth-mail",
             "enable": false,
-            "httpAuth": {"@type": "Basic", "username": "inbuxa",
+            "httpAuth": {"@type": "Basic", "username": "hearth-mail",
                          "secret": {"@type": "Value", "secret": "basic-password"}},
             "signatureKey": {"@type": "Value", "secret": "signing-key"}
         }}}),
@@ -136,7 +136,7 @@ pub async fn masked_secrets_tests() {
             "signatureKey",
         ),
         (
-            json!({"httpAuth": {"@type": "Basic", "username": "inbuxa",
+            json!({"httpAuth": {"@type": "Basic", "username": "hearth-mail",
                                 "secret": {"@type": "Value", "secret": "****"}}}),
             "httpAuth",
         ),
@@ -152,7 +152,7 @@ pub async fn masked_secrets_tests() {
         json!({"create": {"copy": {
             "url": "https://hooks.example.org/copy",
             "enable": false,
-            "httpAuth": {"@type": "Basic", "username": "inbuxa",
+            "httpAuth": {"@type": "Basic", "username": "hearth-mail",
                          "secret": {"@type": "Value", "secret": "****"}},
         }}}),
     )

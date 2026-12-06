@@ -11,7 +11,7 @@ Written for the clean room (SPEC.md §3). Sources, and nothing else:
 | Stalwart's registry schema: `x:ArchivedItem` and its five variants, `x:TaskRestoreArchivedItem`, `x:DataRetention`, the related enums and permissions, upstream `d9dee0a` | AGPL-3.0-only OR LicenseRef-SEL, taken under the AGPL | The stored records, field meanings, statuses, the restore task, the settings |
 | Stalwart documentation: "Storage overview" (Un-deleting emails), the ArchivedItem and DataRetention object references, "Tasks" (Restore archived item) | Unlicensed public documentation: facts used, prose not copied | What counts as deleted, who can recover, how restore is asked for, the retention switch |
 | RFC 8620, RFC 8621 | IETF | JMAP semantics; `Email` and mailbox behavior on restore |
-| Probes of INBUXA's live Enterprise server, 2026-09-18 (Stalwart 0.16.22) | Observation | Everything under "Observed" |
+| Probes of Hearth Mail's live Enterprise server, 2026-09-18 (Stalwart 0.16.22) | Observation | Everything under "Observed" |
 
 No Enterprise-only file or snippet was used. The drafting session writes specs
 only. Gaps are settled by observation or marked **Decision**, never filled
@@ -30,7 +30,7 @@ It isn't a backup (it doesn't protect against losing the server) and it
 isn't a legal hold (a user can still destroy their own copies, see
 UD-12).
 
-Upstream ships this only in its Enterprise Edition. inbuxa-server ships it to
+Upstream ships this only in its Enterprise Edition. hearth-mail-server ships it to
 everybody. Off by default, as upstream, and switched on by a single duration.
 
 ## Data model
@@ -82,7 +82,7 @@ Task type `RestoreArchivedItem`, carrying the `accountId`, the
   of one of the five kinds is permanently removed from an account, whatever
   removed it. **Decision**, a deliberate extension: upstream defines all five
   kinds but archives only email. A contact, calendar event, file and Sieve
-  script destroyed over JMAP produced no record (observed 2). inbuxa-server
+  script destroyed over JMAP produced no record (observed 2). hearth-mail-server
   archives all five:
   - **Email:** JMAP `Email/set` destroy, IMAP `EXPUNGE` and
     `UID EXPUNGE`, POP3 `DELE` then `QUIT`, the automatic emptying of Trash
@@ -167,7 +167,7 @@ Task type `RestoreArchivedItem`, carrying the `accountId`, the
 - **UD-14.** Archived copies count toward the account's and its tenant's
   quota while they're kept, and come off when they go: restored (the restored
   item counts as itself from then on), destroyed or expired. This changed in
-  27.1 (inbuxa-admin#257). Upstream doesn't count them (observed 7), and
+  27.1 (hearth-mail-admin#257). Upstream doesn't count them (observed 7), and
   neither did we at first, so that deleting would free space. But a member
   could then fill the account, delete, and fill it again, storing the limit's
   worth once more every cycle for the whole retention period, past both the
@@ -209,7 +209,7 @@ Task type `RestoreArchivedItem`, carrying the `accountId`, the
 - **UD-17a.** **Decision** (2026-09-18) on sharing: "as it was" includes
   shares, in both directions. At deletion, upstream revokes what the account
   shared with others, and leaves what others shared with it in place (inert,
-  since it can't sign in). inbuxa-server records both directions in the
+  since it can't sign in). hearth-mail-server records both directions in the
   fork's own subspace and revokes both, so nobody reaches a deleted account's
   data and it reaches nobody's. Restoring reinstates each share whose other
   account still exists, with its permissions. Destroying it for good drops
@@ -220,16 +220,16 @@ Task type `RestoreArchivedItem`, carrying the `accountId`, the
 - **Existing, unchanged:** `x:ArchivedItem/get`, `/query`, `/set` (update
   `status`; destroy); the task and settings objects; the permission names.
   Upstream's `/query` accepts no filter at all, and its `/get` omits `status`
-  and `accountId` even when asked (observed 8). inbuxa-server returns every
+  and `accountId` even when asked (observed 8). hearth-mail-server returns every
   property it lists.
 - **New, Decision:** `x:ArchivedItem/changes`; `/query` filters on `@type`
   and `archivedAt` ranges, and text over the summary fields, so ihasmail can
   offer "deleted in the last week" and search. Kept deleted accounts listed
   and restored through `x:Account` (shape settled with UD-17 once observed).
   **Decision** (2026-09-18) on the shape: a method pair in the fork's
-  namespace, under `urn:inbuxa:jmap`: `inbuxa:DeletedAccount/get` lists kept
+  namespace, under `urn:hearth-mail:jmap`: `hearth-mail:DeletedAccount/get` lists kept
   accounts (`id`, `name`, `addresses`, `memberTenantId`, `deletedAt`,
-  `keptUntil`), and `inbuxa:DeletedAccount/set` restores one (update
+  `keptUntil`), and `hearth-mail:DeletedAccount/set` restores one (update
   `{"restore": true, "password": "..."}`, which writes the record back with
   the same id and cancels its `DestroyAccount` task) or destroys it for good
   (destroy, which runs the task now). Server administrators see every kept
@@ -237,7 +237,7 @@ Task type `RestoreArchivedItem`, carrying the `accountId`, the
 
 ## ihasmail
 
-These go in the INBUXA fork of ihasmail, not public ihasmail, which stays
+These go in the Hearth Mail fork of ihasmail, not public ihasmail, which stays
 Stalwart-facing (SPEC.md §5).
 
 - **Recently deleted**, a view in Mail (and in Files, Calendar and Contacts
@@ -280,24 +280,24 @@ Stalwart-facing (SPEC.md §5).
     by an admin with its data intact (UD-15 to UD-17).
 15. A user can't see another user's archive. A tenant admin sees only its
     tenant's (UD-7).
-16. **(compat)** Archived items already held at INBUXA read back unchanged
+16. **(compat)** Archived items already held at Hearth Mail read back unchanged
     through `x:ArchivedItem` after cutover, and restore.
 
 ## Implementation status
 
 Built 2026-09-18 from this spec, clean-room, under the multi-tenancy hand-off
-brief's rules. The rules live in `crates/features` (`inbuxa-features`, module
-`undelete`); the JMAP glue in `crates/jmap/src/inbuxa/`, with the deleted
-account object type in `crates/jmap-proto/src/object/inbuxa_deleted_account.rs`;
+brief's rules. The rules live in `crates/features` (`hearth-mail-features`, module
+`undelete`); the JMAP glue in `crates/jmap/src/hearth-mail/`, with the deleted
+account object type in `crates/jmap-proto/src/object/hearth_mail_deleted_account.rs`;
 restoring in `crates/services/src/task_manager/`; upstream files carry hooks
-marked `inbuxa:`. Acceptance tests 1 to 15 pass as
+marked `Hearth Mail:`. Acceptance tests 1 to 15 pass as
 `tests/src/system/undelete.rs`, with `/changes` and the `/query` filters.
 
 - **UD-1 to UD-17a:** built.
-- **ihasmail changes** belong to inbuxa-webmail and aren't part of this
+- **ihasmail changes** belong to hearth-mail-webmail and aren't part of this
   repository.
 - **Test 16 (compat)** is written as `undelete_compat`, ignored, and unrun
-  until a copy of INBUXA's data with archived items made on it is provided.
+  until a copy of Hearth Mail's data with archived items made on it is provided.
   Its doc comment says how to run it.
 - **Known limits, not requirements of this spec:**
   - A kept account holds the addresses it had under its domain's names at
@@ -313,7 +313,7 @@ marked `inbuxa:`. Acceptance tests 1 to 15 pass as
 
 ## Observed
 
-Settled on 2026-09-18 against INBUXA's live Enterprise server (Stalwart
+Settled on 2026-09-18 against Hearth Mail's live Enterprise server (Stalwart
 0.16.22). With the operator's approval, both retention settings were set to 1
 day, made effective with a settings reload at 16:57:09 UTC, and restored to
 their recorded values (unset) with a second reload at 17:01:50 UTC. The probes
@@ -324,7 +324,7 @@ message. Deletions by other users during those 4 minutes 41 seconds are kept
 until their own 1-day deadline, then destroyed. No upstream code was read.
 
 1. **Before, and switching on.** Archiving was off (both settings unset) and
-   INBUXA held no archived items, so nothing needs carrying over at cutover.
+   Hearth Mail held no archived items, so nothing needs carrying over at cutover.
    Setting the duration over JMAP read back as set, but deletions weren't
    archived, not even after an account purge task, until a `ReloadSettings`
    action. After that, archiving was immediate.

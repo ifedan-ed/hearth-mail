@@ -38,7 +38,7 @@ impl FromStr for Id {
     type Err = ();
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        // inbuxa: an empty id is not id 0. RFC 8620 §1.2 ids are 1 to 255
+        // Hearth Mail: an empty id is not id 0. RFC 8620 §1.2 ids are 1 to 255
         // characters, and "" would otherwise name each collection's first
         // document: `mailboxIds: {"": true}` filed a message in the Inbox.
         if s.is_empty() {

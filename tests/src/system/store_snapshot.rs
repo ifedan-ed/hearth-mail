@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! `inbuxa:StoreSnapshot` (docs/spec/features/store-snapshot.md).
+//! `hearth-mail:StoreSnapshot` (docs/spec/features/store-snapshot.md).
 //!
 //! A snapshot taken while the server runs holds the mail that was in it and
 //! not the mail that came after: a RocksDB store opened from its `data/`
@@ -43,8 +43,8 @@ use types::{blob_hash::BlobHash, collection::Collection, field::EmailField, id::
 
 const USING: &[&str] = &[
     "urn:ietf:params:jmap:core",
-    "urn:inbuxa:jmap",
-    "urn:inbuxa:jmap:registry",
+    "urn:hearth-mail:jmap",
+    "urn:hearth-mail:jmap:registry",
 ];
 
 async fn call(account: &Account, method: &str, mut arguments: Value) -> (String, Value) {
@@ -68,7 +68,7 @@ async fn call(account: &Account, method: &str, mut arguments: Value) -> (String,
 async fn take(admin: &Account) -> String {
     let (_, response) = call(
         admin,
-        "inbuxa:StoreSnapshot/set",
+        "hearth-mail:StoreSnapshot/set",
         json!({"create": {"s": {}}}),
     )
     .await;
@@ -79,12 +79,12 @@ async fn take(admin: &Account) -> String {
 }
 
 async fn get(admin: &Account, id: &str) -> Value {
-    let (_, response) = call(admin, "inbuxa:StoreSnapshot/get", json!({"ids": [id]})).await;
+    let (_, response) = call(admin, "hearth-mail:StoreSnapshot/get", json!({"ids": [id]})).await;
     response["list"][0].clone()
 }
 
 async fn all(admin: &Account) -> Vec<Value> {
-    let (_, response) = call(admin, "inbuxa:StoreSnapshot/get", json!({"ids": null})).await;
+    let (_, response) = call(admin, "hearth-mail:StoreSnapshot/get", json!({"ids": null})).await;
     response["list"]
         .as_array()
         .unwrap_or_else(|| panic!("no list: {response}"))
@@ -253,14 +253,14 @@ pub async fn test(test: &mut TestServer) {
     // A snapshot can't be changed, and takes no properties
     let (_, response) = call(
         admin,
-        "inbuxa:StoreSnapshot/set",
+        "hearth-mail:StoreSnapshot/set",
         json!({"update": {&id: {"name": "x"}}}),
     )
     .await;
     assert!(response["notUpdated"].get(&id).is_some(), "{response}");
     let (_, response) = call(
         admin,
-        "inbuxa:StoreSnapshot/set",
+        "hearth-mail:StoreSnapshot/set",
         json!({"create": {"x": {"path": "/tmp/elsewhere"}}}),
     )
     .await;
@@ -278,7 +278,7 @@ pub async fn test(test: &mut TestServer) {
         assert_eq!(get(admin, &waiting).await["status"], "running");
         let (_, response) = call(
             admin,
-            "inbuxa:StoreSnapshot/set",
+            "hearth-mail:StoreSnapshot/set",
             json!({"create": {"x": {}}}),
         )
         .await;
@@ -288,7 +288,7 @@ pub async fn test(test: &mut TestServer) {
         );
         let (_, response) = call(
             admin,
-            "inbuxa:StoreSnapshot/set",
+            "hearth-mail:StoreSnapshot/set",
             json!({"destroy": [&waiting]}),
         )
         .await;
@@ -310,7 +310,7 @@ pub async fn test(test: &mut TestServer) {
     assert_eq!(listed.len(), 2, "{listed:?}");
     assert_eq!(listed[0]["id"], json!(third), "newest first: {listed:?}");
     assert!(!path.exists(), "the oldest went");
-    let (_, response) = call(admin, "inbuxa:StoreSnapshot/get", json!({"ids": [&id]})).await;
+    let (_, response) = call(admin, "hearth-mail:StoreSnapshot/get", json!({"ids": [&id]})).await;
     assert_eq!(response["notFound"], json!([id]), "{response}");
     assert_eq!(
         std::fs::read_link(root.join("latest")).unwrap(),
@@ -321,7 +321,7 @@ pub async fn test(test: &mut TestServer) {
     let unknown = Id::from(1u64).to_string();
     let (_, response) = call(
         admin,
-        "inbuxa:StoreSnapshot/set",
+        "hearth-mail:StoreSnapshot/set",
         json!({"destroy": [&third, &unknown]}),
     )
     .await;
@@ -359,7 +359,7 @@ pub async fn test(test: &mut TestServer) {
     );
     let (_, response) = call(
         admin,
-        "inbuxa:StoreSnapshot/set",
+        "hearth-mail:StoreSnapshot/set",
         json!({"create": {"x": {}}}),
     )
     .await;
@@ -374,7 +374,7 @@ pub async fn test(test: &mut TestServer) {
     let kept_id = kept[0]["id"].as_str().unwrap().to_string();
     let (_, response) = call(
         admin,
-        "inbuxa:StoreSnapshot/set",
+        "hearth-mail:StoreSnapshot/set",
         json!({"destroy": [&kept_id]}),
     )
     .await;
@@ -385,8 +385,8 @@ pub async fn test(test: &mut TestServer) {
     // Taking and destroying are audited
     let (_, response) = call(
         admin,
-        "inbuxa:AuditEvent/query",
-        json!({"filter": {"targetKind": "inbuxa:StoreSnapshot"}}),
+        "hearth-mail:AuditEvent/query",
+        json!({"filter": {"targetKind": "hearth-mail:StoreSnapshot"}}),
     )
     .await;
     assert!(
@@ -395,7 +395,7 @@ pub async fn test(test: &mut TestServer) {
     );
 
     // Nobody without the permission, or in a tenant, reaches snapshots
-    let (name, response) = call(ann, "inbuxa:StoreSnapshot/get", json!({"ids": null})).await;
+    let (name, response) = call(ann, "hearth-mail:StoreSnapshot/get", json!({"ids": null})).await;
     assert_eq!(name, "error", "a user: {response}");
     let tenant = admin
         .registry_create_object(Tenant {
@@ -430,8 +430,8 @@ pub async fn test(test: &mut TestServer) {
         )
         .await;
     for (method, arguments) in [
-        ("inbuxa:StoreSnapshot/get", json!({"ids": null})),
-        ("inbuxa:StoreSnapshot/set", json!({"create": {"x": {}}})),
+        ("hearth-mail:StoreSnapshot/get", json!({"ids": null})),
+        ("hearth-mail:StoreSnapshot/set", json!({"create": {"x": {}}})),
     ] {
         let (name, response) = call(&t_admin, method, arguments).await;
         assert_eq!(name, "error", "{method} by a tenant: {response}");

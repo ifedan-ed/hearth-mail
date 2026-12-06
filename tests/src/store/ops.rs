@@ -804,7 +804,7 @@ pub async fn test(test: &TestServer) {
     }
 }
 
-// inbuxa: `Store::get_values` answers in the keys' order, `None` for a
+// Hearth Mail: `Store::get_values` answers in the keys' order, `None` for a
 // missing key, and agrees with `get_value` key by key
 async fn batched_reads(db: &store::Store) {
     println!("Running batched reads test...");

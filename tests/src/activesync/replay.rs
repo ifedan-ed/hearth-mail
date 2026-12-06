@@ -21,7 +21,7 @@
 //!   `!deliver-invite-from <address> <subject>` names another organizer.
 //!   The event's UID is the subject with `-` for spaces, `@example.org`.
 //! - `!dav-put <path>`, the lines of an iCalendar or vCard, `!end`: the
-//!   resource is put into the cloud at `$INBUXA_DAV_URL/<path>` (with the
+//!   resource is put into the cloud at `$HEARTH_MAIL_DAV_URL/<path>` (with the
 //!   account's own credentials), as another client would;
 //!   `!dav-put-as <account> <path>` does it as another of the suite's
 //!   accounts (an organizer in the same cloud).
@@ -33,7 +33,7 @@
 //!   don't count.
 //! - `!reply-sent <subject>`: whether the server itself mailed the answer
 //!   to an invitation (a copy is in Sent): it must have with
-//!   `INBUXA_DAV_SCHEDULING=client` and must not have with `server`,
+//!   `HEARTH_MAIL_DAV_SCHEDULING=client` and must not have with `server`,
 //!   where the cloud sends it.
 //! - `!autodiscover json|pox|soap`, then `contains <text>` lines.
 //! - `!setup[/<path>]`, then `contains <text>` and `lacks <text>` lines:
@@ -161,14 +161,14 @@ pub async fn run(file: &str, script: &str, test: &TestServer, account: &Account)
                 .await
                 .iter()
                 .any(|sent| sent.ends_with(&format!(": {}", subject.trim())));
-            let scheduling = std::env::var("INBUXA_DAV_SCHEDULING").unwrap_or_default();
+            let scheduling = std::env::var("HEARTH_MAIL_DAV_SCHEDULING").unwrap_or_default();
             match scheduling.as_str() {
                 "client" => assert!(by_server, "{at}: the server sent no answer for {subject}"),
                 "server" => assert!(
                     !by_server,
                     "{at}: the server sent an answer for {subject}; the cloud sends it"
                 ),
-                other => panic!("{at}: INBUXA_DAV_SCHEDULING is {other:?}"),
+                other => panic!("{at}: HEARTH_MAIL_DAV_SCHEDULING is {other:?}"),
             }
         } else if let Some(path) = line.strip_prefix("!setup") {
             // GET /setup<path>, signed in except for the page itself.
@@ -633,7 +633,7 @@ async fn deliver_invite(account: &Account, organizer: &str, subject: &str) {
 
 /// Puts a resource into the cloud, as another DAV client would.
 async fn dav_put(http: &reqwest::Client, account: &Account, path: &str, text: String) {
-    let base = std::env::var("INBUXA_DAV_URL").expect("INBUXA_DAV_URL for !dav-put");
+    let base = std::env::var("HEARTH_MAIL_DAV_URL").expect("HEARTH_MAIL_DAV_URL for !dav-put");
     let content_type = if text.contains("BEGIN:VCARD") {
         "text/vcard; charset=utf-8"
     } else {
@@ -656,7 +656,7 @@ async fn dav_put(http: &reqwest::Client, account: &Account, path: &str, text: St
 
 /// Reads a resource from the cloud, as another DAV client would.
 async fn dav_get(http: &reqwest::Client, account: &Account, path: &str) -> String {
-    let base = std::env::var("INBUXA_DAV_URL").expect("INBUXA_DAV_URL for !dav-get-as");
+    let base = std::env::var("HEARTH_MAIL_DAV_URL").expect("HEARTH_MAIL_DAV_URL for !dav-get-as");
     let response = http
         .get(format!("{}/{path}", base.trim_end_matches('/')))
         .basic_auth(account.name(), Some(account.secret()))

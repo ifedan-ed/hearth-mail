@@ -13,7 +13,7 @@ Enterprise-only code. For an AI session that means **a new session**, with no
 access to the one that wrote the specs. That session had seen Enterprise
 snippets.
 
-Start it in `/run/media/john/PROJECTS/inbuxa-server`, not in the parent
+Start it in `/run/media/john/PROJECTS/hearth-mail-server`, not in the parent
 folder, so it doesn't load the spec session's memory.
 
 ### What the implementer may read
@@ -35,7 +35,7 @@ folder, so it doesn't load the spec session's memory.
   `/tmp/claude-1000/`.
 - Transcripts of other sessions, under `~/.claude/projects/`.
 - Stalwart Enterprise binaries, and the license portal.
-- INBUXA's production server. Its behavior is already recorded in the spec's
+- Hearth Mail's production server. Its behavior is already recorded in the spec's
   "Observed" section. Build against the spec and local test servers.
 
 If the implementer reaches a question the spec doesn't answer, they stop and
@@ -57,7 +57,7 @@ the code that depends on it. They never go looking for how upstream does it.
   Nobody has measured what's left. Test each requirement against the spec,
   and treat any tenancy behavior you find as a starting point to check, not
   as the reference.
-- **Signposts.** `rg "inbuxa:"` lists the hooks left for rebuilding. The two
+- **Signposts.** `rg "Hearth Mail:"` lists the hooks left for rebuilding. The two
   for tenancy:
   - `crates/common/src/auth/permissions.rs`: the tenant permission ceiling
     (MT-13).
@@ -88,10 +88,10 @@ the code that depends on it. They never go looking for how upstream does it.
 ## Where the code goes
 
 SPEC.md §2.3: rebuilt features live in **one new crate of the fork's own**,
-`crates/features` (package `inbuxa-features`). License it `AGPL-3.0-only`,
+`crates/features` (package `hearth-mail-features`). License it `AGPL-3.0-only`,
 with the header used in `crates/types/src/branding.rs`. Keep upstream files'
 changes to the smallest hooks that call into it. Mark each hook with an
-`inbuxa:` comment naming the requirement (`// inbuxa: MT-13`). The crate is
+`Hearth Mail:` comment naming the requirement (`// Hearth Mail: MT-13`). The crate is
 where later features go too, one module each: masked email, undelete and the
 rest.
 
@@ -103,11 +103,11 @@ conflicts.
 
 1. Every requirement MT-1 to MT-23 is implemented, or deliberately deferred
    with a line in the spec saying so. The branding and quota warnings for
-   ihasmail can wait for inbuxa-webmail.
+   ihasmail can wait for hearth-mail-webmail.
 2. Acceptance tests 1 to 14 pass as integration tests
    (`tests/src/system/tenant.rs`), with the `pending-rebuild` gate removed
    from the tenant call.
-3. Test 15 (**compat**, INBUXA's own data) needs a copy of production data
+3. Test 15 (**compat**, Hearth Mail's own data) needs a copy of production data
    from John. Write it so it can run against a data directory, and leave it
    unrun until he provides one.
 4. The whole workspace builds, and every unit test and every non-gated
@@ -125,16 +125,16 @@ conflicts.
   `CARGO_TARGET_DIR=target TMPDIR=$PWD/target/tmp`. `/tmp` is a 46 GB
   tmpfs, and a full build fills it.
 - **`http` is ambiguous** for `cargo -p`. Use `-p http@0.16.22`.
-- **Local server:** run `target/debug/inbuxa` in a container, with the
+- **Local server:** run `target/debug/hearth-mail` in a container, with the
   `stalwartlabs/stalwart:v0.16.22` image as a Debian runtime only:
 
   ```
-  docker run -d --name inbuxa-dev --entrypoint /usr/local/bin/inbuxa \
-    -v $PWD/target/debug/inbuxa:/usr/local/bin/inbuxa:ro \
-    -v $DIR/etc:/etc/inbuxa -v $DIR/data:/var/lib/inbuxa \
-    -e INBUXA_RECOVERY_ADMIN=admin:<password> \
+  docker run -d --name hearth-mail-dev --entrypoint /usr/local/bin/hearth-mail \
+    -v $PWD/target/debug/hearth-mail:/usr/local/bin/hearth-mail:ro \
+    -v $DIR/etc:/etc/hearth-mail -v $DIR/data:/var/lib/hearth-mail \
+    -e HEARTH_MAIL_RECOVERY_ADMIN=admin:<password> \
     -p 127.0.0.1:18080:8080 stalwartlabs/stalwart:v0.16.22 \
-    --config /etc/inbuxa/config.json
+    --config /etc/hearth-mail/config.json
   ```
 
   An empty `etc` starts it in bootstrap mode. `x:Bootstrap/set` over JMAP
@@ -145,14 +145,14 @@ conflicts.
   folders afterwards.
 - **Never print or commit a password.** Generate test passwords, keep them in
   files under `target/`, and remove them along with the test server.
-- **Don't touch INBUXA's production server** or anything on the hosts. This
+- **Don't touch Hearth Mail's production server** or anything on the hosts. This
   work is local.
 
 ## Starting prompt
 
 For the new session, pasted as its first message:
 
-> You're implementing multi-tenancy in inbuxa-server, the local AGPL fork of
+> You're implementing multi-tenancy in hearth-mail-server, the local AGPL fork of
 > Stalwart in this folder. Read `docs/spec/handoff/multi-tenancy.md` and
 > follow it exactly, starting with its clean-room rules, then
 > `docs/spec/features/multi-tenancy.md`. Don't read anything the brief rules

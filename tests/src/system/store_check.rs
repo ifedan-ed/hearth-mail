@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! `inbuxa:StoreCheck` (docs/spec/features/store-check.md).
+//! `hearth-mail:StoreCheck` (docs/spec/features/store-check.md).
 //!
 //! A clean store checks clean. Then blobs are taken from under messages:
 //! one deleted with its commit marker left, one shared by two messages, one
@@ -36,8 +36,8 @@ use types::{blob_hash::BlobHash, collection::Collection, field::EmailField, id::
 
 const USING: &[&str] = &[
     "urn:ietf:params:jmap:core",
-    "urn:inbuxa:jmap",
-    "urn:inbuxa:jmap:registry",
+    "urn:hearth-mail:jmap",
+    "urn:hearth-mail:jmap:registry",
 ];
 
 async fn call(account: &Account, method: &str, mut arguments: Value) -> (String, Value) {
@@ -61,7 +61,7 @@ async fn call(account: &Account, method: &str, mut arguments: Value) -> (String,
 async fn start(admin: &Account, check: Value) -> String {
     let (_, response) = call(
         admin,
-        "inbuxa:StoreCheck/set",
+        "hearth-mail:StoreCheck/set",
         json!({"create": {"c": check}}),
     )
     .await;
@@ -72,7 +72,7 @@ async fn start(admin: &Account, check: Value) -> String {
 }
 
 async fn get(admin: &Account, id: &str) -> Value {
-    let (_, response) = call(admin, "inbuxa:StoreCheck/get", json!({"ids": [id]})).await;
+    let (_, response) = call(admin, "hearth-mail:StoreCheck/get", json!({"ids": [id]})).await;
     response["list"][0].clone()
 }
 
@@ -260,7 +260,7 @@ pub async fn test(test: &mut TestServer) {
     let slow = start(admin, json!({"mode": "quick", "blobsPerSecond": 1})).await;
     let (_, response) = call(
         admin,
-        "inbuxa:StoreCheck/set",
+        "hearth-mail:StoreCheck/set",
         json!({"create": {"again": {"mode": "quick"}}}),
     )
     .await;
@@ -270,18 +270,18 @@ pub async fn test(test: &mut TestServer) {
             .is_some_and(|d| d.contains("one check runs at a time")),
         "a second check while one runs: {response}"
     );
-    let (_, response) = call(admin, "inbuxa:StoreCheck/set", json!({"destroy": [&slow]})).await;
+    let (_, response) = call(admin, "hearth-mail:StoreCheck/set", json!({"destroy": [&slow]})).await;
     assert!(response["notDestroyed"].get(&slow).is_some(), "{response}");
     let (_, response) = call(
         admin,
-        "inbuxa:StoreCheck/set",
+        "hearth-mail:StoreCheck/set",
         json!({"update": {&slow: {"mode": "full"}}}),
     )
     .await;
     assert!(response["notUpdated"].get(&slow).is_some(), "{response}");
     let (_, response) = call(
         admin,
-        "inbuxa:StoreCheck/set",
+        "hearth-mail:StoreCheck/set",
         json!({"update": {&slow: {"action": "stop"}}}),
     )
     .await;
@@ -291,7 +291,7 @@ pub async fn test(test: &mut TestServer) {
     assert!(check["progress"].as_f64().unwrap() < 1.0, "{check}");
     let (_, response) = call(
         admin,
-        "inbuxa:StoreCheck/set",
+        "hearth-mail:StoreCheck/set",
         json!({"update": {&slow: {"action": "stop"}}}),
     )
     .await;
@@ -301,13 +301,13 @@ pub async fn test(test: &mut TestServer) {
     );
 
     // A finished one can be forgotten, with its problems
-    let (_, response) = call(admin, "inbuxa:StoreCheck/set", json!({"destroy": [&full]})).await;
+    let (_, response) = call(admin, "hearth-mail:StoreCheck/set", json!({"destroy": [&full]})).await;
     assert_eq!(response["destroyed"], json!([full]), "{response}");
-    let (_, response) = call(admin, "inbuxa:StoreCheck/get", json!({"ids": [&full]})).await;
+    let (_, response) = call(admin, "hearth-mail:StoreCheck/get", json!({"ids": [&full]})).await;
     assert_eq!(response["notFound"], json!([full]), "{response}");
     let id = Id::from_str(&full).unwrap().id() as u32;
     assert!(
-        inbuxa_features::store_check::problems(test.server.store(), id)
+        hearth_mail_features::store_check::problems(test.server.store(), id)
             .await
             .unwrap()
             .is_empty(),
@@ -322,7 +322,7 @@ pub async fn test(test: &mut TestServer) {
     ] {
         let (_, response) = call(
             admin,
-            "inbuxa:StoreCheck/set",
+            "hearth-mail:StoreCheck/set",
             json!({"create": {"x": create}}),
         )
         .await;
@@ -335,8 +335,8 @@ pub async fn test(test: &mut TestServer) {
     // Starting and stopping are audited
     let (_, response) = call(
         admin,
-        "inbuxa:AuditEvent/query",
-        json!({"filter": {"targetKind": "inbuxa:StoreCheck"}}),
+        "hearth-mail:AuditEvent/query",
+        json!({"filter": {"targetKind": "hearth-mail:StoreCheck"}}),
     )
     .await;
     assert!(
@@ -345,7 +345,7 @@ pub async fn test(test: &mut TestServer) {
     );
 
     // Nobody without the permission, or in a tenant, reaches checks
-    let (name, response) = call(ann, "inbuxa:StoreCheck/get", json!({"ids": null})).await;
+    let (name, response) = call(ann, "hearth-mail:StoreCheck/get", json!({"ids": null})).await;
     assert_eq!(name, "error", "a user: {response}");
     let tenant = admin
         .registry_create_object(Tenant {
@@ -381,9 +381,9 @@ pub async fn test(test: &mut TestServer) {
         )
         .await;
     for (method, arguments) in [
-        ("inbuxa:StoreCheck/get", json!({"ids": null})),
+        ("hearth-mail:StoreCheck/get", json!({"ids": null})),
         (
-            "inbuxa:StoreCheck/set",
+            "hearth-mail:StoreCheck/set",
             json!({"create": {"x": {"mode": "quick"}}}),
         ),
     ] {

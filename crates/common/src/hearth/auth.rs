@@ -8,7 +8,7 @@
 //! a mail program signs in with a password this server doesn't hold.
 //!
 //! The contract (docs/integration.md, section 6):
-//! `POST {INBUXA_HEARTH_URL}/internal/mail/auth` with the channel's bearer
+//! `POST {HEARTH_MAIL_HEARTH_URL}/internal/mail/auth` with the channel's bearer
 //! key and `{"login", "secret", "protocol", "remoteIp"}`, answered
 //!
 //! - 200 `{"account": "<mailbox address>", "scopes": ["mail"]}`: the

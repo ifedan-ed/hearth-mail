@@ -5,13 +5,13 @@
  */
 
 //! `Relay/upgrade` (RL-29): a release binary, checked against its signature
-//! by the inbuxa release key, replaces this one. The relay refuses a
+//! by the Hearth Mail release key, replaces this one. The relay refuses a
 //! downgrade, or a binary for another target; runs the new one once, to see
 //! that it starts here and is the version it says; keeps the old one as
-//! `inbuxa-relay.previous`; and exits with [`RESTART_EXIT`] for its
+//! `hearth-mail-relay.previous`; and exits with [`RESTART_EXIT`] for its
 //! supervisor to start the new one.
 
-use inbuxa_relay_proto::release::{self, Release, Version};
+use hearth_mail_relay_proto::release::{self, Release, Version};
 use std::{
     fs,
     io::Write,
@@ -74,7 +74,7 @@ pub fn install(exe: &Path, binary: &[u8], version: &str) -> Result<(), Refused> 
     let name = exe
         .file_name()
         .and_then(|name| name.to_str())
-        .unwrap_or("inbuxa-relay");
+        .unwrap_or("hearth-mail-relay");
     let new = dir.join(format!(".{name}.new"));
     let previous = dir.join(format!("{name}.previous"));
     let result = (|| {
@@ -147,7 +147,7 @@ fn try_version(path: &Path, version: &str) -> Result<(), Refused> {
         .wait_with_output()
         .map_err(|err| Refused::Failed(format!("The new binary failed: {err}")))?;
     let said = String::from_utf8_lossy(&output.stdout);
-    let expected = format!("inbuxa-relay {version}");
+    let expected = format!("hearth-mail-relay {version}");
     if !output.status.success() || said.trim() != expected {
         return Err(Refused::Failed(format!(
             "The new binary says {:?}, not {expected:?}",
@@ -171,7 +171,7 @@ pub(crate) mod tests {
         digest,
         signature::{Ed25519KeyPair, KeyPair},
     };
-    use inbuxa_relay_proto::{b64, release::signed_text};
+    use hearth_mail_relay_proto::{b64, release::signed_text};
 
     pub fn test_key() -> (Ed25519KeyPair, [u8; 32]) {
         let pair = Ed25519KeyPair::from_seed_unchecked(&[3u8; 32]).unwrap();
@@ -196,7 +196,7 @@ pub(crate) mod tests {
 
     /// A stand-in release: a script that says it is `version`.
     pub fn script(version: &str) -> Vec<u8> {
-        format!("#!/bin/sh\necho 'inbuxa-relay {version}'\n").into_bytes()
+        format!("#!/bin/sh\necho 'hearth-mail-relay {version}'\n").into_bytes()
     }
 
     #[test]
@@ -237,10 +237,10 @@ pub(crate) mod tests {
     #[cfg(unix)]
     #[test]
     fn installs_what_runs() {
-        let dir = std::env::temp_dir().join(format!("inbuxa-relay-upgrade-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hearth-mail-relay-upgrade-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        let exe = dir.join("inbuxa-relay");
+        let exe = dir.join("hearth-mail-relay");
         fs::write(&exe, script("27.1.0")).unwrap();
 
         // One that says another version is refused, and nothing changes
@@ -249,13 +249,13 @@ pub(crate) mod tests {
             Err(Refused::Failed(_))
         ));
         assert_eq!(fs::read(&exe).unwrap(), script("27.1.0"));
-        assert!(!dir.join(".inbuxa-relay.new").exists());
-        assert!(!dir.join("inbuxa-relay.previous").exists());
+        assert!(!dir.join(".hearth-mail-relay.new").exists());
+        assert!(!dir.join("hearth-mail-relay.previous").exists());
 
         install(&exe, &script("27.2.0"), "27.2.0").unwrap();
         assert_eq!(fs::read(&exe).unwrap(), script("27.2.0"));
         assert_eq!(
-            fs::read(dir.join("inbuxa-relay.previous")).unwrap(),
+            fs::read(dir.join("hearth-mail-relay.previous")).unwrap(),
             script("27.1.0")
         );
         let _ = fs::remove_dir_all(&dir);

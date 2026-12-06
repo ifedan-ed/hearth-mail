@@ -75,7 +75,7 @@ pub async fn test(imap: &mut ImapConnection, _imap_check: &mut ImapConnection, t
         .assert_count("FLAGS", 3)
         .assert_count("Answered", 0);
 
-    // inbuxa: a keyword that is not an atom (here stored from a literal, as
+    // Hearth Mail: a keyword that is not an atom (here stored from a literal, as
     // JMAP or Sieve could) is never written into FLAGS, so it cannot inject
     // a response
     for op in ["+", "-"] {

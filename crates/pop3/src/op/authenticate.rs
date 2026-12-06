@@ -64,7 +64,7 @@ impl<T: SessionStream> Session<T> {
     }
 
     pub async fn handle_auth(&mut self, credentials: Credentials) -> trc::Result<()> {
-        // inbuxa: legacy-protocols LP-6, before the password is looked at
+        // Hearth Mail: legacy-protocols LP-6, before the password is looked at
         self.server
             .refuse_legacy_sign_in(LegacyProtocol::Pop3, &credentials)
             .await?;
@@ -101,7 +101,7 @@ impl<T: SessionStream> Session<T> {
             })
             .and_then(|token| token.assert_has_permission(Permission::Pop3Authenticate))?;
 
-        // inbuxa: legacy-protocols LP-10 for a bearer token that named no
+        // Hearth Mail: legacy-protocols LP-10 for a bearer token that named no
         // account, and LP-15: the sign-in is recorded for the impact panel
         self.server
             .admit_legacy_session(LegacyProtocol::Pop3, &access_token)

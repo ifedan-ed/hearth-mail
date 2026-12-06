@@ -5,7 +5,7 @@
  */
 
 //! Live tracing and live metrics (monitoring spec MON-20 to MON-24), in the
-//! shapes INBUXA Admin reads: `event: trace` frames of `x:TraceEvent`s, and
+//! shapes Hearth Mail Admin reads: `event: trace` frames of `x:TraceEvent`s, and
 //! `event: metrics` frames of `{@type, metric, count[, sum]}` totals.
 
 use common::telemetry::tracers::TraceEvents;

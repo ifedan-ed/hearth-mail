@@ -309,7 +309,7 @@ fn failed_runs_do_not_record_duplicates() {
     let request = Request {
         scripts: vec![ScriptSource {
             name: "main".into(),
-            source: "require [\"duplicate\", \"vnd.inbuxa.while\"];\nif duplicate :uniqueid \"zz\" { }\nwhile \"true\" { }\n".into(),
+            source: "require [\"duplicate\", \"vnd.hearth-mail.while\"];\nif duplicate :uniqueid \"zz\" { }\nwhile \"true\" { }\n".into(),
         }],
         settings: Settings {
             cpu_limit: 100,
@@ -346,7 +346,7 @@ fn runtime_errors_keep_the_message() {
     let request = Request {
         scripts: vec![ScriptSource {
             name: "main".into(),
-            source: "require \"vnd.inbuxa.while\";\nwhile \"true\" { }\n".into(),
+            source: "require \"vnd.hearth-mail.while\";\nwhile \"true\" { }\n".into(),
         }],
         settings: Settings {
             cpu_limit: 100,

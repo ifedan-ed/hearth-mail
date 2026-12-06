@@ -176,7 +176,7 @@ async fn report_dmarc() {
         let source_ip = record.source_ip().unwrap();
         if source_ip == "192.168.1.2".parse::<IpAddr>().unwrap() {
             assert_eq!(record.count(), 2);
-            // inbuxa: "pass" goes out as "none" for RFC 7489 parsers
+            // Hearth Mail: "pass" goes out as "none" for RFC 7489 parsers
             assert_eq!(record.action_disposition(), ActionDisposition::None);
             assert_eq!(record.envelope_from(), "hello@example.org");
             assert_eq!(record.header_from(), "bye@example.org");

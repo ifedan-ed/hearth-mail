@@ -30,19 +30,19 @@ pub struct BootManager {
     pub inner: Arc<Inner>,
     pub servers: Listeners,
     pub ipc_rxs: IpcReceivers,
-    /// inbuxa: K-S3: started with `--upgrade-store`: no listeners, no
+    /// Hearth Mail: K-S3: started with `--upgrade-store`: no listeners, no
     /// services; main upgrades the store's layout and exits
     pub upgrade_store: bool,
-    /// inbuxa: K-C9: started with `--upgrade-plan`: as `--upgrade-store`,
+    /// Hearth Mail: K-C9: started with `--upgrade-plan`: as `--upgrade-store`,
     /// but main only reports what an upgrade would do, and exits
     pub upgrade_plan: bool,
-    /// inbuxa: K-S8: started with `--seed <PATH>`: like `--upgrade-store`,
+    /// Hearth Mail: K-S8: started with `--seed <PATH>`: like `--upgrade-store`,
     /// and then main applies the seed and exits
     pub seed: Option<PathBuf>,
-    /// inbuxa: K-S8: whether the store was new when this process started,
+    /// Hearth Mail: K-S8: whether the store was new when this process started,
     /// before the defaults went in
     pub store_was_new: bool,
-    /// inbuxa: K-C11: started with `--store-check quick|full`: like
+    /// Hearth Mail: K-C11: started with `--store-check quick|full`: like
     /// `--upgrade-plan`, then main runs a store check here and exits
     pub store_check: Option<String>,
 }
@@ -60,7 +60,7 @@ const HELP: &str = concat!(
     types::brand_version!(),
     r#"
 
-Usage: inbuxa [OPTIONS]
+Usage: hearth-mail [OPTIONS]
 
 Options:
   -c, --config <PATH>              Start server with the specified configuration file
@@ -85,9 +85,9 @@ telemetry, tasks.
 An export to s3://bucket/prefix streams to a new folder there, named for the
 time (20261119T204500Z), and writes export.json last: an export without it
 didn't finish. An import from s3://bucket/prefix/<name> reads one back; from
-s3://bucket/prefix, the newest finished one. INBUXA_EXPORT_S3_ENDPOINT names
-an S3-compatible service (otherwise AWS), INBUXA_EXPORT_S3_REGION its region,
-and INBUXA_EXPORT_S3_ACCESS_KEY_FILE and INBUXA_EXPORT_S3_SECRET_KEY_FILE
+s3://bucket/prefix, the newest finished one. HEARTH_MAIL_EXPORT_S3_ENDPOINT names
+an S3-compatible service (otherwise AWS), HEARTH_MAIL_EXPORT_S3_REGION its region,
+and HEARTH_MAIL_EXPORT_S3_ACCESS_KEY_FILE and HEARTH_MAIL_EXPORT_S3_SECRET_KEY_FILE
 files holding its keys (otherwise the AWS_ variables or the instance's role).
 
 --store-check runs a store check, as the console's Store checks page does:
@@ -129,22 +129,22 @@ enum StoreOp {
     Export(BackupParams),
     Import(PathBuf),
     Console,
-    // inbuxa: K-S3
+    // Hearth Mail: K-S3
     UpgradeStore,
-    // inbuxa: K-S8
+    // Hearth Mail: K-S8
     Seed(PathBuf),
-    // inbuxa: K-C9
+    // Hearth Mail: K-C9
     UpgradePlan,
-    // inbuxa: K-C5
+    // Hearth Mail: K-C5
     Check,
-    // inbuxa: K-C11
+    // Hearth Mail: K-C11
     StoreCheck(String),
     None,
 }
 
 impl BootManager {
     pub async fn init() -> Self {
-        // inbuxa: K-S2: a secret given as INBUXA_<name>_FILE that can't be
+        // Hearth Mail: K-S2: a secret given as HEARTH_MAIL_<name>_FILE that can't be
         // read, or given twice, stops the start here, before anything uses it
         if let Err(message) = types::branding::check_secret_env_vars() {
             eprintln!("Error: {message}");
@@ -181,7 +181,7 @@ impl BootManager {
         let mut config_path = std::env::var("CONFIG_PATH").ok();
         let mut import_export = StoreOp::None;
 
-        // inbuxa: K-S3: the arguments are read with CONFIG_PATH set too, so
+        // Hearth Mail: K-S3: the arguments are read with CONFIG_PATH set too, so
         // `--upgrade-store` works where the path comes from the environment;
         // and an option that takes no value no longer swallows the next one,
         // so `--upgrade-store --config <PATH>` works in that order
@@ -262,7 +262,7 @@ impl BootManager {
             failed("Missing '--config' argument (or CONFIG_PATH) for this command.");
         }
 
-        // inbuxa: K-C5: a check runs on its own and exits
+        // Hearth Mail: K-C5: a check runs on its own and exits
         if import_export == StoreOp::Check {
             super::check::run(PathBuf::from(config_path.unwrap())).await;
         }
@@ -273,7 +273,7 @@ impl BootManager {
             StoreOp::Seed(path) => Some(path.clone()),
             _ => None,
         };
-        // inbuxa: K-S8: a seed run boots as --upgrade-store does
+        // Hearth Mail: K-S8: a seed run boots as --upgrade-store does
         let upgrade_plan = import_export == StoreOp::UpgradePlan;
         let store_check = match &import_export {
             StoreOp::StoreCheck(mode) => Some(mode.clone()),
@@ -321,7 +321,7 @@ impl BootManager {
             }
         }
 
-        // inbuxa: K-S8: a seed is only for a new store, which the defaults
+        // Hearth Mail: K-S8: a seed is only for a new store, which the defaults
         // below stop being
         let store_was_new = seed.is_some()
             && super::defaults::is_new_install(&bootstrap)
@@ -334,7 +334,7 @@ impl BootManager {
         }
 
         // Start listeners
-        // inbuxa: K-S3: not for --upgrade-store, which serves nothing
+        // Hearth Mail: K-S3: not for --upgrade-store, which serves nothing
         let mut servers = if one_shot {
             Listeners::default()
         } else {
@@ -493,10 +493,10 @@ impl BootManager {
                         .await;
                 }
 
-                // inbuxa: a reload isn't refused over objects that failed here
+                // Hearth Mail: a reload isn't refused over objects that failed here
                 inner.build_server().record_build_errors(&bootstrap.errors);
 
-                // inbuxa: AU-1.10: the server's own registry writes are
+                // Hearth Mail: AU-1.10: the server's own registry writes are
                 // recorded from here on, after boot's defaults
                 inner.build_server().install_audit_hook();
 
@@ -530,11 +530,11 @@ impl BootManager {
                 // Parse settings and restore
                 let core = Box::pin(Core::parse(&mut bootstrap, storage)).await;
                 let imported = core.restore(path).await;
-                // inbuxa: the search index isn't exported; rebuild it
+                // Hearth Mail: the search index isn't exported; rebuild it
                 core.queue_reindex(&imported).await;
                 std::process::exit(0);
             }
-            // inbuxa: K-C5: ran and exited before the registry
+            // Hearth Mail: K-C5: ran and exited before the registry
             StoreOp::Check => unreachable!(),
             StoreOp::Console => {
                 // Store console
@@ -576,7 +576,7 @@ pub fn build_ipc(has_pubsub: bool) -> (Ipc, IpcReceivers) {
     )
 }
 
-/// inbuxa: K-S6: the data store couldn't be opened. The line names the case
+/// Hearth Mail: K-S6: the data store couldn't be opened. The line names the case
 /// and the exit code tells it apart (store::registry::startup), so a
 /// supervisor or a Kubernetes pre-flight check needn't read the driver's words.
 fn startup_failed(err: store::registry::startup::StartupError) -> ! {

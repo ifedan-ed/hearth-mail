@@ -51,7 +51,7 @@ pub struct Network {
 
 #[derive(Clone)]
 pub struct NetworkInfo {
-    /// inbuxa: the document once per combination of legacy protocols off,
+    /// Hearth Mail: the document once per combination of legacy protocols off,
     /// indexed by `LegacyOff::index` (legacy-protocols LP-7, one switch per
     /// protocol); index 0 is the full document.
     pub pacc: Vec<Pacc>,
@@ -72,21 +72,21 @@ pub struct Http {
     pub url_https: String,
     pub allowed_endpoint: IfBlock,
     pub response_headers: Vec<(hyper::header::HeaderName, hyper::header::HeaderValue)>,
-    /// inbuxa: origins allowed cross-origin access (contract C-14). Empty when
+    /// Hearth Mail: origins allowed cross-origin access (contract C-14). Empty when
     /// CORS is permissive (bootstrap, recovery, or `usePermissiveCors`).
     pub cors_origins: Vec<hyper::header::HeaderValue>,
     pub use_forwarded: bool,
-    /// inbuxa: peers whose X-Forwarded-For / Forwarded headers are believed.
-    /// Loopback and private networks, or `INBUXA_HTTP_TRUSTED_PROXIES`.
+    /// Hearth Mail: peers whose X-Forwarded-For / Forwarded headers are believed.
+    /// Loopback and private networks, or `HEARTH_MAIL_HTTP_TRUSTED_PROXIES`.
     pub trusted_proxies: Vec<IpAddrOrMask>,
-    /// inbuxa: the one forwarding header the trusted proxies write.
-    /// `INBUXA_HTTP_FORWARDED_HEADER`, X-Forwarded-For unless it says
+    /// Hearth Mail: the one forwarding header the trusted proxies write.
+    /// `HEARTH_MAIL_HTTP_FORWARDED_HEADER`, X-Forwarded-For unless it says
     /// `forwarded`.
     pub forwarded_header: ForwardedHeader,
     pub redirect_root: Option<String>,
-    /// inbuxa: HTTP Basic accepted on JMAP, the API and the user OAuth
+    /// Hearth Mail: HTTP Basic accepted on JMAP, the API and the user OAuth
     /// endpoints too, which otherwise take a token only (contract C-23). True
-    /// in bootstrap and recovery mode, or with `INBUXA_HTTP_BASIC_AUTH=all`.
+    /// in bootstrap and recovery mode, or with `HEARTH_MAIL_HTTP_BASIC_AUTH=all`.
     pub basic_auth_everywhere: bool,
 }
 
@@ -331,7 +331,7 @@ impl Network {
                 })
                 .unwrap()
         };
-        // inbuxa: legacy-protocols LP-7, one document per combination of
+        // Hearth Mail: legacy-protocols LP-7, one document per combination of
         // protocols off, bits as `LegacyOff::index`: IMAP, POP3, ManageSieve,
         // submission.
         let pacc = (0..16usize)
@@ -440,12 +440,12 @@ impl Http {
         #[cfg(not(feature = "dev_mode"))]
         let use_permissive_cors = http.use_permissive_cors || bp.registry.is_recovery_mode();
 
-        // inbuxa: otherwise only the front ends' origins get cross-origin
+        // Hearth Mail: otherwise only the front ends' origins get cross-origin
         // access, echoed per request (contract C-14)
         let cors_origins = if use_permissive_cors {
             Vec::new()
         } else {
-            let stored = inbuxa_features::security::front_ends::get(&bp.data_store)
+            let stored = hearth_mail_features::security::front_ends::get(&bp.data_store)
                 .await
                 .unwrap_or_default();
             crate::manager::first_party::front_end_origins(&stored)
@@ -454,7 +454,7 @@ impl Http {
                 .collect()
         };
 
-        // inbuxa: JMAP and API sign-in is a token unless the operator says
+        // Hearth Mail: JMAP and API sign-in is a token unless the operator says
         // otherwise (contract C-23). The integration suites sign in with
         // passwords over JMAP and the API, so test builds accept Basic
         // everywhere.
@@ -471,7 +471,7 @@ impl Http {
                     bp.build_warning(
                         ObjectType::Http.singleton(),
                         format!(
-                            "INBUXA_HTTP_BASIC_AUTH is {value:?}; expected \"all\" or nothing. JMAP and the API take a token only."
+                            "HEARTH_MAIL_HTTP_BASIC_AUTH is {value:?}; expected \"all\" or nothing. JMAP and the API take a token only."
                         ),
                     );
                     false
@@ -479,7 +479,7 @@ impl Http {
                 Err(_) => false,
             };
 
-        // inbuxa: which peers may say who the client is. A list replaces the
+        // Hearth Mail: which peers may say who the client is. A list replaces the
         // default; an entry that isn't an address or network is left out.
         let trusted_proxies = match types::branding::env_var("HTTP_TRUSTED_PROXIES") {
             Ok(value) if !value.trim().is_empty() => value
@@ -490,7 +490,7 @@ impl Http {
                     Err(err) => {
                         bp.build_warning(
                             ObjectType::Http.singleton(),
-                            format!("INBUXA_HTTP_TRUSTED_PROXIES: {err}, left out."),
+                            format!("HEARTH_MAIL_HTTP_TRUSTED_PROXIES: {err}, left out."),
                         );
                         None
                     }
@@ -499,7 +499,7 @@ impl Http {
             _ => default_trusted_proxies(),
         };
 
-        // inbuxa: read only the header the proxy writes; it passes any other
+        // Hearth Mail: read only the header the proxy writes; it passes any other
         // through as the client sent it
         let forwarded_header = match types::branding::env_var("HTTP_FORWARDED_HEADER") {
             Ok(value) if value.trim().eq_ignore_ascii_case("forwarded") => {
@@ -515,7 +515,7 @@ impl Http {
                 bp.build_warning(
                     ObjectType::Http.singleton(),
                     format!(
-                        "INBUXA_HTTP_FORWARDED_HEADER is {value:?}; expected \"x-forwarded-for\" or \"forwarded\". X-Forwarded-For is read."
+                        "HEARTH_MAIL_HTTP_FORWARDED_HEADER is {value:?}; expected \"x-forwarded-for\" or \"forwarded\". X-Forwarded-For is read."
                     ),
                 );
                 ForwardedHeader::XForwardedFor
@@ -523,8 +523,8 @@ impl Http {
             Err(_) => ForwardedHeader::XForwardedFor,
         };
 
-        // inbuxa: whether to read the forwarding header at all. The store's
-        // setting, unless INBUXA_HTTP_USE_FORWARDED says otherwise: a
+        // Hearth Mail: whether to read the forwarding header at all. The store's
+        // setting, unless HEARTH_MAIL_HTTP_USE_FORWARDED says otherwise: a
         // deployment that only ever reaches the server through its own
         // proxies (Kubernetes, behind an ingress) sets it, so the limits and
         // bans for failed sign-ins count each client, not the proxy.
@@ -535,7 +535,7 @@ impl Http {
                     bp.build_warning(
                         ObjectType::Http.singleton(),
                         format!(
-                            "INBUXA_HTTP_USE_FORWARDED is {value:?}; expected true or false. The setting in the store applies."
+                            "HEARTH_MAIL_HTTP_USE_FORWARDED is {value:?}; expected true or false. The setting in the store applies."
                         ),
                     );
                     http.use_x_forwarded
@@ -610,7 +610,7 @@ impl Http {
     }
 }
 
-/// inbuxa: the forwarding header a trusted proxy writes.
+/// Hearth Mail: the forwarding header a trusted proxy writes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ForwardedHeader {
     /// `X-Forwarded-For` (nginx, Caddy, Traefik, HAProxy `option forwardfor`)
@@ -620,7 +620,7 @@ pub enum ForwardedHeader {
     Forwarded,
 }
 
-// inbuxa: true/1/yes/on or false/0/no/off, any case; None for anything else.
+// Hearth Mail: true/1/yes/on or false/0/no/off, any case; None for anything else.
 fn parse_env_bool(value: &str) -> Option<bool> {
     match value.trim().to_ascii_lowercase().as_str() {
         "true" | "1" | "yes" | "on" => Some(true),
@@ -629,7 +629,7 @@ fn parse_env_bool(value: &str) -> Option<bool> {
     }
 }
 
-// inbuxa: loopback and the private ranges, where a reverse proxy on the same
+// Hearth Mail: loopback and the private ranges, where a reverse proxy on the same
 // host, container network or LAN connects from.
 fn default_trusted_proxies() -> Vec<IpAddrOrMask> {
     let v4 = |a, b, bits: u32| IpAddrOrMask::V4 {

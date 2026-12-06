@@ -558,12 +558,12 @@ mod tests {
 
     #[test]
     fn index_is_rewritten_with_the_prefix_and_client_id() {
-        let meta = oauth_client_id_meta("inbuxa-webui");
+        let meta = oauth_client_id_meta("hearth-mail-webui");
         let html = String::from_utf8(rewrite_index(INDEX, "admin", Some(&meta))).unwrap();
 
         assert!(html.contains("<base href=\"/admin/\" />"), "{html}");
         assert!(
-            html.contains("<meta name=\"oauth-client-id\" content=\"inbuxa-webui\" />"),
+            html.contains("<meta name=\"oauth-client-id\" content=\"hearth-mail-webui\" />"),
             "{html}"
         );
         assert!(html.contains("<title>Portal</title>"), "{html}");
@@ -585,7 +585,7 @@ mod tests {
     #[test]
     fn index_without_a_placeholder_is_left_alone() {
         let bundle = "<head>\n  <base href=\"/\" />\n</head>";
-        let meta = oauth_client_id_meta("inbuxa-webui");
+        let meta = oauth_client_id_meta("hearth-mail-webui");
         let html = String::from_utf8(rewrite_index(bundle, "admin", Some(&meta))).unwrap();
 
         assert_eq!(html, "<head>\n  <base href=\"/admin/\" />\n</head>");
@@ -620,7 +620,7 @@ mod tests {
     }
 
     async fn fixture(name: &str, client_id: Option<&str>) -> WebApplications {
-        let dir = TempDir::new(std::env::temp_dir().join(format!("inbuxa-app-{name}")));
+        let dir = TempDir::new(std::env::temp_dir().join(format!("hearth-mail-app-{name}")));
         dir.create().await.unwrap();
         tokio::fs::write(dir.path.join("index.html"), INDEX)
             .await
@@ -725,7 +725,7 @@ mod tests {
     }
     #[tokio::test]
     async fn missing_parent_directories_are_created() {
-        let base = std::env::temp_dir().join("inbuxa-app-nested");
+        let base = std::env::temp_dir().join("hearth-mail-app-nested");
         let _ = tokio::fs::remove_dir_all(&base).await;
 
         let dir = TempDir::new(base.join("webui").join("0"));
@@ -758,7 +758,7 @@ mod tests {
 
     #[tokio::test]
     async fn sweeping_orphans_spares_the_current_generation() {
-        let base = std::env::temp_dir().join("inbuxa-app-sweep");
+        let base = std::env::temp_dir().join("hearth-mail-app-sweep");
         let _ = tokio::fs::remove_dir_all(&base).await;
 
         let current = TempDir::new(base.join("1"));

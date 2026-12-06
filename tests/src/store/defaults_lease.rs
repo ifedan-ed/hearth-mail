@@ -16,7 +16,7 @@ use std::{
     time::{Duration, Instant},
 };
 use store::{
-    SUBSPACE_INBUXA, Store,
+    SUBSPACE_HEARTH_MAIL, Store,
     backend::sqlite::SqliteStore,
     write::{AnyClass, BatchBuilder, ValueClass, now},
 };
@@ -32,7 +32,7 @@ async fn foreign_lease(store: &Store, expires: u64) {
     let mut batch = BatchBuilder::new();
     batch.set(
         ValueClass::Any(AnyClass {
-            subspace: SUBSPACE_INBUXA,
+            subspace: SUBSPACE_HEARTH_MAIL,
             key: LEASE_KEY.to_vec(),
         }),
         value,

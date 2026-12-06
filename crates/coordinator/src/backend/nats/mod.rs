@@ -59,7 +59,7 @@ impl NatsPubSub {
             opts = opts.token(credentials);
         }
 
-        // inbuxa: connect in the background and keep trying, so a node that
+        // Hearth Mail: connect in the background and keep trying, so a node that
         // starts while NATS is down still joins the cluster once NATS is
         // back, instead of running without a coordinator until restarted;
         // and report the connection going and coming back
@@ -82,7 +82,7 @@ impl NatsPubSub {
             .map_err(|err| format!("Failed to connect to Nats: {}", err))
     }
 
-    /// inbuxa: K-C5: connects once, with no retrying in the background as
+    /// Hearth Mail: K-C5: connects once, with no retrying in the background as
     /// `open` does, and says why it couldn't. For `--check`.
     pub async fn probe(config: NatsCoordinator) -> Result<String, (StartupFailure, String)> {
         if config.addresses.is_empty() {
@@ -146,14 +146,14 @@ impl NatsPubSub {
             })
     }
 
-    /// inbuxa: counts the client's reconnections. Core NATS delivers at
+    /// Hearth Mail: counts the client's reconnections. Core NATS delivers at
     /// most once, so whatever the cluster published while this node was
     /// away is gone; a watcher drops what those events would have changed.
     pub fn reconnects(&self) -> watch::Receiver<u64> {
         self.reporter.reconnects.subscribe()
     }
 
-    /// inbuxa: whether the client is connected to a NATS server right now.
+    /// Hearth Mail: whether the client is connected to a NATS server right now.
     pub fn is_connected(&self) -> bool {
         matches!(
             self.client.connection_state(),
@@ -162,7 +162,7 @@ impl NatsPubSub {
     }
 }
 
-/// inbuxa: reports the client's connection events as the server's own.
+/// Hearth Mail: reports the client's connection events as the server's own.
 #[derive(Debug)]
 struct Reporter {
     connected_once: AtomicBool,

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! `inbuxa:RelayMessage` ids (relay spec, "Registry objects"): a relay's
+//! `hearth-mail:RelayMessage` ids (relay spec, "Registry objects"): a relay's
 //! `Inbound` and `Outbound` messages, as this server names them. Nothing
 //! is stored: the relay keeps its queues, and each id is made from the
 //! relay's id and the relay's own message id, so every node names a

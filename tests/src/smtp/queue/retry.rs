@@ -182,7 +182,7 @@ async fn queue_retry() {
     let attempt = local.expect_message_for_queue_then_deliver("default").await;
     let mut dsn = Vec::new();
     let mut retries = Vec::new();
-    // inbuxa: when each attempt started, by test clock. The server sets the
+    // Hearth Mail: when each attempt started, by test clock. The server sets the
     // next retry from its clock when the attempt defers, which is at or after
     // this and under a second later, so due - started is the interval or one
     // more. Measuring from when the loop next sees the message instead made

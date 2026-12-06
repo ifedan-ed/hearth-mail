@@ -7,12 +7,12 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-const DB_NAME = "inbuxa-sieve-playground";
+const DB_NAME = "hearth-mail-sieve-playground";
 const DB_VERSION = 1;
 const STORE = "workspaces";
-const PREFS_KEY = "inbuxa-sieve.prefs";
-const FALLBACK_KEY = "inbuxa-sieve.workspaces";
-const WELCOME_KEY = "inbuxa-sieve.welcome-dismissed";
+const PREFS_KEY = "hearth-mail-sieve.prefs";
+const FALLBACK_KEY = "hearth-mail-sieve.workspaces";
+const WELCOME_KEY = "hearth-mail-sieve.welcome-dismissed";
 
 function openDb() {
   return new Promise((resolve, reject) => {

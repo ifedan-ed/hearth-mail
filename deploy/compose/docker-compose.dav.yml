@@ -7,11 +7,11 @@
 # The mail server joins the Docker network Hearth is on and reaches it
 # there by its service name, over plain http: the passwords it passes on
 # never leave that network, and the server itself refuses to connect to
-# an address that is not private (INBUXA_DAV_PRIVATE_NETWORK).
+# an address that is not private (HEARTH_MAIL_DAV_PRIVATE_NETWORK).
 #
 # For a cloud reached over the internet instead (https), set
-# HEARTH_MAIL_DAV_URL to its address and INBUXA_DAV_PRIVATE_NETWORK to
-# "false" below; for Nextcloud also INBUXA_DAV_MISSING_FOLDERS to "create"
+# HEARTH_MAIL_DAV_URL to its address and HEARTH_MAIL_DAV_PRIVATE_NETWORK to
+# "false" below; for Nextcloud also HEARTH_MAIL_DAV_MISSING_FOLDERS to "create"
 # (its own calendars hold events only).
 #
 # Required, with the values below, while any domain has hearthAuthOnly on:
@@ -20,15 +20,15 @@ services:
   server:
     environment:
       # Hearth's DAV root on the shared network.
-      INBUXA_DAV_URL: ${HEARTH_MAIL_DAV_URL:?set HEARTH_MAIL_DAV_URL in .env, e.g. http://hearth:8080/remote.php/dav}
+      HEARTH_MAIL_DAV_URL: ${HEARTH_MAIL_DAV_URL:?set HEARTH_MAIL_DAV_URL in .env, e.g. http://hearth:8080/remote.php/dav}
       # Phones sign in to Hearth with the password they gave the mail
       # server: a Hearth app password of the Mail scope.
-      INBUXA_DAV_AUTH: passthrough
+      HEARTH_MAIL_DAV_AUTH: passthrough
       # Hearth sends meeting invitations and answers; the bridge sends none.
-      INBUXA_DAV_SCHEDULING: server
+      HEARTH_MAIL_DAV_SCHEDULING: server
       # Hearth lists a to-do list and its Notes itself; nothing is made.
-      INBUXA_DAV_MISSING_FOLDERS: leave
-      INBUXA_DAV_PRIVATE_NETWORK: "true"
+      HEARTH_MAIL_DAV_MISSING_FOLDERS: leave
+      HEARTH_MAIL_DAV_PRIVATE_NETWORK: "true"
     networks: [default, dns, hearth]
 
 networks:

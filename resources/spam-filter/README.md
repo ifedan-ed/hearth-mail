@@ -12,7 +12,7 @@ The file started as the published rules of
 upstream's 1.0 server (its `AI_*` tag names, its lookup settings), which this
 server doesn't use, so they aren't taken in. `BUNDLED_SPAM_RULES_VERSION`
 names the release the rules started from and the fork's revision of them,
-for example `3.0.2-inbuxa.1`.
+for example `3.0.2-hearth-mail.1`.
 
 The v3.0.2 rules are dual-licensed MIT or Apache-2.0, Copyright (C) 2024,
 Stalwart Labs LLC; the fork takes them under MIT, with the notice in
@@ -26,8 +26,8 @@ high-confidence spam categories, −3.0 for legitimate), which match
 
 | Revision | Change |
 |---|---|
-| `inbuxa.1` | Scores for the DKIM2 result tags the server already emits (`crates/spam-filter/src/analysis/dmarc.rs`): `DKIM2_ALLOW` −0.2, `DKIM2_REJECT` 1.0, and `DKIM2_NA`, `DKIM2_PERMFAIL`, `DKIM2_TEMPFAIL` 0.0. The values are spam-filter v3.0.3's. |
-| `inbuxa.2` | `QR_CODE_URL` 0.0: the tag the URL checks add when a message's images hold a QR code with a web link (#401, `crates/spam-filter/src/analysis/qr.rs`). A QR code alone isn't a spam sign; its link is scored by the URL checks it goes through, at location `qr_code`. The tag is listed so an administrator can give it a score. |
+| `hearth-mail.1` | Scores for the DKIM2 result tags the server already emits (`crates/spam-filter/src/analysis/dmarc.rs`): `DKIM2_ALLOW` −0.2, `DKIM2_REJECT` 1.0, and `DKIM2_NA`, `DKIM2_PERMFAIL`, `DKIM2_TEMPFAIL` 0.0. The values are spam-filter v3.0.3's. |
+| `hearth-mail.2` | `QR_CODE_URL` 0.0: the tag the URL checks add when a message's images hold a QR code with a web link (#401, `crates/spam-filter/src/analysis/qr.rs`). A QR code alone isn't a spam sign; its link is scored by the URL checks it goes through, at location `qr_code`. The tag is listed so an administrator can give it a score. |
 
 ## Changing the rules
 

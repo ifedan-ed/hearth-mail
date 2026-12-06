@@ -74,9 +74,9 @@ pub struct DomainCache {
 
 pub const DOMAIN_FLAG_RELAY: u8 = 1;
 pub const DOMAIN_FLAG_SUB_ADDRESSING: u8 = 1 << 1;
-// inbuxa: SCIM-15, SCIM-58
+// Hearth Mail: SCIM-15, SCIM-58
 pub const DOMAIN_FLAG_SCIM: u8 = 1 << 2;
-// inbuxa: MT-24: a tenant added the domain and hasn't proven it owns its name
+// Hearth Mail: MT-24: a tenant added the domain and hasn't proven it owns its name
 pub const DOMAIN_FLAG_UNVERIFIED: u8 = 1 << 3;
 // Hearth Mail: mail programs sign in to the domain's accounts with a Hearth
 // app password only (x:Domain.hearthAuthOnly)
@@ -146,9 +146,9 @@ pub struct PermissionsGroup {
 pub struct AccessToken {
     scope_idx: usize,
     inner: Arc<AccessTokenInner>,
-    // inbuxa: how this session signed in, for the audit log (AU-5)
-    origin: Option<Arc<inbuxa_features::audit::Via>>,
-    // inbuxa: when the bearer token this session signed in with expires
+    // Hearth Mail: how this session signed in, for the audit log (AU-5)
+    origin: Option<Arc<hearth_mail_features::audit::Via>>,
+    // Hearth Mail: when the bearer token this session signed in with expires
     expires_at: Option<u64>,
 }
 
@@ -166,13 +166,13 @@ pub struct AccessTokenInner {
     pub(crate) revision: u64,
     pub(crate) credential_version: u64,
     pub(crate) obj_size: u64,
-    // inbuxa: AL-2: the account is locked; it may not authenticate
+    // Hearth Mail: AL-2: the account is locked; it may not authenticate
     pub(crate) locked: bool,
-    // inbuxa: MA-S: the lock is a shared mailbox
+    // Hearth Mail: MA-S: the lock is a shared mailbox
     pub(crate) shared_mailbox: bool,
-    // inbuxa: AL-5: locked accounts handed to this one
+    // Hearth Mail: AL-5: locked accounts handed to this one
     pub(crate) delegations: Box<[Delegation]>,
-    // inbuxa: K-S4: this account's revoked OAuth tokens, sorted (RFC 7009)
+    // Hearth Mail: K-S4: this account's revoked OAuth tokens, sorted (RFC 7009)
     pub(crate) revoked_tokens: Box<[u128]>,
     // Hearth Mail: the server's live list of Hearth-checked accounts, which
     // impersonation and fetch-any-blob never reach (auth::hearth); None for
@@ -180,17 +180,17 @@ pub struct AccessTokenInner {
     pub(crate) hearth_checked: Option<hearth::HearthCheckedSet>,
 }
 
-/// inbuxa: a locked account this one may open, and how (AL-5, AL-6).
+/// Hearth Mail: a locked account this one may open, and how (AL-5, AL-6).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Delegation {
     /// The locked account.
     pub account_id: u32,
-    pub access: inbuxa_features::lock::Access,
+    pub access: hearth_mail_features::lock::Access,
     pub send_as: bool,
     /// Seconds since the epoch.
     pub until: Option<u64>,
     /// MA-S: a locked account, or a shared mailbox.
-    pub kind: inbuxa_features::lock::Kind,
+    pub kind: hearth_mail_features::lock::Kind,
 }
 
 #[derive(Debug, Default, Hash, Clone)]
@@ -377,12 +377,12 @@ impl DomainCache {
         self.names.first().map(|s| s.as_ref()).unwrap_or_default()
     }
 
-    // inbuxa: SCIM-15, SCIM-58
+    // Hearth Mail: SCIM-15, SCIM-58
     pub fn allows_scim(&self) -> bool {
         self.flags & DOMAIN_FLAG_SCIM != 0
     }
 
-    // inbuxa: MT-24: whether the domain's own name is proven. An unproven
+    // Hearth Mail: MT-24: whether the domain's own name is proven. An unproven
     // domain receives no mail, gives its accounts no addresses to send as
     // and signs nothing; its unproven aliases are left out of `names`.
     pub fn is_verified(&self) -> bool {
@@ -395,7 +395,7 @@ impl DomainCache {
         self.flags & DOMAIN_FLAG_HEARTH_AUTH_ONLY != 0
     }
 
-    // inbuxa: MT-24: whether mail for `name` is this domain's: a proven
+    // Hearth Mail: MT-24: whether mail for `name` is this domain's: a proven
     // domain and one of its proven names
     pub fn serves(&self, name: &str) -> bool {
         self.is_verified()

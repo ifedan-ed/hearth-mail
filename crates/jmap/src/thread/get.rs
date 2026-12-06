@@ -97,7 +97,7 @@ impl ThreadGet for Server {
                         SearchQuery::new(SearchIndex::Email)
                             .with_account_id(account_id)
                             .with_mask(all_ids)
-                            // inbuxa: sorted on the cache when it has the dates
+                            // Hearth Mail: sorted on the cache when it has the dates
                             .with_comparator(match cache.received_at_order() {
                                 Some(set) => SearchComparator::SortedSet {
                                     set,

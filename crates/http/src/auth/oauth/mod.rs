@@ -175,7 +175,7 @@ pub enum ErrorType {
     AccessDenied,
     #[serde(rename = "expired_token")]
     ExpiredToken,
-    // inbuxa: K-S4: RFC 7009 section 2.2.1
+    // Hearth Mail: K-S4: RFC 7009 section 2.2.1
     #[serde(rename = "unsupported_token_type")]
     UnsupportedTokenType,
     #[serde(rename = "temporarily_unavailable")]
