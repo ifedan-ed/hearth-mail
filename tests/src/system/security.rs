@@ -176,22 +176,54 @@ pub async fn test(test: &mut TestServer) {
 
     // A known device gets in while its account waits for strangers:
     // user@example.org signed in from 127.0.0.1 above, and a stranger at
-    // 10.0.0.5 makes it wait
-    for _ in 0..4 {
-        validate_password_with_ip("user@example.org", "an old password", "10.0.0.5", false).await;
+    // 10.0.0.5 makes it wait. Signed in directly: over HTTP a right password
+    // already seen is answered from the sign-in cache
+    // (the wait starts at the 4th wrong password of a stranger in a day;
+    // the account may have had some already)
+    let mut waiting = false;
+    for _ in 0..5 {
+        let err = direct_sign_in(test, "user@example.org", "an old password", "10.0.0.5")
+            .await
+            .unwrap_err();
+        if err.matches(trc::EventType::Auth(trc::AuthEvent::SignInWait)) {
+            waiting = true;
+            break;
+        }
+        assert!(
+            err.matches(trc::EventType::Auth(trc::AuthEvent::Failed)),
+            "{err:?}"
+        );
     }
-    let (status, _) = sign_in_status(
+    assert!(waiting, "four wrong passwords from a stranger start a wait");
+    let err = direct_sign_in(
+        test,
         "user@example.org",
         "this is a very strong password",
         "10.0.0.5",
     )
-    .await;
-    assert_eq!(status, 503, "the stranger waits, even with the password");
-    validate_password_with_ip(
+    .await
+    .unwrap_err();
+    assert!(
+        err.matches(trc::EventType::Auth(trc::AuthEvent::SignInWait)),
+        "the stranger waits, even with the password: {err:?}"
+    );
+    direct_sign_in(
+        test,
         "user@example.org",
         "this is a very strong password",
         "127.0.0.1",
-        true,
+    )
+    .await
+    .expect("the known device gets in during the wait");
+
+    // The blocks below are checked with an account of its own: a stranger at
+    // 10.0.0.5 just made user@example.org wait for strangers
+    test.create_user_account(
+        "admin@example.org",
+        "spare@example.org",
+        "other has a strong password too",
+        &[],
+        "spare@example.org",
     )
     .await;
 
@@ -260,8 +292,8 @@ pub async fn test(test: &mut TestServer) {
 
     spray("10.0.0.2", "second").await;
     validate_password_with_ip(
-        "user@example.org",
-        "this is a very strong password",
+        "spare@example.org",
+        "other has a strong password too",
         "10.0.0.2",
         false,
     )
@@ -281,8 +313,8 @@ pub async fn test(test: &mut TestServer) {
     // After the block the address is let in again
     tokio::time::sleep(Duration::from_secs(6)).await;
     validate_password_with_ip(
-        "user@example.org",
-        "this is a very strong password",
+        "spare@example.org",
+        "other has a strong password too",
         "10.0.0.2",
         true,
     )
@@ -293,8 +325,8 @@ pub async fn test(test: &mut TestServer) {
     // record not yet cleaned up
     spray("10.0.0.2", "third").await;
     validate_password_with_ip(
-        "user@example.org",
-        "this is a very strong password",
+        "spare@example.org",
+        "other has a strong password too",
         "10.0.0.2",
         false,
     )
@@ -317,8 +349,8 @@ pub async fn test(test: &mut TestServer) {
     );
     tokio::time::sleep(Duration::from_secs(6)).await;
     validate_password_with_ip(
-        "user@example.org",
-        "this is a very strong password",
+        "spare@example.org",
+        "other has a strong password too",
         "10.0.0.2",
         true,
     )
@@ -343,8 +375,8 @@ pub async fn test(test: &mut TestServer) {
     // add. A blocked client can't pick another address by putting it first.
     spray("203.0.113.7", "fourth").await;
     validate_password_with_ip(
-        "user@example.org",
-        "this is a very strong password",
+        "spare@example.org",
+        "other has a strong password too",
         "198.51.100.1, 203.0.113.7",
         false,
     )
@@ -444,8 +476,8 @@ pub async fn test(test: &mut TestServer) {
     // Make sure the IP remains unblocked after reload
     admin.registry_create_object(Action::ReloadBlockedIps).await;
     validate_password_with_ip(
-        "user@example.org",
-        "this is a very strong password",
+        "spare@example.org",
+        "other has a strong password too",
         "10.0.0.2",
         true,
     )
@@ -660,4 +692,24 @@ async fn sign_in_status(username: &str, password: &str, ip: &str) -> (u16, Optio
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse().ok());
     (response.status().as_u16(), retry_after)
+}
+
+/// Hearth Mail: a sign-in as the server's own pages make it, from `ip`.
+async fn direct_sign_in(
+    test: &TestServer,
+    username: &str,
+    password: &str,
+    ip: &str,
+) -> trc::Result<common::auth::AccessToken> {
+    test.server
+        .authenticate(&common::auth::AuthRequest::from_credentials(
+            directory::Credentials::Basic {
+                username: username.into(),
+                secret: password.into(),
+                mfa_token: None,
+            },
+            0,
+            ip.parse().unwrap(),
+        ))
+        .await
 }

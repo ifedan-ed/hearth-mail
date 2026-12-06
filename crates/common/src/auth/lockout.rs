@@ -178,12 +178,14 @@ impl SignInGuard {
                     .expires(KNOWN_DAYS * 24 * 60 * 60),
             )
             .await?;
-        for kind in [b'c', b'w'] {
-            store
-                .key_delete(KeyValue::<()>::build_key(KV_SIGN_IN, self.key(kind)))
-                .await?;
-        }
-        Ok(())
+        // The count is a counter with an expiry marker beside it; both go,
+        // or a counter without its marker would outlive its day
+        let count = KeyValue::<()>::build_key(KV_SIGN_IN, self.key(b'c'));
+        store.counter_delete(count.clone()).await?;
+        store.key_delete(count).await?;
+        store
+            .key_delete(KeyValue::<()>::build_key(KV_SIGN_IN, self.key(b'w')))
+            .await
     }
 
     /// A wrong password: counted, a wait set when the count calls for one,
