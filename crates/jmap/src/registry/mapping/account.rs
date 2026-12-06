@@ -247,12 +247,12 @@ pub(crate) async fn account_set(
                                         // counts as a wrong sign-in of the
                                         // account (auth::lockout)
                                         if SignInGuard::begin(
-                                            &set.server,
+                                            set.server,
                                             account.name(),
                                             set.remote_ip,
                                         )
                                         .await?
-                                        .failed(&set.server)
+                                        .failed(set.server)
                                         .await?
                                         {
                                             return Err(trc::SecurityEvent::AuthenticationBan
