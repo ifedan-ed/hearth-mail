@@ -1349,13 +1349,15 @@ pub async fn hearth_auth_tests() {
     }
     hearth.set(Mode::Up);
 
-    // 11. Speed, with the real cache time: 1,000 sign-ins Hearth must be
-    // asked about, the same 1,000 again from the cache, and a stored
-    // password for comparison
-    install(
-        &mut test,
-        Some(hearth.channel(common::hearth::auth::SUCCESS_TTL)),
-    );
+    // 11. Speed: 1,000 sign-ins Hearth must be asked about, the same 1,000
+    // again from the cache, and a stored password for comparison. The
+    // entries are kept for an hour here, not SUCCESS_TTL: a sign-in Hearth
+    // is asked about takes about 250 ms in a debug build (as long as a
+    // stored password's), so on a busy machine the first 1,000 alone can take longer than five
+    // minutes and the earliest entries would run out before they are read
+    // again (seen 2026-12-06: 127 asked again). How long an entry lasts
+    // does not change what a lookup costs; running out is step 5's test.
+    install(&mut test, Some(hearth.channel(Duration::from_secs(60 * 60))));
     let server = test.server.clone();
     let secrets = (0..1000).map(|n| format!("speed-{n}")).collect::<Vec<_>>();
     let asked = hearth.asked();

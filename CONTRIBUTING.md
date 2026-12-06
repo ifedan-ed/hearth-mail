@@ -59,7 +59,7 @@ licence, with nine features rebuilt independently. Two things follow:
   it touches. Nothing about this is personal: the project's defence of
   independent creation is a record, and the record has to be true.
 - **Upstream files stay recognisable.** Changes to files that came from
-  upstream are kept small and marked with an `inbuxa:` comment saying which
+  upstream are kept small and marked with a `Hearth Mail:` comment saying which
   requirement they serve, so the next import merges cleanly and a reader can
   tell fork from base. New work belongs in the fork's own crates where it can.
 

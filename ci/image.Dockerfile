@@ -35,7 +35,7 @@ RUN export DEBIAN_FRONTEND=noninteractive && \
     useradd -r -u 2000 -g 2000 -s /usr/sbin/nologin -M hearth-mail && \
     mkdir -p /etc/hearth-mail /var/lib/hearth-mail && \
     chown hearth-mail:hearth-mail /etc/hearth-mail /var/lib/hearth-mail
-COPY --chmod=0755 Hearth Mail /usr/local/bin/hearth-mail
+COPY --chmod=0755 hearth-mail /usr/local/bin/hearth-mail
 COPY --from=migrate --chmod=0755 /migrate/inbuxa-migrate /usr/local/bin/hearth-mail-migrate
 COPY --from=migrate /migrate/LICENSES /usr/share/doc/hearth-mail-migrate/LICENSES
 COPY --from=migrate /migrate/README.md /usr/share/doc/hearth-mail-migrate/README.md
