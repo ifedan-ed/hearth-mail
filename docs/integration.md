@@ -198,6 +198,38 @@ untouched. Nothing is written to any calendar by the mail server.
 - Sessions per person (list, sign out one device) need upstream's #435
   (OAuth grant registry), on our list in docs/decisions.md.
 
+### The daily sending limit (Hearth's Limits screen)
+
+An account may send to so many recipients in 24 hours, counted as Gmail
+counts them: every recipient of every message it submits, by SMTP
+submission or JMAP EmailSubmission, this server's own mailboxes
+included. Two settings, both through the management API with Hearth's
+key:
+
+- The server's default: object `x:Email` (a singleton, id `singleton`),
+  property `maxDailyRecipients`, an unsigned integer from 1 to
+  1,000,000; 500 when never set. Read with `x:Email/get` `{"ids":
+  ["singleton"], "properties": ["maxDailyRecipients"]}`, write with
+  `x:Email/set` `{"update": {"singleton": {"maxDailyRecipients":
+  2000}}}`. It applies at once to every account without its own.
+- An account's own: object `x:Account` (a user account), property
+  `quotas`, key `maxDailyRecipients`, the same range. Set it with
+  `x:Account/set` `{"update": {"<id>": {"quotas/maxDailyRecipients":
+  1000}}}` and remove it with `null` to go back to the default. Write
+  the key alone: `{"quotas": {...}}` replaces the whole map, the
+  account's disk quota (`maxDiskQuota`) included. Group accounts ignore
+  it.
+
+A value outside the range is refused: `notUpdated`, type
+`validationFailed`, its `validationErrors` naming `maxDailyRecipients`
+(or `quotas`) with the minimum 1 or the maximum 1000000. Over the
+limit, a message is refused whole and none of its recipients count: SMTP
+answers `550 5.4.5 Daily sending limit reached (500 recipients a day);
+try again later`, JMAP's `EmailSubmission/set` a SetError of type
+`overQuota` with the same words. A recipient stops counting between 24
+and 25 hours after it was sent. Refusals are logged as
+`smtp.daily-send-limit`.
+
 ## 4b. Calendars, contacts, tasks and notes on phones (built)
 
 ActiveSync's DAV bridge (docs/activesync.md) pointed at Hearth, as step 5

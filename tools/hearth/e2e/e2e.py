@@ -901,6 +901,75 @@ def quota_checks(admin, users):
     registry(admin, 'x:Account/set', {'update': {frank[2]: {'quotas': {}}}})
 
 
+# ---------------------------------------------------------- send limit ----
+
+def send_limit_checks(admin, users):
+    """The daily sending limit from outside, with an account made for it
+    (so nothing sent in other sections counts): its own limit of 3
+    recipients a day; 3 sent over submission, the 4th refused whole
+    (550 5.4.5), then refused over JMAP too (overQuota). The account is
+    removed after. It writes only to erin, frank and gina: the ActiveSync
+    replays after the bed count what ann's and bob's mailboxes hold."""
+    who = [users[n][0] for n in ('erin', 'frank')]
+    domains = {d['name']: d['id'] for d in registry(admin, 'x:Domain/get', {'ids': None})[1]['list']}
+    secret = secrets.token_urlsafe(18)
+    r = registry(admin, 'x:Account/set', {'create': {'n': {
+        '@type': 'User', 'name': 'hal', 'domainId': domains['alpha.test'], 'description': 'Hal Test',
+        'credentials': {'0': {'@type': 'Password', 'secret': secret}},
+        'quotas': {'maxDailyRecipients': 3}}}})
+    made = r[1].get('created', {}).get('n')
+    check(bool(made), 'send limit: an account with its own limit of 3 a day made', json.dumps(r)[:300])
+    if not made:
+        return
+    hal = ('hal@alpha.test', secret, made['id'])
+    r = registry(admin, 'x:Email/get', {'ids': ['singleton'], 'properties': ['maxDailyRecipients']})
+    default = (r[1].get('list') or [{}])[0].get('maxDailyRecipients')
+    check(default == 500, 'send limit: the server default is 500 recipients a day', json.dumps(r)[:300])
+
+    def send(to, subject):
+        try:
+            with smtplib.SMTP(HOST, PORTS['submission'], timeout=60) as s:
+                s.starttls(context=tls())
+                s.login(*hal[:2])
+                s.send_message(message(hal[0], ', '.join(to), subject), to_addrs=to)
+            return None
+        except smtplib.SMTPDataError as err:
+            return f'{err.smtp_code} {err.smtp_error.decode(errors="replace")}'
+        except smtplib.SMTPException as err:
+            return repr(err)
+
+    first = send(who + [users['gina'][0]], f'Limit three {secrets.token_hex(4)}')
+    refused = send([who[0]], f'Limit four {secrets.token_hex(4)}')
+    check(first is None and refused and refused.startswith('550 5.4.5 Daily sending limit reached ('),
+          'send limit: 3 recipients sent over submission, the 4th refused with 550 5.4.5',
+          f'first: {first}; then: {refused}')
+    acct = account_id(hal[:2])
+    r = jmap(hal[:2], [
+        ['Identity/get', {'accountId': acct}, 'i'],
+        ['Mailbox/get', {'accountId': acct, 'properties': ['role']}, 'm']])
+    identities = r[0][1].get('list') or []
+    if identities:
+        identity = identities[0]['id']
+    else:
+        made = jmap(hal[:2], [['Identity/set', {'accountId': acct, 'create': {'i': {
+            'name': 'Hal Test', 'email': hal[0]}}}, 'i']])
+        identity = made[0][1]['created']['i']['id']
+    drafts = next(m['id'] for m in r[1][1]['list'] if m.get('role') == 'drafts')
+    r = jmap(hal[:2], [
+        ['Email/set', {'accountId': acct, 'create': {'e': {
+            'mailboxIds': {drafts: True}, 'from': [{'email': hal[0]}], 'to': [{'email': who[0]}],
+            'subject': 'Limit over JMAP', 'bodyValues': {'b': {'value': 'Hello'}},
+            'textBody': [{'partId': 'b', 'type': 'text/plain'}]}}}, '0'],
+        ['EmailSubmission/set', {'accountId': acct, 'create': {'s': {
+            'emailId': '#e', 'identityId': identity,
+            'envelope': {'mailFrom': {'email': hal[0]}, 'rcptTo': [{'email': who[0]}]}}}}, '1']])
+    error = (r[1][1].get('notCreated') or {}).get('s', {})
+    check(error.get('type') == 'overQuota' and 'Daily sending limit reached' in error.get('description', ''),
+          'send limit: over JMAP the submission is refused as overQuota', json.dumps(r[1])[:300])
+    r = registry(admin, 'x:Account/set', {'destroy': [hal[2]]})
+    check(hal[2] in (r[1].get('destroyed') or []), 'send limit: the account removed', json.dumps(r)[:300])
+
+
 # -------------------------------------------------------------- search ----
 
 def search_checks(users):
@@ -1065,6 +1134,7 @@ def main():
         ('search', lambda: search_checks(users)),
         ('big', lambda: big_checks(users)),
         ('quota', lambda: quota_checks(admin, users)),
+        ('send-limit', lambda: send_limit_checks(admin, users)),
     ]
     only = set(sys.argv[1:])
     for name, run in sections:

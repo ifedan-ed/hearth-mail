@@ -186,3 +186,129 @@ fn the_lists_are_set_by_the_server_alone() {
         );
     }
 }
+
+// The daily sending limit (docs/decisions.md, 2026-12-05): the server's
+// default on x:Email (version 1) and an account's own in its quotas
+
+fn read_email(bytes: &[u8]) -> crate::schema::structs::Email {
+    match ObjectInner::unpickle(ObjectType::Email, &mut PickledStream::new(bytes).unwrap()) {
+        Some(ObjectInner::Email(email)) => email,
+        other => panic!("not the email settings: {other:?}"),
+    }
+}
+
+#[test]
+fn email_settings_saved_before_the_limit_get_500() {
+    use crate::schema::structs::Email;
+
+    let email = Email {
+        max_daily_recipients: 2_000,
+        ..Default::default()
+    };
+    assert_eq!(Email::default().max_daily_recipients, 500);
+    let saved = email.to_pickled_vec();
+    assert_eq!(saved[0], 1, "the stored version");
+    assert_eq!(read_email(&saved), email);
+
+    // Saved by a build before the limit (version 0, as inbuxa 27.1-rc.39
+    // wrote it): every other setting as it was, the limit at its default
+    let tail = tail_of(|out| 2_000u64.pickle(out));
+    let mut before = saved.clone();
+    assert!(before.ends_with(&tail));
+    before.truncate(before.len() - tail.len());
+    before[0] = 0;
+    assert_eq!(
+        read_email(&before),
+        Email {
+            max_daily_recipients: 500,
+            ..email.clone()
+        }
+    );
+
+    // The way back: a build that knows only version 0 reads the fields it
+    // knows and stops before the limit (its reader is this one without the
+    // last step, which version 0 skips)
+    let mut as_version_0 = saved;
+    as_version_0[0] = 0;
+    assert_eq!(read_email(&as_version_0).max_messages, email.max_messages);
+}
+
+#[test]
+fn the_limit_stays_within_its_range() {
+    use crate::{
+        schema::{
+            enums::StorageQuota,
+            structs::{Account, Email, UserAccount},
+        },
+        types::error::ValidationError,
+    };
+    use utils::map::vec_map::VecMap;
+
+    let valid = |email: Email| {
+        let mut errors = Vec::new();
+        email.validate(&mut errors)
+    };
+    assert!(valid(Email::default()));
+    for (value, ok) in [(0, false), (1, true), (1_000_000, true), (1_000_001, false)] {
+        assert_eq!(
+            valid(Email {
+                max_daily_recipients: value,
+                ..Default::default()
+            }),
+            ok,
+            "server default {value}"
+        );
+        let account = Account::User(UserAccount {
+            name: "jane".to_string(),
+            domain_id: Id::new(1),
+            quotas: VecMap::from_iter([(StorageQuota::MaxDailyRecipients, value)]),
+            ..Default::default()
+        });
+        // Only the quota's own error counts here: the other fields of this
+        // bare account are not what is tested
+        let mut errors = Vec::new();
+        account.validate(&mut errors);
+        let refused = errors.iter().any(|error| {
+            matches!(
+                error,
+                ValidationError::MinValue {
+                    property: crate::schema::prelude::Property::Quotas,
+                    ..
+                } | ValidationError::MaxValue {
+                    property: crate::schema::prelude::Property::Quotas,
+                    ..
+                }
+            )
+        });
+        assert_eq!(!refused, ok, "account's own {value}");
+    }
+}
+
+#[test]
+fn an_accounts_own_limit_is_stored_in_its_quotas() {
+    use crate::schema::{
+        enums::StorageQuota,
+        structs::{Account, UserAccount},
+    };
+    use utils::map::vec_map::VecMap;
+
+    let account = Account::User(UserAccount {
+        name: "jane".to_string(),
+        domain_id: Id::new(1),
+        quotas: VecMap::from_iter([
+            (StorageQuota::MaxDailyRecipients, 50),
+            (StorageQuota::MaxDiskQuota, 1 << 30),
+        ]),
+        ..Default::default()
+    });
+    let saved = account.to_pickled_vec();
+    match ObjectInner::unpickle(
+        ObjectType::Account,
+        &mut PickledStream::new(&saved).unwrap(),
+    ) {
+        Some(ObjectInner::Account(read)) => assert_eq!(read, account),
+        other => panic!("not an account: {other:?}"),
+    }
+    // Its id is new and fixed (19): stored ids never change
+    assert_eq!(StorageQuota::MaxDailyRecipients as u16, 19);
+}

@@ -1331,6 +1331,7 @@ impl EnumImpl for Property {
             b"removeRecords" => Property::RemoveRecords,
             b"domainName" => Property::DomainName,
             b"hearthAuthOnly" => Property::HearthAuthOnly,
+            b"maxDailyRecipients" => Property::MaxDailyRecipients,
             b"verifyAfterWrite" => Property::VerifyAfterWrite,
             b"version" => Property::Version,
             b"viewName" => Property::ViewName,
@@ -2271,6 +2272,7 @@ impl EnumImpl for Property {
             Property::RemoveRecords => "removeRecords",
             Property::DomainName => "domainName",
             Property::HearthAuthOnly => "hearthAuthOnly",
+            Property::MaxDailyRecipients => "maxDailyRecipients",
             Property::UpdateRecords => "updateRecords",
             Property::UploadQuota => "uploadQuota",
             Property::UploadTtl => "uploadTtl",
@@ -3061,6 +3063,7 @@ impl EnumImpl for Property {
             952 => Some(Property::RemoveRecords),
             953 => Some(Property::DomainName),
             954 => Some(Property::HearthAuthOnly),
+            955 => Some(Property::MaxDailyRecipients),
             615 => Some(Property::RequireClientRegistration),
             608 => Some(Property::RequireScopes),
             525 => Some(Property::RequireTls),
@@ -3271,7 +3274,7 @@ impl EnumImpl for Property {
         }
     }
 
-    const COUNT: usize = 955;
+    const COUNT: usize = 956;
 }
 
 impl serde::Serialize for Property {

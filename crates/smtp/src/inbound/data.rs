@@ -60,6 +60,11 @@ use utils::DomainPart;
 
 impl<T: SessionStream> Session<T> {
     pub async fn queue_message(&mut self) -> Cow<'static, [u8]> {
+        // Hearth Mail: the recipients the sender named, for the daily
+        // sending limit; recipients the server's own rules add later
+        // (journaling, mail flow rules) are not the sender's and don't count
+        let submitted_recipients = self.data.rcpt_to.len();
+
         // Parse message
         let raw_message = std::mem::take(&mut self.data.message);
         let parsed_message = match MessageParser::new()
@@ -987,6 +992,17 @@ impl<T: SessionStream> Session<T> {
         let raw_message = stripped_message.as_deref().unwrap_or(raw_message);
         message.message.size = (raw_message.len() + headers.len()) as u64;
 
+        // Hearth Mail: the daily sending limit, last of the checks that
+        // refuse, so only a message that is otherwise accepted is counted
+        let send_reservation = match self.reserve_daily_recipients(submitted_recipients).await {
+            Ok(reservation) => reservation,
+            Err(refusal) => {
+                // For JMAP, which reports the limit as overQuota
+                self.data.send_limit_refusal = refusal.limit;
+                return refusal.reply;
+            }
+        };
+
         // Verify queue quota
         if let Some(metadata) = self.server.has_quota(&mut message).await {
             // Queue message
@@ -1041,9 +1057,11 @@ impl<T: SessionStream> Session<T> {
                         .into()
                 }
             } else {
+                self.release_daily_recipients(send_reservation).await;
                 (b"451 4.3.5 Unable to accept message at this time.\r\n"[..]).into()
             }
         } else {
+            self.release_daily_recipients(send_reservation).await;
             (b"452 4.3.1 Mail system full, try again later.\r\n"[..]).into()
         }
     }

@@ -19584,7 +19584,9 @@ impl RegistryJsonPropertyPatch for ElasticSearchStore {
 
 impl ObjectImpl for Email {
     const FLAGS: u64 = OBJ_SINGLETON;
-    const VERSION: u8 = 0;
+    // Hearth Mail: 1: maxDailyRecipients. A build that knows only version
+    // 0 (inbuxa 27.1-rc.39, the way back) reads as far as it knows
+    const VERSION: u8 = 1;
     const OBJECT: ObjectType = ObjectType::Email;
 
     fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
@@ -19642,6 +19644,19 @@ impl ObjectImpl for Email {
                 errors.push(ValidationError::min_value(Property::MaxPublicKeys, 1));
             }
         }
+        // Hearth Mail: the daily sending limit's range (DAILY_RECIPIENTS)
+        let value = &self.max_daily_recipients;
+        if *value < *crate::DAILY_RECIPIENTS.start() {
+            errors.push(ValidationError::min_value(
+                Property::MaxDailyRecipients,
+                *crate::DAILY_RECIPIENTS.start() as i64,
+            ));
+        } else if *value > *crate::DAILY_RECIPIENTS.end() {
+            errors.push(ValidationError::max_value(
+                Property::MaxDailyRecipients,
+                *crate::DAILY_RECIPIENTS.end() as i64,
+            ));
+        }
         errors.len() == neb
     }
 
@@ -19664,6 +19679,7 @@ impl Pickle for Email {
         self.max_mailboxes.pickle(out);
         self.max_masked_addresses.pickle(out);
         self.max_public_keys.pickle(out);
+        self.max_daily_recipients.pickle(out);
     }
 
     fn unpickle(stream: &mut crate::pickle::PickledStream<'_>) -> Option<Self> {
@@ -19682,6 +19698,11 @@ impl Pickle for Email {
         this.max_mailboxes = Pickle::unpickle(stream)?;
         this.max_masked_addresses = Pickle::unpickle(stream)?;
         this.max_public_keys = Pickle::unpickle(stream)?;
+        // Hearth Mail: stored from version 1; settings saved before get the
+        // default limit
+        if stream.version() >= 1 {
+            this.max_daily_recipients = Pickle::unpickle(stream)?;
+        }
         Some(this)
     }
 }
@@ -19704,13 +19725,15 @@ impl Default for Email {
             max_mailboxes: Some(250u64),
             max_masked_addresses: Some(5u64),
             max_public_keys: Some(5u64),
+            // Hearth Mail: Gmail's limit for a free account
+            max_daily_recipients: 500u64,
         }
     }
 }
 
 impl IntoValue for Email {
     fn into_value(self) -> JmapValue<'static> {
-        let mut map = jmap_tools::Map::with_capacity(16);
+        let mut map = jmap_tools::Map::with_capacity(17);
         map.insert_unchecked(
             Property::MaxAttachmentSize,
             self.max_attachment_size.into_value(),
@@ -19743,6 +19766,10 @@ impl IntoValue for Email {
             self.max_masked_addresses.into_value(),
         );
         map.insert_unchecked(Property::MaxPublicKeys, self.max_public_keys.into_value());
+        map.insert_unchecked(
+            Property::MaxDailyRecipients,
+            self.max_daily_recipients.into_value(),
+        );
         JmapValue::Object(map)
     }
 }
@@ -19772,6 +19799,7 @@ impl RegistryJsonPropertyPatch for Email {
             Some(Property::MaxMailboxes) => self.max_mailboxes.patch(pointer, value),
             Some(Property::MaxMaskedAddresses) => self.max_masked_addresses.patch(pointer, value),
             Some(Property::MaxPublicKeys) => self.max_public_keys.patch(pointer, value),
+            Some(Property::MaxDailyRecipients) => self.max_daily_recipients.patch(pointer, value),
             Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
                 property: Property::Type,
                 value,
@@ -46047,6 +46075,21 @@ impl UserAccount {
         }
         let value = &self.encryption_at_rest;
         value.validate(errors);
+        // Hearth Mail: the account's own daily sending limit has the range
+        // of the server's (DAILY_RECIPIENTS)
+        if let Some(value) = self.quotas.get(&StorageQuota::MaxDailyRecipients) {
+            if *value < *crate::DAILY_RECIPIENTS.start() {
+                errors.push(ValidationError::min_value(
+                    Property::Quotas,
+                    *crate::DAILY_RECIPIENTS.start() as i64,
+                ));
+            } else if *value > *crate::DAILY_RECIPIENTS.end() {
+                errors.push(ValidationError::max_value(
+                    Property::Quotas,
+                    *crate::DAILY_RECIPIENTS.end() as i64,
+                ));
+            }
+        }
         errors.len() == neb
     }
 

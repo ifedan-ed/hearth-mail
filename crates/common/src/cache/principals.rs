@@ -385,6 +385,7 @@ impl Server {
                 id_member_of: Default::default(),
                 quota_disk: Default::default(),
                 quota_objects: Default::default(),
+                send_limit: Default::default(),
                 description: Some("Recovery admin account".into()),
                 encryption_key: Default::default(),
                 locale: Default::default(),
@@ -449,9 +450,14 @@ impl Server {
 
                         let mut quota_objects: Option<ObjectQuota> = None;
                         let mut quota_disk = 0;
+                        let mut send_limit = None;
                         for (resource, limit) in account.quotas {
                             if resource == StorageQuota::MaxDiskQuota {
                                 quota_disk = limit;
+                            } else if resource == StorageQuota::MaxDailyRecipients {
+                                // Hearth Mail: validated on write to fit
+                                // (1 to 1,000,000)
+                                send_limit = Some(limit.min(u32::MAX as u64) as u32);
                             } else {
                                 quota_objects
                                     .get_or_insert_with(|| self.core.email.max_objects.clone())
@@ -539,6 +545,7 @@ impl Server {
                                 .collect(),
                             quota_disk,
                             quota_objects: quota_objects.map(Box::new),
+                            send_limit,
                             description: account.description.map(Into::into),
                             locale: account.locale,
                             encryption_key,
@@ -568,6 +575,10 @@ impl Server {
                         for (resource, limit) in account.quotas {
                             if resource == StorageQuota::MaxDiskQuota {
                                 quota_disk = limit;
+                            } else if resource == StorageQuota::MaxDailyRecipients {
+                                // Hearth Mail: a group never signs in to
+                                // send, so a sending limit means nothing here
+                                continue;
                             } else {
                                 quota_objects
                                     .get_or_insert_with(|| self.core.email.max_objects.clone())
@@ -598,6 +609,7 @@ impl Server {
                             id_member_of: Default::default(),
                             quota_disk,
                             quota_objects: quota_objects.map(Box::new),
+                            send_limit: None,
                             description: account.description.map(Into::into),
                             encryption_key: None,
                             locale: account.locale,

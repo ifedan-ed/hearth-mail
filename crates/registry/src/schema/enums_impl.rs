@@ -11167,6 +11167,7 @@ impl EnumImpl for StorageQuota {
             b"maxApiKeys" => StorageQuota::MaxApiKeys,
             b"maxPublicKeys" => StorageQuota::MaxPublicKeys,
             b"maxDiskQuota" => StorageQuota::MaxDiskQuota,
+            b"maxDailyRecipients" => StorageQuota::MaxDailyRecipients,
         }
     }
 
@@ -11183,6 +11184,7 @@ impl EnumImpl for StorageQuota {
             StorageQuota::MaxApiKeys => "maxApiKeys",
             StorageQuota::MaxPublicKeys => "maxPublicKeys",
             StorageQuota::MaxDiskQuota => "maxDiskQuota",
+            StorageQuota::MaxDailyRecipients => "maxDailyRecipients",
         }
     }
 
@@ -11203,11 +11205,12 @@ impl EnumImpl for StorageQuota {
             16 => Some(StorageQuota::MaxApiKeys),
             17 => Some(StorageQuota::MaxPublicKeys),
             18 => Some(StorageQuota::MaxDiskQuota),
+            19 => Some(StorageQuota::MaxDailyRecipients),
             _ => None,
         }
     }
 
-    const COUNT: usize = 19;
+    const COUNT: usize = 20;
 }
 
 impl serde::Serialize for StorageQuota {

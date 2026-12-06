@@ -18,14 +18,17 @@
 // spam.result (#397); 663 is queue.message-subject (inbuxa-admin #228);
 // 664 is auth.passkey-counter (passkeys spec, PK-18); 665 is Hearth Mail's
 // spam.contacts-lookup-error and 666 its auth.hearth-unavailable (the
-// channel to Hearth). Metrics 369 to 371
+// channel to Hearth); 667 and 668 are kept for branch hearth-events
+// (server.hearth-event-dropped, server.hearth-people-error); 669 is
+// smtp.daily-send-limit (the daily sending limit); 670 is
+// auth.sign-in-wait (smart lockout). Metrics 369 to 371
 // are gauges for Kubernetes alerts (K-C10): queue.oldest-message,
 // cluster.lease-renewed, tls.earliest-expiry.
 // TOTAL_EVENT_COUNT sizes the collector's per-event tables, so it is one
 // more than the highest id. Ids are stored (tracer settings, metric history),
 // so the calendar and WebDAV events Hearth Mail removed leave their ids
 // unused; the tests below allow such gaps and nothing else
-pub const TOTAL_EVENT_COUNT: usize = 668;
+pub const TOTAL_EVENT_COUNT: usize = 671;
 pub const TOTAL_METRIC_COUNT: usize = 372;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -143,7 +146,7 @@ pub enum AuthEvent {
     HearthUnavailable = 666,
     // Hearth Mail: a sign-in held back by its account's growing wait after
     // wrong passwords (auth::lockout); the client is told to try again
-    SignInWait = 667,
+    SignInWait = 670,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -776,6 +779,9 @@ pub enum SmtpEvent {
     /// inbuxa: #364: the domain's directory was asked about a recipient
     /// and had no answer, so the address is refused.
     DirectoryNoAnswer = 661,
+    /// Hearth Mail: a signed-in account's message would have taken it past
+    /// its daily sending limit, so it was refused whole.
+    DailySendLimit = 669,
     RelayNotAllowed = 468,
     RcptTo = 464,
     RcptToDuplicate = 465,

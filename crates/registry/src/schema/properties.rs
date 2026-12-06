@@ -1194,6 +1194,8 @@ pub enum Property {
     // Hearth Mail: x:Domain, mail programs sign in with Hearth app
     // passwords only
     HearthAuthOnly = 954,
+    // Hearth Mail: x:Email, the daily sending limit in recipients
+    MaxDailyRecipients = 955,
     VerifyAfterWrite = 874,
     Version = 80,
     ViewName = 884,

@@ -42,6 +42,7 @@ pub mod reload; // inbuxa: reloads and build errors
 pub mod scheduled_reports; // inbuxa: scheduled reports and the weekly digest
 pub mod security;
 pub mod security_acceptances; // inbuxa: accepted security to-do items
+pub mod send_limit; // Hearth Mail: the daily sending limit
 pub mod sharing_policy; // inbuxa: MA-C, who may share mail
 pub mod store_check; // inbuxa: checking the store's blobs
 pub mod store_snapshot; // inbuxa: a snapshot of the store
