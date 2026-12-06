@@ -148,14 +148,26 @@ mod tests {
     #[test]
     fn the_record_must_hold_the_whole_value() {
         let expected = record_value("abc123");
-        assert!(record_matches(b"hearth-mail-verification=abc123", &expected));
+        assert!(record_matches(
+            b"hearth-mail-verification=abc123",
+            &expected
+        ));
         assert!(record_matches(
             b"v=spf1 -all hearth-mail-verification=abc123",
             &expected
         ));
-        assert!(record_matches(b"\"hearth-mail-verification=abc123\"", &expected));
-        assert!(!record_matches(b"hearth-mail-verification=abc1234", &expected));
-        assert!(!record_matches(b"xhearth-mail-verification=abc123", &expected));
+        assert!(record_matches(
+            b"\"hearth-mail-verification=abc123\"",
+            &expected
+        ));
+        assert!(!record_matches(
+            b"hearth-mail-verification=abc1234",
+            &expected
+        ));
+        assert!(!record_matches(
+            b"xhearth-mail-verification=abc123",
+            &expected
+        ));
         assert!(!record_matches(b"", &expected));
     }
 

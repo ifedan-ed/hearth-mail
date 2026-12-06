@@ -270,7 +270,12 @@ pub async fn test(test: &mut TestServer) {
             .is_some_and(|d| d.contains("one check runs at a time")),
         "a second check while one runs: {response}"
     );
-    let (_, response) = call(admin, "hearth-mail:StoreCheck/set", json!({"destroy": [&slow]})).await;
+    let (_, response) = call(
+        admin,
+        "hearth-mail:StoreCheck/set",
+        json!({"destroy": [&slow]}),
+    )
+    .await;
     assert!(response["notDestroyed"].get(&slow).is_some(), "{response}");
     let (_, response) = call(
         admin,
@@ -301,7 +306,12 @@ pub async fn test(test: &mut TestServer) {
     );
 
     // A finished one can be forgotten, with its problems
-    let (_, response) = call(admin, "hearth-mail:StoreCheck/set", json!({"destroy": [&full]})).await;
+    let (_, response) = call(
+        admin,
+        "hearth-mail:StoreCheck/set",
+        json!({"destroy": [&full]}),
+    )
+    .await;
     assert_eq!(response["destroyed"], json!([full]), "{response}");
     let (_, response) = call(admin, "hearth-mail:StoreCheck/get", json!({"ids": [&full]})).await;
     assert_eq!(response["notFound"], json!([full]), "{response}");

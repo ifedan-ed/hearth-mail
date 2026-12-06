@@ -13,8 +13,8 @@
 //! doesn't record the same writes again.
 
 use common::{Server, auth::AccessToken};
-use http_proto::HttpSessionData;
 use hearth_mail_features::audit::{Action, EntryId, Outcome, Record, Target, diff, scope};
+use http_proto::HttpSessionData;
 use jmap_proto::{
     error::set::SetError,
     method::set::{SetRequest, SetResponse},

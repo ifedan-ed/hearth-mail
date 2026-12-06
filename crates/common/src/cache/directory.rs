@@ -509,7 +509,9 @@ impl Server {
     }
 
     async fn check_tenant_limits(&self, object: &Object) -> trc::Result<()> {
-        match hearth_mail_features::tenancy::writes::check(self.registry(), None, None, object).await? {
+        match hearth_mail_features::tenancy::writes::check(self.registry(), None, None, object)
+            .await?
+        {
             Ok(_) => Ok(()),
             Err(err) => Err(trc::AuthEvent::Failed
                 .into_err()

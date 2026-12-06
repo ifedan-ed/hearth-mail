@@ -33,9 +33,9 @@ use common::{
     auth::{AccessToken, AuthRequest},
 };
 use directory::Credentials;
-use http_proto::{HttpResponse, HttpSessionData, JsonResponse, ToHttpResponse};
 use hearth_mail_features::audit::Via;
 use hearth_mail_features::passkey::{self, Activated, HANDLE_LEN, Passkey};
+use http_proto::{HttpResponse, HttpSessionData, JsonResponse, ToHttpResponse};
 use jmap::hearth_mail::passkey::{allowed_for, settings};
 use registry::schema::{enums::Permission, structs::Authentication};
 use serde::{Deserialize, Serialize};

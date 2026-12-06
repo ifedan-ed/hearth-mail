@@ -987,8 +987,10 @@ mod tests {
     use crate::state::{Identity, JoinStage, Paths};
 
     fn test_app(name: &str, settings: RelaySettings) -> (std::path::PathBuf, Arc<App>) {
-        let dir =
-            std::env::temp_dir().join(format!("hearth-mail-relay-smtp-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "hearth-mail-relay-smtp-{name}-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         let paths = Paths::new(&dir);
         paths.create_dirs().unwrap();

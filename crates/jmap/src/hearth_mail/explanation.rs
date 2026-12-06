@@ -537,7 +537,8 @@ a negative one toward legitimate mail. The result follows the total against the 
             if server.tracing_store().is_none() {
                 return Ok(Err(not_found()));
             }
-            let Some(trace) = crate::hearth_mail::telemetry::read_trace(server, id.id()).await? else {
+            let Some(trace) = crate::hearth_mail::telemetry::read_trace(server, id.id()).await?
+            else {
                 return Ok(Err(not_found()));
             };
             let opened_by = trace.events.iter().next().map(|e| e.event.as_str());
@@ -958,7 +959,8 @@ mod tests {
     fn prepare_setting_explanations() {
         use hearth_mail_features::ai::explain::memory::{key, key_hex};
         use std::io::Write;
-        let urls = std::env::var("HEARTH_MAIL_PREPARE_MODEL_URL").expect("HEARTH_MAIL_PREPARE_MODEL_URL");
+        let urls =
+            std::env::var("HEARTH_MAIL_PREPARE_MODEL_URL").expect("HEARTH_MAIL_PREPARE_MODEL_URL");
         let urls = urls
             .split(',')
             .map(str::trim)
@@ -966,7 +968,8 @@ mod tests {
             .map(String::from)
             .collect::<Vec<_>>();
         let model = std::env::var("HEARTH_MAIL_PREPARE_MODEL").expect("HEARTH_MAIL_PREPARE_MODEL");
-        let release = std::env::var("HEARTH_MAIL_PREPARE_RELEASE").expect("HEARTH_MAIL_PREPARE_RELEASE");
+        let release =
+            std::env::var("HEARTH_MAIL_PREPARE_RELEASE").expect("HEARTH_MAIL_PREPARE_RELEASE");
         let concurrency =
             std::env::var("HEARTH_MAIL_PREPARE_CONCURRENCY").unwrap_or_else(|_| "4".into());
         let concurrency = concurrency

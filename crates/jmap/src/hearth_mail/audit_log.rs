@@ -10,11 +10,11 @@
 //! target is in their tenant; retention and verification are the server's.
 
 use common::{Server, auth::AccessToken};
-use http_proto::HttpSessionData;
 use hearth_mail_features::audit::{
     Action, EntryId, Outcome, Record, Target,
     log::{self, ChainReport, Filter, MIN_KEEP_FOR_SECS, Settings},
 };
+use http_proto::HttpSessionData;
 use jmap_proto::{
     error::set::SetError,
     method::{

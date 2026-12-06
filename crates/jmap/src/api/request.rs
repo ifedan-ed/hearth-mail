@@ -196,7 +196,8 @@ impl RequestHandler for Server {
                         }
                         if makes_containers
                             && result.is_ok()
-                            && let Err(err) = email::hearth_mail_lock::reconcile(self, account_id).await
+                            && let Err(err) =
+                                email::hearth_mail_lock::reconcile(self, account_id).await
                         {
                             trc::error!(
                                 err.details("Failed to grant a lock's delegates on new folders")
@@ -519,7 +520,9 @@ impl RequestHandler for Server {
                 }
                 GetRequestMethod::LegalHold(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::hearth_mail::legal_hold::get(self, *req).await?.into()
+                    crate::hearth_mail::legal_hold::get(self, *req)
+                        .await?
+                        .into()
                 }
                 // Hearth Mail: mail held for review
                 GetRequestMethod::HeldMessage(mut req) => {
@@ -864,7 +867,11 @@ impl RequestHandler for Server {
                         None,
                         *req,
                         |req| {
-                            Box::pin(crate::hearth_mail::deleted_account::set(self, access_token, req))
+                            Box::pin(crate::hearth_mail::deleted_account::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
                         },
                     )
                     .await?
@@ -899,7 +906,13 @@ impl RequestHandler for Server {
                         None,
                         None,
                         *req,
-                        |req| Box::pin(crate::hearth_mail::log_settings::set(self, access_token, req)),
+                        |req| {
+                            Box::pin(crate::hearth_mail::log_settings::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
                     )
                     .await?
                     .into()
@@ -916,7 +929,13 @@ impl RequestHandler for Server {
                         None,
                         None,
                         *req,
-                        |req| Box::pin(crate::hearth_mail::dlp_settings::set(self, access_token, req)),
+                        |req| {
+                            Box::pin(crate::hearth_mail::dlp_settings::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
                     )
                     .await?
                     .into()
@@ -966,7 +985,13 @@ impl RequestHandler for Server {
                         None,
                         reason,
                         *req,
-                        |req| Box::pin(crate::hearth_mail::account_lock::set(self, access_token, req)),
+                        |req| {
+                            Box::pin(crate::hearth_mail::account_lock::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
                     )
                     .await?
                     .into()
@@ -997,7 +1022,11 @@ impl RequestHandler for Server {
                         reason,
                         *req,
                         |req| {
-                            Box::pin(crate::hearth_mail::hold_export_api::set(self, access_token, req))
+                            Box::pin(crate::hearth_mail::hold_export_api::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
                         },
                     )
                     .await?
@@ -1024,7 +1053,9 @@ impl RequestHandler for Server {
                         None,
                         reason,
                         *req,
-                        |req| Box::pin(crate::hearth_mail::legal_hold::set(self, access_token, req)),
+                        |req| {
+                            Box::pin(crate::hearth_mail::legal_hold::set(self, access_token, req))
+                        },
                     )
                     .await?
                     .into()
@@ -1040,7 +1071,13 @@ impl RequestHandler for Server {
                         None,
                         reason,
                         *req,
-                        |req| Box::pin(crate::hearth_mail::held_message::set(self, access_token, req)),
+                        |req| {
+                            Box::pin(crate::hearth_mail::held_message::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
                     )
                     .await?
                     .into()
@@ -1088,7 +1125,13 @@ impl RequestHandler for Server {
                         None,
                         None,
                         *req,
-                        |req| Box::pin(crate::hearth_mail::store_check::set(self, access_token, req)),
+                        |req| {
+                            Box::pin(crate::hearth_mail::store_check::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
                     )
                     .await?
                     .into()
@@ -1104,7 +1147,13 @@ impl RequestHandler for Server {
                         None,
                         None,
                         *req,
-                        |req| Box::pin(crate::hearth_mail::store_snapshot::set(self, access_token, req)),
+                        |req| {
+                            Box::pin(crate::hearth_mail::store_snapshot::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
                     )
                     .await?
                     .into()
@@ -1158,7 +1207,13 @@ impl RequestHandler for Server {
                         None,
                         reason,
                         *req,
-                        |req| Box::pin(crate::hearth_mail::relay_message::set(self, access_token, req)),
+                        |req| {
+                            Box::pin(crate::hearth_mail::relay_message::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
                     )
                     .await?
                     .into()
@@ -1320,9 +1375,14 @@ impl RequestHandler for Server {
                 }
                 SetRequestMethod::AuditVerification(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::hearth_mail::audit_log::verification_set(self, access_token, session, *req)
-                        .await?
-                        .into()
+                    crate::hearth_mail::audit_log::verification_set(
+                        self,
+                        access_token,
+                        session,
+                        *req,
+                    )
+                    .await?
+                    .into()
                 }
                 // Hearth Mail: journaling (JR-6, JR-16)
                 SetRequestMethod::JournalExport(mut req) => {
@@ -1362,7 +1422,11 @@ impl RequestHandler for Server {
                         None,
                         *req,
                         |req| {
-                            Box::pin(crate::hearth_mail::protocol_policy::set(self, access_token, req))
+                            Box::pin(crate::hearth_mail::protocol_policy::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
                         },
                     )
                     .await?
@@ -1403,7 +1467,13 @@ impl RequestHandler for Server {
                         None,
                         None,
                         *req,
-                        |req| Box::pin(crate::hearth_mail::sharing_policy::set(self, access_token, req)),
+                        |req| {
+                            Box::pin(crate::hearth_mail::sharing_policy::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
                     )
                     .await?
                     .into()
@@ -1420,7 +1490,9 @@ impl RequestHandler for Server {
                         None,
                         None,
                         *req,
-                        |req| Box::pin(crate::hearth_mail::front_ends::set(self, access_token, req)),
+                        |req| {
+                            Box::pin(crate::hearth_mail::front_ends::set(self, access_token, req))
+                        },
                     )
                     .await?
                     .into()

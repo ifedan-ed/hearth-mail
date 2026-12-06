@@ -212,7 +212,8 @@ mod tests {
 
     #[test]
     fn purge_deletes_on_disk() {
-        let dir = std::env::temp_dir().join(format!("hearth-mail-log-purge-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hearth-mail-log-purge-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let old = dir.join("hearth-mail.log.2020-01-01");
         let new = dir.join("hearth-mail.log.today");

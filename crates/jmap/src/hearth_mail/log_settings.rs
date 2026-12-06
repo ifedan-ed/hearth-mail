@@ -156,7 +156,9 @@ pub async fn set(
                 log_files::set(data, &settings).await?;
                 // This node purges now; the others within the hour
                 log_files::CHANGED.notify_one();
-                server.inventory_snapshot_after("hearth-mail:LogSettings").await;
+                server
+                    .inventory_snapshot_after("hearth-mail:LogSettings")
+                    .await;
                 response.updated.append(id, None);
             }
         }

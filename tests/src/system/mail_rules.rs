@@ -128,7 +128,12 @@ pub async fn test(test: &mut TestServer) {
         .as_str()
         .unwrap_or_else(|| panic!("{response}"))
         .to_string();
-    let (_, response) = call(&admin, "hearth-mail:MailRule/get", json!({"ids": [tenant_rule]})).await;
+    let (_, response) = call(
+        &admin,
+        "hearth-mail:MailRule/get",
+        json!({"ids": [tenant_rule]}),
+    )
+    .await;
     assert_eq!(
         response["list"][0]["conditions"][0]["tenants"],
         json!(["b"]),
@@ -340,7 +345,10 @@ pub async fn dlp(test: &mut TestServer) {
         response["created"].get("s").is_some(),
         "no rules: {response}"
     );
-    assert_eq!(response["created"]["s"]["hearth-mail:held"], false, "{response}");
+    assert_eq!(
+        response["created"]["s"]["hearth-mail:held"], false,
+        "{response}"
+    );
 
     // A warning: refused with the rule and its notice, then sent with a reason
     let (_, response) = call(
@@ -826,7 +834,12 @@ pub async fn transport(test: &mut TestServer) {
         .filter(|r| r["kind"] == "transport")
         .map(|r| r["id"].clone())
         .collect();
-    call(&admin, "hearth-mail:MailRule/set", json!({"destroy": transport})).await;
+    call(
+        &admin,
+        "hearth-mail:MailRule/set",
+        json!({"destroy": transport}),
+    )
+    .await;
 }
 
 /// Hold for review (§2.6): held mail waits, shows in the review queue,
@@ -909,7 +922,10 @@ pub async fn hold(test: &mut TestServer) {
         .as_str()
         .unwrap_or_else(|| panic!("held, not refused: {response}"))
         .to_string();
-    assert_eq!(response["created"]["s"]["hearth-mail:held"], true, "{response}");
+    assert_eq!(
+        response["created"]["s"]["hearth-mail:held"], true,
+        "{response}"
+    );
     let (_, response) = call(&admin, "hearth-mail:HeldMessage/get", json!({"ids": null})).await;
     let list = response["list"]
         .as_array()
@@ -1150,7 +1166,12 @@ pub async fn hold(test: &mut TestServer) {
         "expiry recorded: {response}"
     );
 
-    call(&admin, "hearth-mail:MailRule/set", json!({"destroy": [rule]})).await;
+    call(
+        &admin,
+        "hearth-mail:MailRule/set",
+        json!({"destroy": [rule]}),
+    )
+    .await;
 }
 
 /// Seconds since the epoch of a UTC date the server wrote.

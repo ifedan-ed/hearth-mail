@@ -15,7 +15,7 @@
 //! anything: it would mean a feature this step doesn't know about.
 
 use store::{
-    IterateParams, SUBSPACE_AUDIT, SUBSPACE_HOLDS, SUBSPACE_HEARTH_MAIL, SUBSPACE_JOURNAL,
+    IterateParams, SUBSPACE_AUDIT, SUBSPACE_HEARTH_MAIL, SUBSPACE_HOLDS, SUBSPACE_JOURNAL,
     SUBSPACE_UNDELETE, Store, ValueKey,
     write::{AnyClass, AnyKey, BatchBuilder, ValueClass},
 };

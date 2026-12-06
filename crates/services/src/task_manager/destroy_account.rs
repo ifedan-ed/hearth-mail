@@ -56,8 +56,9 @@ async fn destroy_account(server: &Server, task: &TaskDestroyAccount) -> trc::Res
 
     // Hearth Mail: LH-8, LH-10: a kept account waits for its time, and a held one
     // for its release; "destroy now" clears the kept record first
-    let kept = hearth_mail_features::undelete::data::kept_account(&server.core.storage.data, account_id)
-        .await?;
+    let kept =
+        hearth_mail_features::undelete::data::kept_account(&server.core.storage.data, account_id)
+            .await?;
     if let Some(kept) = &kept {
         let now = store::write::now();
         let held = hearth_mail_features::hold::is_held_until(kept.kept_until)

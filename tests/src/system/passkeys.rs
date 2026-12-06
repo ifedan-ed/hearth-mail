@@ -69,7 +69,8 @@ async fn call(account: &Account, method: &str, mut arguments: Value) -> (String,
 /// PK-19: the session's flag for the signed-in account.
 async fn session_allows(account: &Account) -> Value {
     let session = account.jmap_session_object().await;
-    session.0["accounts"][account.id_string()]["accountCapabilities"]["urn:hearth-mail:jmap"].clone()
+    session.0["accounts"][account.id_string()]["accountCapabilities"]["urn:hearth-mail:jmap"]
+        .clone()
 }
 
 async fn list(account: &Account, of: &Account) -> Vec<Value> {

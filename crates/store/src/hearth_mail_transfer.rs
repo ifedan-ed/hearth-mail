@@ -114,7 +114,8 @@ mod imp {
             if bucket_name.is_empty() {
                 return Err(format!("{url}: no bucket named"));
             }
-            let region_name = env("HEARTH_MAIL_EXPORT_S3_REGION").unwrap_or_else(|| "us-east-1".into());
+            let region_name =
+                env("HEARTH_MAIL_EXPORT_S3_REGION").unwrap_or_else(|| "us-east-1".into());
             let endpoint = env("HEARTH_MAIL_EXPORT_S3_ENDPOINT");
             let region = match &endpoint {
                 Some(endpoint) => Region::Custom {

@@ -19,7 +19,9 @@
 //! A restart forgets it, and the next run asks for it again.
 
 use common::{BuildServer, Inner, Server, migration_token};
-use hearth_mail_features::migration::{self as model, Failure, Migration, RunKind, RunResult, Status};
+use hearth_mail_features::migration::{
+    self as model, Failure, Migration, RunKind, RunResult, Status,
+};
 use registry::schema::{
     enums::NetworkListenerProtocol,
     prelude::ObjectType,
@@ -881,7 +883,10 @@ mod tests {
 
     #[test]
     fn a_failure_says_the_end_of_what_the_engine_said() {
-        assert_eq!(tail("  \n"), "hearth-mail-migrate stopped without saying why.");
+        assert_eq!(
+            tail("  \n"),
+            "hearth-mail-migrate stopped without saying why."
+        );
         let long = format!("{}é{}", "x".repeat(KEEP_STDERR), "end");
         let kept = tail(&long);
         assert!(kept.ends_with("end"));

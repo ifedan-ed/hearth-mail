@@ -273,7 +273,8 @@ async fn accounts(server: &Server, hold: &Hold, asked: &[u32]) -> trc::Result<Ve
             covered.push(account_id);
         }
     }
-    for (account_id, kept) in hearth_mail_features::undelete::data::kept_accounts(server.store()).await?
+    for (account_id, kept) in
+        hearth_mail_features::undelete::data::kept_accounts(server.store()).await?
     {
         if hold.scope.covers(&kept_member(account_id, &kept)) {
             covered.push(account_id);

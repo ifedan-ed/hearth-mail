@@ -683,7 +683,10 @@ pub async fn hearth_auth_tests() {
     install(&mut test, Some(channel.clone()));
     for (settings, named) in [
         (None, "HEARTH_MAIL_DAV_URL"),
-        (Some(bridge("app-password")), "HEARTH_MAIL_DAV_AUTH=passthrough"),
+        (
+            Some(bridge("app-password")),
+            "HEARTH_MAIL_DAV_AUTH=passthrough",
+        ),
     ] {
         install_bridge(&mut test, settings);
         let admin = test.account(ADMIN);

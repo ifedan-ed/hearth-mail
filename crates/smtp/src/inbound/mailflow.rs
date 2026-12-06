@@ -692,8 +692,16 @@ impl<T: SessionStream> Session<T> {
             .join("; ");
         let (what, outcome, reason) = match decision {
             Decision::Hold { .. } => ("held for review", Outcome::success(), None),
-            Decision::Block(_) => ("blocked", Outcome::refused("hearth-mail:dlpBlocked", None), None),
-            Decision::Warn(_) => ("warned", Outcome::refused("hearth-mail:dlpWarning", None), None),
+            Decision::Block(_) => (
+                "blocked",
+                Outcome::refused("hearth-mail:dlpBlocked", None),
+                None,
+            ),
+            Decision::Warn(_) => (
+                "warned",
+                Outcome::refused("hearth-mail:dlpWarning", None),
+                None,
+            ),
             Decision::Pass => (
                 "sent after a warning",
                 Outcome::success(),

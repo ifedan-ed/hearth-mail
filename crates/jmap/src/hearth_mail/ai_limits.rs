@@ -225,7 +225,9 @@ pub async fn set(
             None => {
                 limits::set(data, &limits).await?;
                 // Hearth Mail: personal-data catalog: the inventory's history
-                server.inventory_snapshot_after("hearth-mail:AiLimits").await;
+                server
+                    .inventory_snapshot_after("hearth-mail:AiLimits")
+                    .await;
                 response.updated.append(id, None);
             }
         }

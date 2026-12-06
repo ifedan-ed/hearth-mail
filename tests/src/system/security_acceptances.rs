@@ -155,7 +155,12 @@ pub async fn test(test: &mut TestServer) {
     )
     .await;
     assert_eq!(name, "error", "a user accepted an item: {response}");
-    let (name, response) = call(&user, "hearth-mail:SecurityAcceptance/get", json!({"ids": null})).await;
+    let (name, response) = call(
+        &user,
+        "hearth-mail:SecurityAcceptance/get",
+        json!({"ids": null}),
+    )
+    .await;
     assert_eq!(name, "error", "a user read acceptances: {response}");
 
     // Removed

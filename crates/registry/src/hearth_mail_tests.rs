@@ -167,7 +167,10 @@ fn hearth_mail_relay_routes_are_stored_after_the_others() {
         MtaRouteType::parse("HearthMailRelay"),
         Some(MtaRouteType::HearthMailRelay)
     );
-    assert_eq!(MtaRouteType::from_id(3), Some(MtaRouteType::HearthMailRelay));
+    assert_eq!(
+        MtaRouteType::from_id(3),
+        Some(MtaRouteType::HearthMailRelay)
+    );
 }
 
 /// An object as it was stored at `version`, before its last field: today's

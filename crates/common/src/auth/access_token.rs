@@ -1067,7 +1067,10 @@ impl AccessToken {
     }
 
     /// Hearth Mail: restores how a cached session signed in (AU-5).
-    pub fn with_origin_arc(mut self, origin: Option<Arc<hearth_mail_features::audit::Via>>) -> Self {
+    pub fn with_origin_arc(
+        mut self,
+        origin: Option<Arc<hearth_mail_features::audit::Via>>,
+    ) -> Self {
         self.origin = origin;
         self
     }

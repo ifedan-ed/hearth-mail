@@ -27200,7 +27200,9 @@ impl RegistryJsonPatch for MtaRoute {
                 MtaRouteType::Mx => *self = MtaRoute::Mx(Default::default()),
                 MtaRouteType::Relay => *self = MtaRoute::Relay(Default::default()),
                 MtaRouteType::Local => *self = MtaRoute::Local(Default::default()),
-                MtaRouteType::HearthMailRelay => *self = MtaRoute::HearthMailRelay(Default::default()),
+                MtaRouteType::HearthMailRelay => {
+                    *self = MtaRoute::HearthMailRelay(Default::default())
+                }
             }
         }
         match self {

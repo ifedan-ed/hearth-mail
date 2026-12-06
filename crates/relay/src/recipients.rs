@@ -158,7 +158,8 @@ mod tests {
 
     #[test]
     fn replace_apply_persist() {
-        let dir = std::env::temp_dir().join(format!("hearth-mail-relay-rcpt-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hearth-mail-relay-rcpt-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let paths = Paths::new(&dir);

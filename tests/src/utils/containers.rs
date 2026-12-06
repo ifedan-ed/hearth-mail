@@ -342,7 +342,8 @@ pub async fn ensure_keycloak() {
         })
         .await;
     wait_for_http("http://localhost:9080/realms/stalwart/.well-known/openid-configuration").await;
-    wait_for_http("http://localhost:9080/realms/hearth-mail/.well-known/openid-configuration").await;
+    wait_for_http("http://localhost:9080/realms/hearth-mail/.well-known/openid-configuration")
+        .await;
 }
 
 pub async fn ensure_scim_tester() -> &'static ContainerAsync<GenericImage> {

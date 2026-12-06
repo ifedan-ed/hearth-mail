@@ -369,7 +369,12 @@ pub async fn test(test: &mut TestServer) {
         ),
         (json!({"upgrade": upgrade}), "release key"),
     ] {
-        let (_, response) = call(admin, "hearth-mail:Relay/set", json!({"update": {&id: patch}})).await;
+        let (_, response) = call(
+            admin,
+            "hearth-mail:Relay/set",
+            json!({"update": {&id: patch}}),
+        )
+        .await;
         let refused = &response["notUpdated"][&id];
         assert_eq!(refused["properties"][0], "upgrade", "{response}");
         assert!(
@@ -500,9 +505,13 @@ async fn server_certificate(test: &TestServer, id: &str) {
         server_certificate_with(test, &["*.example.com", "example.com"], 60).await;
     let (elsewhere, _) = server_certificate_with(test, &["mail.example.org"], 60).await;
     let update = async |patch: Value| {
-        call(admin, "hearth-mail:Relay/set", json!({"update": {id: patch}}))
-            .await
-            .1
+        call(
+            admin,
+            "hearth-mail:Relay/set",
+            json!({"update": {id: patch}}),
+        )
+        .await
+        .1
     };
 
     let response = update(json!({"certificateId": &elsewhere})).await;
@@ -571,7 +580,8 @@ fn relay_binary() -> std::path::PathBuf {
     std::env::var_os("HEARTH_MAIL_RELAY_BIN")
         .map(Into::into)
         .unwrap_or_else(|| {
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/debug/hearth-mail-relay")
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../target/debug/hearth-mail-relay")
         })
 }
 
@@ -1552,7 +1562,12 @@ pub async fn link(test: &mut TestServer) {
         if let Value::Object(extra) = extra {
             update.as_object_mut().unwrap().extend(extra);
         }
-        let (_, response) = call(admin, "hearth-mail:Relay/set", json!({"update": {&id: update}})).await;
+        let (_, response) = call(
+            admin,
+            "hearth-mail:Relay/set",
+            json!({"update": {&id: update}}),
+        )
+        .await;
         response["updated"].get(&id).is_some()
     };
     assert!(!replace(json!("start"), json!({"description": "and this"})).await);

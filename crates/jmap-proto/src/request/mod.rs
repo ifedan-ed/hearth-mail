@@ -109,7 +109,9 @@ pub enum GetRequestMethod {
     LogSettings(Box<GetRequest<crate::object::hearth_mail_log_settings::LogSettings>>),
     DlpSettings(Box<GetRequest<crate::object::hearth_mail_dlp_settings::DlpSettings>>),
     DataInventory(Box<GetRequest<crate::object::hearth_mail_data_inventory::DataInventory>>),
-    InventorySnapshot(Box<GetRequest<crate::object::hearth_mail_inventory_snapshot::InventorySnapshot>>),
+    InventorySnapshot(
+        Box<GetRequest<crate::object::hearth_mail_inventory_snapshot::InventorySnapshot>>,
+    ),
     AuditEvent(Box<GetRequest<crate::object::hearth_mail_audit::AuditEvent>>),
     AuditSettings(Box<GetRequest<crate::object::hearth_mail_audit::AuditSettings>>),
     AccountLock(Box<GetRequest<crate::object::hearth_mail_account_lock::AccountLock>>),
@@ -135,7 +137,11 @@ pub enum GetRequestMethod {
     ReportExport(Box<GetRequest<crate::object::hearth_mail_report_export::ReportExport>>),
     ScheduledReport(Box<GetRequest<crate::object::hearth_mail_scheduled_report::ScheduledReport>>),
     ScheduledReportSettings(
-        Box<GetRequest<crate::object::hearth_mail_scheduled_report_settings::ScheduledReportSettings>>,
+        Box<
+            GetRequest<
+                crate::object::hearth_mail_scheduled_report_settings::ScheduledReportSettings,
+            >,
+        >,
     ),
     Journal(Box<GetRequest<crate::object::hearth_mail_journal::Journal>>),
     JournalEntry(Box<GetRequest<crate::object::hearth_mail_journal_entry::JournalEntry>>),
@@ -175,7 +181,9 @@ pub enum SetRequestMethod<'x> {
     Migration(Box<SetRequest<'x, crate::object::hearth_mail_migration::Migration>>),
     StoreCheck(Box<SetRequest<'x, crate::object::hearth_mail_store_check::StoreCheck>>),
     StoreSnapshot(Box<SetRequest<'x, crate::object::hearth_mail_store_snapshot::StoreSnapshot>>),
-    BlobStoreChange(Box<SetRequest<'x, crate::object::hearth_mail_blob_store_change::BlobStoreChange>>),
+    BlobStoreChange(
+        Box<SetRequest<'x, crate::object::hearth_mail_blob_store_change::BlobStoreChange>>,
+    ),
     Relay(Box<SetRequest<'x, crate::object::hearth_mail_relay::Relay>>),
     RelayMessage(Box<SetRequest<'x, crate::object::hearth_mail_relay_message::RelayMessage>>),
     SecurityAcceptance(
@@ -187,10 +195,17 @@ pub enum SetRequestMethod<'x> {
         Box<SetRequest<'x, crate::object::hearth_mail_deliverability_report::DeliverabilityReport>>,
     ),
     DeliverabilitySettings(
-        Box<SetRequest<'x, crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>>,
+        Box<
+            SetRequest<
+                'x,
+                crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings,
+            >,
+        >,
     ),
     ReportExport(Box<SetRequest<'x, crate::object::hearth_mail_report_export::ReportExport>>),
-    ScheduledReport(Box<SetRequest<'x, crate::object::hearth_mail_scheduled_report::ScheduledReport>>),
+    ScheduledReport(
+        Box<SetRequest<'x, crate::object::hearth_mail_scheduled_report::ScheduledReport>>,
+    ),
     ScheduledReportSettings(
         Box<
             SetRequest<
@@ -208,7 +223,9 @@ pub enum SetRequestMethod<'x> {
     HoldExport(Box<SetRequest<'x, crate::object::hearth_mail_hold_export::HoldExport>>),
     ProtocolPolicy(Box<SetRequest<'x, crate::object::hearth_mail_protocol_policy::ProtocolPolicy>>),
     TenantProtocolPolicy(
-        Box<SetRequest<'x, crate::object::hearth_mail_tenant_protocol_policy::TenantProtocolPolicy>>,
+        Box<
+            SetRequest<'x, crate::object::hearth_mail_tenant_protocol_policy::TenantProtocolPolicy>,
+        >,
     ),
     SharingPolicy(Box<SetRequest<'x, crate::object::hearth_mail_sharing_policy::SharingPolicy>>),
     FrontEnds(Box<SetRequest<'x, crate::object::hearth_mail_front_ends::FrontEnds>>),

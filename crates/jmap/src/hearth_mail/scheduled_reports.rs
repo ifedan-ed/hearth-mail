@@ -15,7 +15,9 @@
 //! accounts on this server (RP-23).
 
 use common::{Server, auth::AccessToken};
-use hearth_mail_features::scheduled_reports::{self as model, Report, RunStatus, Schedule, Section};
+use hearth_mail_features::scheduled_reports::{
+    self as model, Report, RunStatus, Schedule, Section,
+};
 use jmap_proto::{
     error::set::SetError,
     method::{
@@ -636,7 +638,8 @@ pub async fn set_exports(
             continue;
         }
         let files =
-            services::hearth_mail_scheduled_reports::export_files(server, &report, from, to).await?;
+            services::hearth_mail_scheduled_reports::export_files(server, &report, from, to)
+                .await?;
         let fail = |err: zip::result::ZipError| {
             trc::StoreEvent::UnexpectedError
                 .into_err()

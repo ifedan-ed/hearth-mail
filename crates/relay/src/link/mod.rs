@@ -15,14 +15,6 @@ pub mod tls;
 
 use crate::app::App;
 use futures_util::{SinkExt, StreamExt};
-use http_body_util::{BodyExt, Full, Limited, StreamBody, combinators::UnsyncBoxBody};
-use hyper::{
-    Method, Request, Response, StatusCode,
-    body::{Bytes, Frame, Incoming},
-    header,
-    service::service_fn,
-};
-use hyper_util::rt::TokioIo;
 use hearth_mail_relay_proto::{
     CAPABILITY, CORE_CAPABILITY, PROTOCOL_VERSION,
     jmap::{
@@ -32,6 +24,14 @@ use hearth_mail_relay_proto::{
     pin::{Pin, pins_match},
     types::{Capability, type_name},
 };
+use http_body_util::{BodyExt, Full, Limited, StreamBody, combinators::UnsyncBoxBody};
+use hyper::{
+    Method, Request, Response, StatusCode,
+    body::{Bytes, Frame, Incoming},
+    header,
+    service::service_fn,
+};
+use hyper_util::rt::TokioIo;
 use std::{
     collections::{BTreeMap, HashMap},
     net::IpAddr,

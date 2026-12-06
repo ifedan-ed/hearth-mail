@@ -319,7 +319,8 @@ mod tests {
 
     #[test]
     fn key_files() {
-        let dir = std::env::temp_dir().join(format!("hearth-mail-relay-key-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hearth-mail-relay-key-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("relay.key");
         for good in [

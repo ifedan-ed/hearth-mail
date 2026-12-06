@@ -697,7 +697,8 @@ mod tests {
 
     #[test]
     fn limit_zero_reads_no_entries() {
-        let dir = std::env::temp_dir().join(format!("hearth-mail-log-limit-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hearth-mail-log-limit-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("server.log"),
@@ -716,7 +717,8 @@ mod tests {
     // Hearth Mail (#229): level, component and time range filters
     #[test]
     fn filters_by_level_component_and_time() {
-        let dir = std::env::temp_dir().join(format!("hearth-mail-log-filter-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hearth-mail-log-filter-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("hearth-mail.log.2026-11-18"),

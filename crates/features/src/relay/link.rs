@@ -64,9 +64,10 @@ pub fn issue_node_certificate(
     let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).map_err(cert_error)?;
     let mut params = rcgen::CertificateParams::new(vec![format!("node-{node_id}.link.invalid")])
         .map_err(cert_error)?;
-    params
-        .distinguished_name
-        .push(rcgen::DnType::CommonName, format!("Hearth Mail node {node_id}"));
+    params.distinguished_name.push(
+        rcgen::DnType::CommonName,
+        format!("Hearth Mail node {node_id}"),
+    );
     params.extended_key_usages = vec![rcgen::ExtendedKeyUsagePurpose::ClientAuth];
     params.key_usages = vec![rcgen::KeyUsagePurpose::DigitalSignature];
     let at = |seconds: u64| {

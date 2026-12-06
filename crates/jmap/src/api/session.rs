@@ -59,10 +59,12 @@ impl SessionHandler for Server {
             );
         }
         // Hearth Mail: MT-22: the logo that applies to the signed-in principal
-        let logo =
-            hearth_mail_features::tenancy::logo::for_account(self.registry(), access_token.account_id())
-                .await
-                .caused_by(trc::location!())?;
+        let logo = hearth_mail_features::tenancy::logo::for_account(
+            self.registry(),
+            access_token.account_id(),
+        )
+        .await
+        .caused_by(trc::location!())?;
         session.capabilities.append(
             Capability::HearthMail,
             Capabilities::Empty(EmptyCapabilities::default()),

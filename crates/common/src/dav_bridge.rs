@@ -261,8 +261,9 @@ pub fn parse(raw: RawSettings<'_>) -> Result<Option<DavSettings>, String> {
         _ => return Err("HEARTH_MAIL_DAV_URL must be an https (or private http) URL".into()),
     }
     if private_network {
-        check_private_host(&parsed)
-            .map_err(|err| format!("HEARTH_MAIL_DAV_URL with HEARTH_MAIL_DAV_PRIVATE_NETWORK=true: {err}"))?;
+        check_private_host(&parsed).map_err(|err| {
+            format!("HEARTH_MAIL_DAV_URL with HEARTH_MAIL_DAV_PRIVATE_NETWORK=true: {err}")
+        })?;
     }
     Ok(Some(DavSettings {
         url: url.trim_end_matches('/').to_string(),

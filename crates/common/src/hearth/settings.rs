@@ -151,7 +151,8 @@ fn parse_base(url: &str) -> Result<Url, String> {
     if !matches!(parsed.path(), "" | "/") || parsed.query().is_some() || parsed.fragment().is_some()
     {
         return Err(
-            "HEARTH_MAIL_HEARTH_URL is the base only, such as http://hearth:8081, without a path".into(),
+            "HEARTH_MAIL_HEARTH_URL is the base only, such as http://hearth:8081, without a path"
+                .into(),
         );
     }
     Ok(parsed)
@@ -240,7 +241,9 @@ mod tests {
                 let err = read(&vars, KEY).unwrap_err();
                 assert!(
                     err.starts_with(&format!("HEARTH_MAIL_{old} is set"))
-                        && err.contains("replaced by HEARTH_MAIL_HEARTH_URL and HEARTH_MAIL_HEARTH_KEY_FILE"),
+                        && err.contains(
+                            "replaced by HEARTH_MAIL_HEARTH_URL and HEARTH_MAIL_HEARTH_KEY_FILE"
+                        ),
                     "{err}"
                 );
             }
