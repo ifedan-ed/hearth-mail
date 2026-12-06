@@ -44,10 +44,7 @@
 use crate::{KV_RATE_LIMIT_AUTH, KV_SIGN_IN, Server, network::ip_to_bytes};
 use registry::schema::enums::BlockReason;
 use std::{net::IpAddr, sync::OnceLock, time::Duration};
-use store::{
-    dispatch::lookup::KeyValue,
-    write::now,
-};
+use store::{dispatch::lookup::KeyValue, write::now};
 use trc::AddContext;
 
 /// Wrong passwords a stranger may make before the account waits.
@@ -84,7 +81,9 @@ fn parse_max_wait(value: Option<&str>) -> Result<Duration, String> {
             .ok()
             .filter(|minutes| (1..=1440).contains(minutes))
             .ok_or_else(|| {
-                format!("{MAX_WAIT_ENV} must be a whole number of minutes from 1 to 1440, not {value:?}")
+                format!(
+                    "{MAX_WAIT_ENV} must be a whole number of minutes from 1 to 1440, not {value:?}"
+                )
             })?,
     };
     Ok(Duration::from_secs(minutes * 60))
@@ -199,7 +198,11 @@ impl SignInGuard {
                 true,
             )
             .await?;
-        let free = if self.known { KNOWN_FREE } else { STRANGER_FREE };
+        let free = if self.known {
+            KNOWN_FREE
+        } else {
+            STRANGER_FREE
+        };
         let wait = wait_after(failures, free, max_wait());
         if !wait.is_zero() {
             store
