@@ -944,7 +944,7 @@ MCowBQYDK2VwAyEAXNXjqSjw780GFXxFztdFBUMpxRoFqsYWN55FXnvncCE=
         let introspection = |client_secret: &str| {
             OpaqueTokens::Introspection(Introspection {
                 url: Some(format!("{base}/introspect")),
-                client_id: "hearth_mail".to_string(),
+                client_id: "hearth-mail".to_string(),
                 client_secret: client_secret.to_string(),
             })
         };
@@ -1029,7 +1029,7 @@ MCowBQYDK2VwAyEAXNXjqSjw780GFXxFztdFBUMpxRoFqsYWN55FXnvncCE=
             None,
             OpaqueTokens::Introspection(Introspection {
                 url: Some(format!("{base}/introspect")),
-                client_id: "hearth_mail".to_string(),
+                client_id: "hearth-mail".to_string(),
                 client_secret: "secret".to_string(),
             }),
         );
