@@ -367,9 +367,12 @@ mod tests {
     fn as_parts(parts: &[(bool, String)]) -> Vec<Part<'_>> {
         parts
             .iter()
-            .map(|(html, text)| match html {
-                true => Part::Html(text),
-                false => Part::Plain(text),
+            .map(|(html, text)| {
+                if *html {
+                    Part::Html(text)
+                } else {
+                    Part::Plain(text)
+                }
             })
             .collect()
     }
