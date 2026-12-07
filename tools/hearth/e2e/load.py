@@ -185,7 +185,7 @@ def own_send_limits(limit):
     admin = open(f'{DIR}/admin').read().strip()
     auth = 'Basic ' + base64.b64encode(admin.encode()).decode()
     update = {v[2]: {'quotas/maxDailyRecipients': limit} for v in accounts.values()}
-    body = {'using': ['urn:ietf:params:jmap:core', 'urn:inbuxa:jmap:registry'],
+    body = {'using': ['urn:ietf:params:jmap:core', 'urn:hearth-mail:jmap:registry'],
             'methodCalls': [['x:Account/set', {'update': update}, '0']]}
     req = urllib.request.Request('http://127.0.0.1:28080/jmap/', data=json.dumps(body).encode(),
                                  headers={'Authorization': auth, 'Content-Type': 'application/json'})

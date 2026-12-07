@@ -9,7 +9,7 @@
 #![warn(clippy::large_futures)]
 
 use crate::v016::migrate_v0_16;
-use common::{DATABASE_SCHEMA_VERSION, INBUXA_STORE_VERSION, Server};
+use common::{DATABASE_SCHEMA_VERSION, HEARTH_MAIL_STORE_VERSION, Server};
 use store::{
     IterateParams, SUBSPACE_PROPERTY, SUBSPACE_QUEUE_MESSAGE, SUBSPACE_REPORT_IN,
     SUBSPACE_REPORT_OUT, SerializeInfallible,
@@ -26,14 +26,14 @@ pub async fn try_migrate(server: &Server) -> trc::Result<()> {
     migrate(server, layout::Run::Boot).await.map(|_| ())
 }
 
-/// inbuxa: K-S3: `--upgrade-store`. What a start would do to the store
+/// Hearth Mail: K-S3: `--upgrade-store`. What a start would do to the store
 /// before serving, and nothing else; another node's upgrade is refused
 /// rather than waited for.
 pub async fn upgrade_store(server: &Server) -> trc::Result<layout::Outcome> {
     migrate(server, layout::Run::UpgradeOnly).await
 }
 
-/// inbuxa: what an upgrade of this store to this build would do, for
+/// Hearth Mail: what an upgrade of this store to this build would do, for
 /// `--upgrade-plan`. Reads only: the decisions are `migrate`'s.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UpgradePlan {
@@ -52,7 +52,7 @@ pub enum UpgradePlan {
 
 pub async fn upgrade_plan(server: &Server) -> trc::Result<UpgradePlan> {
     let store_version = layout::store_version(server.store()).await?;
-    if let Some(version) = store_version.filter(|version| *version > INBUXA_STORE_VERSION) {
+    if let Some(version) = store_version.filter(|version| *version > HEARTH_MAIL_STORE_VERSION) {
         return Ok(UpgradePlan::Newer(version));
     }
 
@@ -72,7 +72,7 @@ pub async fn upgrade_plan(server: &Server) -> trc::Result<UpgradePlan> {
         _ => {
             return Ok(UpgradePlan::NeedsMigration(
                 "the store is from before 0.16 and needs the migration in \
-                 https://docs.inbuxa.org/install/migrating/ first",
+                 https://github.com/ifedan-ed/hearth-mail#stores first",
             ));
         }
     };
@@ -84,16 +84,16 @@ pub async fn upgrade_plan(server: &Server) -> trc::Result<UpgradePlan> {
 }
 
 async fn migrate(server: &Server, run: layout::Run) -> trc::Result<layout::Outcome> {
-    // inbuxa: a store a newer release has changed is refused before anything
+    // Hearth Mail: a store a newer release has changed is refused before anything
     // below writes to it.
     let store_version = layout::store_version(server.store()).await?;
-    if let Some(version) = store_version.filter(|version| *version > INBUXA_STORE_VERSION) {
+    if let Some(version) = store_version.filter(|version| *version > HEARTH_MAIL_STORE_VERSION) {
         abort(&format!(
-            "The data store was upgraded by a newer release (store version {version}, this release reads up to {INBUXA_STORE_VERSION}). Run that release again, or restore the backup taken before the upgrade, see https://docs.inbuxa.org/install/migrating/"
+            "The data store was upgraded by a newer release (store version {version}, this release reads up to {HEARTH_MAIL_STORE_VERSION}). Run that release again, or restore the backup taken before the upgrade, see https://github.com/ifedan-ed/hearth-mail#stores"
         ));
     }
 
-    // inbuxa: before the version check, which returns early on a current
+    // Hearth Mail: before the version check, which returns early on a current
     // store, and before migrate_v0_16, which reads the renamed key.
     rename_spam_blobs(server).await?;
 
@@ -114,14 +114,14 @@ async fn migrate(server: &Server, run: layout::Run) -> trc::Result<layout::Outco
         Some(0..=4) => {
             abort(concat!(
                 "You must first upgrade to version 0.15, please read ",
-                "https://docs.inbuxa.org/install/migrating/"
+                "https://github.com/ifedan-ed/hearth-mail#stores"
             ));
         }
         Some(5) => {
             if !server.registry().is_recovery_mode() {
                 abort(concat!(
                     "Upgrading to version 0.16 is a multi-step process, please read ",
-                    "https://docs.inbuxa.org/install/migrating/"
+                    "https://github.com/ifedan-ed/hearth-mail#stores"
                 ));
             }
         }
@@ -139,7 +139,7 @@ async fn migrate(server: &Server, run: layout::Run) -> trc::Result<layout::Outco
             } else {
                 abort(concat!(
                     "You must first upgrade to version 0.15, please read ",
-                    "https://docs.inbuxa.org/install/migrating/"
+                    "https://github.com/ifedan-ed/hearth-mail#stores"
                 ));
             }
         }
@@ -214,7 +214,7 @@ async fn is_new_install(server: &Server) -> trc::Result<bool> {
     Ok(true)
 }
 
-/// inbuxa: the spam filter's trainer and model blobs, under the names they
+/// Hearth Mail: the spam filter's trainer and model blobs, under the names they
 /// had before the fork renamed them (SPEC §2.4), paired with the current ones.
 const RENAMED_SPAM_BLOBS: [(&[u8], &[u8]); 2] = [
     (

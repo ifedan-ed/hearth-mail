@@ -203,7 +203,7 @@ impl<T: SessionStream> SessionData<T> {
         // Fetch selected mailbox changes
         if check_emails {
             // Synchronize emails
-            // inbuxa: nothing is reported for a shared mailbox that can no
+            // Hearth Mail: nothing is reported for a shared mailbox that can no
             // longer be read
             if let Some(mailbox) = mailbox
                 && self

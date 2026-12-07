@@ -77,7 +77,7 @@ impl MtaReportSend for Server {
         for rcpt_ in rcpts {
             message.add_expanded_recipient(rcpt_.as_ref(), self).await;
         }
-        // inbuxa: every address was refused
+        // Hearth Mail: every address was refused
         if message.message.recipients.is_empty() {
             return;
         }
@@ -91,7 +91,7 @@ impl MtaReportSend for Server {
                 use rand::RngExt;
 
                 let delivery_time = rand::rng().random_range(0u64..10800u64);
-                // inbuxa (#517): recorded, so delivery time counts from the
+                // Hearth Mail (#517): recorded, so delivery time counts from the
                 // end of the hold rather than from now
                 message.message.flags = with_planned_hold(message.message.flags, delivery_time);
                 for rcpt in &mut message.message.recipients {
@@ -132,7 +132,7 @@ impl MtaReportSend for Server {
         for rcpt in rcpts {
             message.add_expanded_recipient(rcpt, self).await;
         }
-        // inbuxa: every address was refused
+        // Hearth Mail: every address was refused
         if message.message.recipients.is_empty() {
             return;
         }

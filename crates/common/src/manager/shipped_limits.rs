@@ -55,7 +55,7 @@ use registry::{
     types::{duration::Duration, map::Map},
 };
 use store::{
-    SUBSPACE_INBUXA, ValueKey,
+    SUBSPACE_HEARTH_MAIL, ValueKey,
     registry::{
         bootstrap::Bootstrap,
         write::{RegistryWrite, RegistryWriteResult},
@@ -139,7 +139,7 @@ pub(crate) async fn update_old_auth_ban(bp: &mut Bootstrap) -> trc::Result<()> {
 
 fn note_key(key: &[u8]) -> ValueClass {
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key: key.to_vec(),
     })
 }

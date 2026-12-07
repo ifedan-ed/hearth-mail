@@ -40,9 +40,9 @@
 use crate::auth::authenticate::Authenticator;
 use common::Server;
 use directory::core::secret::is_password_hash;
+use hearth_mail_features::audit::{Action, Outcome, Record, Target};
 use http_proto::{HttpRequest, HttpResponse, HttpSessionData};
 use hyper::{Method, StatusCode};
-use inbuxa_features::audit::{Action, Outcome, Record, Target};
 use registry::{
     schema::{
         enums::Permission,

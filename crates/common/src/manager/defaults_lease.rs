@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: one node at a time sets up the defaults (#436).
+//! Hearth Mail: one node at a time sets up the defaults (#436).
 //!
 //! Every normal start checks what the store is missing (roles, listeners,
 //! throttles, spam rules...) and adds it, each as "none of these yet, so
@@ -24,7 +24,7 @@ use std::{
     time::Duration,
 };
 use store::{
-    Deserialize, SUBSPACE_INBUXA, Store, ValueKey,
+    Deserialize, SUBSPACE_HEARTH_MAIL, Store, ValueKey,
     rand::{RngExt, rng},
     write::{AnyClass, BatchBuilder, ValueClass, assert::AssertValue, now},
 };
@@ -47,7 +47,7 @@ impl Deserialize for Raw {
 
 fn lease_class() -> ValueClass {
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key: LEASE_KEY.to_vec(),
     })
 }

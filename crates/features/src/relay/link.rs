@@ -13,7 +13,7 @@ use super::{
     DownstreamKeys, FEATURE, Json, KIND_INGESTED, KIND_STATUS, Relay, get_versioned, replace,
     wrap::KeyError,
 };
-use inbuxa_relay_proto::{
+use hearth_mail_relay_proto::{
     pin::{Pin, pins_match},
     recipient::{self, RecipientDomain, RecipientHash},
     types::{RelaySettings, RelayStatus, SmtpCertificate},
@@ -21,7 +21,7 @@ use inbuxa_relay_proto::{
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
 use std::collections::{BTreeMap, BTreeSet};
 use store::{
-    Deserialize, IterateParams, SUBSPACE_INBUXA, Serialize, Store, ValueKey,
+    Deserialize, IterateParams, SUBSPACE_HEARTH_MAIL, Serialize, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use trc::AddContext;
@@ -64,9 +64,10 @@ pub fn issue_node_certificate(
     let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).map_err(cert_error)?;
     let mut params = rcgen::CertificateParams::new(vec![format!("node-{node_id}.link.invalid")])
         .map_err(cert_error)?;
-    params
-        .distinguished_name
-        .push(rcgen::DnType::CommonName, format!("inbuxa node {node_id}"));
+    params.distinguished_name.push(
+        rcgen::DnType::CommonName,
+        format!("Hearth Mail node {node_id}"),
+    );
     params.extended_key_usages = vec![rcgen::ExtendedKeyUsagePurpose::ClientAuth];
     params.key_usages = vec![rcgen::KeyUsagePurpose::DigitalSignature];
     let at = |seconds: u64| {
@@ -283,7 +284,7 @@ fn status_class(relay_id: u32, node_id: u64) -> ValueClass {
     key.extend_from_slice(&relay_id.to_be_bytes());
     key.extend_from_slice(&node_id.to_be_bytes());
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }
@@ -361,7 +362,7 @@ pub fn link_ca(relay: &Relay, keys: &DownstreamKeys, links: &[NodeLink]) -> Opti
         .1;
     let trusts = |pin: &Pin| {
         pins.iter()
-            .any(|p| *p == inbuxa_relay_proto::b64::encode(pin))
+            .any(|p| *p == hearth_mail_relay_proto::b64::encode(pin))
     };
     Some(if !trusts(&keys.link_ca_pin) {
         LinkCa::Old
@@ -431,7 +432,7 @@ fn ingested_class(relay_id: u32, inbound_id: &[u8]) -> ValueClass {
     key.extend_from_slice(&relay_id.to_be_bytes());
     key.extend_from_slice(inbound_id);
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }
@@ -505,7 +506,7 @@ pub async fn forget_ingested(data: &Store, relay_id: u32, before: u64) -> trc::R
 mod tests {
     use super::*;
     use crate::relay::{Join, new_downstream_keys, wrap::Secret};
-    use inbuxa_relay_proto::time;
+    use hearth_mail_relay_proto::time;
 
     fn relay(domains: &[&str]) -> Relay {
         Relay {
@@ -596,7 +597,7 @@ mod tests {
         assert_eq!(parsed.issuer(), ca.subject());
         assert!(parsed.verify_signature(Some(ca.public_key())).is_ok());
         assert_eq!(
-            inbuxa_relay_proto::pin::spki_pin(ca.tbs_certificate.subject_pki.raw),
+            hearth_mail_relay_proto::pin::spki_pin(ca.tbs_certificate.subject_pki.raw),
             keys.link_ca_pin
         );
         let validity = parsed.validity();
@@ -617,7 +618,7 @@ mod tests {
             pin: [7; 32],
             started_at: 1,
         });
-        let pin = |pin: &Pin| inbuxa_relay_proto::b64::encode(pin);
+        let pin = |pin: &Pin| hearth_mail_relay_proto::b64::encode(pin);
         let said = |pins: Vec<String>, at: u64| NodeLink {
             relay: Some(RelayStatus {
                 link_ca_pins: pins,

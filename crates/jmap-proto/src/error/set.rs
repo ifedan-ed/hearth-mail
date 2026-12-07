@@ -48,13 +48,13 @@ struct SetErrorInner<P: Property> {
     #[serde(rename = "validationErrors")]
     validation_errors: Vec<ValidationError>,
 
-    // inbuxa: DLP (dlp-and-mail-flow-rules spec, §2.5): each rule that
+    // Hearth Mail: DLP (dlp-and-mail-flow-rules spec, §2.5): each rule that
     // warned or blocked, with its notice
     #[serde(skip_serializing_if = "Vec::is_empty")]
     rules: Vec<DlpRule>,
 }
 
-/// inbuxa: a DLP rule named in an `inbuxa:dlpWarning` or `inbuxa:dlpBlocked`.
+/// Hearth Mail: a DLP rule named in an `hearth-mail:dlpWarning` or `hearth-mail:dlpBlocked`.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct DlpRule {
     pub name: String,
@@ -136,14 +136,14 @@ pub enum SetErrorType {
     PrimaryKeyViolation,
     #[serde(rename = "validationFailed")]
     ValidationFailed,
-    // inbuxa: a create that couldn't run (ai-explain spec: busy, timeout, …)
+    // Hearth Mail: a create that couldn't run (ai-explain spec: busy, timeout, …)
     #[serde(rename = "serverFail")]
     ServerFail,
-    // inbuxa: DLP (dlp-and-mail-flow-rules spec, §2.5): a warning the
-    // sender may answer with inbuxa:dlpOverride, and a block
-    #[serde(rename = "inbuxa:dlpWarning")]
+    // Hearth Mail: DLP (dlp-and-mail-flow-rules spec, §2.5): a warning the
+    // sender may answer with hearth-mail:dlpOverride, and a block
+    #[serde(rename = "hearth-mail:dlpWarning")]
     DlpWarning,
-    #[serde(rename = "inbuxa:dlpBlocked")]
+    #[serde(rename = "hearth-mail:dlpBlocked")]
     DlpBlocked,
 }
 
@@ -184,8 +184,8 @@ impl SetErrorType {
             SetErrorType::PrimaryKeyViolation => "primaryKeyViolation",
             SetErrorType::ValidationFailed => "validationFailed",
             SetErrorType::ServerFail => "serverFail",
-            SetErrorType::DlpWarning => "inbuxa:dlpWarning",
-            SetErrorType::DlpBlocked => "inbuxa:dlpBlocked",
+            SetErrorType::DlpWarning => "hearth-mail:dlpWarning",
+            SetErrorType::DlpBlocked => "hearth-mail:dlpBlocked",
         }
     }
 }
@@ -204,7 +204,7 @@ impl<T: Property> SetError<T> {
         }))
     }
 
-    /// inbuxa: the DLP rules behind a warning or block.
+    /// Hearth Mail: the DLP rules behind a warning or block.
     pub fn with_dlp_rules(mut self, rules: Vec<DlpRule>) -> Self {
         self.0.rules = rules;
         self

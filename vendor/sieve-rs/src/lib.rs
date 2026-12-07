@@ -534,8 +534,8 @@ mod tests {
                 instance.vars_local = vars_local;
                 instance.vars_match = vars_match;
             }
-            instance.set_env_variable("vnd.inbuxa.default_mailbox", "INBOX");
-            instance.set_env_variable("vnd.inbuxa.username", "john.doe");
+            instance.set_env_variable("vnd.hearth-mail.default_mailbox", "INBOX");
+            instance.set_env_variable("vnd.hearth-mail.username", "john.doe");
             instance.set_user_address("MAILER-DAEMON");
             if let Some(addr) = instance
                 .message

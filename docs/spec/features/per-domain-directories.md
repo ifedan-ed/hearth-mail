@@ -42,7 +42,7 @@ brings its own identity system.
 
 Upstream ships per-domain directories only in its Enterprise Edition. The
 edition comparison lists "Per-domain directory backends" as Enterprise-only.
-inbuxa-server ships it to everybody.
+hearth-mail-server ships it to everybody.
 
 ### Where the fork stands today
 
@@ -52,12 +52,12 @@ reference to an `x:Directory`, and copied into the domain cache
 cache is already invalidated when it changes (`cache/invalidate.rs`). But
 nothing reads it. The two lookups every caller goes through,
 `get_directory_for_domain` and `get_directory_for_cached_domain`
-(`crates/common/src/auth/authentication.rs`, marked `inbuxa:`), return the
+(`crates/common/src/auth/authentication.rs`, marked `Hearth Mail:`), return the
 server default for every domain.
 
 So a domain carried over from an Enterprise install with `directoryId` set
 currently signs in against the wrong source: the server default, or the
-internal directory. **Decision:** INBUXA's cutover (SPEC.md §7) checks the
+internal directory. **Decision:** Hearth Mail's cutover (SPEC.md §7) checks the
 copied data for any domain with `directoryId` set. If there is one, this
 feature is a cutover blocker.
 
@@ -430,12 +430,12 @@ check it and the fork keeps it.
 
 ## ihasmail changes
 
-These go in inbuxa-webmail, the INBUXA fork of ihasmail, never in public
+These go in hearth-mail-webmail, the Hearth Mail fork of ihasmail, never in public
 ihasmail, which stays Stalwart-facing (SPEC.md §5).
 
 - **Domain editor:** a directory picker offering "server default" and the
   directories the admin can see (its tenant's, for a tenant admin, DIR-22).
-  The directory objects themselves are edited in INBUXA Admin, which
+  The directory objects themselves are edited in Hearth Mail Admin, which
   ihasmail links to (SPEC.md §5.4).
 - **Before saving a directory change:** warn with the DIR-19 count, and, when
   moving to the internal directory, the DIR-20 warning.
@@ -450,18 +450,18 @@ ihasmail, which stays Stalwart-facing (SPEC.md §5).
   ("your organization's sign-in service is unreachable"), not as a wrong
   password.
 
-INBUXA Admin builds its forms from the schema, so it shows `directoryId`
+Hearth Mail Admin builds its forms from the schema, so it shows `directoryId`
 with no work beyond the edition gating it already removes.
 
 ## Acceptance tests
 
-Every test runs against inbuxa-server built with no Enterprise code. Tests
+Every test runs against hearth-mail-server built with no Enterprise code. Tests
 needing a directory use the containers the AGPL suite already has
 (`tests/src/utils/containers.rs`): OpenLDAP (`osixia/openldap`, fixtures in
 `tests/docker/ldap`) and Keycloak (realm in `tests/docker/keycloak`). The
 per-domain tests need a second Keycloak realm, or a Dex container, as a
 second provider. The OIDC tests go in a new module that replaces the gated
-`oidc::test()` call. Marked **(compat)**: also run against a copy of INBUXA's
+`oidc::test()` call. Marked **(compat)**: also run against a copy of Hearth Mail's
 data.
 
 1. Domain A on LDAP, domain B on SQL, domain C on none, and no server
@@ -514,7 +514,7 @@ data.
     *Keycloak.*
 19. Changing `directoryId` takes effect on the next sign-in with no restart
     (DIR-17, DIR-31). *LDAP.*
-20. **(compat)** Every domain in INBUXA's data signs in against the same
+20. **(compat)** Every domain in Hearth Mail's data signs in against the same
     source as before cutover. Any domain with `directoryId` set is listed
     first (see "Where the fork stands today").
 
@@ -548,7 +548,7 @@ data.
    doesn't.
 7. **Tenant domains and the server default.** DIR-23 lets a tenant's domain
    with no directory use the server default. Alternative: tenant domains
-   default to the internal directory. Settle once INBUXA's data shows whether
+   default to the internal directory. Settle once Hearth Mail's data shows whether
    any tenant domain relies on a default.
 8. **Which snippets in `cache/directory.rs` matter.** The strip report shows
    6 snippets removed from that file, 2 from `authentication.rs`, 2 from
@@ -564,7 +564,7 @@ honor the domain (`crates/common/src/auth/authentication.rs`), with the
 rules around them in `cache/directory.rs` (synchronization),
 `network/mta.rs` (recipients), `crates/directory/src/core/config.rs`
 (building) and `crates/jmap/src/registry/set.rs` (reloading); each change is
-marked `inbuxa:`.
+marked `Hearth Mail:`.
 
 - **DIR-1 to DIR-32:** built, with the limits below. DIR-2, DIR-8, DIR-12,
   DIR-13 and DIR-25 to DIR-30 were already in the AGPL code and now follow
@@ -577,7 +577,7 @@ marked `inbuxa:`.
   and 18, the last two in part (below). SCIM's acceptance test 5
   (`scim_oidc_tests`) now runs and passes.
 - **Test 20 (compat)** is `per_domain_directory_compat`, ignored, and unrun
-  until a copy of INBUXA's data is provided. It checks observed 1.
+  until a copy of Hearth Mail's data is provided. It checks observed 1.
 - **Not exercised, or only in part:**
   - Test 2 and test 9 use an SQL directory that can't open instead of a
     stopped LDAP server.
@@ -617,15 +617,15 @@ marked `inbuxa:`.
 
 ## Observed
 
-Settled on 2026-09-18 against INBUXA's live Enterprise server (Stalwart
+Settled on 2026-09-18 against Hearth Mail's live Enterprise server (Stalwart
 0.16.22), read-only, as a server-level administrator and the throwaway test
 account. No upstream code was read.
 
-1. **The cutover check passes.** INBUXA has no external directory
+1. **The cutover check passes.** Hearth Mail has no external directory
    (`x:Directory` is empty), `x:Authentication.directoryId` is null, and all
    nine domains have `directoryId` null. The fork ignoring `directoryId` today
-   changes nothing for INBUXA.
-2. **Tenant domains** (open question 7). INBUXA has no tenants, so no tenant
+   changes nothing for Hearth Mail.
+2. **Tenant domains** (open question 7). Hearth Mail has no tenants, so no tenant
    domain relies on a default. DIR-23 stands as written.
 
 Open question 2 (the `requireAudience` default) needs a directory to be

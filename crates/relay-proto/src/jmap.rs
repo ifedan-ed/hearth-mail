@@ -215,7 +215,7 @@ mod tests {
         let frame: ClientFrame = serde_json::from_value(json!({
             "@type": "Request",
             "id": "r1",
-            "using": ["urn:ietf:params:jmap:core", "urn:inbuxa:jmap:relay"],
+            "using": ["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap:relay"],
             "methodCalls": [["Relay/get", {"accountId": "relay"}, "c0"]]
         }))
         .unwrap();

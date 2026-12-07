@@ -56,7 +56,7 @@ const USING: &[&str] = &[
     "urn:ietf:params:jmap:core",
     "urn:ietf:params:jmap:mail",
     "urn:ietf:params:jmap:blob",
-    "urn:inbuxa:jmap",
+    "urn:hearth-mail:jmap",
 ];
 
 /// How long a stream is watched for an event that must not come. The
@@ -202,7 +202,7 @@ async fn uploads(
         .jmap_request(
             USING,
             json!([
-                ["inbuxa:AuditEvent/query", {"accountId": admin.id_string(),
+                ["hearth-mail:AuditEvent/query", {"accountId": admin.id_string(),
                     "filter": {"action": "accountAccess", "accountId": owner.id_string()}}, "q"]
             ]),
         )
@@ -321,7 +321,7 @@ async fn uploads_by_delegate(admin: &Account, delegate: &Account, locked: &Accou
     println!("Running upload access tests for a delegate...");
     let response = call(
         admin,
-        "inbuxa:AccountLock/set",
+        "hearth-mail:AccountLock/set",
         json!({"accountId": admin.id_string(), "reason": "Upload access test",
             "create": {"l": {"accountId": locked.id_string(),
                 "delegates": [{"accountId": delegate.id_string(), "access": "full"}]}}}),
@@ -344,7 +344,7 @@ async fn uploads_by_delegate(admin: &Account, delegate: &Account, locked: &Accou
     // The lock ends, so the account is as it was
     let response = call(
         admin,
-        "inbuxa:AccountLock/set",
+        "hearth-mail:AccountLock/set",
         json!({"accountId": admin.id_string(), "reason": "Test done",
             "destroy": [locked.id_string()]}),
     )

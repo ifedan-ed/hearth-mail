@@ -188,7 +188,7 @@ impl JmapRights {
         Value::Object(obj)
     }
 
-    /// inbuxa: MA-D0: an owner's rights, which for a group's member are
+    /// Hearth Mail: MA-D0: an owner's rights, which for a group's member are
     /// everything but sharing it on.
     pub fn owner_rights<T: JmapSharedObject>(
         access_token: &AccessToken,
@@ -283,7 +283,7 @@ impl JmapAcl for Server {
             .await
             .unwrap_or_default();
 
-        // inbuxa: MT-3: grants stay within the owner's tenant
+        // Hearth Mail: MT-3: grants stay within the owner's tenant
         let tenant_id = self
             .try_account(account_id)
             .await
@@ -291,7 +291,7 @@ impl JmapAcl for Server {
             .flatten()
             .and_then(|owner| owner.id_tenant);
 
-        // inbuxa: with directory queries off, nobody new can be added, or a
+        // Hearth Mail: with directory queries off, nobody new can be added, or a
         // grant followed by reading the ACL would name any account. Same error
         // as an account that doesn't exist, so it doesn't confirm one either.
         if !self.can_read_directory(access_token)
@@ -334,7 +334,7 @@ impl<T: Property> From<ShareValidationError> for SetError<T> {
                 .with_description(format!(
                     "Maximum number of shares per item exceeded (max: {max})"
                 )),
-            // inbuxa: MT-3: the same error whether the account is missing or
+            // Hearth Mail: MT-3: the same error whether the account is missing or
             // in another tenant, so it never confirms the account exists
             ShareValidationError::InvalidAccountId(id) => {
                 SetError::new(SetErrorType::InvalidForeignKey)

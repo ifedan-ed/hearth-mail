@@ -23,7 +23,7 @@ use super::{
     tests::{TestResult, test_envelope::parse_envelope_address},
 };
 
-// inbuxa: tests are charged one instruction for every 64 KiB they scan (the
+// Hearth Mail: tests are charged one instruction for every 64 KiB they scan (the
 // bytes compared, times the keys compared against), so the cpu limit also bounds
 // how much of a large message a script can read
 pub(crate) const SCAN_BYTES_PER_INSTRUCTION: usize = 64 * 1024;
@@ -163,7 +163,7 @@ impl<'x> Context<'x> {
                         continue;
                     }
                     Instruction::Test(test) => match test.exec(self) {
-                        // inbuxa: a test that scanned past the limit stops the run
+                        // Hearth Mail: a test that scanned past the limit stops the run
                         _ if self.is_over_cpu_limit() => {
                             self.finish_loop();
                             return Some(Err(RuntimeError::CPULimitReached));
@@ -460,7 +460,7 @@ impl<'x> Context<'x> {
         }
     }
 
-    // inbuxa: adds `bytes` to what this run's tests have scanned; true once the
+    // Hearth Mail: adds `bytes` to what this run's tests have scanned; true once the
     // run is over its cpu limit, so the caller can stop scanning
     #[inline]
     pub(crate) fn charge_scan(&self, bytes: usize) -> bool {
@@ -726,7 +726,7 @@ impl<'x> Context<'x> {
     }
 }
 
-// inbuxa: the bytes that tests scan count against the cpu limit
+// Hearth Mail: the bytes that tests scan count against the cpu limit
 #[cfg(test)]
 mod scan_limit_tests {
     use mail_parser::MessageParser;
@@ -784,7 +784,7 @@ mod scan_limit_tests {
         assert_limited(run(&script, &raw, 5000));
 
         // a loop over one key
-        let script = "require [\"body\", \"variables\", \"vnd.inbuxa.while\", \"vnd.inbuxa.expressions\"];\n\
+        let script = "require [\"body\", \"variables\", \"vnd.hearth-mail.while\", \"vnd.hearth-mail.expressions\"];\n\
                       set \"i\" \"0\";\n\
                       while \"i < 100\" {\n\
                           if body :raw :contains \"not-there\" { stop; }\n\

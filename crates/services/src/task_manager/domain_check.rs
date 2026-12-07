@@ -170,7 +170,7 @@ pub async fn clear_queued_renewals(
     clear_queued_domain_tasks(server, domain_id, &[TaskType::AcmeRenewal], batch).await
 }
 
-/// inbuxa: adds to `batch` the removal of a domain's queued tasks of the
+/// Hearth Mail: adds to `batch` the removal of a domain's queued tasks of the
 /// given types (DKIM management, DNS management, certificate renewal),
 /// whatever their state. For a domain that's gone, a task about to be
 /// replaced, or one the domain no longer runs (#327). Like

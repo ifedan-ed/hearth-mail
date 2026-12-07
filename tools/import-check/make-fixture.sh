@@ -6,7 +6,7 @@
 # a fresh 0.16.27 server from the official image, set up and filled over JMAP
 # (populate.py), snapshotted (expected.json), then exported with its own
 # --export. The export is what an operator moving from 0.16.27 hands to
-# `inbuxa --import`.
+# `hearth-mail --import`.
 #
 # The server gets no internet: GitHub resolves to loopback and DNS goes
 # nowhere, so the web interface and data files it fetches at first start
@@ -17,7 +17,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 export FIXTURE="${FIXTURE:-$ROOT/tests/resources/import-0.16.27}"
 IMAGE=stalwartlabs/stalwart@sha256:c429b311c93db5606598abc1c68225a85a6953183848ae01bee9c6a98885836c # v0.16.27
-NAME=inbuxa-import-fixture PORT=18090 URL=http://127.0.0.1:18090
+NAME=hearth-mail-import-fixture PORT=18090 URL=http://127.0.0.1:18090
 WORK=$(mktemp -d)
 trap 'docker rm -f $NAME >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/etc" "$WORK/data" "$WORK/export" && chmod 777 "$WORK"/*

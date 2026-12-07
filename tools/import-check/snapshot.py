@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Coffey Labs LLC
 # SPDX-License-Identifier: AGPL-3.0-only
 """Print a server's fixture data as id-free JSON, so a 0.16.27 source and an
-inbuxa target can be compared field by field."""
+Hearth Mail target can be compared field by field."""
 import json, sys, urllib.request, os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -12,7 +12,7 @@ BASE = sys.argv[1]
 A = json.load(open(os.path.join(os.environ["FIXTURE"], "admin.json")))
 PW = {"alice": "alice-fixture-pass-1", "bob": "bob-fixture-pass-2", "carol": "carol-fixture-pass-3"}
 DOMAIN = {"carol": "acme.example.com"}
-REGISTRY_CAPS = ["urn:stalwart:jmap", "urn:inbuxa:jmap:registry"]
+REGISTRY_CAPS = ["urn:stalwart:jmap", "urn:hearth-mail:jmap:registry"]
 
 
 def admin_client():

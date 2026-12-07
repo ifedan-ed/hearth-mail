@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: mail held for review (dlp-and-mail-flow-rules spec, §2.6):
+//! Hearth Mail: mail held for review (dlp-and-mail-flow-rules spec, §2.6):
 //! releasing it, rejecting it, rejecting what nobody reviewed in time, and
 //! the notices the sender gets.
 //!
@@ -22,7 +22,7 @@ use common::{
     config::smtp::queue::{QueueExpiry, QueueName},
     ipc::QueueEvent,
 };
-use inbuxa_features::{
+use hearth_mail_features::{
     audit::{Action, Actor, Outcome, Record, Target},
     mailflow::held::{self, HOLD_SECONDS, Held},
 };
@@ -160,7 +160,7 @@ pub async fn expire(server: &Server) -> trc::Result<usize> {
                 remote_ip: None,
                 action: Action::Destroy,
                 target: Target {
-                    kind: "inbuxa:HeldMessage".into(),
+                    kind: "hearth-mail:HeldMessage".into(),
                     id: Some(record.queue_id.to_string()),
                     name: Some(record.subject.clone()),
                     account_id: record.account_id,

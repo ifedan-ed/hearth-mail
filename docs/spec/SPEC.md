@@ -1,7 +1,7 @@
-# inbuxa-server: specification (draft)
+# hearth-mail-server: specification (draft)
 
-inbuxa-server is the project. Whether the product it ships carries that name
-or another inside the INBUXA brand is still open (§8). Not published: no
+hearth-mail-server is the project. Whether the product it ships carries that name
+or another inside the Hearth Mail brand is still open (§8). Not published: no
 remote, and nothing public before the cutover in §7.
 
 ## 1. What this is
@@ -9,7 +9,7 @@ remote, and nothing public before the cutover in §7.
 An AGPL-3.0-only fork of the Stalwart mail server that ships every feature
 under the AGPL, with nothing held back for a paid edition. Two web front ends
 come with it, both separate from the mail host: ihasmail for webmail, account
-self-service and day-to-day account and tenant administration, and INBUXA
+self-service and day-to-day account and tenant administration, and Hearth Mail
 Admin, a fork of Stalwart's own web interface, for full server administration,
 setup and recovery.
 
@@ -22,7 +22,7 @@ setup and recovery.
 - No web interface on the mail host. Both front ends talk to the server over
   JMAP and OAuth, and can run beside it or on another machine.
 - ~~Stay close enough to upstream that its releases can be taken quickly.~~
-  Ended with the last import, 0.16.27 (2026-10-27): inbuxa diverges fully
+  Ended with the last import, 0.16.27 (2026-10-27): Hearth Mail diverges fully
   from 27.1.
 
 **Non-goals**
@@ -30,10 +30,10 @@ setup and recovery.
 - Carrying, adapting or reading Stalwart Enterprise code (see §3).
 - Using Stalwart's name or logo anywhere in the product (see §2.4).
 - ~~Changing Stalwart's storage formats beyond what upstream changes.~~
-  Reversed 2026-10-29 (John): from 27.1 the store layout is inbuxa's own,
+  Reversed 2026-10-29 (John): from 27.1 the store layout is Hearth Mail's own,
   marked with its own store version, and Stalwart is a migration source. A
   Stalwart 0.16.27 store stays readable as a frozen import format
-  (`import-0.16.md`). INBUXA's own Enterprise-era data was carried over at
+  (`import-0.16.md`). Hearth Mail's own Enterprise-era data was carried over at
   its cutover (§7).
 
 ## 2. The fork itself
@@ -135,7 +135,7 @@ repository. Instead:
   workflows that auto-close issues and PRs from anyone not on its allowlist,
   issue templates and Dependabot. On `main` the whole directory is moved to
   `.github-upstream/`, so GitHub never runs it. Upstream changes to it still
-  merge there on each sync. INBUXA writes its own `.github/` when the
+  merge there on each sync. Hearth Mail writes its own `.github/` when the
   repository is first published.
 
 ### 2.2b What the first import proved (v0.16.22, 2026-09-18)
@@ -151,7 +151,7 @@ repository. Instead:
   unrebuilt features are gated behind its `pending-rebuild` feature, off by
   default: the OIDC-directory, tenant and archiving suites; the four
   telemetry suites (alerts, metrics, tracing, webhooks); and the LLM parts of
-  the spam-filter suite. Each gate carries an `inbuxa: pending-rebuild` comment
+  the spam-filter suite. Each gate carries an `Hearth Mail: pending-rebuild` comment
   and comes off when its feature is rebuilt. All nine features were rebuilt by
   2026-09-19, so every gate came off and the feature itself was removed from
   `tests/Cargo.toml` that day. A spec that still describes a suite as gated is
@@ -219,11 +219,11 @@ depends on `store` and can't be called from it (`features/scale-out-storage.md`)
   stay on every file they cover.
 - **Identifiers people meet carry the fork's name** (changed 2026-09-22;
   this bullet used to keep upstream's). Upstream's JMAP capability for the
-  registry (`x:`) objects is `urn:inbuxa:jmap:registry`, beside the fork's
-  own `urn:inbuxa:jmap` (contract C-1); WebDAV lock and sync tokens are
-  `urn:inbuxa:dav*`, the Sieve extensions are `vnd.inbuxa.while` and `vnd.inbuxa.expressions`, the
-  web interface's OAuth client is `inbuxa-webui`, the spam filter's blobs are
-  `INBUXA_SPAM_*`, and the SQL stores and log files default to `inbuxa`.
+  registry (`x:`) objects is `urn:hearth-mail:jmap:registry`, beside the fork's
+  own `urn:hearth-mail:jmap` (contract C-1); WebDAV lock and sync tokens are
+  `urn:hearth-mail:dav*`, the Sieve extensions are `vnd.hearth-mail.while` and `vnd.hearth-mail.expressions`, the
+  web interface's OAuth client is `hearth-mail-webui`, the spam filter's blobs are
+  `HEARTH_MAIL_SPAM_*`, and the SQL stores default to `hearth_mail` and log files to `hearth-mail`.
   There are no aliases: the old names stop working, so front ends move with
   the server, Sieve scripts that `require` the old extensions are edited,
   DAV clients resync once, and anyone signed in to the web interface signs in
@@ -236,7 +236,7 @@ depends on `store` and can't be called from it (`features/scale-out-storage.md`)
   and client id, and the application blob prefix, which is hashed before use.
   `tools/fork/name-allowlist.txt` lists them with their reasons.
 - **Version and build metadata give the base without the name** (added
-  2026-09-19, narrowed 2026-09-22). `inbuxa --version`, the startup banner and
+  2026-09-19, narrowed 2026-09-22). `hearth-mail --version`, the startup banner and
   events, OpenTelemetry's `service.version` and the JMAP `implementation`
   string say `2026.9.23 (upstream 0.16.23)`, as §2.6 requires; release notes
   and the strip report may name the Stalwart base.
@@ -247,8 +247,8 @@ depends on `store` and can't be called from it (`features/scale-out-storage.md`)
 - **Public material names it once, as fact, with the mark attributed** (added
   2026-09-19). Where the name appears outside the product — the site, release
   announcements, documentation — it carries the attribution: Stalwart is a
-  trademark of Stalwart Labs LLC, and inbuxa is not affiliated with or
-  endorsed by them. The lineage is told in the past tense: inbuxa *started as*
+  trademark of Stalwart Labs LLC, and Hearth Mail is not affiliated with or
+  endorsed by them. The lineage is told in the past tense: Hearth Mail *started as*
   a fork of Stalwart and its server *descends from* it; never "built on
   Stalwart" or "Stalwart with extras". It is told once, in the license or
   about section, and the clean-room provenance lives on one documentation
@@ -259,7 +259,7 @@ depends on `store` and can't be called from it (`features/scale-out-storage.md`)
   source identifier rather than a fact.
 - **Comparisons: other products yes, Stalwart no** (changed 2026-10-05; this
   bullet used to forbid comparison of any kind). Public material may compare
-  inbuxa with the hosted suites organizations choose between and with other
+  Hearth Mail with the hosted suites organizations choose between and with other
   self-hosted mail stacks, when the comparison is factual, dated, names no
   price, and says when the other choice is the better one. Self-hosted peers
   are treated with respect. Stalwart is never compared: no editions, no
@@ -271,36 +271,36 @@ depends on `store` and can't be called from it (`features/scale-out-storage.md`)
 
 Done 2026-09-18:
 
-- The package and binary are `inbuxa` (`cargo build -p inbuxa`). The binary's
-  help, banner and every protocol greeting say INBUXA (the branding module,
+- The package and binary are `hearth-mail` (`cargo build -p hearth-mail`). The binary's
+  help, banner and every protocol greeting say Hearth Mail (the branding module,
   `types::brand!()`).
-- Settings come from `INBUXA_*` environment variables
+- Settings come from `HEARTH_MAIL_*` environment variables
   (`types::branding::env_var`): `HOSTNAME`, `RECOVERY_MODE`, `RECOVERY_ADMIN`,
   `RECOVERY_MODE_PORT`, `RECOVERY_MODE_LOG_LEVEL`, `ROLE`, `PUSH_SHARD`,
   `PUBLIC_URL`, `HTTPS_PORT`, and the front-end variables of contract C-6.
   Until 2026-09-22 each fell back to its `STALWART_*` name with a warning.
-  Now a `STALWART_*` name that's set where its `INBUXA_*` one isn't stops the
+  Now a `STALWART_*` name that's set where its `HEARTH_MAIL_*` one isn't stops the
   server at startup, naming the variable to rename, so an install moved over
   from upstream never runs on settings it silently dropped.
 - The secrets among them, `RECOVERY_ADMIN` and `WEBMAIL_CLIENT_SECRET`
   (`types::branding::SECRET_ENV_VARS`), can come instead from a file that
-  `INBUXA_<name>_FILE` names, such as a mounted Kubernetes or Docker secret,
+  `HEARTH_MAIL_<name>_FILE` names, such as a mounted Kubernetes or Docker secret,
   so they never have to be in the environment (K-S2, 2026-11-18). The file's
   trailing newline is dropped. Both set, or a file that can't be read or is
   empty, stops the server at startup with the variable and path named,
-  never the secret. The relay's `INBUXA_RELAY_JOIN_TOKEN` takes `_FILE` the
+  never the secret. The relay's `HEARTH_MAIL_RELAY_JOIN_TOKEN` takes `_FILE` the
   same way.
-- The spam filter's blobs moved from `STALWART_SPAM_*` to `INBUXA_SPAM_*` on
+- The spam filter's blobs moved from `STALWART_SPAM_*` to `HEARTH_MAIL_SPAM_*` on
   2026-09-22; every start moves any left under the old keys
   (`migration::try_migrate`), so no trained model is orphaned.
   `STALWART_APP_` stays: it's hashed into a blob key and never seen.
-- New installs default to `/var/lib/inbuxa` for data and `/var/log/inbuxa` for
+- New installs default to `/var/lib/hearth-mail` for data and `/var/log/hearth-mail` for
   logs. Existing installs keep the paths their configuration names, so no data
   moves.
-- The container image runs as user `inbuxa` (uid 2000, as upstream), with
-  `/etc/inbuxa` and `/var/lib/inbuxa` as volumes, `INBUXA_HEALTHCHECK_URL`, and
-  `inbuxa --config /etc/inbuxa/config.json`. The systemd unit
-  (`inbuxa.service`), launchd plist and AppArmor profile are renamed to match.
+- The container image runs as user `hearth-mail` (uid 2000, as upstream), with
+  `/etc/hearth-mail` and `/var/lib/hearth-mail` as volumes, `HEARTH_MAIL_HEALTHCHECK_URL`, and
+  `hearth-mail --config /etc/hearth-mail/config.json`. The systemd unit
+  (`hearth-mail.service`), launchd plist and AppArmor profile are renamed to match.
 - `install.sh` is a stub that says there's no release yet. Upstream's version
   would download and install Stalwart itself.
 
@@ -308,12 +308,12 @@ Done 2026-09-18:
 
 Decided 2026-09-18.
 
-- **INBUXA has its own version,** dated like the rest of its family
+- **Hearth Mail has its own version,** dated like the rest of its family
   (ihasmail, ihasmail-oneshot, stalwart-migrator): `YYYY.M.D`, tagged
   `vYYYY.M.D`, with a suffix for a second release on one day. The server's is
-  `types::brand_version!()`, and INBUXA Admin has its own.
-- **The Stalwart base stays visible** while INBUXA tracks upstream:
-  `inbuxa --version`, the startup banner and events, OpenTelemetry's
+  `types::brand_version!()`, and Hearth Mail Admin has its own.
+- **The Stalwart base stays visible** while Hearth Mail tracks upstream:
+  `hearth-mail --version`, the startup banner and events, OpenTelemetry's
   `service.version`, and the JMAP `implementation` string all read
   `2026.9.18 (Stalwart 0.16.22)`. It matters because Stalwart's data upgrades
   are one-way, so anyone upgrading needs to know which base their data will be
@@ -324,7 +324,7 @@ Decided 2026-09-18.
   Upstream's internal data-format version (`types/src/semver.rs`), which drives
   store migrations, is upstream's and is never changed.
 - `DAEMON_NAME` (the `Received:` header) and the IMAP `ID` response carry the
-  INBUXA version alone. `VERSION_PUBLIC`'s deliberately vague `1.0.0` for Sieve
+  Hearth Mail version alone. `VERSION_PUBLIC`'s deliberately vague `1.0.0` for Sieve
   is left as upstream has it.
 - **Stalwart 1.0** arrives like any release (strip, merge, release under the
   next date), but as its own milestone: a merge dry run, a strip-report
@@ -345,7 +345,7 @@ Decided 2026-09-18.
 
 ## 3. Clean room
 
-INBUXA runs on a paid Stalwart Enterprise license, so its maintainer is a
+Hearth Mail runs on a paid Stalwart Enterprise license, so its maintainer is a
 licensee with access to the Enterprise code. That license forbids publishing
 derivative works of it, so the burden of showing independent creation falls
 on this project. Rules:
@@ -378,40 +378,40 @@ is written.
 | 1 | Multi-tenancy | Tenants with their own domains, admins, quotas and queue visibility | Needed for anybody hosting mail for others. ihasmail already has a Tenants screen. Built 2026-09-18 in `crates/features`; status in `features/multi-tenancy.md`. |
 | 2 | Masked email | Per-sender disposable addresses that deliver to the account | Existing addresses must keep delivering (§3.4). Built 2026-09-18 in `crates/features`; status in `features/masked-email.md`. |
 | 3 | Undelete | Deleted mail held for a set period and restorable | Existing archived items must stay restorable. Built 2026-09-18 in `crates/features`; status in `features/undelete.md`. |
-| 4 | Branding and templates | Operator logo, and the text of calendar alarm and invitation emails | INBUXA's branding is the default. Built 2026-09-18 in `crates/features`; status in `features/branding-and-templates.md`. |
+| 4 | Branding and templates | Operator logo, and the text of calendar alarm and invitation emails | Hearth Mail's branding is the default. Built 2026-09-18 in `crates/features`; status in `features/branding-and-templates.md`. |
 | 5 | AI spam classification | An optional model's opinion as one spam signal, and a Sieve function that asks a model | Local and auditable model only: no hosted API by default. Built 2026-09-19 in `crates/features`; status in `features/ai-spam-classification.md`. |
-| 6 | Monitoring history, live tracing, alerts | Stored metrics and traces, a live trace view, and threshold alerts | ihasmail's dashboard shows them. Built 2026-09-19 in `crates/common/src/telemetry` and `crates/jmap/src/inbuxa/telemetry.rs`; status in `features/monitoring.md`. |
+| 6 | Monitoring history, live tracing, alerts | Stored metrics and traces, a live trace view, and threshold alerts | ihasmail's dashboard shows them. Built 2026-09-19 in `crates/common/src/telemetry` and `crates/jmap/src/hearth-mail/telemetry.rs`; status in `features/monitoring.md`. |
 | 7 | SCIM 2.0 provisioning | Accounts and groups managed by an identity provider | From RFC 7643 and RFC 7644. The largest piece. Built 2026-09-19 in `crates/scim` and `crates/scim-proto`; status in `features/scim.md`. |
 | 8 | Scale-out storage | SQL read replicas; sharded blob and in-memory stores | For large installs only. Built 2026-09-19 in `crates/store/src/backend/scaleout`; status in `features/scale-out-storage.md`. |
 | 9 | Per-domain directories | A domain signs in against its own LDAP, SQL or OIDC directory | Added 2026-09-18. Signing in through an OIDC provider as the server's directory is already AGPL; only the per-domain choice is Enterprise. Built 2026-09-19 in `crates/common/src/auth` and `crates/directory`; status in `features/per-domain-directories.md`. |
 | — | Seat limits, license keys | Nothing: there's no license | Removed, not rebuilt. |
 
-Not a rebuild: the **security to-do list** is INBUXA's own design (inbuxa-drafts `specs/security-score.md`). The console runs its checks; the server's part is `inbuxa:SecurityAcceptance`, the accepted items (`crates/jmap/src/inbuxa/security_acceptance.rs`), and the `sysSecurityAccept` permission.
+Not a rebuild: the **security to-do list** is Hearth Mail's own design (hearth-mail-drafts `specs/security-score.md`). The console runs its checks; the server's part is `hearth-mail:SecurityAcceptance`, the accepted items (`crates/jmap/src/hearth-mail/security_acceptance.rs`), and the `sysSecurityAccept` permission.
 
-Not a rebuild: the **deliverability check** is INBUXA's own design (inbuxa-drafts `specs/deliverability.md`). Each sending node checks what other servers see of it (blocklists, reverse DNS, SPF, DKIM, DMARC, MTA-STS, certificates) and keeps a report: `inbuxa:DeliverabilityReport` and `inbuxa:DeliverabilitySettings` (`crates/jmap/src/inbuxa/deliverability.rs`, `crates/services/src/inbuxa_deliverability.rs`), and the `sysDeliverabilityGet`, `sysDeliverabilityUpdate` and `sysDeliverabilityCheck` permissions.
+Not a rebuild: the **deliverability check** is Hearth Mail's own design (hearth-mail-drafts `specs/deliverability.md`). Each sending node checks what other servers see of it (blocklists, reverse DNS, SPF, DKIM, DMARC, MTA-STS, certificates) and keeps a report: `hearth-mail:DeliverabilityReport` and `hearth-mail:DeliverabilitySettings` (`crates/jmap/src/hearth-mail/deliverability.rs`, `crates/services/src/hearth_mail_deliverability.rs`), and the `sysDeliverabilityGet`, `sysDeliverabilityUpdate` and `sysDeliverabilityCheck` permissions.
 
-Not a rebuild: **scheduled reports and the weekly digest** are INBUXA's own design (inbuxa-drafts `specs/scheduled-reports.md`). An administrator picks sections, a schedule in a time zone and recipients on this server; every node looks for due reports once a minute, one claims each run with the task lock, and the report is built from data the server already keeps and mailed DKIM-signed: `inbuxa:ScheduledReport`, `inbuxa:ScheduledReportSettings` and `inbuxa:ReportExport` (a download: a ZIP of a summary and CSVs) (`crates/jmap/src/inbuxa/scheduled_reports.rs`, `crates/features/src/scheduled_reports/`, `crates/services/src/inbuxa_scheduled_reports.rs`, `crates/smtp/src/reporting/inbuxa_send.rs`), and the `sysScheduledReportGet` and `sysScheduledReportUpdate` permissions. The weekly digest is a built-in report, on by default.
+Not a rebuild: **scheduled reports and the weekly digest** are Hearth Mail's own design (hearth-mail-drafts `specs/scheduled-reports.md`). An administrator picks sections, a schedule in a time zone and recipients on this server; every node looks for due reports once a minute, one claims each run with the task lock, and the report is built from data the server already keeps and mailed DKIM-signed: `hearth-mail:ScheduledReport`, `hearth-mail:ScheduledReportSettings` and `hearth-mail:ReportExport` (a download: a ZIP of a summary and CSVs) (`crates/jmap/src/hearth-mail/scheduled_reports.rs`, `crates/features/src/scheduled_reports/`, `crates/services/src/hearth_mail_scheduled_reports.rs`, `crates/smtp/src/reporting/hearth_mail_send.rs`), and the `sysScheduledReportGet` and `sysScheduledReportUpdate` permissions. The weekly digest is a built-in report, on by default.
 
-Not a rebuild: **migrations into this server** are INBUXA's own design (`features/migrations.md`, approved 2026-10-30, in progress). An administrator moves a domain in from inbuxa Admin; the server keeps the answers as `inbuxa:Migration` and runs the bundled inbuxa-migrate on them as a child of one node, writing in as that administrator with a run token held in memory only (`crates/jmap/src/inbuxa/migration.rs`, `crates/features/src/migration/`, `crates/services/src/inbuxa_migrations.rs`, `crates/common/src/migration_token.rs`), and the `sysMigrationRun` permission.
+Not a rebuild: **migrations into this server** are Hearth Mail's own design (`features/migrations.md`, approved 2026-10-30, in progress). An administrator moves a domain in from Hearth Mail Admin; the server keeps the answers as `hearth-mail:Migration` and runs the bundled hearth-mail-migrate on them as a child of one node, writing in as that administrator with a run token held in memory only (`crates/jmap/src/hearth-mail/migration.rs`, `crates/features/src/migration/`, `crates/services/src/hearth_mail_migrations.rs`, `crates/common/src/migration_token.rs`), and the `sysMigrationRun` permission.
 
-Not a rebuild: the **store check** is INBUXA's own design (`features/store-check.md`, inbuxa-server #322, building). An administrator starts a check of the store's blobs, quick (each one is there) or full (each one reads back intact), and gets a list of what's missing, damaged or no longer linked. One node runs it in the background, throttled, and keeps its progress: `inbuxa:StoreCheck` (`crates/jmap/src/inbuxa/store_check.rs`, `crates/features/src/store_check/`, `crates/services/src/inbuxa_store_check.rs`, `crates/store/src/write/blob_check.rs`), and the `sysStoreCheck` permission.
+Not a rebuild: the **store check** is Hearth Mail's own design (`features/store-check.md`, hearth-mail-server #322, building). An administrator starts a check of the store's blobs, quick (each one is there) or full (each one reads back intact), and gets a list of what's missing, damaged or no longer linked. One node runs it in the background, throttled, and keeps its progress: `hearth-mail:StoreCheck` (`crates/jmap/src/hearth-mail/store_check.rs`, `crates/features/src/store_check/`, `crates/services/src/hearth_mail_store_check.rs`, `crates/store/src/write/blob_check.rs`), and the `sysStoreCheck` permission.
 
-Not a rebuild: the **store snapshot** is INBUXA's own design (`features/store-snapshot.md`, inbuxa-server #323, building). An administrator has the server take a consistent copy of its RocksDB store, and of a filesystem blob store's files, into `snapshots/` in the store's directory while mail flows, for a backup tool to copy; the latest two are kept: `inbuxa:StoreSnapshot` (`crates/jmap/src/inbuxa/store_snapshot.rs`, `crates/services/src/inbuxa_store_snapshot.rs`, `crates/store/src/write/snapshot.rs`, `crates/store/src/backend/rocksdb/checkpoint.rs`), and the `sysStoreSnapshot` permission.
+Not a rebuild: the **store snapshot** is Hearth Mail's own design (`features/store-snapshot.md`, hearth-mail-server #323, building). An administrator has the server take a consistent copy of its RocksDB store, and of a filesystem blob store's files, into `snapshots/` in the store's directory while mail flows, for a backup tool to copy; the latest two are kept: `hearth-mail:StoreSnapshot` (`crates/jmap/src/hearth-mail/store_snapshot.rs`, `crates/services/src/hearth_mail_store_snapshot.rs`, `crates/store/src/write/snapshot.rs`, `crates/store/src/backend/rocksdb/checkpoint.rs`), and the `sysStoreSnapshot` permission.
 
-Not a rebuild: **changing the blob store** is INBUXA's own design (`features/blob-store-change.md`, inbuxa-server #333, building). When a node starts with the blob store setting pointing somewhere else, it records the change and keeps the old store's settings; until the change is resolved, a blob the new store lacks is read from the old one and kept, and an administrator has one node copy the rest over, checked by hash, with what couldn't be copied reported: `inbuxa:BlobStoreChange` (`crates/jmap/src/inbuxa/blob_store_change.rs`, `crates/features/src/blob_move/`, `crates/services/src/inbuxa_blob_move.rs`, `crates/common/src/manager/blob_moves.rs`, `crates/store/src/write/blob_move.rs`), the `store.blob-read-through` event, and the `sysBlobStoreChange` permission. Planning a change and copying ahead of it (`features/blob-store-copy-ahead.md`, inbuxa-server #341, building): `inbuxa:BlobStoreChange/set` creates a planned change with the new store's settings, copied ahead and applied to `x:BlobStore`; deletes follow to it until the switch. Cleaning up the old store once a change is resolved (`features/blob-store-cleanup.md`, inbuxa-server #342, building): `action: "cleanUp"` deletes from the old store each blob checked in the new one, after a preview and a confirmation.
+Not a rebuild: **changing the blob store** is Hearth Mail's own design (`features/blob-store-change.md`, hearth-mail-server #333, building). When a node starts with the blob store setting pointing somewhere else, it records the change and keeps the old store's settings; until the change is resolved, a blob the new store lacks is read from the old one and kept, and an administrator has one node copy the rest over, checked by hash, with what couldn't be copied reported: `hearth-mail:BlobStoreChange` (`crates/jmap/src/hearth-mail/blob_store_change.rs`, `crates/features/src/blob_move/`, `crates/services/src/hearth_mail_blob_move.rs`, `crates/common/src/manager/blob_moves.rs`, `crates/store/src/write/blob_move.rs`), the `store.blob-read-through` event, and the `sysBlobStoreChange` permission. Planning a change and copying ahead of it (`features/blob-store-copy-ahead.md`, hearth-mail-server #341, building): `hearth-mail:BlobStoreChange/set` creates a planned change with the new store's settings, copied ahead and applied to `x:BlobStore`; deletes follow to it until the switch. Cleaning up the old store once a change is resolved (`features/blob-store-cleanup.md`, hearth-mail-server #342, building): `action: "cleanUp"` deletes from the old store each blob checked in the new one, after a preview and a confirmation.
 
-Not a rebuild: **the store layout, changed in steps** is INBUXA's own design (`features/store-layout.md`, approved 2026-11-08). A store carries its layout version (`Vs` in `_`); at boot one node, holding a lease, runs each step from the stored version up and marks the store after each. Step 1 → 2 gives SQL rate-limit counters their own expiry column; step 2 → 3 moves the audit log, journal, holds and undelete notes into subspaces of their own. A step stops rollback, so it ships at a series.
+Not a rebuild: **the store layout, changed in steps** is Hearth Mail's own design (`features/store-layout.md`, approved 2026-11-08). A store carries its layout version (`Vs` in `_`); at boot one node, holding a lease, runs each step from the stored version up and marks the store after each. Step 1 → 2 gives SQL rate-limit counters their own expiry column; step 2 → 3 moves the audit log, journal, holds and undelete notes into subspaces of their own. A step stops rollback, so it ships at a series.
 
-Not a rebuild: **inbuxa-relay** is INBUXA's own design (`features/relay.md`, settled 2026-10-29, in progress). It's a small edge appliance that takes mail in on port 25 for one downstream server or cluster, and sends that downstream's outgoing mail on. The downstream dials out to it over JMAP (`urn:inbuxa:jmap:relay`), so the protected network exposes no mail port, and it is administered only from the downstream's inbuxa-admin.
+Not a rebuild: **hearth-mail-relay** is Hearth Mail's own design (`features/relay.md`, settled 2026-10-29, in progress). It's a small edge appliance that takes mail in on port 25 for one downstream server or cluster, and sends that downstream's outgoing mail on. The downstream dials out to it over JMAP (`urn:hearth-mail:jmap:relay`), so the protected network exposes no mail port, and it is administered only from the downstream's hearth-mail-admin.
 
-Not a rebuild: **passkeys** are INBUXA's own design (`features/passkeys.md`, inbuxa-server #334, approved 2026-11-18). People sign in to the browser apps on the server's login page with a passkey instead of a password, in the OAuth code and device flows; IMAP, SMTP and the other protocols keep passwords and app passwords. Planned for the series after 27.1.
+Not a rebuild: **passkeys** are Hearth Mail's own design (`features/passkeys.md`, hearth-mail-server #334, approved 2026-11-18). People sign in to the browser apps on the server's login page with a passkey instead of a password, in the OAuth code and device flows; IMAP, SMTP and the other protocols keep passwords and app passwords. Planned for the series after 27.1.
 
 ## 5. The web front ends
 
 **Which ihasmail.** Public ihasmail stays Stalwart-facing: its code, docs,
-site and releases serve Stalwart users, and don't mention INBUXA. Everything
+site and releases serve Stalwart users, and don't mention Hearth Mail. Everything
 in these specs that changes ihasmail (the contract below, the "ihasmail"
-sections of the feature specs, branding) goes into an **INBUXA-specific fork
+sections of the feature specs, branding) goes into an **HEARTH-MAIL-specific fork
 of ihasmail**, until one product can confidently support both servers. In
 this spec, "ihasmail" means that fork unless it says "public ihasmail".
 Improvements that also help Stalwart users can still go to public ihasmail on
@@ -424,7 +424,7 @@ Decided 2026-09-18: two front ends, each with its own job.
   tenant work done from inside the mail app by helpdesk staff and tenant
   administrators. Its Administration stays as it is (accounts, domains, groups,
   lists, roles, tenants, the dashboard), not grown to cover the whole server.
-- **INBUXA Admin** (repository `inbuxa-admin`): full server administration,
+- **Hearth Mail Admin** (repository `hearth-mail-admin`): full server administration,
   first-boot setup and recovery-mode repair. It's a fork of Stalwart's own
   web interface, `stalwartlabs/webui`, taken at `v1.0.11`.
 
@@ -442,7 +442,7 @@ stored.
 ### 5.1 Shape
 
 Both front ends run as their own containers, never installed onto the mail
-server. INBUXA Admin is a static build. Its server address is set at build
+server. Hearth Mail Admin is a static build. Its server address is set at build
 time (`VITE_API_BASE_URL`) or deploy time (`<meta name="api-base-url">`), so
 the same build can point at any server.
 
@@ -482,21 +482,21 @@ Versioned, and advertised in the JMAP session so either side can check it.
 - **Admin lane.** Administrative JMAP calls can be limited to ihasmail's
   address or network, so an admin credential is useless from anywhere else.
 - **Push.** Unchanged: JMAP push with VAPID, as ihasmail uses today.
-- **INBUXA Admin's client.** INBUXA Admin signs in by OAuth (authorization
-  code with PKCE) as upstream's `webui` does, as client `inbuxa-webui`
-  (upstream's `stalwart-webui` until 2026-09-22) when the server serves it. The fork registers a first-party `inbuxa-admin` client with the
+- **Hearth Mail Admin's client.** Hearth Mail Admin signs in by OAuth (authorization
+  code with PKCE) as upstream's `webui` does, as client `hearth-mail-webui`
+  (upstream's `stalwart-webui` until 2026-09-22) when the server serves it. The fork registers a first-party `hearth-mail-admin` client with the
   admin's own redirect URIs, and the admin switches to it (its
   `<meta name="oauth-client-id">`).
 - **Cross-origin access.** Verified 2026-09-18 against a separate
-  inbuxa-server: the whole admin flow works from another origin (sign-in, code
+  hearth-mail-server: the whole admin flow works from another origin (sign-in, code
   for the admin's redirect URI, token exchange, preflights, JMAP session,
   `/api/schema`, admin calls). But the server answers
   `Access-Control-Allow-Origin: *` on all of it. The fork restricts that to the
-  configured INBUXA Admin and ihasmail origins, since an admin API shouldn't be
+  configured Hearth Mail Admin and ihasmail origins, since an admin API shouldn't be
   callable from any web page.
 - **A server without a public URL** returns relative OAuth endpoints (`/login`,
-  `/auth/token`) and an empty issuer. INBUXA Admin now resolves them against
-  the server's address. The installer sets the public URL (`INBUXA_PUBLIC_URL`)
+  `/auth/token`) and an empty issuer. Hearth Mail Admin now resolves them against
+  the server's address. The installer sets the public URL (`HEARTH_MAIL_PUBLIC_URL`)
   so the server returns absolute ones.
 
 ### 5.3 No web interface on the mail host
@@ -514,7 +514,7 @@ Done 2026-09-18. A first boot of the debug build answered 404 on `/admin` and
 OAuth client, and logged no download. Setup worked over JMAP. An install
 upgraded from Stalwart keeps its web application records, and contract C-6
 still registers its OAuth client. Upstream's own web interface is switched
-off the first time inbuxa opens the store, with its record kept, so the
+off the first time Hearth Mail opens the store, with its record kept, so the
 operator can switch it back on (`docs/spec/import-0.16.md`).
 
 Where each of the web interface's jobs goes:
@@ -522,19 +522,19 @@ Where each of the web interface's jobs goes:
 | Was | Becomes |
 |---|---|
 | `/account`: password, app passwords, two-factor | ihasmail Settings: password and app passwords today; its two-factor work is written but backlogged |
-| `/admin`: server administration | INBUXA Admin, deployed separately (§5.4) |
-| First-boot setup | the installer, or INBUXA Admin's setup wizard against a server in bootstrap mode (§6) |
-| Fixing a server the web front end can't reach | INBUXA Admin in recovery mode, or the host-side CLI (§6.3) |
+| `/admin`: server administration | Hearth Mail Admin, deployed separately (§5.4) |
+| First-boot setup | the installer, or Hearth Mail Admin's setup wizard against a server in bootstrap mode (§6) |
+| Fixing a server the web front end can't reach | Hearth Mail Admin in recovery mode, or the host-side CLI (§6.3) |
 
 ### 5.4 Administration: who does what
 
-- **INBUXA Admin** covers the whole server, every object type, generated from
+- **Hearth Mail Admin** covers the whole server, every object type, generated from
   the schema the server serves at `/api/schema`. New types upstream adds
   appear with no admin release. Hand-built screens stay where upstream has
   them: dashboards, live tracing, the delivery tester, the Sieve editor.
 - **ihasmail Administration** keeps its scope: accounts, domains, groups,
   lists, roles, tenants and the dashboard, for people who work from the mail
-  app. Where an ihasmail screen stops short, it links to the matching INBUXA
+  app. Where an ihasmail screen stops short, it links to the matching Hearth Mail
   Admin page instead of growing to match it.
 - **Overlap is fine** where both need it (accounts and domains appear in
   both). Both are permission-gated by the server, so they can't disagree about
@@ -547,7 +547,7 @@ Where each of the web interface's jobs goes:
 Two workflows, and they differ (John, 2026-09-19): a **fresh installation**,
 below, and a **migration** of an existing Stalwart server, which keeps its
 accounts, passwords, DNS records and certificates and is specified in
-`migration.md`. INBUXA's own cutover is the migration tool's first run.
+`migration.md`. Hearth Mail's own cutover is the migration tool's first run.
 
 ihasmail-oneshot is the starting point: a Go binary using only the standard
 library, which drives `docker compose`. Its commands and options carry over.
@@ -613,7 +613,7 @@ Additions for the fork:
   that fails isn't retried on restart, some network settings need a restart,
   and the default log path doesn't exist in the image. Each is a candidate for
   fixing in the fork, and oneshot's workaround drops out once it is.
-- For operators who install without the installer, INBUXA Admin's setup
+- For operators who install without the installer, Hearth Mail Admin's setup
   wizard (upstream's bootstrap wizard, rebranded) performs the same steps
   against a server in bootstrap mode.
 
@@ -634,19 +634,19 @@ bad certificate, a lockout), there has to be a way back in on the host:
 - Open: whether this lives in the server binary or in the installer as
   `oneshot recover`.
 
-## 7. INBUXA cutover
+## 7. Hearth Mail cutover
 
-INBUXA moves to the fork **before** the fork is announced. Its Enterprise
+Hearth Mail moves to the fork **before** the fork is announced. Its Enterprise
 subscription can be ended at 30 days' notice, and the server falls back to
-the Community Edition 15 days later. So the fork must be carrying INBUXA
+the Community Edition 15 days later. So the fork must be carrying Hearth Mail
 before anything that could prompt that notice happens.
 
 1. Fork builds and passes upstream's test suite, minus the removed Enterprise
    tests, plus the fork's own.
-2. INBUXA's data opens in the fork on a copy: tenants, masked addresses,
+2. Hearth Mail's data opens in the fork on a copy: tenants, masked addresses,
    archived items, every account.
 3. Masked addresses already handed out still deliver; archived items still
-   restore. Moot as things stand: INBUXA has no masked addresses and
+   restore. Moot as things stand: Hearth Mail has no masked addresses and
    retention is off (2026-09-19), so steps 2 and 3 come down to the tenant,
    the domains and the accounts. It applies again the moment either feature
    is switched on (`compat-tests.md`).
@@ -654,18 +654,18 @@ before anything that could prompt that notice happens.
 
 Steps 1 to 3 are met as of 2026-09-19: the fork builds and its suites pass
 (`container-tests.md`), and all eight compat tests pass against a copy of
-INBUXA's store, with the caveat that two of them have nothing to read and
+Hearth Mail's store, with the caveat that two of them have nothing to read and
 the tenant administrators' own view is not yet recorded
 (`compat-tests.md`). What remains is step 4, drafted as `cutover.md`.
-5. Only then: public repository and announcement, with the INBUXA fork of
+5. Only then: public repository and announcement, with the Hearth Mail fork of
    ihasmail released alongside. Public ihasmail stays Stalwart-facing (§5).
 
 ## 8. Open decisions
 
-- The INBUXA fork of ihasmail is **inbuxa-webmail** (named ihasmail-inbuxa on 2026-09-18, renamed 2026-10-05). Open: how it tracks
+- The Hearth Mail fork of ihasmail is **hearth-mail-webmail** (named ihasmail-hearth-mail on 2026-09-18, renamed 2026-10-05). Open: how it tracks
   public ihasmail (§5).
-- Product name: whether the shipped product is called inbuxa-server or
-  something else inside the INBUXA brand.
+- Product name: whether the shipped product is called hearth-mail-server or
+  something else inside the Hearth Mail brand.
 - The namespace for the fork's own JMAP capabilities.
 - Whether the recovery CLI lives in the server binary or in the installer.
 - Whether the installer stays its own repository or joins the fork's.

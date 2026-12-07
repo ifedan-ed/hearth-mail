@@ -58,7 +58,7 @@ pub struct OAuthMetadata {
     pub device_authorization_endpoint: String,
     pub registration_endpoint: String,
     pub introspection_endpoint: String,
-    // inbuxa: K-S4: RFC 7009, advertised as RFC 8414 describes
+    // Hearth Mail: K-S4: RFC 7009, advertised as RFC 8414 describes
     pub revocation_endpoint: String,
     pub revocation_endpoint_auth_methods_supported: &'static [&'static str],
     pub grant_types_supported: &'static [&'static str],
@@ -101,7 +101,7 @@ pub trait OAuthApiHandler: Sync + Send {
 pub enum LoginRequest {
     #[serde(rename_all = "camelCase")]
     AuthCode {
-        // inbuxa: empty when a passkey signs in
+        // Hearth Mail: empty when a passkey signs in
         #[serde(default)]
         account_name: String,
         #[serde(default)]
@@ -124,13 +124,13 @@ pub enum LoginRequest {
         state: Option<String>,
         #[serde(default)]
         resource: Vec<String>,
-        // inbuxa: passkeys spec, PK-11: an assertion in place of the password
+        // Hearth Mail: passkeys spec, PK-11: an assertion in place of the password
         #[serde(default, skip_serializing_if = "Option::is_none")]
         passkey: Option<crate::auth::passkey::PasskeyAssertion>,
     },
     #[serde(rename_all = "camelCase")]
     AuthDevice {
-        // inbuxa: empty when a passkey signs in
+        // Hearth Mail: empty when a passkey signs in
         #[serde(default)]
         account_name: String,
         #[serde(default)]
@@ -139,7 +139,7 @@ pub enum LoginRequest {
         #[serde(default)]
         mfa_token: Option<String>,
         code: String,
-        // inbuxa: passkeys spec, PK-9: an assertion in place of the password
+        // Hearth Mail: passkeys spec, PK-9: an assertion in place of the password
         #[serde(default, skip_serializing_if = "Option::is_none")]
         passkey: Option<crate::auth::passkey::PasskeyAssertion>,
     },
@@ -236,7 +236,7 @@ impl OAuthApiHandler for Server {
                         .into_http_response());
                 }
 
-                // Authenticate (inbuxa: or a passkey, PK-11). Hearth Mail:
+                // Authenticate (Hearth Mail: or a passkey, PK-11). Hearth Mail:
                 // on a hearthAuthOnly domain only an administrator signing
                 // in to the admin console (its built-in client, whose
                 // redirect check_code_request has matched) gets a code,
@@ -314,7 +314,7 @@ impl OAuthApiHandler for Server {
                         .unarchive::<OAuthCode>()
                         .caused_by(trc::location!())?;
                     if oauth.status == OAuthStatus::Pending {
-                        // Authenticate (inbuxa: or a passkey, PK-9). Hearth
+                        // Authenticate (Hearth Mail: or a passkey, PK-9). Hearth
                         // Mail: the admin console doesn't use the device
                         // flow, so on a hearthAuthOnly domain it signs
                         // nobody in (auth::hearth)
@@ -621,7 +621,7 @@ pub(crate) async fn check_code_request(
         None => scope,
     };
 
-    // inbuxa: with registration not required, a client nobody
+    // Hearth Mail: with registration not required, a client nobody
     // registered may only redirect where a web site can't listen:
     // a loopback address or a private-use scheme (RFC 8252). A
     // web application registers, so its redirect is checked.
@@ -668,7 +668,7 @@ pub(crate) async fn check_code_request(
     }
 
     // Parse and validate PKCE challenge (RFC 7636).
-    // inbuxa: S256 only, as the metadata says. With `plain` (also
+    // Hearth Mail: S256 only, as the metadata says. With `plain` (also
     // RFC 7636's default when no method is named) the challenge is
     // the verifier, so it protects nothing.
     let code_challenge = match code_challenge {
@@ -681,7 +681,7 @@ pub(crate) async fn check_code_request(
             }
         },
         None => {
-            // inbuxa: a client nobody registered, accepted only
+            // Hearth Mail: a client nobody registered, accepted only
             // because registration isn't required, proves itself
             // with PKCE too
             if stateless_client.is_some() || unregistered {

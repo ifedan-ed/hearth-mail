@@ -67,7 +67,7 @@ pub(crate) async fn check_dnsbl(
         Element::Header | Element::Body | Element::Any => unreachable!(),
     };
 
-    // inbuxa: upstream asked the lists one after the other, so a message
+    // Hearth Mail: upstream asked the lists one after the other, so a message
     // waited for the sum of their answer times. The zones are built first
     // (they only read the context), the lists not answered from the cache
     // are asked together, up to the remaining budget, and the tags are

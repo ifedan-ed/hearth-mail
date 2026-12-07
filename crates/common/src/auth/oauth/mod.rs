@@ -14,7 +14,7 @@ pub mod hearth_console;
 pub mod introspect;
 pub mod oidc;
 pub mod registration;
-// inbuxa: K-S4
+// Hearth Mail: K-S4
 pub mod revoke;
 pub mod token;
 

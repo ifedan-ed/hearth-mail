@@ -2,7 +2,7 @@
 """Local end-to-end check of the legacy-protocols switch.
 
 Run it with `python3 tests/e2e/legacy_protocols.py` after
-`cargo build -p inbuxa`. Needs Docker. Working state goes under target/e2e.
+`cargo build -p hearth-mail`. Needs Docker. Working state goes under target/e2e.
 
 Boots the debug binary, turns the switch off, and checks that the IMAP and
 POP3 ports really stop accepting while SMTP, submission and JMAP keep going.
@@ -47,7 +47,7 @@ import base64, json, os, secrets, shutil, socket, ssl, subprocess, sys, time, ur
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DIR = f"{ROOT}/target/e2e"
-NAME = "inbuxa-legacy"
+NAME = "hearth-mail-legacy"
 HTTP = "http://127.0.0.1:18080"
 # port -> how to tell a live server from Docker's proxy. Publishing a port
 # makes the host side accept connections whether or not anything is listening
@@ -55,9 +55,9 @@ HTTP = "http://127.0.0.1:18080"
 # made to speak.
 PORTS = {"imap": 18993, "pop3": 18995, "submissions": 18465, "smtp": 18025}
 TLS_PORTS = {18993, 18995, 18465}
-SMTP_REFUSAL = ("535 5.7.0 This server allows only inbuxa webmail and JMAP apps. "
+SMTP_REFUSAL = ("535 5.7.0 This server allows only Hearth Mail webmail and JMAP apps. "
                 "This mail app can't send.")
-INBUXA = "urn:inbuxa:jmap"
+HEARTH_MAIL = "urn:hearth-mail:jmap"
 failures = []
 
 
@@ -83,19 +83,19 @@ def docker(*args, check_rc=True):
 
 def start(env_file=None):
     args = ["run", "-d", "--name", NAME, "--user", f"{os.getuid()}:{os.getgid()}",
-            "--entrypoint", "/usr/local/bin/inbuxa",
-            "-v", f"{ROOT}/target/debug/inbuxa:/usr/local/bin/inbuxa:ro",
-            "-v", f"{DIR}/etc-legacy:/etc/inbuxa", "-v", f"{DIR}/data-legacy:/var/lib/inbuxa",
+            "--entrypoint", "/usr/local/bin/hearth-mail",
+            "-v", f"{ROOT}/target/debug/hearth-mail:/usr/local/bin/hearth-mail:ro",
+            "-v", f"{DIR}/etc-legacy:/etc/hearth-mail", "-v", f"{DIR}/data-legacy:/var/lib/hearth-mail",
             "-p", "127.0.0.1:18080:8080",
             "-p", f"127.0.0.1:{PORTS['submissions']}:465",
             "-p", f"127.0.0.1:{PORTS['imap']}:993",
             "-p", f"127.0.0.1:{PORTS['pop3']}:995",
             "-p", f"127.0.0.1:{PORTS['smtp']}:25",
             # This script signs in with passwords over JMAP (contract C-23).
-            "-e", "INBUXA_HTTP_BASIC_AUTH=all"]
+            "-e", "HEARTH_MAIL_HTTP_BASIC_AUTH=all"]
     if env_file:
         args += ["--env-file", env_file]
-    args += ["stalwartlabs/stalwart:v0.16.22", "--config", "/etc/inbuxa/config.json"]
+    args += ["stalwartlabs/stalwart:v0.16.22", "--config", "/etc/hearth-mail/config.json"]
     docker(*args)
     for _ in range(120):
         try:
@@ -113,7 +113,7 @@ def stop():
     docker("rm", "-f", NAME, check_rc=False)
 
 
-def jmap(user, password, calls, using=("urn:ietf:params:jmap:core", "urn:inbuxa:jmap:registry", INBUXA)):
+def jmap(user, password, calls, using=("urn:ietf:params:jmap:core", "urn:hearth-mail:jmap:registry", HEARTH_MAIL)):
     body = json.dumps({"using": list(using), "methodCalls": calls}).encode()
     req = urllib.request.Request(f"{HTTP}/jmap/", data=body, method="POST")
     req.add_header("Content-Type", "application/json")
@@ -294,10 +294,10 @@ def tenant_checks(admin, admin_pw, account):
     tu, ta = "u@t.legacy.test", "tadmin@t.legacy.test"
 
     tsess = session(ta, tadmin_pw)
-    tacct = tsess["primaryAccounts"].get(INBUXA) or list(tsess["accounts"])[0]
-    tget = lambda ids=None: one(ta, tadmin_pw, "inbuxa:TenantProtocolPolicy/get",
+    tacct = tsess["primaryAccounts"].get(HEARTH_MAIL) or list(tsess["accounts"])[0]
+    tget = lambda ids=None: one(ta, tadmin_pw, "hearth-mail:TenantProtocolPolicy/get",
                                 {"accountId": tacct, "ids": ids})
-    tset = lambda value: one(ta, tadmin_pw, "inbuxa:TenantProtocolPolicy/set",
+    tset = lambda value: one(ta, tadmin_pw, "hearth-mail:TenantProtocolPolicy/set",
                              {"accountId": tacct, "update": {t: {"legacyProtocols": value}}})
 
     check(session_flag(tu, user_pw) == "enabled",
@@ -316,13 +316,13 @@ def tenant_checks(admin, admin_pw, account):
           "a tenant's user signs in over IMAP with the tenant's switch on")
     got = tget()
     mine = [p["id"] for p in got[1].get("list", [])]
-    check(got[0] == "inbuxa:TenantProtocolPolicy/get" and mine == [t],
+    check(got[0] == "hearth-mail:TenantProtocolPolicy/get" and mine == [t],
           "a tenant admin's /get answers with its own tenant's switch only (test 10)")
     if mine != [t]:
         print("     reply:", json.dumps(got)[:400])
     got = tget([t2])
     check(got[1].get("notFound") == [t2], "another tenant's switch is not found (test 10, MT-1)")
-    res = one(ta, tadmin_pw, "inbuxa:TenantProtocolPolicy/set",
+    res = one(ta, tadmin_pw, "hearth-mail:TenantProtocolPolicy/set",
               {"accountId": tacct, "update": {t2: {"legacyProtocols": "disabled"}}})
     check(t2 in (res[1].get("notUpdated") or {}), "nor can it be changed (test 10)")
 
@@ -341,7 +341,7 @@ def tenant_checks(admin, admin_pw, account):
           "and still enabled for an account outside the tenant (test 13)")
 
     # Refused on the tenant's domain, every way in the same words (tests 6-8).
-    imap_no = ("NO [ALERT] Your organization allows only inbuxa webmail and JMAP apps. "
+    imap_no = ("NO [ALERT] Your organization allows only Hearth Mail webmail and JMAP apps. "
                "This mail app can't sign in.")
     check(imap_login(PORTS["imap"], tu, user_pw) == imap_no,
           "the tenant's user is refused over IMAP with the right password (test 6)")
@@ -349,10 +349,10 @@ def tenant_checks(admin, admin_pw, account):
     check(imap_login(PORTS["imap"], "nobody@t.legacy.test", "x") == imap_no,
           "and a made-up address on the domain gets the same (test 7)")
     check(pop3_login(PORTS["pop3"], tu, user_pw) ==
-          "-ERR [AUTH] Your organization allows only inbuxa webmail and JMAP apps. "
+          "-ERR [AUTH] Your organization allows only Hearth Mail webmail and JMAP apps. "
           "This mail app can't sign in.", "POP3 refuses in its own form (test 8)")
     check(smtp_auths(PORTS["submissions"], tu, [user_pw])[0] ==
-          "535 5.7.0 Your organization allows only inbuxa webmail and JMAP apps. "
+          "535 5.7.0 Your organization allows only Hearth Mail webmail and JMAP apps. "
           "This mail app can't send.", "submission refuses in its own form (test 8)")
     check(imap_login(PORTS["imap"], admin, admin_pw).startswith("OK"),
           "an account on another domain signs in over IMAP normally (test 6)")
@@ -368,16 +368,16 @@ def tenant_checks(admin, admin_pw, account):
           "autoconfig offers no IMAP for the tenant's domain, and still does elsewhere (LP-14a)")
 
     # Server off means off for everyone: the tenant can't turn it back on (test 9).
-    one(admin, admin_pw, "inbuxa:ProtocolPolicy/set",
+    one(admin, admin_pw, "hearth-mail:ProtocolPolicy/set",
         {"accountId": account, "update": {"singleton": {"legacyProtocols": "disabled"}}})
     check(session_flag(admin, admin_pw) == "disabled",
           "with the server off, the session says disabled for everyone (test 13)")
     res = tset("enabled")
     refused = (res[1].get("notUpdated") or {}).get(t) or {}
     check(refused.get("type") == "forbidden"
-          and "inbuxa:ProtocolPolicy" in (refused.get("description") or ""),
+          and "hearth-mail:ProtocolPolicy" in (refused.get("description") or ""),
           "with the server off, the tenant can't turn them back on (LP-9, test 9)")
-    one(admin, admin_pw, "inbuxa:ProtocolPolicy/set",
+    one(admin, admin_pw, "hearth-mail:ProtocolPolicy/set",
         {"accountId": account, "update": {"singleton": {"legacyProtocols": "enabled"}}})
     check(settle(PORTS["imap"], True), "IMAP is back after the server switch returns")
 
@@ -389,12 +389,12 @@ def tenant_checks(admin, admin_pw, account):
     check(session_flag(tu, user_pw) == "enabled", "and its session says enabled again (test 13)")
 
     # One protocol at a time, for a tenant.
-    tone = lambda update: one(ta, tadmin_pw, "inbuxa:TenantProtocolPolicy/set",
+    tone = lambda update: one(ta, tadmin_pw, "hearth-mail:TenantProtocolPolicy/set",
                               {"accountId": tacct, "update": {t: update}})
     res = tone({"pop3": "disabled"})
     check(t in (res[1].get("updated") or {}), "a tenant admin turns POP3 alone off")
     check(pop3_login(PORTS["pop3"], tu, user_pw) ==
-          "-ERR [AUTH] Your organization allows only inbuxa webmail and JMAP apps. "
+          "-ERR [AUTH] Your organization allows only Hearth Mail webmail and JMAP apps. "
           "This mail app can't sign in.", "the tenant's user is refused over POP3")
     check(imap_login(PORTS["imap"], tu, user_pw).startswith("OK"),
           "and still signs in over IMAP")
@@ -404,7 +404,7 @@ def tenant_checks(admin, admin_pw, account):
           "an account outside the tenant still signs in over POP3")
     check(session_allowed(tu, user_pw) == ["imap", "manageSieve", "submission"],
           "the tenant user's session leaves POP3 out")
-    one(admin, admin_pw, "inbuxa:ProtocolPolicy/set",
+    one(admin, admin_pw, "hearth-mail:ProtocolPolicy/set",
         {"accountId": account, "update": {"singleton": {"imap": "disabled"}}})
     res = tone({"imap": "enabled"})
     refused = (res[1].get("notUpdated") or {}).get(t) or {}
@@ -415,15 +415,15 @@ def tenant_checks(admin, admin_pw, account):
     check(t in (res[1].get("updated") or {}), "but it can turn its own POP3 back on")
     check(session_allowed(tu, user_pw) == ["pop3", "manageSieve", "submission"],
           "the session follows: IMAP off by the server, POP3 back")
-    one(admin, admin_pw, "inbuxa:ProtocolPolicy/set",
+    one(admin, admin_pw, "hearth-mail:ProtocolPolicy/set",
         {"accountId": account, "update": {"singleton": {"imap": "enabled"}}})
     check(settle(PORTS["imap"], True), "IMAP back after the server's switch returns")
 
     # A deleted tenant's switch goes with it, so a tenant that later gets the
     # same id doesn't start with legacy protocols off.
-    sget = lambda ids: one(admin, admin_pw, "inbuxa:TenantProtocolPolicy/get",
+    sget = lambda ids: one(admin, admin_pw, "hearth-mail:TenantProtocolPolicy/get",
                            {"accountId": account, "ids": ids})
-    one(admin, admin_pw, "inbuxa:TenantProtocolPolicy/set",
+    one(admin, admin_pw, "hearth-mail:TenantProtocolPolicy/set",
         {"accountId": account, "update": {t2: {"legacyProtocols": "disabled"}}})
     check(sget([t2])[1]["list"][0]["legacyProtocols"] == "disabled",
           "a server admin turns another tenant's switch off")
@@ -439,24 +439,24 @@ def tenant_checks(admin, admin_pw, account):
 
 
 def session_flag(user, password):
-    """legacyProtocols from the account's urn:inbuxa:jmap capability."""
+    """legacyProtocols from the account's urn:hearth-mail:jmap capability."""
     sess = session(user, password)
-    acct = sess["primaryAccounts"].get(INBUXA) or list(sess["accounts"])[0]
-    return sess["accounts"][acct]["accountCapabilities"].get(INBUXA, {}).get("legacyProtocols")
+    acct = sess["primaryAccounts"].get(HEARTH_MAIL) or list(sess["accounts"])[0]
+    return sess["accounts"][acct]["accountCapabilities"].get(HEARTH_MAIL, {}).get("legacyProtocols")
 
 
 def session_allowed(user, password):
-    """legacyAllowed from the account's urn:inbuxa:jmap capability."""
+    """legacyAllowed from the account's urn:hearth-mail:jmap capability."""
     sess = session(user, password)
-    acct = sess["primaryAccounts"].get(INBUXA) or list(sess["accounts"])[0]
-    return sess["accounts"][acct]["accountCapabilities"].get(INBUXA, {}).get("legacyAllowed")
+    acct = sess["primaryAccounts"].get(HEARTH_MAIL) or list(sess["accounts"])[0]
+    return sess["accounts"][acct]["accountCapabilities"].get(HEARTH_MAIL, {}).get("legacyAllowed")
 
 
 def per_protocol_checks(admin, admin_pw, account):
     """One switch per protocol, server-wide."""
-    pset = lambda update: one(admin, admin_pw, "inbuxa:ProtocolPolicy/set",
+    pset = lambda update: one(admin, admin_pw, "hearth-mail:ProtocolPolicy/set",
                               {"accountId": account, "update": {"singleton": update}})
-    pget = lambda: one(admin, admin_pw, "inbuxa:ProtocolPolicy/get",
+    pget = lambda: one(admin, admin_pw, "hearth-mail:ProtocolPolicy/get",
                        {"accountId": account, "ids": None})[1]["list"][0]
     changes = len(events("security.legacy-protocols-changed"))
 
@@ -535,7 +535,7 @@ def main():
     recovery = secret_file("legacy-recovery")
     env_file = f"{DIR}/secrets/legacy-env"
     with open(env_file, "w") as f:
-        f.write(f"INBUXA_RECOVERY_ADMIN=admin:{recovery}\n")
+        f.write(f"HEARTH_MAIL_RECOVERY_ADMIN=admin:{recovery}\n")
     os.chmod(env_file, 0o600)
     start(env_file)
 
@@ -563,7 +563,7 @@ def main():
     start()
 
     sess = session(admin, admin_pw)
-    account = sess["primaryAccounts"].get(INBUXA) or list(sess["accounts"])[0]
+    account = sess["primaryAccounts"].get(HEARTH_MAIL) or list(sess["accounts"])[0]
     policy_get = {"accountId": account, "ids": None}
     policy_set = lambda update: {"accountId": account, "update": {"singleton": update}}
 
@@ -589,7 +589,7 @@ def main():
           "submission sign-in works with the switch on")
 
     # The impact panel (LP-15): the sign-ins above are on it, once each.
-    got = one(admin, admin_pw, "inbuxa:ProtocolPolicy/get",
+    got = one(admin, admin_pw, "hearth-mail:ProtocolPolicy/get",
               {"accountId": account, "ids": None, "properties": ["recentLegacyUse"]})
     recent = got[1]["list"][0].get("recentLegacyUse", [])
     mine = {r["protocol"]: r for r in recent if r["name"] == admin}
@@ -598,15 +598,15 @@ def main():
     if set(mine) != {"imap", "submission"}:
         print("     recent:", recent)
     imap_login(PORTS["imap"], admin, admin_pw)
-    got = one(admin, admin_pw, "inbuxa:ProtocolPolicy/get",
+    got = one(admin, admin_pw, "hearth-mail:ProtocolPolicy/get",
               {"accountId": account, "ids": None, "properties": ["recentLegacyUse"]})
     again = {r["protocol"]: r for r in got[1]["list"][0].get("recentLegacyUse", []) if r["name"] == admin}
     check(again.get("imap", {}).get("lastUsedAt") == mine.get("imap", {}).get("lastUsedAt"),
           "a second sign-in within the hour isn't written again (LP-15)")
 
     # What the screen reads: the locked set and what would close (LP-16, LP-21).
-    got = one(admin, admin_pw, "inbuxa:ProtocolPolicy/get", policy_get)
-    if got[0] != "inbuxa:ProtocolPolicy/get":
+    got = one(admin, admin_pw, "hearth-mail:ProtocolPolicy/get", policy_get)
+    if got[0] != "hearth-mail:ProtocolPolicy/get":
         sys.exit("ProtocolPolicy/get failed: " + json.dumps(got))
     policy = got[1]["list"][0]
     check(policy["legacyProtocols"] == "enabled", "switch starts enabled")
@@ -617,7 +617,7 @@ def main():
     check(would, "wouldClose names the listeners that would close (LP-16)")
 
     # Turn it off, and ask for submission to close too: the lock must overrule.
-    res = one(admin, admin_pw, "inbuxa:ProtocolPolicy/set",
+    res = one(admin, admin_pw, "hearth-mail:ProtocolPolicy/set",
               policy_set({"legacyProtocols": "disabled", "closeSubmission": True}))
     if not res[1].get("updated"):
         sys.exit("ProtocolPolicy/set failed: " + json.dumps(res))
@@ -632,8 +632,8 @@ def main():
     check(accepts(PORTS["submissions"]), "submission still accepts, being locked (LP-21)")
 
     # JMAP still works, which is the whole point of locking it.
-    got = one(admin, admin_pw, "inbuxa:ProtocolPolicy/get", policy_get)
-    check(got[0] == "inbuxa:ProtocolPolicy/get", "JMAP still works while the switch is off")
+    got = one(admin, admin_pw, "hearth-mail:ProtocolPolicy/get", policy_get)
+    check(got[0] == "hearth-mail:ProtocolPolicy/get", "JMAP still works while the switch is off")
     policy = got[1]["list"][0]
     check(policy["legacyProtocols"] == "disabled", "switch reads back disabled")
     saved = {l["id"] for l in policy["savedListeners"]}
@@ -671,7 +671,7 @@ def main():
     refused = (res[1].get("notCreated") or {}).get("m") or {}
     check(refused.get("type") == "invalidProperties"
           and "protocol" in (refused.get("properties") or [])
-          and "inbuxa:ProtocolPolicy" in (refused.get("description") or ""),
+          and "hearth-mail:ProtocolPolicy" in (refused.get("description") or ""),
           "creating an IMAP listener is refused, naming the policy (LP-4)")
     if not refused:
         print("     reply:", json.dumps(res[1])[:300])
@@ -699,7 +699,7 @@ def main():
     if len(changed) != 1:
         print("     events:", changed)
     # Asking for what already holds is not a change.
-    one(admin, admin_pw, "inbuxa:ProtocolPolicy/set", policy_set({"legacyProtocols": "disabled"}))
+    one(admin, admin_pw, "hearth-mail:ProtocolPolicy/set", policy_set({"legacyProtocols": "disabled"}))
     check(len(events("security.legacy-protocols-changed")) == 1,
           "setting it off again when it is off raises no event (LP-8)")
     # Every refused sign-in is an event too, and none is a failed sign-in.
@@ -716,14 +716,14 @@ def main():
     check(accepts(PORTS["smtp"]), "inbound SMTP still accepts after a restart")
 
     # Turn it back on: the listeners come back and bind again (LP-5).
-    res = one(admin, admin_pw, "inbuxa:ProtocolPolicy/set",
+    res = one(admin, admin_pw, "hearth-mail:ProtocolPolicy/set",
               policy_set({"legacyProtocols": "enabled"}))
     if "updated" not in res[1]:
         sys.exit("ProtocolPolicy/set back on failed: " + json.dumps(res))
     check(settle(PORTS["imap"], True), "IMAP accepts again without a restart (LP-5)")
     check(settle(PORTS["pop3"], True), "POP3 accepts again without a restart (LP-5)")
 
-    got = one(admin, admin_pw, "inbuxa:ProtocolPolicy/get", policy_get)
+    got = one(admin, admin_pw, "hearth-mail:ProtocolPolicy/get", policy_get)
     policy = got[1]["list"][0]
     check(policy["legacyProtocols"] == "enabled", "switch reads back enabled")
     check(not policy["savedListeners"], "savedListeners is empty again (LP-5)")

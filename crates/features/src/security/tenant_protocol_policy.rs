@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! `inbuxa:TenantProtocolPolicy`, one tenant's legacy mail protocols switch
+//! `hearth-mail:TenantProtocolPolicy`, one tenant's legacy mail protocols switch
 //! (legacy-protocols spec, LP-9 to LP-14a). Stored as JSON under `P` `t` and
 //! the tenant id in the fork's subspace; a tenant with nothing stored has
 //! legacy protocols on.
@@ -23,7 +23,7 @@ use crate::security::protocol_policy::{
 };
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
 use store::{
-    Deserialize, SUBSPACE_INBUXA, Store, ValueKey,
+    Deserialize, SUBSPACE_HEARTH_MAIL, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use trc::AddContext;
@@ -64,7 +64,7 @@ pub fn refusal(server: &ProtocolPolicy, turned_on: &[&str]) -> Option<String> {
         .collect();
     (!blocked.is_empty()).then(|| {
         format!(
-            "{} off for the whole server (inbuxa:ProtocolPolicy), so {} can't be turned \
+            "{} off for the whole server (hearth-mail:ProtocolPolicy), so {} can't be turned \
              back on for one organization.",
             names(&blocked),
             if blocked.len() == 1 { "it" } else { "they" }
@@ -125,7 +125,7 @@ fn key(tenant_id: u32) -> ValueClass {
     key.extend_from_slice(b"Pt");
     key.extend_from_slice(&tenant_id.to_be_bytes());
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }
@@ -219,7 +219,7 @@ mod tests {
         // LP-9, acceptance test 9.
         assert_eq!(refusal(&server(LegacyProtocols::Enabled), SWITCHED), None);
         let why = refusal(&server(LegacyProtocols::Disabled), SWITCHED).expect("refused");
-        assert!(why.contains("inbuxa:ProtocolPolicy"), "{why}");
+        assert!(why.contains("hearth-mail:ProtocolPolicy"), "{why}");
         assert!(
             why.starts_with("IMAP, POP3 and ManageSieve are off"),
             "{why}"

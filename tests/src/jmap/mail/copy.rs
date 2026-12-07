@@ -97,7 +97,7 @@ pub async fn test(test: &TestServer) {
             .is_none()
     );
 
-    // inbuxa: a copy that fails leaves its original in place, even with
+    // Hearth Mail: a copy that fails leaves its original in place, even with
     // onSuccessDestroyOriginal
     let duplicate = concat!(
         "From: bill@example.com\r\n",

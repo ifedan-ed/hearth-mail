@@ -20,8 +20,8 @@ pub mod tls;
 
 use crate::{app::App, outbound::Meta};
 use client::{RcptOutcome, Session};
-use inbuxa_outbound_tls::{Mode, Policy, Tlsa, TlsaMatching, dnssec::TlsaResult};
-use inbuxa_relay_proto::{
+use hearth_mail_outbound_tls::{Mode, Policy, Tlsa, TlsaMatching, dnssec::TlsaResult};
+use hearth_mail_relay_proto::{
     time,
     types::{Address, Delivered, DeliveryStatus, Displayed, OutboundTls, RelaySettings},
 };

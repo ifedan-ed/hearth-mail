@@ -287,7 +287,7 @@ impl SieveScriptIngest for Server {
                         do_discard = true;
                         input = true.into();
                     }
-                    // inbuxa: AL-4: a locked account answers no sender, so a
+                    // Hearth Mail: AL-4: a locked account answers no sender, so a
                     // rejection is kept instead; sieve has already cleared
                     // the implicit keep, so it is filed here
                     // A shared mailbox (MA-S) is a role address and answers
@@ -404,7 +404,7 @@ impl SieveScriptIngest for Server {
                         }
                         input = true.into();
                     }
-                    // inbuxa: AL-4: a locked account sends nothing on its
+                    // Hearth Mail: AL-4: a locked account sends nothing on its
                     // own: no redirect, vacation reply or notification. An
                     // unsent redirect leaves the message to be kept.
                     // A shared mailbox's acknowledgements and redirects go

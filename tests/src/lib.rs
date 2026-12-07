@@ -6,7 +6,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-// inbuxa: composite stores nest store futures deeply enough to pass
+// Hearth Mail: composite stores nest store futures deeply enough to pass
 // rustc's default query depth
 #![recursion_limit = "512"]
 
@@ -32,7 +32,7 @@ pub mod imap;
 #[cfg(test)]
 pub mod jmap;
 #[cfg(test)]
-pub mod renamed_identifiers; // inbuxa: SPEC.md §2.4
+pub mod renamed_identifiers; // Hearth Mail: SPEC.md §2.4
 #[cfg(test)]
 pub mod scim;
 #[cfg(test)]
@@ -40,7 +40,7 @@ pub mod smtp;
 #[cfg(test)]
 pub mod store;
 #[cfg(test)]
-pub mod store_version; // inbuxa: INBUXA_STORE_VERSION
+pub mod store_version; // Hearth Mail: HEARTH_MAIL_STORE_VERSION
 #[cfg(test)]
 pub mod system;
 #[cfg(test)]

@@ -75,7 +75,7 @@ pub async fn verify_mfa_secret_hash(
     }
 }
 
-/// inbuxa: slow password hashes run on the blocking pool, at most one per
+/// Hearth Mail: slow password hashes run on the blocking pool, at most one per
 /// CPU at a time, and the rest wait their turn. A flood of sign-ins then
 /// neither stalls the async workers every connection is served on nor
 /// starts hundreds of threads each holding a memory-hard hash.
@@ -106,7 +106,7 @@ async fn run_hasher<T: Send + 'static>(
     .map_err(|err| thread_error(err.to_string()))
 }
 
-/// inbuxa: checks a crypt(3)-style hash on the hashing pool.
+/// Hearth Mail: checks a crypt(3)-style hash on the hashing pool.
 async fn verify_crypt(
     verify: fn(&[u8], &str) -> bool,
     hashed_secret: &str,
@@ -468,7 +468,7 @@ mod tests {
         String::from_utf8(Base64Encoder::new().encode(bytes).unwrap()).unwrap()
     }
 
-    // inbuxa: a slow hash is checked off the async workers, so a flood of
+    // Hearth Mail: a slow hash is checked off the async workers, so a flood of
     // sign-ins can't stall every other connection served on them
     #[tokio::test(flavor = "current_thread")]
     #[allow(deprecated)] // old schemes, as imported accounts still have them

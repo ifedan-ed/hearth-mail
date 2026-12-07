@@ -1,4 +1,4 @@
-# Migrating a Stalwart install to INBUXA
+# Migrating a Stalwart install to Hearth Mail
 
 Status: draft, 2026-09-19. Decided in outline (John, 2026-09-19); nothing
 built.
@@ -7,10 +7,10 @@ Two ways in, and they are different workflows:
 
 - **Fresh installation.** ihasmail-oneshot's `deploy`: a new stack, new
   domain, nothing to preserve (SPEC.md §6.1).
-- **Migration.** An existing Stalwart server becomes an INBUXA one, keeping
+- **Migration.** An existing Stalwart server becomes an Hearth Mail one, keeping
   everything. This page is that one.
 
-INBUXA's own cutover is the first run of it (`cutover.md`). The tool is what
+Hearth Mail's own cutover is the first run of it (`cutover.md`). The tool is what
 that run leaves behind, so the second operator doesn't repeat it by hand.
 
 ## What the operator is responsible for
@@ -88,7 +88,7 @@ rather than assuming it.
 
 ~~The store format is upstream's and unchanged (SPEC.md §2.6), which is what
 makes this a copy rather than a conversion.~~ Since 2026-10-29 the store
-layout is inbuxa's own. A Stalwart 0.16.27 store is read as a frozen import
+layout is Hearth Mail's own. A Stalwart 0.16.27 store is read as a frozen import
 format, by export and import (`import-0.16.md`). A source on an older 0.16
 is upgraded to 0.16.27 first, then imported.
 
@@ -127,7 +127,7 @@ store is copied, never moved, never opened for writing.
    it.
 4. **Configure**: the fork's config and unit, pointing at the copy.
 5. **Start** the fork, and wait for it to answer.
-6. **Front ends**: INBUXA Admin and the webmail, against the same store's
+6. **Front ends**: Hearth Mail Admin and the webmail, against the same store's
    OAuth clients.
 7. **Verify** (below). This is the gate, not a formality.
 8. **Report**.
@@ -163,12 +163,12 @@ leaving a half-migrated server for the operator to reason about at 2am.
 
 A migration that passes its own verification has proved the fork works for
 the fork. Pointing an **unmodified public ihasmail** at the migrated server
-proves something else: that a client which knows nothing about INBUXA still
+proves something else: that a client which knows nothing about Hearth Mail still
 works against it. It runs anywhere — JMAP and OAuth over the network — and
 needs only an OAuth client it may use.
 
 Each difference it turns up is either a regression against upstream's
-contract or a feature that now expects INBUXA's own front ends. The tool
+contract or a feature that now expects Hearth Mail's own front ends. The tool
 doesn't run this; it belongs in the release notes and the contract
 (SPEC.md §5.2). It is named here so the first migration doesn't skip it.
 
@@ -210,11 +210,11 @@ and it is what the operator should run first.
 
 ## What the operator inherits
 
-INBUXA is AGPL, and a migrated server is one its users reach over a network,
+Hearth Mail is AGPL, and a migrated server is one its users reach over a network,
 so from its first day its operator owes those users an offer of the
 Corresponding Source (AGPL section 13). The tool should say so once, at the
 end of a successful migration, rather than leaving an obligation to be
-discovered. It is satisfied by a link, and INBUXA's own is published.
+discovered. It is satisfied by a link, and Hearth Mail's own is published.
 
 ## Stalwart 1.0
 
@@ -230,7 +230,7 @@ schema version 7 for builds with the `enterprise` feature (the official
 images and binaries) and `7 | 1<<31` without it. Each refuses the other's
 store. The check is in AGPL code (`crates/common/src/manager/schema.rs`).
 
-**An INBUXA store through upstream's tool.** A seeded INBUXA store (two
+**An Hearth Mail store through upstream's tool.** A seeded Hearth Mail store (two
 accounts with mail, an event, a card, an active Sieve script, an app
 password, a tenant, a masked address, 21 audit entries):
 
@@ -249,13 +249,13 @@ password, a tenant, a masked address, 21 audit entries):
   copy, the official 1.0 image showed both accounts' mailboxes, message ids,
   keywords, threads, events, cards and Sieve scripts identical (1.0 adds a
   `$hasnoattachment` keyword), with the tenant and roles present.
-- **Our own subspace (`SUBSPACE_INBUXA`, `_`) is not copied, and the report
+- **Our own subspace (`SUBSPACE_HEARTH_MAIL`, `_`) is not copied, and the report
   doesn't mention it.** The target has no `_` column family. That is the
   audit log, legal holds, the journal, deliverability reports, AI limits and
   the rest of `crates/features`. 1.0's `Subspace` enum is closed and has no
   `_`.
 
-**What follows for INBUXA's own move to a 1.0 base**, v1.0.0 being the last
+**What follows for Hearth Mail's own move to a 1.0 base**, v1.0.0 being the last
 upstream import:
 
 1. The 1.0-based server adds `_` back to `Subspace` and keeps
@@ -275,12 +275,12 @@ upstream import:
 4. The rehearsal compares the audit chain and the hold, journal and
    deliverability records as well as the mail, before and after.
 
-**What follows for a Stalwart 1.0 install moving to INBUXA:** an official
+**What follows for a Stalwart 1.0 install moving to Hearth Mail:** an official
 store carries the Enterprise edition flag, and an AGPL-only build without
 the check relaxed refuses it. With the check relaxed, user data read back
 identical, but the roles failed to load: they hold permissions that exist
 only in the Enterprise build's enum (cause inferred, not traced). So the
-INBUXA build accepts both flags and keeps those enum values, unused, so a
+Hearth Mail build accepts both flags and keeps those enum values, unused, so a
 role naming them still decodes. Singleton settings and Enterprise data from
 a licensed install weren't tested.
 

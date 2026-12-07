@@ -355,7 +355,7 @@ impl DmarcReporting for Server {
         let object_id = ObjectType::DmarcInternalReport.to_id();
         let key = ValueClass::Registry(RegistryClass::Item { object_id, item_id });
 
-        // Delete report. inbuxa: only the version read here, so a record
+        // Delete report. Hearth Mail: only the version read here, so a record
         // another node appends meanwhile is sent with it rather than lost
         let mut attempt = 0;
         let report = loop {
@@ -696,7 +696,7 @@ impl DmarcReporting for Server {
                     break;
                 }
                 Err(err) => {
-                    // inbuxa: another node appended first; try again
+                    // Hearth Mail: another node appended first; try again
                     // after a short pause
                     if err.is_assertion_failure() && rety_count < MAX_WRITE_RETRIES {
                         rety_count += 1;
@@ -714,7 +714,7 @@ impl DmarcReporting for Server {
     }
 }
 
-// inbuxa: RFC 9990 added "pass" to the evaluated disposition for mail that
+// Hearth Mail: RFC 9990 added "pass" to the evaluated disposition for mail that
 // passed DMARC under an enforcing policy. Cloudflare's report intake rejects
 // the whole report with "555 5.7.1 invalid_report_schema" when it sees that
 // value, and older parsers built on the RFC 7489 schema do the same. "none"

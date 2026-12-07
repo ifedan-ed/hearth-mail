@@ -122,7 +122,7 @@ impl JmapEmailCopy for Server {
                             .collect();
                     }
                     (Key::Property(EmailProperty::Keywords), Value::Object(keywords_)) => {
-                        // inbuxa: a keyword that is not a valid name is refused
+                        // Hearth Mail: a keyword that is not a valid name is refused
                         if keywords_.iter().any(|(keyword, _)| {
                             !matches!(keyword, Key::Property(EmailProperty::Keyword(_)))
                         }) {
@@ -245,7 +245,7 @@ impl JmapEmailCopy for Server {
                 Ok(email) => {
                     last_change_id = Some(email.change_id);
 
-                    // inbuxa: only an original that was copied is destroyed
+                    // Hearth Mail: only an original that was copied is destroyed
                     if on_success_delete {
                         destroy_ids.push(MaybeInvalid::Value(from_message_id));
                     }

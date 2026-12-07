@@ -60,7 +60,7 @@ async fn main() -> std::io::Result<()> {
     // Load config and apply macros
     let mut init = Box::pin(BootManager::init()).await;
 
-    // inbuxa: K-S3: --upgrade-store upgrades the store's layout and exits
+    // Hearth Mail: K-S3: --upgrade-store upgrades the store's layout and exits
     if init.upgrade_store {
         // Boxed: inline, its future made main's too deep to lay out once
         // every store backend is compiled in (the release image's features)
@@ -68,19 +68,19 @@ async fn main() -> std::io::Result<()> {
         std::process::exit(Box::pin(upgrade_store_and_exit(&server)).await);
     }
 
-    // inbuxa: K-C9: --upgrade-plan reports what an upgrade would do
+    // Hearth Mail: K-C9: --upgrade-plan reports what an upgrade would do
     if init.upgrade_plan {
         let server = init.inner.build_server();
         std::process::exit(Box::pin(upgrade_plan_and_exit(&server)).await);
     }
 
-    // inbuxa: K-S8: --seed sets up a new store from a file and exits
+    // Hearth Mail: K-S8: --seed sets up a new store from a file and exits
     if let Some(path) = init.seed.clone() {
         let server = init.inner.build_server();
         std::process::exit(Box::pin(seed_and_exit(&server, &path, init.store_was_new)).await);
     }
 
-    // inbuxa: K-C11: --store-check runs a check and exits
+    // Hearth Mail: K-C11: --store-check runs a check and exits
     if let Some(mode) = init.store_check.clone() {
         let server = init.inner.build_server();
         std::process::exit(Box::pin(store_check_and_exit(&server, &mode)).await);
@@ -100,7 +100,7 @@ async fn main() -> std::io::Result<()> {
     init.start_services().await;
     init.start_queue_manager();
 
-    // inbuxa: store-layout spec SL-5: stop if a newer release changes the store
+    // Hearth Mail: store-layout spec SL-5: stop if a newer release changes the store
     migration::layout::spawn_mark_watch(init.inner.clone());
 
     // Log configuration errors
@@ -127,7 +127,7 @@ async fn main() -> std::io::Result<()> {
                 spawn_listener(&spawn_inner, server, acceptor, shutdown_rx);
             });
 
-    // inbuxa: #485: listeners spawned from here on (LP-5) never end the
+    // Hearth Mail: #485: listeners spawned from here on (LP-5) never end the
     // process; and a node starts with no failures left from its last run
     common::network::bind_health::startup_done();
     {
@@ -159,7 +159,7 @@ async fn main() -> std::io::Result<()> {
     #[cfg(target_os = "linux")]
     ServiceState::Stopping.notify();
 
-    // inbuxa: hand back the task locks this node holds, so other nodes can
+    // Hearth Mail: hand back the task locks this node holds, so other nodes can
     // run those tasks now rather than when the locks expire
     services::task_manager::lock::release_task_locks(&inner.build_server()).await;
 
@@ -221,7 +221,7 @@ fn spawn_listener(
     }
 }
 
-/// inbuxa: K-S3: the exit code of `--upgrade-store`: 0 when the store is at
+/// Hearth Mail: K-S3: the exit code of `--upgrade-store`: 0 when the store is at
 /// this build's layout (upgraded now or already), 1 when the upgrade failed,
 /// 2 when it was refused because another node is in the way.
 async fn upgrade_store_and_exit(server: &common::Server) -> i32 {
@@ -230,13 +230,13 @@ async fn upgrade_store_and_exit(server: &common::Server) -> i32 {
     flush_and_exit_code(code).await
 }
 
-/// inbuxa: K-S8: `--seed`: the layout upgrade, then the seed
+/// Hearth Mail: K-S8: `--seed`: the layout upgrade, then the seed
 async fn seed_and_exit(
     server: &common::Server,
     path: &std::path::Path,
     store_was_new: bool,
 ) -> i32 {
-    use jmap::inbuxa::seed::{SeedOutcome, apply_seed};
+    use jmap::hearth_mail::seed::{SeedOutcome, apply_seed};
 
     let (code, message) = upgrade_store_only(server).await;
     eprintln!("{message}");
@@ -280,15 +280,15 @@ async fn seed_and_exit(
     flush_and_exit_code(code).await
 }
 
-/// inbuxa: K-C11: `--store-check`: 0 found nothing wrong, 3 found problems,
+/// Hearth Mail: K-C11: `--store-check`: 0 found nothing wrong, 3 found problems,
 /// 2 another check was running, 1 failed
 async fn store_check_and_exit(server: &common::Server, mode: &str) -> i32 {
-    use services::inbuxa_store_check::{
+    use services::hearth_mail_store_check::{
         CheckMode as Mode, CheckRefusal as Refusal, CheckStatus as Status,
     };
 
     let mode = Mode::parse(mode).unwrap_or(Mode::Quick);
-    let (code, message) = match services::inbuxa_store_check::run_now(server, mode).await {
+    let (code, message) = match services::hearth_mail_store_check::run_now(server, mode).await {
         Ok(Ok(check)) => {
             let p = &check.progress;
             let summary = format!(
@@ -334,12 +334,12 @@ async fn store_check_and_exit(server: &common::Server, mode: &str) -> i32 {
     flush_and_exit_code(code).await
 }
 
-/// inbuxa: K-C9: `--upgrade-plan`: one line of JSON on stdout, for a
+/// Hearth Mail: K-C9: `--upgrade-plan`: one line of JSON on stdout, for a
 /// script to read, and the exit code a shell can branch on
 async fn upgrade_plan_and_exit(server: &common::Server) -> i32 {
     use migration::UpgradePlan;
 
-    let target = common::INBUXA_STORE_VERSION;
+    let target = common::HEARTH_MAIL_STORE_VERSION;
     let (code, plan) = match migration::upgrade_plan(server).await {
         Ok(UpgradePlan::NewStore) => (
             0,
@@ -398,14 +398,14 @@ async fn upgrade_store_only(server: &common::Server) -> (i32, String) {
             0,
             format!(
                 "The store layout is at version {}: nothing to upgrade.",
-                common::INBUXA_STORE_VERSION
+                common::HEARTH_MAIL_STORE_VERSION
             ),
         ),
         Ok(Outcome::Upgraded { from }) => (
             0,
             format!(
                 "Upgraded the store layout from version {from} to {}.",
-                common::INBUXA_STORE_VERSION
+                common::HEARTH_MAIL_STORE_VERSION
             ),
         ),
         Ok(Outcome::Refused(reason)) => {

@@ -132,7 +132,7 @@ impl EmailImport for Server {
                 }
             }
 
-            // inbuxa: a keyword that is not a valid name is refused
+            // Hearth Mail: a keyword that is not a valid name is refused
             if email.keywords.iter().any(|keyword| !keyword.is_valid()) {
                 response.not_created.append(id, invalid_keyword());
                 continue;

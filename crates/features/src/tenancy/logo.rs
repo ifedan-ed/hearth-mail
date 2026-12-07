@@ -9,7 +9,7 @@
 //! Its domain's logo if set, else its tenant's. The value is returned as
 //! stored, a URL or a data URL: the server never fetches a logo URL itself
 //! (MT-23). Branding extends the chain past the tenant to the server-wide
-//! logo (BT-2); none means the client's built-in INBUXA logo.
+//! logo (BT-2); none means the client's built-in Hearth Mail logo.
 
 use registry::schema::structs::{Account, Domain, Enterprise, Tenant};
 use store::RegistryStore;

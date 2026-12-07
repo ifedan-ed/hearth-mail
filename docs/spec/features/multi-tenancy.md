@@ -13,7 +13,7 @@ sources, and nothing else:
 | Stalwart documentation, "Tenants" (`website` repo, `docs/auth/authorization/tenants.md`) | Unlicensed public documentation: facts used, prose not copied | Isolation, the permission ceiling, quota semantics, branding |
 | ihasmail FEATURES.md, "Tenants", and its admin code | AGPL-3.0-or-later, ours | Behavior observed against a live Enterprise server |
 | RFC 8620 | IETF | JMAP semantics for errors and `/set` |
-| Probes of INBUXA's live Enterprise server, 2026-09-18 (Stalwart 0.16.22) | Observation | Everything under "Observed" |
+| Probes of Hearth Mail's live Enterprise server, 2026-09-18 (Stalwart 0.16.22) | Observation | Everything under "Observed" |
 
 No Enterprise-only file or snippet was used. The session that drafted this
 had seen short Enterprise snippets while surveying the license split, so it
@@ -30,7 +30,7 @@ operator decides how much of the server each tenant may use: which
 permissions its people can hold, how many of each thing it can create, and
 how much storage it can consume.
 
-Upstream ships this only in its Enterprise Edition. inbuxa-server ships it to
+Upstream ships this only in its Enterprise Edition. hearth-mail-server ships it to
 everybody, always on. There is no edition check.
 
 ## Data model
@@ -85,7 +85,7 @@ tenant and is managed at server level. It appears on:
   operation was refused.
 - `x:Cache.tenants`: cache size for tenants.
 
-Upstream flags these fields as Enterprise, and in inbuxa-server they're
+Upstream flags these fields as Enterprise, and in hearth-mail-server they're
 ordinary: every `memberTenantId` listed above,
 `Authentication.defaultTenantRoleIds` and `Domain.logo`. The other flagged
 fields belong to other features' specs.
@@ -141,8 +141,8 @@ Each requirement has an ID, and tests name the IDs they check.
   (observed 7).
   **Decision**, a deliberate difference: upstream doesn't default the tenant.
   An account created on a tenant's domain without one lands in no tenant, a
-  server-level account on a tenant's domain. inbuxa-server never creates that
-  state. Existing accounts found in it (none at INBUXA, possible elsewhere)
+  server-level account on a tenant's domain. hearth-mail-server never creates that
+  state. Existing accounts found in it (none at Hearth Mail, possible elsewhere)
   are left working and listed in the admin dashboard for an operator to
   resolve.
   **Decision** (2026-09-18): the server exposes nothing new for that list.
@@ -270,8 +270,8 @@ Each requirement has an ID, and tests name the IDs they check.
   local domain: mail for it isn't taken in, it gives no addresses to send
   as, and nothing is signed for it. A domain whose own name is unverified is
   all of that for every name it has. The tenant proves a name by publishing
-  a TXT record at `_inbuxa-verification.<name>` with the value
-  `inbuxa-verification=<token>`, then taking the name off `unverifiedNames`.
+  a TXT record at `_hearth-mail-verification.<name>` with the value
+  `hearth-mail-verification=<token>`, then taking the name off `unverifiedNames`.
   The save looks the record up and is refused with `invalidProperties`
   naming the record if it isn't there. Names a server administrator adds are
   trusted, and a server administrator may clear or add entries freely.
@@ -280,7 +280,7 @@ Each requirement has an ID, and tests name the IDs they check.
   adds aliases, and on a move into a tenant.
   **Why:** a domain name on a server belongs to whoever controls it in DNS,
   and a tenant's names should be its own, the same rule hosted mail
-  services use (inbuxa-admin#257 follow-up).
+  services use (hearth-mail-admin#257 follow-up).
 
 ### Branding
 
@@ -291,7 +291,7 @@ Each requirement has an ID, and tests name the IDs they check.
   (`branding-and-templates.md`) extend the chain past the tenant, to the
   server-wide logo and then the built-in one, and are the full rule.
   **Decision** (2026-09-18) on the shape: in the JMAP session, the
-  principal's own account's `accountCapabilities` carry `urn:inbuxa:jmap`
+  principal's own account's `accountCapabilities` carry `urn:hearth-mail:jmap`
   (contract C-1) with `logo`: a string (the URL or data URL as stored) or
   `null`. With branding built (2026-09-18) it follows BT-1 steps 1 to 3,
   skipping unusable values (BT-4); `null` means the built-in logo, step 4.
@@ -304,14 +304,14 @@ Each requirement has an ID, and tests name the IDs they check.
   `memberTenantId` field on the types listed above; the permission names; the
   task and maintenance types; the event.
 - **New:** the signed-in principal's applicable logo (MT-22), as `logo` in
-  the `urn:inbuxa:jmap` account capability of its own account in the JMAP
+  the `urn:hearth-mail:jmap` account capability of its own account in the JMAP
   session (contract C-1).
 - **Errors:** RFC 8620 `SetError` types, as named above. Each refusal names
   the property or limit involved, so ihasmail can say which one.
 
 ## ihasmail changes
 
-These go in the INBUXA fork of ihasmail, not public ihasmail, which stays
+These go in the Hearth Mail fork of ihasmail, not public ihasmail, which stays
 Stalwart-facing (SPEC.md §5).
 
 - Drop the "Tenants are a Stalwart Enterprise feature" notice and the edition
@@ -325,8 +325,8 @@ Stalwart-facing (SPEC.md §5).
 
 ## Acceptance tests
 
-Every test runs against inbuxa-server built with no Enterprise code. The ones
-marked **(compat)** also run against a copy of INBUXA's data.
+Every test runs against hearth-mail-server built with no Enterprise code. The ones
+marked **(compat)** also run against a copy of Hearth Mail's data.
 
 1. Tenant admin in T lists accounts: sees only T's (MT-1).
 2. Tenant admin in T gets a U account by id: `notFound`, not `forbidden`.
@@ -351,25 +351,25 @@ marked **(compat)** also run against a copy of INBUXA's data.
     refused (MT-19).
 14. `recalculateQuota` after hand-corrupting `usedDiskQuota`: restored
     (MT-21).
-15. **(compat)** INBUXA's existing tenants, their members and quotas read back
+15. **(compat)** Hearth Mail's existing tenants, their members and quotas read back
     unchanged, and each tenant admin sees exactly what it saw before.
 
 ## Implementation status
 
 Built 2026-09-18 from this spec, clean-room (hand-off brief
 `handoff/multi-tenancy.md`). The rules live in `crates/features`
-(`inbuxa-features`, module `tenancy`); upstream files carry only hooks marked
-`inbuxa: MT-n`. Acceptance tests 1 to 14 pass as `tests/src/system/tenant.rs`,
+(`hearth-mail-features`, module `tenancy`); upstream files carry only hooks marked
+`Hearth Mail: MT-n`. Acceptance tests 1 to 14 pass as `tests/src/system/tenant.rs`,
 called from `system_tests` with no gate.
 
 - **MT-1 to MT-18, MT-20 to MT-24:** built.
 - **MT-19, MT-19a:** built, except the submission-time warning, **deferred**
   (see MT-19a) until the contract defines a warnings shape.
-- **ihasmail changes** (the section above) belong to inbuxa-webmail and
+- **ihasmail changes** (the section above) belong to hearth-mail-webmail and
   aren't part of this repository. Its branding and quota warnings wait for
-  inbuxa-webmail.
+  hearth-mail-webmail.
 - **Test 15 (compat)** is written as `tenant_compat`, ignored, and unrun until
-  a copy of INBUXA's data is provided. Its doc comment says how to run it.
+  a copy of Hearth Mail's data is provided. Its doc comment says how to run it.
 - **Known limits, not requirements of this spec:**
   - Changing `Authentication.defaultTenantRoleIds` reaches tenants whose roles
     are `Default` after a settings reload and a cache invalidation
@@ -385,7 +385,7 @@ called from `system_tests` with no gate.
 
 ## Observed
 
-Settled on 2026-09-18 against INBUXA's live Enterprise server (Stalwart
+Settled on 2026-09-18 against Hearth Mail's live Enterprise server (Stalwart
 0.16.22), over JMAP and SMTP submission. The probes ran as a temporary
 server-level admin, and created two tenants, two domains under `ttlhost.com`
 with manual certificates, four accounts, three ACME providers pointed at

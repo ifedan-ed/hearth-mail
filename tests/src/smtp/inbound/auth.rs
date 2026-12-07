@@ -74,7 +74,7 @@ async fn auth() {
                         if_: "remote_ip = '10.0.0.1' && is_tls".into(),
                         then: "[plain, login]".into(),
                     },
-                    // inbuxa: every mechanism allowed with or without TLS
+                    // Hearth Mail: every mechanism allowed with or without TLS
                     ExpressionMatch {
                         if_: "remote_ip = '10.0.0.3'".into(),
                         then: "[plain, login, oauthbearer, xoauth2]".into(),
@@ -185,7 +185,7 @@ async fn auth() {
         .auth_plain("john@example.org", "12345 + extra safety", "503 5.5.1")
         .await;
 
-    // inbuxa: bearer tokens are neither offered nor accepted without TLS,
+    // Hearth Mail: bearer tokens are neither offered nor accepted without TLS,
     // even where the configuration allows every mechanism there
     let mut session = test.new_mta_session();
     session.data.remote_ip_str = "10.0.0.3".into();
@@ -212,7 +212,7 @@ async fn auth() {
         .assert_contains("OAUTHBEARER")
         .assert_contains("XOAUTH2");
 
-    // inbuxa: AUTH during a mail transaction is refused (RFC 4954, Section
+    // Hearth Mail: AUTH during a mail transaction is refused (RFC 4954, Section
     // 4), so a sender accepted before signing in isn't kept after it
     let mut session = test.new_mta_session();
     session.data.remote_ip_str = "10.0.0.3".into();

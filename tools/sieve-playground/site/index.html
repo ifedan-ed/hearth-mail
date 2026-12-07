@@ -12,9 +12,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Sieve playground · inbuxa Admin</title>
+  <title>Sieve playground · Hearth Mail Admin</title>
   <meta name="description"
-    content="Write, test and share Sieve email filters in your browser, with the Sieve interpreter of the inbuxa server." />
+    content="Write, test and share Sieve email filters in your browser, with the Sieve interpreter of the Hearth Mail server." />
   <meta name="theme-color" content="#1b1d24" />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./style.css" />
@@ -29,7 +29,7 @@
       </svg>
       <span class="brand-name">Sieve playground</span>
     </a>
-    <span class="brand-by">inbuxa Admin</span>
+    <span class="brand-by">Hearth Mail Admin</span>
 
     <div class="toolbar">
       <div class="menu" id="workspace-menu">
@@ -153,7 +153,7 @@
       <span class="hide-narrow">Runs in your browser</span>
     </button>
     <span class="status-spacer"></span>
-    <a class="status-item engine-link" href="https://git.coffeylabs.org/inbuxa/inbuxa-server/src/branch/main/tools/sieve-playground" target="_blank" rel="noopener" title="The server's Sieve interpreter, and this playground's source">sieve-rs <span id="engine-version"></span></a>
+    <a class="status-item engine-link" href="https://github.com/ifedan-ed/hearth-mail/src/branch/main/tools/sieve-playground" target="_blank" rel="noopener" title="The server's Sieve interpreter, and this playground's source">sieve-rs <span id="engine-version"></span></a>
   </footer>
 
   <div class="drawer-backdrop" id="settings-backdrop" hidden></div>
@@ -179,7 +179,7 @@
       <h2 id="welcome-title">Sieve playground</h2>
       <p class="dialog-text">
         Write and test Sieve email filters against real messages, with the same Sieve interpreter your
-        inbuxa server runs.
+        Hearth Mail server runs.
       </p>
       <ul class="welcome-points">
         <li>
@@ -254,7 +254,7 @@
       require(["vs/editor/editor.main"], () => resolve(window.monaco), reject);
     });
   </script>
-  <script type="module" src="./app.js" onerror="try { if (!sessionStorage.getItem('inbuxa-sieve.reloaded')) { sessionStorage.setItem('inbuxa-sieve.reloaded', '1'); location.reload(); } } catch (_) {}"></script>
+  <script type="module" src="./app.js" onerror="try { if (!sessionStorage.getItem('hearth-mail-sieve.reloaded')) { sessionStorage.setItem('hearth-mail-sieve.reloaded', '1'); location.reload(); } } catch (_) {}"></script>
 </body>
 
 </html>

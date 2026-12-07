@@ -23,8 +23,8 @@ use store::{
     backend::scaleout::replica::{ReplicaState, ReplicatedStore},
 };
 
-const GTID_REPLICA: &str = "inbuxa-test-mysql-gtid-replica";
-const POSITION_REPLICA: &str = "inbuxa-test-mysql-pos-replica";
+const GTID_REPLICA: &str = "hearth-mail-test-mysql-gtid-replica";
+const POSITION_REPLICA: &str = "hearth-mail-test-mysql-pos-replica";
 const SECRET: &str = "mysql replica test passphrase";
 
 async fn wait_for(store: &ReplicatedStore, state: ReplicaState, within: Duration, what: &str) {

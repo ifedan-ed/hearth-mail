@@ -8,7 +8,7 @@
 //! greeting, EHLO, STARTTLS as the TLS mode asks, and one transaction.
 
 use super::tls::{self, TlsMode, TlsOutcome};
-use inbuxa_relay_proto::types::{Address, TlsInfo};
+use hearth_mail_relay_proto::types::{Address, TlsInfo};
 use std::{net::SocketAddr, path::Path, time::Duration};
 use tokio::{
     io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader},

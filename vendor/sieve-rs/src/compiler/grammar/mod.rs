@@ -671,8 +671,8 @@ impl Display for Capability {
             Capability::SpamTest => f.write_str("spamtest"),
             Capability::SpamTestPlus => f.write_str("spamtestplus"),
             Capability::VirusTest => f.write_str("virustest"),
-            Capability::While => f.write_str("vnd.inbuxa.while"),
-            Capability::Expressions => f.write_str("vnd.inbuxa.expressions"),
+            Capability::While => f.write_str("vnd.hearth-mail.while"),
+            Capability::Expressions => f.write_str("vnd.hearth-mail.expressions"),
             Capability::Other(capability) => f.write_str(capability),
         }
     }
@@ -730,8 +730,8 @@ fn lookup_capabilities(input: &str) -> Option<Capability> {
         "virustest" => Capability::VirusTest,
 
         // Extensions
-        "vnd.inbuxa.while" => Capability::While,
-        "vnd.inbuxa.expressions" => Capability::Expressions,
+        "vnd.hearth-mail.while" => Capability::While,
+        "vnd.hearth-mail.expressions" => Capability::Expressions,
         // The pre-rename spellings, so scripts written for upstream still
         // compile when they're edited. They're never advertised.
         "vnd.stalwart.while" => Capability::While,
@@ -747,8 +747,8 @@ mod legacy_extension_names {
     #[test]
     fn old_spelling_parses_new_spelling_is_shown() {
         for (old, new) in [
-            ("vnd.stalwart.while", "vnd.inbuxa.while"),
-            ("vnd.stalwart.expressions", "vnd.inbuxa.expressions"),
+            ("vnd.stalwart.while", "vnd.hearth-mail.while"),
+            ("vnd.stalwart.expressions", "vnd.hearth-mail.expressions"),
         ] {
             let parsed = Capability::parse(old);
             assert_eq!(parsed.to_string(), new);

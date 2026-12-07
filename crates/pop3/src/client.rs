@@ -116,7 +116,7 @@ impl<T: SessionStream> Session<T> {
                             self.handle_list(msg).await.map(|_| SessionResult::Continue)
                         }
                         Command::Retr { msg } => {
-                            // inbuxa: ST-6: may be served by a read replica
+                            // Hearth Mail: ST-6: may be served by a read replica
                             let accounts = self
                                 .state
                                 .access_token()
@@ -139,7 +139,7 @@ impl<T: SessionStream> Session<T> {
                             .await
                             .map(|_| SessionResult::Continue),
                         Command::Top { msg, n } => {
-                            // inbuxa: ST-6: may be served by a read replica
+                            // Hearth Mail: ST-6: may be served by a read replica
                             let accounts = self
                                 .state
                                 .access_token()
@@ -205,7 +205,7 @@ impl<T: SessionStream> Session<T> {
     ) -> trc::Result<Command<String, Mechanism>> {
         match &command {
             Command::Capa | Command::Quit | Command::Noop => Ok(command),
-            // inbuxa: every mechanism sends a credential (a bearer token is
+            // Hearth Mail: every mechanism sends a credential (a bearer token is
             // one too), so all of them follow the plain-text policy
             Command::Auth { .. }
             | Command::User { .. }
@@ -222,7 +222,7 @@ impl<T: SessionStream> Session<T> {
                                 }
                             )
                         {
-                            // inbuxa: a bearer token is never taken on clear
+                            // Hearth Mail: a bearer token is never taken on clear
                             // text, whatever the plain-text setting
                             Err(trc::Pop3Event::Error
                                 .into_err()

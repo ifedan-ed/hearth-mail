@@ -13,7 +13,7 @@ use imap_proto::ResponseType;
 pub async fn test(test: &TestServer) {
     println!("Running ManageSieve tests...");
 
-    // inbuxa: before sign-in a literal may only be as large as a sign-in needs
+    // Hearth Mail: before sign-in a literal may only be as large as a sign-in needs
     let mut sieve = SieveConnection::connect().await;
     sieve.assert_read(ResponseType::Ok).await;
     sieve

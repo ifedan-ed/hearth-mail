@@ -20,8 +20,8 @@ pub mod acme;
 pub mod destroy_account;
 pub mod dkim;
 pub mod dns;
-pub mod domain_check; // inbuxa: re-queue missing DKIM/ACME tasks
-pub mod inbuxa_restore; // inbuxa: undelete
+pub mod domain_check; // Hearth Mail: re-queue missing DKIM/ACME tasks
+pub mod hearth_mail_restore; // Hearth Mail: undelete
 pub mod index;
 pub mod lock;
 pub mod maintenance;
@@ -33,7 +33,7 @@ pub mod scheduler;
 pub mod spam_classifier;
 
 const QUEUE_REFRESH_INTERVAL: u64 = 60 * 5; // 5 minutes
-// inbuxa: the lock lifetime (one hour) lives in common::ipc::TaskLocks, per
+// Hearth Mail: the lock lifetime (one hour) lives in common::ipc::TaskLocks, per
 // server, so a graceful stop can release the locks and the tests can shorten it
 const CLAIM_RECHECK_INTERVAL: u64 = 60 * 5; // 5 minutes
 

@@ -134,14 +134,14 @@ async fn dns_management(server: &Server, task: &mut TaskDnsManagement) -> trc::R
     if !task.remove_records.is_empty() {
         return remove_published(server, task).await;
     }
-    // inbuxa: a task that renews afterwards can have an empty list: the
+    // Hearth Mail: a task that renews afterwards can have an empty list: the
     // DNS-PERSIST-01 record is published whichever types are asked for (#290)
     if task.update_records.is_empty() && !task.on_success_renew_certificate {
         return Ok(TaskResult::permanent(
             "No DNS records to update".to_string(),
         ));
     }
-    // inbuxa: a domain that's gone, or no longer publishes its own records,
+    // Hearth Mail: a domain that's gone, or no longer publishes its own records,
     // has nothing for this task to do: it goes quietly instead of failing (#327)
     let Some(domain) = server.registry().object::<Domain>(task.domain_id).await? else {
         return Ok(TaskResult::Ignored);
@@ -500,13 +500,13 @@ async fn publish_rrset(
                     ),
                 );
             }
-            // inbuxa: without the list, writing ours would replace the
+            // Hearth Mail: without the list, writing ours would replace the
             // other records at this name, so it waits
             Err(err) => return Err(lookup_failed(origin, name, record_type, &err)),
         }
     }
 
-    // inbuxa: a publish never cuts a domain's MX set down to one host
+    // Hearth Mail: a publish never cuts a domain's MX set down to one host
     // (relay spec, RL-25), and doesn't guess when the set can't be read
     if record_type == DnsRecordType::MX {
         match dns_updater.list(origin, name, record_type).await {

@@ -2,7 +2,7 @@
 #
 # Sieve (RFC 5228) is the standard language for filtering email on the
 # mail server. This script runs in your browser on the same interpreter
-# your inbuxa server runs.
+# your Hearth Mail server runs.
 #
 # Press Run (Ctrl+Enter or Cmd+Enter) to filter the message in the middle
 # column, then open the Messages tab on the right to see what changed.
@@ -70,7 +70,7 @@ if anyof (currentdate :value "lt" :comparator "i;ascii-numeric" "hour" "08",
 }
 
 # Stamp the message so you can see it went through the filter.
-addheader :last "X-Sieve-Filter" "inbuxa Sieve playground";
+addheader :last "X-Sieve-Filter" "Hearth Mail Sieve playground";
 
 # Append a footer to every plain text part.
 foreverypart {

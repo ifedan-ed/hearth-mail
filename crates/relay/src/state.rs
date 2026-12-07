@@ -8,7 +8,7 @@
 //! settings, the recipient set, the spool and the unacknowledged events.
 //! Everything else is rebuilt at start.
 
-use inbuxa_relay_proto::{b64, pin::Pin, types::RelaySettings};
+use hearth_mail_relay_proto::{b64, pin::Pin, types::RelaySettings};
 use serde::{Deserialize, Serialize};
 use std::{
     fs::{self, File, OpenOptions},
@@ -16,7 +16,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const DEFAULT_DIR: &str = "/var/lib/inbuxa-relay";
+pub const DEFAULT_DIR: &str = "/var/lib/hearth-mail-relay";
 
 pub struct Paths {
     pub root: PathBuf,
@@ -210,7 +210,7 @@ impl RunLock {
             Ok(()) => Ok(RunLock { _file: file }),
             Err(fs::TryLockError::WouldBlock) => Err(io::Error::new(
                 io::ErrorKind::WouldBlock,
-                "inbuxa-relay is already running with this state directory",
+                "hearth-mail-relay is already running with this state directory",
             )),
             Err(fs::TryLockError::Error(e)) => Err(e),
         }
@@ -223,9 +223,9 @@ mod tests {
 
     pub fn temp_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "inbuxa-relay-test-{name}-{}-{}",
+            "hearth-mail-relay-test-{name}-{}-{}",
             std::process::id(),
-            inbuxa_relay_proto::time::now()
+            hearth_mail_relay_proto::time::now()
         ));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();

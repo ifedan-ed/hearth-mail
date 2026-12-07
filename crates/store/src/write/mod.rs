@@ -26,12 +26,12 @@ pub mod assert;
 pub mod batch;
 pub mod bitpack;
 pub mod blob;
-pub mod blob_check; // inbuxa: store-check spec
-pub mod blob_move; // inbuxa: blob-store-change spec
+pub mod blob_check; // Hearth Mail: store-check spec
+pub mod blob_move; // Hearth Mail: blob-store-change spec
 pub mod key;
 pub mod log;
 pub mod serialize;
-pub mod snapshot; // inbuxa: store-snapshot spec
+pub mod snapshot; // Hearth Mail: store-snapshot spec
 
 pub(crate) const ARCHIVE_ALIGNMENT: usize = 16;
 
@@ -202,7 +202,7 @@ pub enum ValueClass {
     NodeId(u16),
 }
 
-/// inbuxa: MT-20: a tenant storage change whose tenant isn't known yet. The
+/// Hearth Mail: MT-20: a tenant storage change whose tenant isn't known yet. The
 /// change belongs to the tenant of the account whose data it is, which
 /// `BatchBuilder::retarget_tenant_quota` fills in before the write; one
 /// still unresolved when the batch is built is dropped.
@@ -327,7 +327,7 @@ pub enum ValueOp {
     MergeFnc(MergeOperation),
     AtomicAdd(i64),
     AddAndGet(i64),
-    /// inbuxa: SL-10: `AddAndGet` for an in-memory counter that expires at
+    /// Hearth Mail: SL-10: `AddAndGet` for an in-memory counter that expires at
     /// the given time, kept in the counter's own row. Only the SQL backends
     /// take it (`Store::counters_keep_expiry`); the others refuse it.
     AddAndGetExpiring(i64, u64),

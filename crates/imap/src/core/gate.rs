@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: bounds how many operations one IMAP session runs at once and
+//! Hearth Mail: bounds how many operations one IMAP session runs at once and
 //! keeps commands that change state in order (RFC 9051, section 5.5). A
 //! read takes one permit and a write takes all of them, so a write starts
 //! once every earlier operation has finished and later ones wait for it.

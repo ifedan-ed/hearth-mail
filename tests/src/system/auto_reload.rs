@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// inbuxa: a registry write to an object the running settings are built from
+// Hearth Mail: a registry write to an object the running settings are built from
 // applies without an x:Action ReloadSettings, and the set response says so.
 
 use crate::utils::{

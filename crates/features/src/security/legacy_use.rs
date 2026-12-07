@@ -14,7 +14,7 @@
 //! byte, in the fork's subspace.
 
 use store::{
-    Deserialize, IterateParams, SUBSPACE_INBUXA, Store, ValueKey,
+    Deserialize, IterateParams, SUBSPACE_HEARTH_MAIL, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use trc::AddContext;
@@ -79,7 +79,7 @@ fn key(account_id: u32, protocol: Option<LegacyUse>) -> ValueKey<ValueClass> {
     key.extend_from_slice(&account_id.to_be_bytes());
     key.push(protocol.map_or(0, |p| p.byte()));
     ValueKey::from(ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     }))
 }
@@ -203,7 +203,7 @@ mod tests {
             };
             assert_eq!(parse_key(&any.key), Some((42, protocol)));
             // With the subspace byte in front, too.
-            let mut with_subspace = vec![SUBSPACE_INBUXA];
+            let mut with_subspace = vec![SUBSPACE_HEARTH_MAIL];
             with_subspace.extend_from_slice(&any.key);
             assert_eq!(parse_key(&with_subspace), Some((42, protocol)));
         }

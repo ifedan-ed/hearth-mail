@@ -126,7 +126,7 @@ pub(crate) async fn task_set(
                     }
                 }
 
-                // inbuxa: a renewal created here replaces the domain's queued
+                // Hearth Mail: a renewal created here replaces the domain's queued
                 // one, the way saving the domain does, or both would keep
                 // renewing from here on (#290)
                 let renews = match &task {
@@ -294,12 +294,12 @@ pub(crate) async fn task_set(
         if let Task::DestroyAccount(_) = task {
             set.response.not_destroyed.append(
                 id,
-                // inbuxa: #313: a kept account is restored or destroyed
+                // Hearth Mail: #313: a kept account is restored or destroyed
                 // through its own object, which keeps this task in step
                 SetError::forbidden().with_description(
                     "An account's destroy task can't be cancelled. If the account \
                      is still being kept, restore it or destroy it now with \
-                     inbuxa:DeletedAccount/set."
+                     hearth-mail:DeletedAccount/set."
                         .to_string(),
                 ),
             );
@@ -493,7 +493,7 @@ pub(crate) async fn task_query(
                 .set_values(typ.is_some()),
             |key, value| {
                 if let Some(typ) = typ {
-                    // inbuxa: a row whose type can't be read matches no type
+                    // Hearth Mail: a row whose type can't be read matches no type
                     // filter; the task manager logs and repairs it
                     let task_type = value.deserialize_be_u16(0).ok().and_then(TaskType::from_id);
                     if task_type != Some(typ) {

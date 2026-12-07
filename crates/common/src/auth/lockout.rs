@@ -18,7 +18,7 @@
 //!   tell which exist. A stranger (an address the account never signed in
 //!   from) has [`STRANGER_FREE`] free wrong passwords, then waits 1, 2, 4,
 //!   8 ... minutes after each further one, at most the cap
-//!   (`INBUXA_SIGNIN_MAX_WAIT_MINUTES`, [`DEFAULT_MAX_WAIT_MINUTES`] by
+//!   (`HEARTH_MAIL_SIGNIN_MAX_WAIT_MINUTES`, [`DEFAULT_MAX_WAIT_MINUTES`] by
 //!   default). While the account waits, a stranger's sign-in is refused
 //!   with the protocol's "try again later" before its password is looked
 //!   at (`AuthEvent::SignInWait`). A count lives a day from its first
@@ -65,7 +65,7 @@ pub const COUNT_LIFETIME: Duration = Duration::from_secs(24 * 60 * 60);
 pub const KNOWN_DAYS: u64 = 90;
 
 /// The setting that caps the wait, in minutes, and its default.
-pub const MAX_WAIT_ENV: &str = "INBUXA_SIGNIN_MAX_WAIT_MINUTES";
+pub const MAX_WAIT_ENV: &str = "HEARTH_MAIL_SIGNIN_MAX_WAIT_MINUTES";
 pub const DEFAULT_MAX_WAIT_MINUTES: u64 = 60;
 
 static MAX_WAIT: OnceLock<Duration> = OnceLock::new();

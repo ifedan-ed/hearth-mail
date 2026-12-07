@@ -477,7 +477,7 @@ impl<'de> Visitor<'de> for CallVisitor {
                     return Err(de::Error::invalid_length(1, &self));
                 }
             },
-            // inbuxa: account lock with delegation
+            // Hearth Mail: account lock with delegation
             (MethodFunction::Get, MethodObject::AccountLock) => match seq.next_element() {
                 Ok(Some(value)) => RequestMethod::Get(GetRequestMethod::AccountLock(value)),
                 Err(err) => RequestMethod::invalid(err),
@@ -492,7 +492,7 @@ impl<'de> Visitor<'de> for CallVisitor {
                     return Err(de::Error::invalid_length(1, &self));
                 }
             },
-            // inbuxa: legal hold exports
+            // Hearth Mail: legal hold exports
             (MethodFunction::Get, MethodObject::HoldExport) => match seq.next_element() {
                 Ok(Some(value)) => RequestMethod::Get(GetRequestMethod::HoldExport(value)),
                 Err(err) => RequestMethod::invalid(err),
@@ -507,7 +507,7 @@ impl<'de> Visitor<'de> for CallVisitor {
                     return Err(de::Error::invalid_length(1, &self));
                 }
             },
-            // inbuxa: mail held for review
+            // Hearth Mail: mail held for review
             (MethodFunction::Get, MethodObject::HeldMessage) => match seq.next_element() {
                 Ok(Some(value)) => RequestMethod::Get(GetRequestMethod::HeldMessage(value)),
                 Err(err) => RequestMethod::invalid(err),
@@ -522,7 +522,7 @@ impl<'de> Visitor<'de> for CallVisitor {
                     return Err(de::Error::invalid_length(1, &self));
                 }
             },
-            // inbuxa: DLP and mail flow rules
+            // Hearth Mail: DLP and mail flow rules
             (MethodFunction::Get, MethodObject::MailRule) => match seq.next_element() {
                 Ok(Some(value)) => RequestMethod::Get(GetRequestMethod::MailRule(value)),
                 Err(err) => RequestMethod::invalid(err),
@@ -537,7 +537,7 @@ impl<'de> Visitor<'de> for CallVisitor {
                     return Err(de::Error::invalid_length(1, &self));
                 }
             },
-            // inbuxa: migrations into this server
+            // Hearth Mail: migrations into this server
             (MethodFunction::Get, MethodObject::Migration) => match seq.next_element() {
                 Ok(Some(value)) => RequestMethod::Get(GetRequestMethod::Migration(value)),
                 Err(err) => RequestMethod::invalid(err),
@@ -552,7 +552,7 @@ impl<'de> Visitor<'de> for CallVisitor {
                     return Err(de::Error::invalid_length(1, &self));
                 }
             },
-            // inbuxa: checking the store's blobs
+            // Hearth Mail: checking the store's blobs
             (MethodFunction::Get, MethodObject::StoreCheck) => match seq.next_element() {
                 Ok(Some(value)) => RequestMethod::Get(GetRequestMethod::StoreCheck(value)),
                 Err(err) => RequestMethod::invalid(err),
@@ -567,7 +567,7 @@ impl<'de> Visitor<'de> for CallVisitor {
                     return Err(de::Error::invalid_length(1, &self));
                 }
             },
-            // inbuxa: a snapshot of the store
+            // Hearth Mail: a snapshot of the store
             (MethodFunction::Get, MethodObject::StoreSnapshot) => match seq.next_element() {
                 Ok(Some(value)) => RequestMethod::Get(GetRequestMethod::StoreSnapshot(value)),
                 Err(err) => RequestMethod::invalid(err),
@@ -582,7 +582,7 @@ impl<'de> Visitor<'de> for CallVisitor {
                     return Err(de::Error::invalid_length(1, &self));
                 }
             },
-            // inbuxa: a change of blob store
+            // Hearth Mail: a change of blob store
             (MethodFunction::Get, MethodObject::BlobStoreChange) => match seq.next_element() {
                 Ok(Some(value)) => RequestMethod::Get(GetRequestMethod::BlobStoreChange(value)),
                 Err(err) => RequestMethod::invalid(err),
@@ -597,7 +597,7 @@ impl<'de> Visitor<'de> for CallVisitor {
                     return Err(de::Error::invalid_length(1, &self));
                 }
             },
-            // inbuxa: inbuxa Relay
+            // Hearth Mail: Hearth Mail Relay
             (MethodFunction::Get, MethodObject::Relay) => match seq.next_element() {
                 Ok(Some(value)) => RequestMethod::Get(GetRequestMethod::Relay(value)),
                 Err(err) => RequestMethod::invalid(err),
@@ -633,8 +633,8 @@ impl<'de> Visitor<'de> for CallVisitor {
                     return Err(de::Error::invalid_length(1, &self));
                 }
             },
-            // inbuxa: accepted security to-do items
-            // inbuxa: passkeys
+            // Hearth Mail: accepted security to-do items
+            // Hearth Mail: passkeys
             (MethodFunction::Get, MethodObject::Passkey) => match seq.next_element() {
                 Ok(Some(value)) => RequestMethod::Get(GetRequestMethod::Passkey(value)),
                 Err(err) => RequestMethod::invalid(err),
@@ -663,7 +663,7 @@ impl<'de> Visitor<'de> for CallVisitor {
                     return Err(de::Error::invalid_length(1, &self));
                 }
             },
-            // inbuxa: the deliverability check
+            // Hearth Mail: the deliverability check
             (MethodFunction::Get, MethodObject::DeliverabilityReport) => match seq.next_element() {
                 Ok(Some(value)) => {
                     RequestMethod::Get(GetRequestMethod::DeliverabilityReport(value))
@@ -752,7 +752,7 @@ impl<'de> Visitor<'de> for CallVisitor {
                     return Err(de::Error::invalid_length(1, &self));
                 }
             },
-            // inbuxa: journaling
+            // Hearth Mail: journaling
             (MethodFunction::Get, MethodObject::JournalEntry) => match seq.next_element() {
                 Ok(Some(value)) => RequestMethod::Get(GetRequestMethod::JournalEntry(value)),
                 Err(err) => RequestMethod::invalid(err),
@@ -795,7 +795,7 @@ impl<'de> Visitor<'de> for CallVisitor {
                     return Err(de::Error::invalid_length(1, &self));
                 }
             },
-            // inbuxa: legal hold
+            // Hearth Mail: legal hold
             (MethodFunction::Get, MethodObject::LegalHold) => match seq.next_element() {
                 Ok(Some(value)) => RequestMethod::Get(GetRequestMethod::LegalHold(value)),
                 Err(err) => RequestMethod::invalid(err),
@@ -810,7 +810,7 @@ impl<'de> Visitor<'de> for CallVisitor {
                     return Err(de::Error::invalid_length(1, &self));
                 }
             },
-            // inbuxa: the audit log
+            // Hearth Mail: the audit log
             (MethodFunction::Get, MethodObject::AuditEvent) => match seq.next_element() {
                 Ok(Some(value)) => RequestMethod::Get(GetRequestMethod::AuditEvent(value)),
                 Err(err) => RequestMethod::invalid(err),
@@ -1235,7 +1235,7 @@ mod tests {
         println!("{:#?}", Request::parse(TEST2.as_bytes(), 10, 10240));
     }
 
-    // inbuxa: an unknown capability fails the request as unknownCapability,
+    // Hearth Mail: an unknown capability fails the request as unknownCapability,
     // naming it, and a known one parses as before.
     #[test]
     fn unknown_capability_is_named() {
@@ -1251,7 +1251,7 @@ mod tests {
             Some("urn:example:nope")
         );
 
-        let request = r#"{"using": ["urn:ietf:params:jmap:core", "urn:inbuxa:jmap:registry"],
+        let request = r#"{"using": ["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap:registry"],
                           "methodCalls": [["Core/echo", {}, "0"]]}"#;
         let request = Request::parse(request.as_bytes(), 10, 10240).unwrap();
         assert!(

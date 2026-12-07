@@ -27,7 +27,7 @@ pub mod write;
 pub struct PostgresStore {
     pub(crate) conn_pool: Pool,
     pub(crate) ts_configs: AHashSet<&'static str>,
-    /// inbuxa: client-side query limits (see backend::query_timeout)
+    /// Hearth Mail: client-side query limits (see backend::query_timeout)
     pub(crate) timeouts: QueryTimeouts,
 }
 
@@ -73,7 +73,7 @@ pub(crate) fn is_timeout_error(err: &tokio_postgres::Error) -> bool {
     })
 }
 
-/// inbuxa: the error for an operation that ran past its time limit.
+/// Hearth Mail: the error for an operation that ran past its time limit.
 pub(crate) fn query_timeout_error(limit: Duration) -> trc::Error {
     trc::StoreEvent::PostgresqlError
         .reason("Query timed out")
@@ -83,7 +83,7 @@ pub(crate) fn query_timeout_error(limit: Duration) -> trc::Error {
         ))
 }
 
-/// inbuxa: ends an operation run on `conn` under `limit`. When it ran out,
+/// Hearth Mail: ends an operation run on `conn` under `limit`. When it ran out,
 /// the connection is taken out of the pool and closed: a query may still be
 /// in flight on it, or a transaction open, so it can't be handed to the
 /// next caller.

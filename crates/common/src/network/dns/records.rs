@@ -13,7 +13,7 @@ use dns_update::{
     CAARecord, DnsRecord, KeyValue, MXRecord, NamedDnsRecord, SRVRecord, TLSARecord, TlsaCertUsage,
     TlsaMatching, TlsaSelector, bind::BindSerializer,
 };
-use inbuxa_features::relay::dns as relay_dns;
+use hearth_mail_features::relay::dns as relay_dns;
 use registry::schema::{
     enums::{AcmeChallengeType, DnsRecordType, ServiceProtocol},
     prelude::{ObjectType, Property},
@@ -37,17 +37,17 @@ impl Server {
         let network = &self.core.network;
         let default_host = network.server_name.as_str();
         let domain_name = domain.name.as_str();
-        // inbuxa: legacy-protocols LP-7, LP-14a
+        // Hearth Mail: legacy-protocols LP-7, LP-14a
         let legacy_off = self.legacy_off_for(domain_name).await?;
         let domain_name_suffix = format!(".{domain_name}");
-        // inbuxa: relays that take the domain's mail are its MX set, and
+        // Hearth Mail: relays that take the domain's mail are its MX set, and
         // the ones that send are in its SPF (relay spec, RL-25)
         let relay_dns = if record_types
             .iter()
             .any(|t| matches!(t, DnsRecordType::Mx | DnsRecordType::Spf))
         {
             relay_dns::for_domain(
-                &inbuxa_features::relay::all(self.store()).await?,
+                &hearth_mail_features::relay::all(self.store()).await?,
                 domain_name,
             )
         } else {
@@ -252,7 +252,7 @@ impl Server {
                             ServiceProtocol::Smtp => [("submission", 587), ("submissions", 465)],
                         };
 
-                        // inbuxa: legacy-protocols LP-7. While they are off, every
+                        // Hearth Mail: legacy-protocols LP-7. While they are off, every
                         // name says "not offered" -- target "." (RFC 6186 section
                         // 3.4) -- rather than vanishing, so a client that looks
                         // is told, and an old record left in the zone is replaced.
@@ -349,7 +349,7 @@ impl Server {
                     for (protocol, service) in &network.info.services {
                         let hostname = service.hostname.as_deref().unwrap_or(default_host);
                         if hostname.ends_with(&domain_name_suffix) || hostname == domain_name {
-                            // inbuxa: legacy-protocols LP-7. No TLS pin for a port
+                            // Hearth Mail: legacy-protocols LP-7. No TLS pin for a port
                             // the switch has closed. Submission's port stays open
                             // (the SMTP lock), so its record stays.
                             if matches!(protocol, ServiceProtocol::Imap | ServiceProtocol::Pop3)
@@ -428,7 +428,7 @@ impl Server {
             }
         }
 
-        // inbuxa: DNS-PERSIST-01 can't validate without this record, and CAA
+        // Hearth Mail: DNS-PERSIST-01 can't validate without this record, and CAA
         // is optional. A domain that doesn't publish CAA still gets it (#292).
         if !record_types.contains(&DnsRecordType::Caa)
             && let CertificateManagement::Automatic(props) = &domain.certificate_management
@@ -479,7 +479,7 @@ impl Server {
     }
 
     pub async fn get_pacc_for_domain(&self, domain_name: &str) -> trc::Result<String> {
-        // inbuxa: legacy-protocols LP-7, LP-14a
+        // Hearth Mail: legacy-protocols LP-7, LP-14a
         let off = self.legacy_off_for(domain_name).await?;
         let pacc = &self.core.network.info.pacc[off.index()];
         self.get_directory_for_domain(domain_name)

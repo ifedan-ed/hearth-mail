@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa Relay: takes mail in on port 25 for one downstream inbuxa server
+//! Hearth Mail Relay: takes mail in on port 25 for one downstream Hearth Mail server
 //! or cluster, and sends that downstream's mail on
 //! (docs/spec/features/relay.md).
 //!
-//! It is administered only from the downstream's inbuxa-admin (RL-2). The
+//! It is administered only from the downstream's hearth-mail-admin (RL-2). The
 //! command line can join, run, show status, and reset; nothing else.
 
 mod app;
@@ -26,30 +26,30 @@ mod tests_e2e;
 mod upgrade;
 
 use app::App;
-use inbuxa_relay_proto::{time, token::JoinToken};
+use hearth_mail_relay_proto::{time, token::JoinToken};
 use state::{Identity, JoinStage, Paths, RunLock};
 use std::{net::SocketAddr, process::ExitCode, sync::Arc, time::Duration};
 
 const USAGE: &str = "\
-inbuxa-relay: the inbuxa edge relay
+hearth-mail-relay: the Hearth Mail edge relay
 
 Usage:
-  inbuxa-relay join <token>          join the downstream that made the token
-  inbuxa-relay run                   run the relay
-  inbuxa-relay status                show the link, queue counts and version
-  inbuxa-relay reset [--discard-held]
+  hearth-mail-relay join <token>          join the downstream that made the token
+  hearth-mail-relay run                   run the relay
+  hearth-mail-relay status                show the link, queue counts and version
+  hearth-mail-relay reset [--discard-held]
                                      forget the downstream and start over
 
 Options:
-  --state <dir>          state directory (default /var/lib/inbuxa-relay)
+  --state <dir>          state directory (default /var/lib/hearth-mail-relay)
   --link-listen <addr>   link address and port (default [::]:443)
   --link-allow-any       take the link from anywhere, ignoring the
                          linkAllowFrom it has until the downstream sets
                          another: for a list that locked the downstream out
 
-Everything else is set from the downstream's inbuxa-admin.
+Everything else is set from the downstream's hearth-mail-admin.
 
-The container image reads INBUXA_RELAY_JOIN_TOKEN on its first run, so it
+The container image reads HEARTH_MAIL_RELAY_JOIN_TOKEN on its first run, so it
 can join and run in one step.
 ";
 
@@ -84,7 +84,7 @@ fn parse_args() -> Result<Args, String> {
             "--link-allow-any" => link_allow_any = true,
             "-h" | "--help" | "help" => return Err(String::new()),
             "-V" | "--version" => {
-                println!("inbuxa-relay {}", app::VERSION);
+                println!("hearth-mail-relay {}", app::VERSION);
                 std::process::exit(0);
             }
             _ if arg.starts_with('-') => return Err(format!("unknown option {arg}")),
@@ -108,7 +108,7 @@ fn main() -> ExitCode {
         Ok(args) => args,
         Err(e) => {
             if !e.is_empty() {
-                eprintln!("inbuxa-relay: {e}\n");
+                eprintln!("hearth-mail-relay: {e}\n");
             }
             eprint!("{USAGE}");
             return ExitCode::from(2);
@@ -118,7 +118,7 @@ fn main() -> ExitCode {
     let result = match args.command.as_str() {
         "join" => match &args.token {
             Some(token) => join(&paths, token),
-            None => Err("join needs the token from inbuxa-admin".into()),
+            None => Err("join needs the token from hearth-mail-admin".into()),
         },
         "run" => match run(&paths, args.link_listen, args.link_allow_any) {
             Ok(Stopped::Upgraded) => return ExitCode::from(upgrade::RESTART_EXIT),
@@ -132,7 +132,7 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("inbuxa-relay: {e}");
+            eprintln!("hearth-mail-relay: {e}");
             ExitCode::FAILURE
         }
     }
@@ -141,7 +141,8 @@ fn main() -> ExitCode {
 fn join(paths: &Paths, token_text: &str) -> Result<(), String> {
     if Identity::load(paths).map_err(|e| e.to_string())?.is_some() {
         return Err(
-            "this relay already belongs to a downstream: run `inbuxa-relay reset` first".into(),
+            "this relay already belongs to a downstream: run `hearth-mail-relay reset` first"
+                .into(),
         );
     }
     let token = JoinToken::decode(token_text, time::now()).map_err(|e| e.to_string())?;
@@ -159,7 +160,7 @@ fn join(paths: &Paths, token_text: &str) -> Result<(), String> {
     identity.save(paths).map_err(|e| e.to_string())?;
     let hours = token.expires_at.saturating_sub(time::now()).div_ceil(3600);
     println!(
-        "Joined, waiting for the downstream. Start the relay with `inbuxa-relay run`; \
+        "Joined, waiting for the downstream. Start the relay with `hearth-mail-relay run`; \
          the downstream has {hours} hour{} to finish the join.",
         if hours == 1 { "" } else { "s" }
     );
@@ -174,14 +175,14 @@ enum Stopped {
     Upgraded,
 }
 
-/// inbuxa: K-S2: the join token, from INBUXA_RELAY_JOIN_TOKEN or from the
-/// file INBUXA_RELAY_JOIN_TOKEN_FILE names (a mounted secret). Both set, or a
+/// Hearth Mail: K-S2: the join token, from HEARTH_MAIL_RELAY_JOIN_TOKEN or from the
+/// file HEARTH_MAIL_RELAY_JOIN_TOKEN_FILE names (a mounted secret). Both set, or a
 /// file that can't be read or holds nothing, is refused.
 fn join_token_from_env() -> Result<Option<String>, String> {
-    let value = std::env::var("INBUXA_RELAY_JOIN_TOKEN")
+    let value = std::env::var("HEARTH_MAIL_RELAY_JOIN_TOKEN")
         .ok()
         .filter(|v| !v.trim().is_empty());
-    let file = std::env::var("INBUXA_RELAY_JOIN_TOKEN_FILE")
+    let file = std::env::var("HEARTH_MAIL_RELAY_JOIN_TOKEN_FILE")
         .ok()
         .filter(|v| !v.trim().is_empty());
     join_token(value, file, |path| std::fs::read_to_string(path))
@@ -194,18 +195,18 @@ fn join_token(
 ) -> Result<Option<String>, String> {
     match (value, file) {
         (Some(_), Some(_)) => Err(
-            "INBUXA_RELAY_JOIN_TOKEN and INBUXA_RELAY_JOIN_TOKEN_FILE are both set: set one of them"
+            "HEARTH_MAIL_RELAY_JOIN_TOKEN and HEARTH_MAIL_RELAY_JOIN_TOKEN_FILE are both set: set one of them"
                 .into(),
         ),
         (Some(token), None) => Ok(Some(token)),
         (None, Some(path)) => {
             let path = path.trim();
             let token = read(path).map_err(|err| {
-                format!("INBUXA_RELAY_JOIN_TOKEN_FILE: can't read {path}: {err}")
+                format!("HEARTH_MAIL_RELAY_JOIN_TOKEN_FILE: can't read {path}: {err}")
             })?;
             let token = token.trim();
             if token.is_empty() {
-                Err(format!("INBUXA_RELAY_JOIN_TOKEN_FILE: {path} is empty"))
+                Err(format!("HEARTH_MAIL_RELAY_JOIN_TOKEN_FILE: {path} is empty"))
             } else {
                 Ok(Some(token.to_string()))
             }
@@ -228,7 +229,8 @@ fn run(paths: &Paths, link_listen: SocketAddr, link_allow_any: bool) -> Result<S
             }
             _ => {
                 return Err(
-                    "this relay hasn't joined a downstream: run `inbuxa-relay join <token>`".into(),
+                    "this relay hasn't joined a downstream: run `hearth-mail-relay join <token>`"
+                        .into(),
                 );
             }
         },
@@ -241,7 +243,7 @@ fn run(paths: &Paths, link_listen: SocketAddr, link_allow_any: bool) -> Result<S
             .unwrap_or_default();
         if !list.is_empty() {
             eprintln!(
-                "inbuxa-relay: --link-allow-any: taking the link from anywhere until the \
+                "hearth-mail-relay: --link-allow-any: taking the link from anywhere until the \
                  downstream sets linkAllowFrom again"
             );
         }
@@ -255,7 +257,7 @@ fn run(paths: &Paths, link_listen: SocketAddr, link_allow_any: bool) -> Result<S
         .build()
         .map_err(|e| e.to_string())?;
     runtime.block_on(async move {
-        eprintln!("inbuxa-relay {} starting", app::VERSION);
+        eprintln!("hearth-mail-relay {} starting", app::VERSION);
         let listener = tokio::net::TcpListener::bind(link_listen)
             .await
             .map_err(|e| format!("could not listen on {link_listen}: {e}"))?;
@@ -265,11 +267,11 @@ fn run(paths: &Paths, link_listen: SocketAddr, link_allow_any: bool) -> Result<S
         let outbound = app.clone();
         tokio::spawn(async move {
             #[cfg(feature = "test-mx")]
-            if let Some(port) = std::env::var("INBUXA_RELAY_TEST_MX")
+            if let Some(port) = std::env::var("HEARTH_MAIL_RELAY_TEST_MX")
                 .ok()
                 .and_then(|port| port.parse().ok())
             {
-                eprintln!("inbuxa-relay: a test build: all mail goes to 127.0.0.1:{port}");
+                eprintln!("hearth-mail-relay: a test build: all mail goes to 127.0.0.1:{port}");
                 let test = Arc::new(deliver::route::TestMx { port });
                 return deliver::run(outbound, test).await;
             }
@@ -283,14 +285,14 @@ fn run(paths: &Paths, link_listen: SocketAddr, link_allow_any: bool) -> Result<S
             },
             _ = shutdown() => {
                 app.write_status();
-                eprintln!("inbuxa-relay: stopping");
+                eprintln!("hearth-mail-relay: stopping");
                 Ok(Stopped::Asked)
             }
             _ = app.restart.notified() => {
                 // Time for the answer to reach the downstream
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 app.write_status();
-                eprintln!("inbuxa-relay: upgraded; exiting for the new binary to start");
+                eprintln!("hearth-mail-relay: upgraded; exiting for the new binary to start");
                 Ok(Stopped::Upgraded)
             }
         }
@@ -365,7 +367,7 @@ fn status(paths: &Paths) -> Result<(), String> {
         println!("Not joined to a downstream.");
         return Ok(());
     };
-    println!("inbuxa-relay {}", app::VERSION);
+    println!("hearth-mail-relay {}", app::VERSION);
     println!("Relay:      {}", identity.relay_id);
     println!(
         "Joined:     {}",
@@ -376,7 +378,7 @@ fn status(paths: &Paths) -> Result<(), String> {
         }
     );
     let running = RunLock::acquire(paths).is_err();
-    let status: Option<inbuxa_relay_proto::types::RelayStatus> =
+    let status: Option<hearth_mail_relay_proto::types::RelayStatus> =
         state::read_json(&paths.status()).map_err(|e| e.to_string())?;
     match (running, status) {
         (true, Some(s)) => {
@@ -422,7 +424,7 @@ fn reset(paths: &Paths, discard_held: bool) -> Result<(), String> {
     if held > 0 && !discard_held {
         return Err(format!(
             "{held} held message(s) are waiting for the downstream. They are sealed to it, \
-             so after a reset nobody can read them. Run `inbuxa-relay reset --discard-held` \
+             so after a reset nobody can read them. Run `hearth-mail-relay reset --discard-held` \
              to delete them."
         ));
     }
@@ -471,7 +473,7 @@ mod join_token_tests {
         assert!(join_token(Some("t".into()), Some("/run/t".into()), no_file).is_err());
         assert_eq!(
             join_token(None, Some("/run/t".into()), |_| Ok("\n".into())),
-            Err("INBUXA_RELAY_JOIN_TOKEN_FILE: /run/t is empty".into())
+            Err("HEARTH_MAIL_RELAY_JOIN_TOKEN_FILE: /run/t is empty".into())
         );
     }
 }

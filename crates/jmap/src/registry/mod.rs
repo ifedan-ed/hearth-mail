@@ -19,7 +19,7 @@ pub trait EnterpriseRegistry {
 }
 
 impl EnterpriseRegistry for Server {
-    // inbuxa: every Enterprise feature is rebuilt (docs/spec/SPEC.md §4), the
+    // Hearth Mail: every Enterprise feature is rebuilt (docs/spec/SPEC.md §4), the
     // last being monitoring (MON-39), so nothing is refused here any more
     fn assert_enterprise_object(&self, _: ObjectType) -> trc::Result<()> {
         Ok(())

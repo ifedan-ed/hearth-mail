@@ -2786,7 +2786,7 @@ impl RegistryJsonPropertyPatch for AsnResource {
 
 impl ObjectImpl for Authentication {
     const FLAGS: u64 = OBJ_SINGLETON;
-    // inbuxa: 1: passkeysAllowed, passkeyRpId, maxPasskeys (passkeys spec)
+    // Hearth Mail: 1: passkeysAllowed, passkeyRpId, maxPasskeys (passkeys spec)
     const VERSION: u8 = 1;
     const OBJECT: ObjectType = ObjectType::Authentication;
 
@@ -2913,7 +2913,7 @@ impl Pickle for Authentication {
         this.password_default_expiry = Pickle::unpickle(stream)?;
         this.max_app_passwords = Pickle::unpickle(stream)?;
         this.max_api_keys = Pickle::unpickle(stream)?;
-        // inbuxa: passkeys spec, stored from version 1
+        // Hearth Mail: passkeys spec, stored from version 1
         if stream.version() >= 1 {
             this.passkeys_allowed = Pickle::unpickle(stream)?;
             this.passkey_rp_id = Pickle::unpickle(stream)?;
@@ -3586,7 +3586,7 @@ impl RegistryJsonPropertyPatch for BlockedIp {
 
 impl ObjectImpl for Bootstrap {
     const FLAGS: u64 = OBJ_SINGLETON;
-    // inbuxa: 2, as x:Directory: OidcDirectory gained fields at version 2
+    // Hearth Mail: 2, as x:Directory: OidcDirectory gained fields at version 2
     // of both. 3, as x:Tracer: a Log tracer's format (#456)
     const VERSION: u8 = 3;
     const OBJECT: ObjectType = ObjectType::Bootstrap;
@@ -3661,7 +3661,7 @@ impl Default for Bootstrap {
             request_tls_certificate: true,
             generate_dkim_keys: true,
             data_store: DataStore::RocksDb(RocksDbStore {
-                path: "/var/lib/inbuxa/".to_string(),
+                path: "/var/lib/hearth-mail/".to_string(),
                 ..Default::default()
             }),
             blob_store: BlobStore::Default,
@@ -3669,7 +3669,7 @@ impl Default for Bootstrap {
             in_memory_store: InMemoryStore::Default,
             directory: DirectoryBootstrap::Internal,
             tracer: Tracer::Log(TracerLog {
-                path: "/var/log/inbuxa/".to_string(),
+                path: "/var/log/hearth-mail/".to_string(),
                 ..Default::default()
             }),
             dns_server: DnsServerBootstrap::Manual,
@@ -6114,7 +6114,7 @@ impl RegistryJsonPropertyPatch for DeliveryError {
 
 impl ObjectImpl for Directory {
     const FLAGS: u64 = OBJ_FILTER_TENANT;
-    // inbuxa: 2, as x:Bootstrap: OidcDirectory gained fields at version 2
+    // Hearth Mail: 2, as x:Bootstrap: OidcDirectory gained fields at version 2
     // of both
     const VERSION: u8 = 2;
     const OBJECT: ObjectType = ObjectType::Directory;
@@ -9122,7 +9122,7 @@ impl DnsManagementProperties {
                 errors.push(ValidationError::required(Property::Origin));
             }
         }
-        // inbuxa: an empty list is allowed, for a domain whose DNS is only
+        // Hearth Mail: an empty list is allowed, for a domain whose DNS is only
         // there for DNS-01 certificate orders (#304)
         errors.len() == neb
     }
@@ -19023,10 +19023,10 @@ impl RegistryJsonPropertyPatch for PublishedDnsRecord {
 
 impl ObjectImpl for Domain {
     const FLAGS: u64 = OBJ_FILTER_TENANT | OBJ_SEQ_ID;
-    // inbuxa: 2: logoDark (branding BT-27); 3: passkeysAllowed (passkeys);
+    // Hearth Mail: 2: logoDark (branding BT-27); 3: passkeysAllowed (passkeys);
     // 4: unverifiedNames, verificationToken (MT-24)
     // hearth: 5: publishedRecords, after everything version 4 stores, so a
-    // version 4 reader (inbuxa, the rollback) reads its fields and stops
+    // version 4 reader (Hearth Mail, the rollback) reads its fields and stops
     // Hearth Mail: 6: hearthAuthOnly, after publishedRecords, so a version
     // 5 reader (the build before, the way back) reads its fields and stops
     const VERSION: u8 = 6;
@@ -19167,15 +19167,15 @@ impl Pickle for Domain {
         if stream.version() >= 1 {
             this.allow_scim_provisioning = Pickle::unpickle(stream)?;
         }
-        // inbuxa: branding BT-27, stored from version 2
+        // Hearth Mail: branding BT-27, stored from version 2
         if stream.version() >= 2 {
             this.logo_dark = Pickle::unpickle(stream)?;
         }
-        // inbuxa: passkeys spec, stored from version 3
+        // Hearth Mail: passkeys spec, stored from version 3
         if stream.version() >= 3 {
             this.passkeys_allowed = Pickle::unpickle(stream)?;
         }
-        // inbuxa: MT-24, stored from version 4; names saved before are trusted
+        // Hearth Mail: MT-24, stored from version 4; names saved before are trusted
         if stream.version() >= 4 {
             this.unverified_names = Pickle::unpickle(stream)?;
             this.verification_token = Pickle::unpickle(stream)?;
@@ -19316,7 +19316,7 @@ impl RegistryJsonPropertyPatch for Domain {
             Some(Property::AllowScimProvisioning) => {
                 self.allow_scim_provisioning.patch(pointer, value)
             }
-            // inbuxa: MT-24: what a tenant may change here is checked on save
+            // Hearth Mail: MT-24: what a tenant may change here is checked on save
             Some(Property::UnverifiedNames) => self
                 .unverified_names
                 .patch(pointer.with_validators(&[StringValidator::Domain]), value),
@@ -20215,7 +20215,7 @@ impl RegistryJsonPropertyPatch for EncryptionSettings {
 
 impl ObjectImpl for Enterprise {
     const FLAGS: u64 = OBJ_SINGLETON;
-    // inbuxa: 1: logoUrlDark (branding BT-27)
+    // Hearth Mail: 1: logoUrlDark (branding BT-27)
     const VERSION: u8 = 1;
     const OBJECT: ObjectType = ObjectType::Enterprise;
 
@@ -20254,7 +20254,7 @@ impl Pickle for Enterprise {
         this.api_key = Pickle::unpickle(stream)?;
         this.license_key = Pickle::unpickle(stream)?;
         this.logo_url = Pickle::unpickle(stream)?;
-        // inbuxa: branding BT-27, stored from version 1
+        // Hearth Mail: branding BT-27, stored from version 1
         if stream.version() >= 1 {
             this.logo_url_dark = Pickle::unpickle(stream)?;
         }
@@ -27093,7 +27093,7 @@ impl ObjectImpl for MtaRoute {
             MtaRoute::Mx(inner) => inner.validate(errors),
             MtaRoute::Relay(inner) => inner.validate(errors),
             MtaRoute::Local(inner) => inner.validate(errors),
-            MtaRoute::InbuxaRelay(inner) => inner.validate(errors),
+            MtaRoute::HearthMailRelay(inner) => inner.validate(errors),
         }
     }
 
@@ -27108,7 +27108,7 @@ impl ObjectImpl for MtaRoute {
             MtaRoute::Local(object) => {
                 object.index(i);
             }
-            MtaRoute::InbuxaRelay(object) => {
+            MtaRoute::HearthMailRelay(object) => {
                 object.index(i);
             }
         }
@@ -27136,7 +27136,7 @@ impl Pickle for MtaRoute {
                 2u16.pickle(out);
                 inner.pickle(out);
             }
-            MtaRoute::InbuxaRelay(inner) => {
+            MtaRoute::HearthMailRelay(inner) => {
                 3u16.pickle(out);
                 inner.pickle(out);
             }
@@ -27148,7 +27148,7 @@ impl Pickle for MtaRoute {
             0 => Pickle::unpickle(stream).map(MtaRoute::Mx),
             1 => Pickle::unpickle(stream).map(MtaRoute::Relay),
             2 => Pickle::unpickle(stream).map(MtaRoute::Local),
-            3 => Pickle::unpickle(stream).map(MtaRoute::InbuxaRelay),
+            3 => Pickle::unpickle(stream).map(MtaRoute::HearthMailRelay),
             _ => None,
         }
     }
@@ -27178,11 +27178,11 @@ impl IntoValue for MtaRoute {
                     .insert_unchecked(Property::Type, JmapValue::Str("Local".into()));
                 obj
             }
-            MtaRoute::InbuxaRelay(obj) => {
+            MtaRoute::HearthMailRelay(obj) => {
                 let mut obj = obj.into_value();
                 obj.as_object_mut()
                     .unwrap()
-                    .insert_unchecked(Property::Type, JmapValue::Str("InbuxaRelay".into()));
+                    .insert_unchecked(Property::Type, JmapValue::Str("HearthMailRelay".into()));
                 obj
             }
         }
@@ -27200,14 +27200,16 @@ impl RegistryJsonPatch for MtaRoute {
                 MtaRouteType::Mx => *self = MtaRoute::Mx(Default::default()),
                 MtaRouteType::Relay => *self = MtaRoute::Relay(Default::default()),
                 MtaRouteType::Local => *self = MtaRoute::Local(Default::default()),
-                MtaRouteType::InbuxaRelay => *self = MtaRoute::InbuxaRelay(Default::default()),
+                MtaRouteType::HearthMailRelay => {
+                    *self = MtaRoute::HearthMailRelay(Default::default())
+                }
             }
         }
         match self {
             MtaRoute::Mx(inner) => inner.patch(pointer, value),
             MtaRoute::Relay(inner) => inner.patch(pointer, value),
             MtaRoute::Local(inner) => inner.patch(pointer, value),
-            MtaRoute::InbuxaRelay(inner) => inner.patch(pointer, value),
+            MtaRoute::HearthMailRelay(inner) => inner.patch(pointer, value),
         }
     }
 }
@@ -27218,7 +27220,7 @@ impl MtaRoute {
             MtaRoute::Mx(_) => MtaRouteType::Mx,
             MtaRoute::Relay(_) => MtaRouteType::Relay,
             MtaRoute::Local(_) => MtaRouteType::Local,
-            MtaRoute::InbuxaRelay(_) => MtaRouteType::InbuxaRelay,
+            MtaRoute::HearthMailRelay(_) => MtaRouteType::HearthMailRelay,
         }
     }
 }
@@ -27293,8 +27295,8 @@ impl RegistryJsonPropertyPatch for MtaRouteCommon {
     }
 }
 
-// inbuxa: relay spec, RL-24
-impl MtaRouteInbuxaRelay {
+// Hearth Mail: relay spec, RL-24
+impl MtaRouteHearthMailRelay {
     fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
         let neb = errors.len();
         let value = &self.relays;
@@ -27320,7 +27322,7 @@ impl MtaRouteInbuxaRelay {
     }
 }
 
-impl Pickle for MtaRouteInbuxaRelay {
+impl Pickle for MtaRouteHearthMailRelay {
     fn pickle(&self, out: &mut Vec<u8>) {
         self.relays.pickle(out);
         self.name.pickle(out);
@@ -27336,7 +27338,7 @@ impl Pickle for MtaRouteInbuxaRelay {
     }
 }
 
-impl Default for MtaRouteInbuxaRelay {
+impl Default for MtaRouteHearthMailRelay {
     fn default() -> Self {
         Self {
             relays: Default::default(),
@@ -27346,7 +27348,7 @@ impl Default for MtaRouteInbuxaRelay {
     }
 }
 
-impl IntoValue for MtaRouteInbuxaRelay {
+impl IntoValue for MtaRouteHearthMailRelay {
     fn into_value(self) -> JmapValue<'static> {
         let mut map = jmap_tools::Map::with_capacity(4);
         map.insert_unchecked(Property::Relays, self.relays.into_value());
@@ -27356,7 +27358,7 @@ impl IntoValue for MtaRouteInbuxaRelay {
     }
 }
 
-impl RegistryJsonPropertyPatch for MtaRouteInbuxaRelay {
+impl RegistryJsonPropertyPatch for MtaRouteHearthMailRelay {
     fn patch_property<'x>(
         &mut self,
         mut pointer: JsonPointerPatch<'_>,
@@ -27826,7 +27828,7 @@ impl MtaStageConnect {
         ExpressionContext {
             expr: &self.smtp_greeting,
             default: Some(Expression {
-                else_: "system('hostname') + ' inbuxa ESMTP at your service'".to_string(),
+                else_: "system('hostname') + ' Hearth Mail ESMTP at your service'".to_string(),
                 ..Default::default()
             }),
             property: Property::SmtpGreeting,
@@ -27890,7 +27892,7 @@ impl Default for MtaStageConnect {
     fn default() -> Self {
         Self {
             smtp_greeting: Expression {
-                else_: "system('hostname') + ' inbuxa ESMTP at your service'".to_string(),
+                else_: "system('hostname') + ' Hearth Mail ESMTP at your service'".to_string(),
                 ..Default::default()
             },
             hostname: Expression {
@@ -29140,8 +29142,8 @@ impl Default for MySqlSettings {
         Self {
             host: Default::default(),
             port: 3306u64,
-            database: "inbuxa".to_string(),
-            auth_username: Some("inbuxa".to_string()),
+            database: "hearth_mail".to_string(),
+            auth_username: Some("hearth_mail".to_string()),
             auth_secret: Default::default(),
         }
     }
@@ -29298,8 +29300,8 @@ impl Default for MySqlStore {
             read_replicas: Default::default(),
             host: Default::default(),
             port: 3306u64,
-            database: "inbuxa".to_string(),
-            auth_username: Some("inbuxa".to_string()),
+            database: "hearth_mail".to_string(),
+            auth_username: Some("hearth_mail".to_string()),
             auth_secret: Default::default(),
         }
     }
@@ -29460,7 +29462,7 @@ impl Default for NatsCoordinator {
             no_echo: true,
             use_tls: false,
             auth_secret: Default::default(),
-            auth_username: Some("inbuxa".to_string()),
+            auth_username: Some("hearth_mail".to_string()),
             credentials: Default::default(),
         }
     }
@@ -30032,7 +30034,7 @@ impl Pickle for OidcDirectory {
         this.claim_name = Pickle::unpickle(stream)?;
         this.claim_groups = Pickle::unpickle(stream)?;
         this.member_tenant_id = Pickle::unpickle(stream)?;
-        // inbuxa: http-directory-services-13: version 2 of both x:Directory
+        // Hearth Mail: http-directory-services-13: version 2 of both x:Directory
         // and x:Bootstrap, the two objects this is stored in. A directory
         // saved before keeps accepting opaque tokens its user info endpoint
         // accepts, as it always did; a new one refuses them by default.
@@ -30216,7 +30218,7 @@ impl Default for OidcProvider {
     fn default() -> Self {
         Self {
             auth_code_max_attempts: 3u64,
-            // inbuxa: registration required, anonymous registration off (docs/spec/contract.md C-5)
+            // Hearth Mail: registration required, anonymous registration off (docs/spec/contract.md C-5)
             anonymous_client_registration: false,
             require_client_registration: true,
             auth_code_expiry: Duration::from_millis(600000),
@@ -30698,8 +30700,8 @@ impl Default for PostgreSqlSettings {
         Self {
             host: Default::default(),
             port: 5432u64,
-            database: "inbuxa".to_string(),
-            auth_username: Some("inbuxa".to_string()),
+            database: "hearth_mail".to_string(),
+            auth_username: Some("hearth_mail".to_string()),
             auth_secret: Default::default(),
             options: Default::default(),
         }
@@ -30843,8 +30845,8 @@ impl Default for PostgreSqlStore {
             read_replicas: Default::default(),
             host: Default::default(),
             port: 5432u64,
-            database: "inbuxa".to_string(),
-            auth_username: Some("inbuxa".to_string()),
+            database: "hearth_mail".to_string(),
+            auth_username: Some("hearth_mail".to_string()),
             auth_secret: Default::default(),
             options: Default::default(),
         }
@@ -32149,7 +32151,7 @@ impl Default for RedisClusterStore {
         Self {
             urls: Map::new(vec!["redis://127.0.0.1".to_string()]),
             timeout: Duration::from_millis(10000),
-            auth_username: Some("inbuxa".to_string()),
+            auth_username: Some("hearth_mail".to_string()),
             auth_secret: Default::default(),
             max_retry_wait: Default::default(),
             min_retry_wait: Default::default(),
@@ -32316,7 +32318,7 @@ impl Default for RedisSentinelStore {
             urls: Map::new(vec!["redis://127.0.0.1:26379".to_string()]),
             service_name: "mymaster".to_string(),
             timeout: Duration::from_millis(10000),
-            auth_username: Some("inbuxa".to_string()),
+            auth_username: Some("hearth_mail".to_string()),
             auth_secret: Default::default(),
             sentinel_username: Default::default(),
             sentinel_secret: Default::default(),
@@ -39722,7 +39724,7 @@ impl RegistryJsonPropertyPatch for SpamRuleUrl {
 
 impl ObjectImpl for SpamSettings {
     const FLAGS: u64 = OBJ_SINGLETON;
-    // inbuxa: version 1 adds scanQrCodes (#401)
+    // Hearth Mail: version 1 adds scanQrCodes (#401)
     const VERSION: u8 = 1;
     const OBJECT: ObjectType = ObjectType::SpamSettings;
 
@@ -39783,7 +39785,7 @@ impl Pickle for SpamSettings {
         this.score_spam = Pickle::unpickle(stream)?;
         this.trust_replies = Pickle::unpickle(stream)?;
         this.spam_filter_rules_url = Pickle::unpickle(stream)?;
-        // inbuxa: #401, stored from version 1
+        // Hearth Mail: #401, stored from version 1
         if stream.version() >= 1 {
             this.scan_qr_codes = Pickle::unpickle(stream)?;
         }
@@ -41259,7 +41261,7 @@ impl ObjectImpl for Task {
     // hearth: 1: a DnsManagement task ends with removeRecords, domainName,
     // dnsServerId and origin. They follow everything version 0 stores and a
     // task is never stored inside another object, so a version 0 reader
-    // (inbuxa, the rollback) reads its fields and stops.
+    // (Hearth Mail, the rollback) reads its fields and stops.
     const VERSION: u8 = 1;
     const OBJECT: ObjectType = ObjectType::Task;
 
@@ -43278,7 +43280,7 @@ impl RegistryJsonPropertyPatch for TaskTlsReport {
 
 impl ObjectImpl for Tenant {
     const FLAGS: u64 = OBJ_SEQ_ID;
-    // inbuxa: 1: logoDark (branding BT-27); 2: passkeysAllowed (passkeys)
+    // Hearth Mail: 1: logoDark (branding BT-27); 2: passkeysAllowed (passkeys)
     const VERSION: u8 = 2;
     const OBJECT: ObjectType = ObjectType::Tenant;
 
@@ -43335,11 +43337,11 @@ impl Pickle for Tenant {
         this.roles = Pickle::unpickle(stream)?;
         this.permissions = Pickle::unpickle(stream)?;
         this.quotas = Pickle::unpickle(stream)?;
-        // inbuxa: branding BT-27, stored from version 1
+        // Hearth Mail: branding BT-27, stored from version 1
         if stream.version() >= 1 {
             this.logo_dark = Pickle::unpickle(stream)?;
         }
-        // inbuxa: passkeys spec, stored from version 2
+        // Hearth Mail: passkeys spec, stored from version 2
         if stream.version() >= 2 {
             this.passkeys_allowed = Pickle::unpickle(stream)?;
         }
@@ -45212,7 +45214,7 @@ impl RegistryJsonPropertyPatch for TraceValueUnsignedInt {
 
 impl ObjectImpl for Tracer {
     const FLAGS: u64 = 0;
-    // inbuxa: 3, as x:Bootstrap, which holds a tracer too: a Log tracer's
+    // Hearth Mail: 3, as x:Bootstrap, which holds a tracer too: a Log tracer's
     // format (#456) is stored from version 3 of both
     const VERSION: u8 = 3;
     const OBJECT: ObjectType = ObjectType::Tracer;
@@ -45466,7 +45468,7 @@ impl Pickle for TracerLog {
         this.lossy = Pickle::unpickle(stream)?;
         this.events = Pickle::unpickle(stream)?;
         this.events_policy = Pickle::unpickle(stream)?;
-        // inbuxa: #456, stored from version 3 of x:Tracer and x:Bootstrap
+        // Hearth Mail: #456, stored from version 3 of x:Tracer and x:Bootstrap
         if stream.version() >= 3 {
             this.format = Pickle::unpickle(stream)?;
         }
@@ -45478,7 +45480,7 @@ impl Default for TracerLog {
     fn default() -> Self {
         Self {
             path: Default::default(),
-            prefix: "inbuxa".to_string(),
+            prefix: "hearth-mail".to_string(),
             rotate: LogRotateFrequency::Daily,
             ansi: true,
             multiline: false,
@@ -46439,7 +46441,7 @@ impl Default for WebHook {
             level: TracingLevel::Info,
             lossy: false,
             events: Default::default(),
-            // inbuxa: personal-data catalog, D7: a new webhook sends nothing
+            // Hearth Mail: personal-data catalog, D7: a new webhook sends nothing
             // until its events are chosen
             events_policy: EventPolicy::Include,
         }

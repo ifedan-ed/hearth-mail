@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: internal DMARC and TLS reports are shared by every node. Any node
+//! Hearth Mail: internal DMARC and TLS reports are shared by every node. Any node
 //! that receives mail appends to them, so several nodes can write one report
 //! at once, and the node that sends it may do so while another is appending.
 //! Appends already guard the report's versioned primary key and retry when

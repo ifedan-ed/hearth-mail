@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! `inbuxa:SecurityAcceptance` (security to-do list spec, SS-23 to SS-26):
+//! `hearth-mail:SecurityAcceptance` (security to-do list spec, SS-23 to SS-26):
 //! an accepted item is kept with who, when and why, a note is required,
 //! nothing is edited, only administrators may accept, and every acceptance
 //! made or removed is in the audit log.
@@ -17,8 +17,8 @@ use serde_json::{Value, json};
 
 const USING: &[&str] = &[
     "urn:ietf:params:jmap:core",
-    "urn:inbuxa:jmap",
-    "urn:inbuxa:jmap:registry",
+    "urn:hearth-mail:jmap",
+    "urn:hearth-mail:jmap:registry",
 ];
 
 async fn call(account: &Account, method: &str, mut arguments: Value) -> (String, Value) {
@@ -42,11 +42,11 @@ async fn call(account: &Account, method: &str, mut arguments: Value) -> (String,
 async fn list(account: &Account) -> Vec<Value> {
     let (name, response) = call(
         account,
-        "inbuxa:SecurityAcceptance/get",
+        "hearth-mail:SecurityAcceptance/get",
         json!({"ids": null}),
     )
     .await;
-    assert_eq!(name, "inbuxa:SecurityAcceptance/get", "{response}");
+    assert_eq!(name, "hearth-mail:SecurityAcceptance/get", "{response}");
     response["list"].as_array().unwrap().clone()
 }
 
@@ -57,7 +57,7 @@ pub async fn test(test: &mut TestServer) {
     // Accepted, with the server's who and when
     let (_, response) = call(
         &admin,
-        "inbuxa:SecurityAcceptance/set",
+        "hearth-mail:SecurityAcceptance/set",
         json!({"create": {
             "plain": {
                 "check": "SS-1",
@@ -106,7 +106,7 @@ pub async fn test(test: &mut TestServer) {
     // server sets can't be sent
     let (_, response) = call(
         &admin,
-        "inbuxa:SecurityAcceptance/set",
+        "hearth-mail:SecurityAcceptance/set",
         json!({"create": {
             "nonote": {"check": "SS-1", "acceptedValue": true, "note": "   "},
             "nocheck": {"check": "SS-99", "acceptedValue": true, "note": "x"},
@@ -131,7 +131,7 @@ pub async fn test(test: &mut TestServer) {
     // Replaced, never edited
     let (name, response) = call(
         &admin,
-        "inbuxa:SecurityAcceptance/set",
+        "hearth-mail:SecurityAcceptance/set",
         json!({"update": {plain_id.as_str(): {"note": "changed"}}}),
     )
     .await;
@@ -150,18 +150,23 @@ pub async fn test(test: &mut TestServer) {
         .await;
     let (name, response) = call(
         &user,
-        "inbuxa:SecurityAcceptance/set",
+        "hearth-mail:SecurityAcceptance/set",
         json!({"create": {"x": {"check": "SS-1", "acceptedValue": true, "note": "mine"}}}),
     )
     .await;
     assert_eq!(name, "error", "a user accepted an item: {response}");
-    let (name, response) = call(&user, "inbuxa:SecurityAcceptance/get", json!({"ids": null})).await;
+    let (name, response) = call(
+        &user,
+        "hearth-mail:SecurityAcceptance/get",
+        json!({"ids": null}),
+    )
+    .await;
     assert_eq!(name, "error", "a user read acceptances: {response}");
 
     // Removed
     let (_, response) = call(
         &admin,
-        "inbuxa:SecurityAcceptance/set",
+        "hearth-mail:SecurityAcceptance/set",
         json!({"destroy": [plain_id, "zzzzzz"]}),
     )
     .await;
@@ -178,12 +183,12 @@ pub async fn test(test: &mut TestServer) {
     // what
     let (_, response) = call(
         &admin,
-        "inbuxa:AuditEvent/query",
-        json!({"filter": {"targetKind": "inbuxa:SecurityAcceptance"}}),
+        "hearth-mail:AuditEvent/query",
+        json!({"filter": {"targetKind": "hearth-mail:SecurityAcceptance"}}),
     )
     .await;
     let ids = response["ids"].clone();
-    let (_, response) = call(&admin, "inbuxa:AuditEvent/get", json!({"ids": ids})).await;
+    let (_, response) = call(&admin, "hearth-mail:AuditEvent/get", json!({"ids": ids})).await;
     let events = response["list"].as_array().unwrap();
     let created = events
         .iter()
@@ -209,7 +214,7 @@ pub async fn test(test: &mut TestServer) {
     // Cleared for the tests that follow
     call(
         &admin,
-        "inbuxa:SecurityAcceptance/set",
+        "hearth-mail:SecurityAcceptance/set",
         json!({"destroy": [relay_id]}),
     )
     .await;

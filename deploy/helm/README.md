@@ -1,7 +1,7 @@
 # Hearth Mail on Kubernetes
 
 The chart in `hearth-mail/` runs one Hearth Mail server with Unbound as its
-DNS resolver (a sidecar), and the admin console. PostgreSQL is yours: any
+DNS resolver (a sidecar). PostgreSQL is yours: any
 PostgreSQL 14 or later the cluster can reach.
 
 ## Install
@@ -27,10 +27,16 @@ the domain and the first real administrator, then upgrade with
   senders' real addresses).
 - JMAP, the API and the web pages: Service `<release>-hearth-mail-http`,
   port 8080, for your ingress at `publicUrl`.
-- The admin console: Service `<release>-hearth-mail-admin`, port 8080.
 - One replica (below).
 
-The admin console signs administrators in with the server's own sign-in
+No admin console ships with Hearth Mail since 2026-12-06: upstream's
+console speaks upstream's wire names, which this server no longer answers.
+A server of a Hearth installation is administered from Hearth's
+Administration; a server on its own through the management API (JMAP, with
+an administrator's API key). The sign-in settings below still decide who
+may sign a console's client in, for a console built for these names.
+
+A console signs administrators in with the server's own sign-in
 page (`console.signIn=own`, the default). For a server that belongs to a
 Hearth installation, `console.signIn=hearth` with `adminUrl`,
 `console.hearth.url` and a Secret holding Hearth's public key
@@ -43,11 +49,11 @@ ActiveSync's DAV bridge: set `dav.url` to the cloud's DAV root. The other
 `dav` values are set for a Hearth in the same cluster (the phone's own
 password, Hearth sends meeting mail, nothing is made in Hearth, private
 addresses only); `values.yaml` says what each is and what Nextcloud takes.
-`activesync: "off"` turns ActiveSync off (`INBUXA_ACTIVESYNC`).
+`activesync: "off"` turns ActiveSync off (`HEARTH_MAIL_ACTIVESYNC`).
 
 `values.yaml` lists every setting. For a server that belongs to a Hearth
 installation, the channel to Hearth (the repository's README,
-`INBUXA_HEARTH_URL`) is `hearth.url`, Hearth's internal listener, plus a
+`HEARTH_MAIL_HEARTH_URL`) is `hearth.url`, Hearth's internal listener, plus a
 Secret holding the shared key (`hearth.keySecret.name`); the chart
 refuses one without the other.
 
@@ -60,7 +66,7 @@ senders retry for the few seconds in between. It is one replica by design:
 - Nothing of the server's state is on the pod's disk. With PostgreSQL for
   everything, the queue, certificates, DKIM keys, Sieve scripts and task
   locks are in the database, so the pod can move to another node freely.
-  The 1Gi claim on /var/lib/inbuxa is for a mailbox migration's work
+  The 1Gi claim on /var/lib/hearth-mail is for a mailbox migration's work
   folder only.
 - Two servers need a cluster coordinator (NATS, Redis, Kafka or Zenoh) so
   they share work and notifications. The chart sets none up and our tests
@@ -111,8 +117,8 @@ password from a Secret, and the chart adds a ClusterIP Service
     helm upgrade mail deploy/helm/hearth-mail -n mail --reuse-values \
       --set metrics.enabled=true,metrics.secret.name=hearth-mail-scrape
 
-The chart sets `INBUXA_METRICS_PROMETHEUS_USERNAME` (from the Secret) and
-`INBUXA_METRICS_PROMETHEUS_SECRET_FILE` (the mounted password); these
+The chart sets `HEARTH_MAIL_METRICS_PROMETHEUS_USERNAME` (from the Secret) and
+`HEARTH_MAIL_METRICS_PROMETHEUS_SECRET_FILE` (the mounted password); these
 take precedence over a metrics setting in the store. With the Prometheus
 Operator, `metrics.serviceMonitor.enabled=true` adds a ServiceMonitor that
 scrapes that Service with the same Secret; `metrics.serviceMonitor.labels`
@@ -140,8 +146,6 @@ wrong database peer would cut the server off from its store. With
   on plain http (the channel to Hearth's internal listener, `hearth.url`;
   the DAV bridge; the console sign-in), an OTLP collector, or a
   migration's IMAP source.
-- The admin console takes port 8080 from `networkPolicy.adminFrom` (empty
-  means anyone); its egress is not limited.
 
 ## DNS
 

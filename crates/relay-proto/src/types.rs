@@ -21,7 +21,7 @@ pub mod type_name {
     pub const RELAY_EVENT: &str = "RelayEvent";
 }
 
-/// The `urn:inbuxa:jmap:relay` capability object in the session.
+/// The `urn:hearth-mail:jmap:relay` capability object in the session.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Capability {

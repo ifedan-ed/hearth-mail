@@ -115,7 +115,7 @@ impl MysqlStore {
         bounded(conn, result, limit)
     }
 
-    /// inbuxa: every document's value of one unsigned field in an account,
+    /// Hearth Mail: every document's value of one unsigned field in an account,
     /// in one round trip (see the PostgreSQL backend).
     pub async fn unsigned_values(
         &self,
@@ -190,7 +190,7 @@ impl MysqlStore {
     }
 }
 
-// inbuxa: InnoDB's default full-text stopword list
+// Hearth Mail: InnoDB's default full-text stopword list
 // (INFORMATION_SCHEMA.INNODB_FT_DEFAULT_STOPWORD) and innodb_ft_min_token_size
 // default; words outside these are not in a FULLTEXT index.
 const FT_STOPWORDS: &[&str] = &[
@@ -240,7 +240,7 @@ fn build_filter(query: &mut String, filters: &[SearchFilter]) -> Vec<Value> {
                             let mut unindexed = Vec::new();
 
                             for item in WordTokenizer::new(value, MAX_TOKEN_LENGTH) {
-                                // inbuxa: InnoDB never indexes stopwords ("com",
+                                // Hearth Mail: InnoDB never indexes stopwords ("com",
                                 // "de", "www", ...) or words under
                                 // innodb_ft_min_token_size, and a required
                                 // (+word) term it has not indexed matches no row,

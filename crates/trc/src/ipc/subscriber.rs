@@ -107,7 +107,7 @@ impl SubscriberBuilder {
         self
     }
 
-    /// Registers the subscriber with the collector. inbuxa: one registered
+    /// Registers the subscriber with the collector. Hearth Mail: one registered
     /// under the id of a running subscriber replaces it, handing over at an
     /// event boundary; the old one's channel then closes.
     pub fn register(self) -> (mpsc::Sender<EventBatch>, mpsc::Receiver<EventBatch>) {

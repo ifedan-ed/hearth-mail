@@ -8,7 +8,7 @@
 //! memory and in the state directory.
 
 use crate::state::{Paths, read_json, write_json};
-use inbuxa_relay_proto::{
+use hearth_mail_relay_proto::{
     b64,
     recipient::{self, Lookup, RecipientDomain, RecipientHash},
 };
@@ -154,11 +154,12 @@ impl Recipients {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use inbuxa_relay_proto::recipient::hash;
+    use hearth_mail_relay_proto::recipient::hash;
 
     #[test]
     fn replace_apply_persist() {
-        let dir = std::env::temp_dir().join(format!("inbuxa-relay-rcpt-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hearth-mail-relay-rcpt-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let paths = Paths::new(&dir);

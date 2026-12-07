@@ -509,7 +509,7 @@ fn build_index(
 
             batch.add(ValueClass::Quota, value);
 
-            // inbuxa: MT-20: the tenant is the data owner's, set at commit
+            // Hearth Mail: MT-20: the tenant is the data owner's, set at commit
             batch.add(
                 ValueClass::TenantQuota(tenant_id.unwrap_or(TENANT_OF_ACCOUNT)),
                 value,
@@ -729,7 +729,7 @@ fn merge_index(
             let value = new_used as i64 - old_used as i64;
             batch.add(ValueClass::Quota, value);
 
-            // inbuxa: MT-20: the tenant is the data owner's, set at commit
+            // Hearth Mail: MT-20: the tenant is the data owner's, set at commit
             batch.add(
                 ValueClass::TenantQuota(tenant_id.unwrap_or(TENANT_OF_ACCOUNT)),
                 value,

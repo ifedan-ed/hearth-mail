@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: bearer tokens are never offered or accepted on a clear-text
+//! Hearth Mail: bearer tokens are never offered or accepted on a clear-text
 //! connection, even with plain-text sign-in allowed. Password sign-in
 //! there keeps following that setting.
 

@@ -9,7 +9,7 @@
 //! A domain moves into a tenant only from no tenant, and out of one only back
 //! to no tenant. Moving in, its principals (accounts, groups, mailing lists)
 //! and DKIM keys move with it, after the tenant's limits are checked, its
-//! accounts' disk quotas included (inbuxa-admin#257). Moving
+//! accounts' disk quotas included (hearth-mail-admin#257). Moving
 //! out is refused while any principal on it is in the tenant; with none, its
 //! DKIM keys move out with it. A principal on it in a third tenant blocks
 //! either move, and so does any link the move would carry across a tenant
@@ -46,7 +46,7 @@ pub enum Refusal {
     /// The destination tenant's limit would be crossed.
     Limit(LimitReached),
     /// The accounts moving in have more disk quota between them than the
-    /// destination has left to give (inbuxa-admin#257).
+    /// destination has left to give (hearth-mail-admin#257).
     DiskQuota {
         /// Already given to the tenant's accounts.
         allocated: u64,
@@ -189,7 +189,7 @@ pub async fn plan(
             }
         }
 
-        // inbuxa-admin#257: and the disk space its accounts were given
+        // hearth-mail-admin#257: and the disk space its accounts were given
         if adding_disk > 0
             && let Some(limit) = limit(TenantStorageQuota::MaxDiskQuota).filter(|limit| *limit > 0)
         {

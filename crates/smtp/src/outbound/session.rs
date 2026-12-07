@@ -123,7 +123,7 @@ impl MessageWrapper {
             };*/
         }
 
-        // inbuxa: a journal report's original can't be re-encoded, so a server
+        // Hearth Mail: a journal report's original can't be re-encoded, so a server
         // that can't take its body whole doesn't get it. Refusing here keeps
         // the report in the built-in journal (JR-7) rather than risk a changed
         // copy in the archive.
@@ -194,7 +194,7 @@ impl MessageWrapper {
                 continue;
             }
 
-            // inbuxa: queued before the queue refused such addresses
+            // Hearth Mail: queued before the queue refused such addresses
             if !is_smtp_path(rcpt.address()) {
                 trc::event!(
                     Delivery(DeliveryEvent::RcptToRejected),
@@ -449,7 +449,7 @@ impl MessageWrapper {
         smtp_client.quit().await;
     }
 
-    /// inbuxa: whether the server can take a journal report's body as it is.
+    /// Hearth Mail: whether the server can take a journal report's body as it is.
     /// Every other message is sent as before.
     fn journal_body_fits(&self, capabilities: &EhloResponse<String>) -> bool {
         if !self.has_flag(FROM_JOURNAL) {
@@ -471,7 +471,7 @@ impl MessageWrapper {
         if capabilities.has_capability(EXT_SIZE) {
             let _ = write!(mail_from, " SIZE={}", self.message.size);
         }
-        // inbuxa: journal reports declare their body (journal_body_fits has
+        // Hearth Mail: journal reports declare their body (journal_body_fits has
         // checked the server takes it)
         if self.has_flag(FROM_JOURNAL) {
             if self.has_flag(MAIL_BODY_BINARYMIME) {
@@ -493,7 +493,7 @@ impl MessageWrapper {
                 mail_from.push_str(" RET=HDRS");
             }
             if let Some(env_id) = &self.message.env_id {
-                // inbuxa: as xtext, so the value stays inside this line
+                // Hearth Mail: as xtext, so the value stays inside this line
                 let _ = write!(mail_from, " ENVID={}", xtext(env_id));
             }
         }
@@ -612,7 +612,7 @@ mod tests {
         assert!(!plain.build_mail_from(&server(0)).contains("BODY="));
     }
 
-    // inbuxa: the envelope id goes out as xtext, so whatever it holds stays
+    // Hearth Mail: the envelope id goes out as xtext, so whatever it holds stays
     // inside the MAIL FROM line
     #[test]
     fn envelope_id_goes_out_as_xtext() {

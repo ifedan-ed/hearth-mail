@@ -25,7 +25,7 @@ mail-builder = { version = "1.0" }
 mail-auth = { version = "0.13", features = ["generate", "arc"] }
 tokio = { version = "1.53", features = ["rt"] }
 hyper = { version = "1.11.1", features = ["server", "http1", "http2"] }
-inbuxa-features = { path = "../features" }
+hearth-mail-features = { path = "../features" }
 hyper-util = { version = "0.1.20", features = ["tokio"] }
 http-body-util = "0.1.5"
 async-stream = "0.3.6"
@@ -39,8 +39,8 @@ form-data = { version = "0.6.0", features = ["sync"], default-features = false }
 mime = "0.3.17"
 percent-encoding = "2.3.2"
 hashify = { version = "0.2" }
-webauthn-rs = { version = "0.6.2", features = ["danger-allow-state-serialisation", "danger-credential-internals", "conditional-ui"] } # inbuxa: passkeys
-webauthn-rs-proto = "0.6.2" # inbuxa: passkeys
+webauthn-rs = { version = "0.6.2", features = ["danger-allow-state-serialisation", "danger-credential-internals", "conditional-ui"] } # Hearth Mail: passkeys
+webauthn-rs-proto = "0.6.2" # Hearth Mail: passkeys
 
 [dev-dependencies]
 flate2 = "1.1"

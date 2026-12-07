@@ -24,7 +24,7 @@ use types::id::Id;
 pub async fn test(test: &TestServer) {
     println!("Running Mailbox tests...");
 
-    // INBUXA (#374): with no default folders configured, a new account gets
+    // Hearth Mail (#374): with no default folders configured, a new account gets
     // the five system folders plus Archive.
     let fresh = test
         .create_user_account(

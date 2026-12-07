@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: what an install from before the rename carries over (SPEC.md
+//! Hearth Mail: what an install from before the rename carries over (SPEC.md
 //! §2.4). The web interface's OAuth client is retired rather than kept as an
 //! alias, and a trained spam filter moves to its new keys.
 

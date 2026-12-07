@@ -77,16 +77,16 @@ pub enum Capability {
     PrincipalsOwner = 1 << 13,
     #[serde(rename(serialize = "urn:ietf:params:jmap:mail:share"))]
     MailShare = 1 << 16,
-    #[serde(rename(serialize = "urn:inbuxa:jmap:registry"))]
+    #[serde(rename(serialize = "urn:hearth-mail:jmap:registry"))]
     Stalwart = 1 << 17,
     #[serde(rename(serialize = "urn:ietf:params:jmap:webpush-vapid"))]
     WebPushVapid = 1 << 18,
     #[serde(rename(serialize = "urn:ietf:params:jmap:emailpush"))]
     EmailPush = 1 << 19,
-    // inbuxa: the fork's own capability (contract C-1, multi-tenancy MT-22)
-    #[serde(rename(serialize = "urn:inbuxa:jmap"))]
-    Inbuxa = 1 << 20,
-    // inbuxa: Fastmail's Masked Email API (masked email)
+    // Hearth Mail: the fork's own capability (contract C-1, multi-tenancy MT-22)
+    #[serde(rename(serialize = "urn:hearth-mail:jmap"))]
+    HearthMail = 1 << 20,
+    // Hearth Mail: Fastmail's Masked Email API (masked email)
     #[serde(rename(serialize = "https://www.fastmail.com/dev/maskedemail"))]
     FastmailMaskedEmail = 1 << 21,
 }
@@ -114,17 +114,17 @@ pub enum Capabilities {
     Blob(BlobCapabilities),
     Principals(PrincipalCapabilities),
     WebPush(WebPushCapabilities),
-    Inbuxa(InbuxaAccountCapabilities),
-    // inbuxa: AL-7
-    InbuxaDelegated(InbuxaDelegatedCapabilities),
+    HearthMail(HearthMailAccountCapabilities),
+    // Hearth Mail: AL-7
+    HearthMailDelegated(HearthMailDelegatedCapabilities),
     Empty(EmptyCapabilities),
 }
 
-/// inbuxa: `urn:inbuxa:jmap` on a locked account delegated to the signed-in
+/// Hearth Mail: `urn:hearth-mail:jmap` on a locked account delegated to the signed-in
 /// principal (audit-hold-lock spec, AL-7), so a client can tell it from an
 /// ordinary share without guessing from `isReadOnly`.
 #[derive(Debug, Clone, serde::Serialize)]
-pub struct InbuxaDelegatedCapabilities {
+pub struct HearthMailDelegatedCapabilities {
     pub delegation: DelegationInfo,
 }
 
@@ -144,9 +144,9 @@ pub struct DelegationInfo {
     pub until: Option<String>,
 }
 
-/// inbuxa: `urn:inbuxa:jmap` on the signed-in principal's own account.
+/// Hearth Mail: `urn:hearth-mail:jmap` on the signed-in principal's own account.
 #[derive(Debug, Clone, serde::Serialize)]
-pub struct InbuxaAccountCapabilities {
+pub struct HearthMailAccountCapabilities {
     /// The logo that applies to the principal (MT-22): a URL or a data URL.
     #[serde(rename(serialize = "logo"))]
     pub logo: Option<String>,
@@ -326,10 +326,10 @@ impl Capability {
             Capability::Principals => "urn:ietf:params:jmap:principals",
             Capability::PrincipalsOwner => "urn:ietf:params:jmap:principals:owner",
             Capability::MailShare => "urn:ietf:params:jmap:mail:share",
-            Capability::Stalwart => "urn:inbuxa:jmap:registry",
+            Capability::Stalwart => "urn:hearth-mail:jmap:registry",
             Capability::WebPushVapid => "urn:ietf:params:jmap:webpush-vapid",
             Capability::EmailPush => "urn:ietf:params:jmap:emailpush",
-            Capability::Inbuxa => "urn:inbuxa:jmap",
+            Capability::HearthMail => "urn:hearth-mail:jmap",
             Capability::FastmailMaskedEmail => "https://www.fastmail.com/dev/maskedemail",
         }
     }
@@ -442,16 +442,16 @@ impl Capability {
             "urn:ietf:params:jmap:principals" => Capability::Principals,
             "urn:ietf:params:jmap:principals:owner" => Capability::PrincipalsOwner,
             "urn:ietf:params:jmap:mail:share" => Capability::MailShare,
-            "urn:inbuxa:jmap:registry" => Capability::Stalwart,
+            "urn:hearth-mail:jmap:registry" => Capability::Stalwart,
             "urn:ietf:params:jmap:webpush-vapid" => Capability::WebPushVapid,
             "urn:ietf:params:jmap:emailpush" => Capability::EmailPush,
-            "urn:inbuxa:jmap" => Capability::Inbuxa,
+            "urn:hearth-mail:jmap" => Capability::HearthMail,
             "https://www.fastmail.com/dev/maskedemail" => Capability::FastmailMaskedEmail,
         )
     }
 }
 
-// inbuxa: a request's `using`. A capability the server doesn't know is kept,
+// Hearth Mail: a request's `using`. A capability the server doesn't know is kept,
 // not a parse error, so the request fails with unknownCapability naming it
 // (RFC 8620, section 3.6.1) instead of notRequest.
 //

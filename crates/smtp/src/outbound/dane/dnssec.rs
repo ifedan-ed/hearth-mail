@@ -6,12 +6,12 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-// inbuxa: the lookups themselves are in inbuxa-outbound-tls, shared with
-// inbuxa-relay (RL-30); this adds the server's caches and test mocks.
+// Hearth Mail: the lookups themselves are in hearth-mail-outbound-tls, shared with
+// hearth-mail-relay (RL-30); this adds the server's caches and test mocks.
 
 use common::Server;
-use inbuxa_outbound_tls::dnssec::{self, Resolvers};
-pub use inbuxa_outbound_tls::dnssec::{DnssecStatus, TlsaResult, least_secure};
+use hearth_mail_outbound_tls::dnssec::{self, Resolvers};
+pub use hearth_mail_outbound_tls::dnssec::{DnssecStatus, TlsaResult, least_secure};
 use mail_auth::{MX, RecordSet, common::resolver::ToFqdn};
 use std::{
     future::Future,

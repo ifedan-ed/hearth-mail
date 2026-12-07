@@ -52,7 +52,7 @@ impl PrincipalGet for Server {
             .await
             .caused_by(trc::location!())?;
 
-        // inbuxa: with directory queries off, only the accounts this one already
+        // Hearth Mail: with directory queries off, only the accounts this one already
         // has to do with, so it can still put a name to who it shares with.
         if !self.can_read_directory(access_token) {
             principal_ids &= self.known_accounts(access_token).await?;

@@ -4,12 +4,12 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: passkeys (passkeys spec): registration (PK-6 to PK-8) and
+//! Hearth Mail: passkeys (passkeys spec): registration (PK-6 to PK-8) and
 //! sign-in (PK-9 to PK-12).
 //!
 //! Registration:
 //!
-//! `inbuxa:Passkey/set` create hands back a URL to `/passkey/register` with
+//! `hearth-mail:Passkey/set` create hands back a URL to `/passkey/register` with
 //! a single-use ticket. That page posts here twice:
 //!
 //! 1. `start`, with the ticket and the account's password (and TOTP code
@@ -33,10 +33,10 @@ use common::{
     auth::{AccessToken, AuthRequest},
 };
 use directory::Credentials;
+use hearth_mail_features::audit::Via;
+use hearth_mail_features::passkey::{self, Activated, HANDLE_LEN, Passkey};
 use http_proto::{HttpResponse, HttpSessionData, JsonResponse, ToHttpResponse};
-use inbuxa_features::audit::Via;
-use inbuxa_features::passkey::{self, Activated, HANDLE_LEN, Passkey};
-use jmap::inbuxa::passkey::{allowed_for, settings};
+use jmap::hearth_mail::passkey::{allowed_for, settings};
 use registry::schema::{enums::Permission, structs::Authentication};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -132,7 +132,7 @@ pub fn relying_party(
     server: &Server,
     settings: &Authentication,
 ) -> trc::Result<(Webauthn, String)> {
-    let rp_id = jmap::inbuxa::passkey::current_rp_id(server, settings);
+    let rp_id = jmap::hearth_mail::passkey::current_rp_id(server, settings);
     let origin = Url::parse(&server.core.network.http.url_https).map_err(|err| {
         trc::AuthEvent::Error
             .into_err()
@@ -140,7 +140,7 @@ pub fn relying_party(
             .reason(err)
     })?;
     let webauthn = WebauthnBuilder::new(&rp_id, &origin)
-        .and_then(|builder| builder.rp_name("inbuxa").build())
+        .and_then(|builder| builder.rp_name("Hearth Mail").build())
         .map_err(|err| {
             trc::AuthEvent::Error
                 .into_err()

@@ -374,7 +374,7 @@ pub fn build(
         )
         .as_bytes(),
     );
-    out.extend_from_slice(format!("X-Inbuxa-Journal: {:x}\r\n", envelope.queue_id).as_bytes());
+    out.extend_from_slice(format!("X-Hearth-Mail-Journal: {:x}\r\n", envelope.queue_id).as_bytes());
     out.extend_from_slice(b"MIME-Version: 1.0\r\n");
     out.extend_from_slice(
         format!(

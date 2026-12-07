@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// inbuxa: a settings reload isn't held back by a DNS lookup, or by objects
+// Hearth Mail: a settings reload isn't held back by a DNS lookup, or by objects
 // that already failed when the running settings were built; an error in an
 // object that built then still refuses it, and says which object.
 

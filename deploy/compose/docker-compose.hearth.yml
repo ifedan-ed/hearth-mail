@@ -11,8 +11,8 @@ services:
   server:
     environment:
       # Hearth's address, e.g. https://hearth.example.org
-      INBUXA_CONSOLE_HEARTH_URL: ${HEARTH_MAIL_HEARTH_URL:?set HEARTH_MAIL_HEARTH_URL in .env}
+      HEARTH_MAIL_CONSOLE_HEARTH_URL: ${HEARTH_MAIL_HEARTH_URL:?set HEARTH_MAIL_HEARTH_URL in .env}
       # Hearth's Ed25519 public key (PEM), mounted below.
-      INBUXA_CONSOLE_HEARTH_KEY_FILE: /run/secrets/hearth-console.pub
+      HEARTH_MAIL_CONSOLE_HEARTH_KEY_FILE: /run/secrets/hearth-console.pub
     volumes:
       - ./secrets/hearth-console.pub:/run/secrets/hearth-console.pub:ro

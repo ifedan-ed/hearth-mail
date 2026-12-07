@@ -13,7 +13,7 @@
 //! each address, whether a DKIM key in DNS matches the one signing. The
 //! console grades them, so its wording can change without a server release.
 //!
-//! Kept in the fork's subspace (`store::SUBSPACE_INBUXA`). Every key starts
+//! Kept in the fork's subspace (`store::SUBSPACE_HEARTH_MAIL`). Every key starts
 //! with `D`, then one byte for the kind:
 //!
 //! - `r` + node id (u64): that node's last report, as JSON.
@@ -25,7 +25,7 @@ pub mod lists;
 
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
 use store::{
-    Deserialize, IterateParams, SUBSPACE_INBUXA, Serialize, Store, ValueKey,
+    Deserialize, IterateParams, SUBSPACE_HEARTH_MAIL, Serialize, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use trc::AddContext;
@@ -270,7 +270,7 @@ fn class(kind: u8, node_id: Option<u64>) -> ValueClass {
         key.extend_from_slice(&node_id.to_be_bytes());
     }
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }

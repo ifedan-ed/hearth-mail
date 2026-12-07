@@ -223,7 +223,7 @@ pub async fn imap_tests() {
             namespace: "spam-traps".into(),
         })
         .await;
-    // inbuxa: the ACL tests share with accounts they have nothing else to do with
+    // Hearth Mail: the ACL tests share with accounts they have nothing else to do with
     admin
         .registry_create_object(registry::schema::structs::Sharing {
             allow_directory_queries: true,

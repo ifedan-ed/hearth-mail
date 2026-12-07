@@ -77,8 +77,8 @@ impl IdentitySet for Server {
                     .addresses()
                     .iter()
                     .any(|e| e == &identity.email)
-                    // inbuxa: ME-11: a live mask of the account's own is an identity too
-                    && !inbuxa_features::masked_email::ops::sends_as(
+                    // Hearth Mail: ME-11: a live mask of the account's own is an identity too
+                    && !hearth_mail_features::masked_email::ops::sends_as(
                         &self.core.storage.data,
                         self.registry(),
                         account_id,

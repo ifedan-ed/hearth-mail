@@ -158,7 +158,7 @@ async fn report_reschedule() {
         }),
         vec![0xff, 0xff],
     );
-    // Hearth Mail: a calendar alarm task as an inbuxa store may hold one
+    // Hearth Mail: a calendar alarm task as an Hearth Mail store may hold one
     // (type id 3, removed with calendars), with a task row behind it that
     // nothing can read any more. Both rows go.
     let calendar_task = SnowflakeIdGenerator::global_id().unwrap();

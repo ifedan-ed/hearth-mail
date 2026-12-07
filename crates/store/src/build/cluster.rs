@@ -30,7 +30,7 @@ use utils::snowflake::{MAX_NODE_ID, SnowflakeIdGenerator};
 const STALE_NODE_TIMEOUT: u64 = 60 * 60; // 1 hour
 const DEAD_NODE_TIMEOUT: u64 = 60 * 60 * 24; // 24 hours
 
-// INBUXA: every node renews its lease once a minute, so the lease doubles as
+// Hearth Mail: every node renews its lease once a minute, so the lease doubles as
 // a heartbeat. A node not heard from in three minutes is reported Stale, which
 // is what Cluster Health on the dashboard counts. Taking over a lease still
 // needs the full hour of silence, so a node that is slow rather than gone
@@ -38,7 +38,7 @@ const DEAD_NODE_TIMEOUT: u64 = 60 * 60 * 24; // 24 hours
 const HEARTBEAT_INTERVAL: u64 = 60; // 1 minute
 const UNRESPONSIVE_NODE_TIMEOUT: u64 = 3 * HEARTBEAT_INTERVAL;
 const MAX_LEASE_RETRIES: u32 = 5;
-// INBUXA: #458, see `release_renamed_lease`.
+// Hearth Mail: #458, see `release_renamed_lease`.
 const RENAMED_LEASE_GRACE: u64 = 2 * HEARTBEAT_INTERVAL;
 const HOSTNAME_MARKER: &str = "node-hostname";
 
@@ -76,7 +76,7 @@ impl RegistryStoreInner {
         Ok(())
     }
 
-    // INBUXA: #458. The lease is keyed by hostname, so renaming a server
+    // Hearth Mail: #458. The lease is keyed by hostname, so renaming a server
     // (the installer sets the container's hostname to the mail host) left the
     // old name's lease behind, reported as a node not responding until it went
     // inactive a day later. Each node keeps the name it last leased under in a
@@ -98,13 +98,13 @@ impl RegistryStoreInner {
     }
 }
 
-// inbuxa: K-C10: the gauge an alert watches. A pod that keeps running but
+// Hearth Mail: K-C10: the gauge an alert watches. A pod that keeps running but
 // can't renew its lease (the store unreachable, say) stops moving it.
 fn lease_renewed() {
     trc::Collector::update_gauge(trc::MetricType::ClusterLeaseRenewed, now());
 }
 
-// INBUXA: #458, the file a node records its leased hostname in.
+// Hearth Mail: #458, the file a node records its leased hostname in.
 // It sits beside the local config file, or inside the directory when the
 // path is one (as in the test harness).
 fn hostname_marker(local_path: &Path) -> PathBuf {
@@ -138,7 +138,7 @@ impl RegistryStore {
         let assert = match slots.iter().find(|slot| slot.node_id == node_id) {
             Some(slot) if slot.is_owned_by(&self.0.env_hostname) => AssertValue::Hash(slot.hash),
             Some(slot) => {
-                // INBUXA: another host took this id after the hour of silence,
+                // Hearth Mail: another host took this id after the hour of silence,
                 // so this node was cut off from the store for longer than
                 // STALE_NODE_TIMEOUT. Keeping the id would mint snowflake ids
                 // that collide with that host's. Step down and claim a fresh
@@ -186,7 +186,7 @@ impl RegistryStore {
         self.release_renamed_lease(&slots).await
     }
 
-    // INBUXA: #458. Drops the lease this node held under its previous
+    // Hearth Mail: #458. Drops the lease this node held under its previous
     // hostname once that lease has missed two renewals, before the dashboard
     // would report it as a node not responding. Only a lease last renewed
     // before this node started counts: the old name stops renewing when the
@@ -384,7 +384,7 @@ impl NodeSlot {
         self.hostname == hostname
     }
 
-    // INBUXA: #458, a lease left under this node's previous hostname: last
+    // Hearth Mail: #458, a lease left under this node's previous hostname: last
     // renewed before this node started, and two renewals missed since.
     fn is_renamed_from(&self, previous: &str, current: &str, started: u64) -> bool {
         previous != current
@@ -427,7 +427,7 @@ impl From<NodeSlot> for ClusterNode {
             last_renewal: UTCDateTime::from_timestamp(slot.last_renewal.cast_signed()),
             node_id: slot.node_id as u64,
             hostname: slot.hostname,
-            // INBUXA: #485, filled in from the store when the node is read
+            // Hearth Mail: #485, filled in from the store when the node is read
             unbound_listeners: Default::default(),
         }
     }
@@ -548,7 +548,7 @@ mod tests {
     }
 }
 
-// INBUXA: #458, a rename against a real store: the same config directory,
+// Hearth Mail: #458, a rename against a real store: the same config directory,
 // the server restarted under a new hostname.
 #[cfg(all(test, feature = "sqlite", feature = "test_mode"))]
 mod rename_tests {
@@ -601,7 +601,8 @@ mod rename_tests {
     }
 
     fn temp_dir(name: &str) -> Dir {
-        let dir = std::env::temp_dir().join(format!("inbuxa-458-{name}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hearth-mail-458-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         Dir(dir)

@@ -127,12 +127,12 @@ impl BroadcastBatch<Vec<BroadcastEvent>> {
                 BroadcastEvent::QueueRefresh => {
                     serialized.push(12u8);
                 }
-                // inbuxa: AL-3
+                // Hearth Mail: AL-3
                 BroadcastEvent::EndSessions(account_id) => {
                     serialized.push(13u8);
                     let _ = serialized.write_leb128(*account_id);
                 }
-                // inbuxa: DL-15
+                // Hearth Mail: DL-15
                 BroadcastEvent::DeliverabilityCheck => {
                     serialized.push(14u8);
                 }
@@ -239,12 +239,12 @@ where
                 10 => Ok(Some(BroadcastEvent::MtaQueueStatus { is_running: true })),
                 11 => Ok(Some(BroadcastEvent::MtaQueueStatus { is_running: false })),
                 12 => Ok(Some(BroadcastEvent::QueueRefresh)),
-                // inbuxa: AL-3
+                // Hearth Mail: AL-3
                 13 => {
                     let account_id = self.messages.next_leb128().ok_or(())?;
                     Ok(Some(BroadcastEvent::EndSessions(account_id)))
                 }
-                // inbuxa: DL-15
+                // Hearth Mail: DL-15
                 14 => Ok(Some(BroadcastEvent::DeliverabilityCheck)),
                 _ => Err(()),
             }

@@ -99,7 +99,7 @@ DESCRIPTIONS = {
         'How long an address blocked for spraying stays blocked',
     ('x:SpamSettings', 'trustContacts'):
         "Never classify messages as spam if the sender is in the recipient's contacts. "
-        'The contacts are asked of Hearth (INBUXA_HEARTH_URL and INBUXA_HEARTH_KEY_FILE); '
+        'The contacts are asked of Hearth (HEARTH_MAIL_HEARTH_URL and HEARTH_MAIL_HEARTH_KEY_FILE); '
         'without those set, nothing is asked.',
     ('x:SpamClassifier', 'learnHamFromCard'):
         "Learn as ham the messages let through because the sender is in the recipient's "

@@ -3,7 +3,7 @@
 token, never a password.
 
 Run it with `python3 tests/e2e/http_basic_auth.py` after
-`cargo build -p inbuxa`. Needs Docker. Working state goes under target/e2e.
+`cargo build -p hearth-mail`. Needs Docker. Working state goes under target/e2e.
 
 Boots the debug binary and checks that:
 - in bootstrap mode, Basic works on JMAP (as permissive CORS does, C-16);
@@ -12,8 +12,8 @@ Boots the debug binary and checks that:
 - DAV still takes Basic, and its 401 still offers it;
 - a token from the sign-in endpoint (`/api/auth`, the password in the body)
   and the token endpoint works on JMAP: the path the front ends use, and the
-  one inbuxa-webmail's password check relies on;
-- INBUXA_HTTP_BASIC_AUTH=all puts Basic back everywhere, an unknown value
+  one hearth-mail-webmail's password check relies on;
+- HEARTH_MAIL_HTTP_BASIC_AUTH=all puts Basic back everywhere, an unknown value
   keeps the default with a warning, and recovery mode accepts Basic.
 
 Passwords are generated into files under target/e2e and never printed.
@@ -24,7 +24,7 @@ import base64, hashlib, json, os, secrets, shutil, subprocess, sys, time, urllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DIR = f"{ROOT}/target/e2e"
-NAME = "inbuxa-basic-auth"
+NAME = "hearth-mail-basic-auth"
 PORT = 18180
 HTTP = f"http://127.0.0.1:{PORT}"
 ADMIN_URL = "http://admin.basic.test"
@@ -58,21 +58,21 @@ def docker(*args, check_rc=True):
 
 def start(env=None):
     args = ["run", "-d", "--name", NAME, "--user", f"{os.getuid()}:{os.getgid()}",
-            "--entrypoint", "/usr/local/bin/inbuxa",
-            "-v", f"{ROOT}/target/debug/inbuxa:/usr/local/bin/inbuxa:ro",
-            "-v", f"{DIR}/etc-basic:/etc/inbuxa", "-v", f"{DIR}/data-basic:/var/lib/inbuxa",
+            "--entrypoint", "/usr/local/bin/hearth-mail",
+            "-v", f"{ROOT}/target/debug/hearth-mail:/usr/local/bin/hearth-mail:ro",
+            "-v", f"{DIR}/etc-basic:/etc/hearth-mail", "-v", f"{DIR}/data-basic:/var/lib/hearth-mail",
             "-p", f"127.0.0.1:{PORT}:8080",
             # A debug build's workers need more than the default stack.
             "-e", "RUST_MIN_STACK=16777216",
-            # Registers inbuxa-admin and inbuxa-webmail (C-6).
-            "-e", f"INBUXA_ADMIN_URL={ADMIN_URL}", "-e", f"INBUXA_WEBMAIL_URL={WEBMAIL_URL}"]
+            # Registers hearth-mail-admin and hearth-mail-webmail (C-6).
+            "-e", f"HEARTH_MAIL_ADMIN_URL={ADMIN_URL}", "-e", f"HEARTH_MAIL_WEBMAIL_URL={WEBMAIL_URL}"]
     env_file = f"{DIR}/secrets/basic-env"
     with open(env_file, "w") as f:
-        f.write(f"INBUXA_WEBMAIL_CLIENT_SECRET={WEBMAIL_SECRET}\n")
+        f.write(f"HEARTH_MAIL_WEBMAIL_CLIENT_SECRET={WEBMAIL_SECRET}\n")
         for key, value in (env or {}).items():
             f.write(f"{key}={value}\n")
     os.chmod(env_file, 0o600)
-    args += ["--env-file", env_file, "stalwartlabs/stalwart:v0.16.22", "--config", "/etc/inbuxa/config.json"]
+    args += ["--env-file", env_file, "stalwartlabs/stalwart:v0.16.22", "--config", "/etc/hearth-mail/config.json"]
     docker(*args)
     for _ in range(120):
         try:
@@ -120,7 +120,7 @@ def challenges(headers):
 
 
 def jmap(authorization, calls):
-    body = json.dumps({"using": ["urn:ietf:params:jmap:core", "urn:inbuxa:jmap:registry"],
+    body = json.dumps({"using": ["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap:registry"],
                        "methodCalls": calls}).encode()
     status, _, raw = request("/jmap/", authorization, "POST", body, "application/json")
     if status != 200:
@@ -142,12 +142,12 @@ def token(user, password):
     """An access token the way a front end gets one: the sign-in endpoint, then
     the token endpoint, with PKCE."""
     verifier = secrets.token_urlsafe(48)
-    answer = sign_in(user, password, "inbuxa-admin", REDIRECT, verifier)
+    answer = sign_in(user, password, "hearth-mail-admin", REDIRECT, verifier)
     if answer.get("type") != "authenticated":
         return None, answer.get("type") or status
     status, _, raw = request("/auth/token", method="POST", content_type="application/x-www-form-urlencoded",
                              body=urllib.parse.urlencode({
-                                 "grant_type": "authorization_code", "client_id": "inbuxa-admin",
+                                 "grant_type": "authorization_code", "client_id": "hearth-mail-admin",
                                  "code": answer["client_code"], "redirect_uri": REDIRECT,
                                  "code_verifier": verifier}).encode())
     if status != 200:
@@ -170,7 +170,7 @@ def main():
 
     # Bootstrap mode: Basic works on JMAP, as it must for the setup wizard.
     recovery = secret_file("basic-recovery")
-    start({"INBUXA_RECOVERY_ADMIN": f"admin:{recovery}"})
+    start({"HEARTH_MAIL_RECOVERY_ADMIN": f"admin:{recovery}"})
     status, _, _ = request("/jmap/session", basic("admin", recovery))
     check(status == 200, "bootstrap mode: Basic works on JMAP")
     got = jmap(basic("admin", recovery), [["x:Bootstrap/get", {"ids": None}, "0"]])
@@ -243,33 +243,33 @@ def main():
         status, _, _ = request("/api/account", f"Bearer {access}")
         check(status == 200, f"a token works on /api/account ({status})")
 
-    # inbuxa-webmail's password check before an app password: its own client,
+    # hearth-mail-webmail's password check before an app password: its own client,
     # its registered redirect URI, a verifier it throws away.
     for password, want in ((user_pw, "authenticated"), ("not-the-password", "failure")):
-        got = sign_in(user, password, "ihasmail-inbuxa", WEBMAIL_REDIRECT, secrets.token_urlsafe(48))
+        got = sign_in(user, password, "ihasmail-hearth-mail", WEBMAIL_REDIRECT, secrets.token_urlsafe(48))
         check(got.get("type") == want, f"the webmail's password check answers {want} ({got.get('type')})")
-    got = sign_in(user, user_pw, "ihasmail-inbuxa", "https://evil.example/cb", secrets.token_urlsafe(48))
+    got = sign_in(user, user_pw, "ihasmail-hearth-mail", "https://evil.example/cb", secrets.token_urlsafe(48))
     check(got.get("type") != "authenticated", f"but not to a redirect URI it didn't register ({got.get('type')})")
 
     # The operator's switch.
-    restart({"INBUXA_HTTP_BASIC_AUTH": "all"})
+    restart({"HEARTH_MAIL_HTTP_BASIC_AUTH": "all"})
     status, _, _ = request("/jmap/session", right)
-    check(status == 200, "INBUXA_HTTP_BASIC_AUTH=all: Basic works on JMAP again")
+    check(status == 200, "HEARTH_MAIL_HTTP_BASIC_AUTH=all: Basic works on JMAP again")
     status, headers, _ = request("/jmap/", None, "POST", b'{"using":[],"methodCalls":[]}', "application/json")
     check("Basic" in challenges(headers), f"and JMAP's 401 offers it again ({challenges(headers)})")
 
-    restart({"INBUXA_HTTP_BASIC_AUTH": "sometimes"})
+    restart({"HEARTH_MAIL_HTTP_BASIC_AUTH": "sometimes"})
     status, _, _ = request("/jmap/session", right)
-    check(status == 401, "an unknown INBUXA_HTTP_BASIC_AUTH keeps Basic refused")
+    check(status == 401, "an unknown HEARTH_MAIL_HTTP_BASIC_AUTH keeps Basic refused")
     logs = docker("logs", NAME, check_rc=False)
-    check("INBUXA_HTTP_BASIC_AUTH" in logs.stdout + logs.stderr, "and says so in the log")
+    check("HEARTH_MAIL_HTTP_BASIC_AUTH" in logs.stdout + logs.stderr, "and says so in the log")
 
-    restart({"INBUXA_HTTP_BASIC_AUTH": "dav"})
+    restart({"HEARTH_MAIL_HTTP_BASIC_AUTH": "dav"})
     status, _, _ = request("/jmap/session", right)
-    check(status == 401, "INBUXA_HTTP_BASIC_AUTH=dav is the default")
+    check(status == 401, "HEARTH_MAIL_HTTP_BASIC_AUTH=dav is the default")
 
     # Recovery mode accepts Basic, for the recovery administrator.
-    restart({"INBUXA_RECOVERY_MODE": "1", "INBUXA_RECOVERY_ADMIN": f"admin:{recovery}"})
+    restart({"HEARTH_MAIL_RECOVERY_MODE": "1", "HEARTH_MAIL_RECOVERY_ADMIN": f"admin:{recovery}"})
     status, _, _ = request("/jmap/session", basic("admin", recovery))
     check(status == 200, "recovery mode: Basic works on JMAP")
 

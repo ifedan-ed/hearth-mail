@@ -1,4 +1,4 @@
-# inbuxa Relay's image (relay spec, RL-31): the inbuxa-relay binary and
+# Hearth Mail Relay's image (relay spec, RL-31): the hearth-mail-relay binary and
 # nothing of the server. It is a static musl build, built natively for the
 # platform asked for (each architecture has its own runner), so the binary
 # taken out of this image for a Release runs on any Linux of that
@@ -7,11 +7,11 @@
 #   docker buildx build -f Dockerfile.relay --platform linux/amd64 .
 #
 # The image runs as an unprivileged user (2001), may bind ports 25 and 443 and
-# nothing more, and keeps its state in /var/lib/inbuxa-relay. It sets
-# INBUXA_RELAY_CONTAINER, so the relay reports selfUpgrade: false and an
+# nothing more, and keeps its state in /var/lib/hearth-mail-relay. It sets
+# HEARTH_MAIL_RELAY_CONTAINER, so the relay reports selfUpgrade: false and an
 # upgrade is a new image (RL-29). On its first run it joins with
-# INBUXA_RELAY_JOIN_TOKEN, or the token in the file
-# INBUXA_RELAY_JOIN_TOKEN_FILE names (a mounted secret).
+# HEARTH_MAIL_RELAY_JOIN_TOKEN, or the token in the file
+# HEARTH_MAIL_RELAY_JOIN_TOKEN_FILE names (a mounted secret).
 #
 # Docker Hub images, pulled through Google's mirror, as in Dockerfile.
 FROM mirror.gcr.io/library/rust:1-alpine3.22 AS builder
@@ -22,24 +22,24 @@ ARG CARGO_AUDITABLE_VERSION=0.7.7
 RUN cargo install --locked "cargo-auditable@${CARGO_AUDITABLE_VERSION}"
 WORKDIR /build
 COPY . .
-RUN cargo auditable build --release --locked -p inbuxa-relay && \
-    install -m 0755 target/release/inbuxa-relay /inbuxa-relay && \
+RUN cargo auditable build --release --locked -p hearth-mail-relay && \
+    install -m 0755 target/release/hearth-mail-relay /hearth-mail-relay && \
     # Static, or it won't run on a host without musl
-    ! ldd /inbuxa-relay 2>/dev/null | grep -q '=>' && \
+    ! ldd /hearth-mail-relay 2>/dev/null | grep -q '=>' && \
     # Set here: the copy below keeps it
-    setcap 'cap_net_bind_service=+ep' /inbuxa-relay && \
+    setcap 'cap_net_bind_service=+ep' /hearth-mail-relay && \
     mkdir -m 0700 /state
 
 # The binary and the CA roots, nothing else (RL-30): no shell, no package
 # manager. The user is a number, as there is no /etc/passwd.
 FROM scratch
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-COPY --from=builder /inbuxa-relay /usr/local/bin/inbuxa-relay
-COPY --from=builder --chown=2001:2001 /state /var/lib/inbuxa-relay
+COPY --from=builder /hearth-mail-relay /usr/local/bin/hearth-mail-relay
+COPY --from=builder --chown=2001:2001 /state /var/lib/hearth-mail-relay
 USER 2001:2001
-WORKDIR /var/lib/inbuxa-relay
-VOLUME ["/var/lib/inbuxa-relay"]
-ENV INBUXA_RELAY_CONTAINER=1
+WORKDIR /var/lib/hearth-mail-relay
+VOLUME ["/var/lib/hearth-mail-relay"]
+ENV HEARTH_MAIL_RELAY_CONTAINER=1
 EXPOSE 25 443
-ENTRYPOINT ["/usr/local/bin/inbuxa-relay"]
-CMD ["run", "--state", "/var/lib/inbuxa-relay"]
+ENTRYPOINT ["/usr/local/bin/hearth-mail-relay"]
+CMD ["run", "--state", "/var/lib/hearth-mail-relay"]

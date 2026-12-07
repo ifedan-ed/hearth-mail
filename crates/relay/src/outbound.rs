@@ -16,7 +16,7 @@ use crate::{
     changelog::{Changelog, Changes},
     state::{set_private, sync_dir, write_atomic},
 };
-use inbuxa_relay_proto::{
+use hearth_mail_relay_proto::{
     time,
     types::{Address, Delivered, DeliveryStatus, Envelope, Outbound, RelaySettings},
 };
@@ -134,7 +134,7 @@ impl Outbox {
                 {
                     Some(meta) => meta,
                     None => {
-                        eprintln!("inbuxa-relay: unreadable outbound entry {id}, skipped");
+                        eprintln!("hearth-mail-relay: unreadable outbound entry {id}, skipped");
                         continue;
                     }
                 };
@@ -528,7 +528,7 @@ mod tests {
 
     fn dir(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!(
-            "inbuxa-relay-outbound-{name}-{}",
+            "hearth-mail-relay-outbound-{name}-{}",
             std::process::id()
         ));
         let _ = fs::remove_dir_all(&d);

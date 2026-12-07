@@ -21,7 +21,7 @@ use trc::{
     serializers::{json::JsonLogLine, text::FmtWriter},
 };
 
-// inbuxa (#456): a Log tracer writes text, as upstream, or one JSON object
+// Hearth Mail (#456): a Log tracer writes text, as upstream, or one JSON object
 // per line.
 enum LogWriter {
     Text(FmtWriter<BufWriter<File>>),
@@ -67,14 +67,14 @@ impl LogWriter {
     }
 }
 
-/// inbuxa (#456): an event as one line of JSON, newline included.
+/// Hearth Mail (#456): an event as one line of JSON, newline included.
 pub(crate) fn json_log_line(event: &Event<EventDetails>, out: &mut Vec<u8>) -> std::io::Result<()> {
     serde_json::to_writer(&mut *out, &JsonLogLine(event)).map_err(std::io::Error::other)?;
     out.push(b'\n');
     Ok(())
 }
 
-// inbuxa: when a Log tracer is started over on the same files (its rotation
+// Hearth Mail: when a Log tracer is started over on the same files (its rotation
 // or format changed), the new one waits for the old one to write what it
 // has queued, so their lines don't interleave. Keyed by path and prefix;
 // each entry is the last tracer's "done" signal, sent when it ends.
@@ -220,7 +220,7 @@ mod tests {
     use super::json_log_line;
     use trc::{Event, EventDetails, EventType, Key, Level, SmtpEvent, Value};
 
-    // inbuxa (#456): a JSON line is one object with typed fields
+    // Hearth Mail (#456): a JSON line is one object with typed fields
     #[test]
     fn json_line_is_one_typed_object() {
         let event = Event {

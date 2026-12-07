@@ -62,7 +62,7 @@ impl DkimManagementTask for Server {
 }
 
 async fn dkim_management(server: &Server, task: &TaskDomainManagement) -> trc::Result<TaskResult> {
-    // inbuxa: a domain that's gone, or no longer rotates its own keys, has
+    // Hearth Mail: a domain that's gone, or no longer rotates its own keys, has
     // nothing for this task to do: it goes quietly instead of failing (#327)
     let Some(domain) = server.registry().object::<Domain>(task.domain_id).await? else {
         return Ok(TaskResult::Ignored);

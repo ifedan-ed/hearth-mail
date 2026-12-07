@@ -167,7 +167,7 @@ impl ToBodyPart for ArchivedMessageMetadataContents {
         let mut parts = vec![part_id].into_iter();
         let mut parts_stack = Vec::new();
         let mut subparts = Vec::with_capacity(1);
-        // inbuxa: a message stored with wrapped part ids can list a part
+        // Hearth Mail: a message stored with wrapped part ids can list a part
         // under itself or under several multiparts, so a multipart's parts
         // are only followed when they come after it, and the walk emits no
         // more parts than the message has
@@ -463,7 +463,7 @@ mod tests {
         count
     }
 
-    // inbuxa: part ids stored as u16 wrapped for a message of more than
+    // Hearth Mail: part ids stored as u16 wrapped for a message of more than
     // 65,535 parts, so a multipart could list itself or an earlier part and
     // the walk never ended; a part is now only followed into the parts after
     // it, and no walk emits more parts than the message has

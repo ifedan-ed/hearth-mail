@@ -10,7 +10,7 @@
 //! it; the server builds the report at that time from data it already keeps
 //! and mails it. The weekly digest is a built-in report (RP-21).
 //!
-//! Kept in the fork's subspace (`store::SUBSPACE_INBUXA`). Every key starts
+//! Kept in the fork's subspace (`store::SUBSPACE_HEARTH_MAIL`). Every key starts
 //! with `G`, then one byte for the kind:
 //!
 //! - `r` + report id (u64): a report, as JSON.
@@ -27,7 +27,7 @@ use chrono::{Datelike, Duration, LocalResult, NaiveDate, TimeZone, Utc};
 use chrono_tz::Tz;
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
 use store::{
-    Deserialize, IterateParams, SUBSPACE_INBUXA, Serialize, Store, ValueKey,
+    Deserialize, IterateParams, SUBSPACE_HEARTH_MAIL, Serialize, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use trc::AddContext;
@@ -353,7 +353,7 @@ pub fn period_label(from: u64, to: u64) -> String {
 #[derive(Debug, Clone, PartialEq, Eq, SerdeSerialize, SerdeDeserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
-    /// Empty means "inbuxa reports".
+    /// Empty means "Hearth Mail reports".
     pub from_name: Option<String>,
     /// Empty means postmaster at the server's default domain.
     pub from_address: Option<String>,
@@ -364,7 +364,7 @@ impl Settings {
         self.from_name
             .as_deref()
             .filter(|n| !n.trim().is_empty())
-            .unwrap_or("inbuxa reports")
+            .unwrap_or("Hearth Mail reports")
     }
 }
 
@@ -406,7 +406,7 @@ fn class_in(feature: u8, kind: u8, id: Option<u64>) -> ValueClass {
         key.extend_from_slice(&id.to_be_bytes());
     }
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }

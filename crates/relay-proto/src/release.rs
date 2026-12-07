@@ -5,17 +5,17 @@
  */
 
 //! Signed relay releases (RL-29). Each release binary comes with a
-//! signature file, `inbuxa-relay-<target>.sig`:
+//! signature file, `hearth-mail-relay-<target>.sig`:
 //!
 //! ```text
-//! inbuxa-relay release 1
+//! hearth-mail-relay release 1
 //! version 27.1.0
 //! target x86_64-linux-musl
 //! sha256 <the binary's SHA-256, 64 hex digits>
 //! signature <Ed25519 over the four lines above, newlines included; base64url>
 //! ```
 //!
-//! The signature is by the inbuxa release key, whose public half is
+//! The signature is by the Hearth Mail release key, whose public half is
 //! compiled in here. The server checks it before handing a release over;
 //! the relay checks it again, with its own target and version.
 
@@ -26,7 +26,7 @@ use aws_lc_rs::{
 };
 use std::{cmp::Ordering, fmt};
 
-/// The inbuxa release keys' public halves (raw Ed25519), as
+/// The Hearth Mail release keys' public halves (raw Ed25519), as
 /// `tools/release/new-relay-keys.sh` printed them on 2026-10-30. A build
 /// without one refuses every upgrade.
 pub const RELEASE_KEYS: &[[u8; 32]] = &[
@@ -47,7 +47,7 @@ pub const RELEASE_KEYS: &[[u8; 32]] = &[
     ],
 ];
 
-const HEADER: &str = "inbuxa-relay release 1";
+const HEADER: &str = "hearth-mail-relay release 1";
 
 /// What a signature file says of its binary.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,9 +71,9 @@ impl fmt::Display for ReleaseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ReleaseError::Unreadable(why) => write!(f, "The signature file is unreadable: {why}"),
-            ReleaseError::NoKey => f.write_str("This build has no inbuxa release key"),
+            ReleaseError::NoKey => f.write_str("This build has no Hearth Mail release key"),
             ReleaseError::BadSignature => {
-                f.write_str("The signature isn't by the inbuxa release key")
+                f.write_str("The signature isn't by the Hearth Mail release key")
             }
             ReleaseError::OtherBinary => f.write_str("The signature is for another binary"),
         }
@@ -326,11 +326,11 @@ mod tests {
     /// made for this test only: the script and this code agree.
     #[test]
     fn openssl_signature() {
-        let key: [u8; 32] = b64::decode("VNaWnerWh2UXOrUMtSWPOKJHtigsUdIWUfzHmXbdgIU")
+        let key: [u8; 32] = b64::decode("vOpAlLwqIOyE5Yijr2OLQnINxZqJ86jaQ8Kjas1x5LQ")
             .unwrap()
             .try_into()
             .unwrap();
-        let file = "inbuxa-relay release 1\n\
+        let file = "hearth-mail-relay release 1\n\
                     version 27.1.0-rc.5\n\
                     target x86_64-linux-musl\n\
                     sha256 ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n\
@@ -341,7 +341,7 @@ mod tests {
     }
 
     const OPENSSL_SIGNATURE: &str =
-        "zRj90ByVN18fmW-GOZ9cvGBK1ZsYYoNvowGsbSBYcslJhgIgmKrYHgRgq1CSIy4G-EzR5uexCzAUoa3FEcluAA";
+        "ZoGU1cWzd1bj8SyQ__cw3PogtE8FqoZF9QjFI1AAPLWN_aUTlLP3za4XKTOnU4qkVCZpBcXeS5OhS5dP_dKDBA";
 
     /// The keys compiled in are the ones the comments name.
     #[test]

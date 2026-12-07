@@ -44,7 +44,7 @@ pub(crate) async fn update_mailbox_cache(
         change_id: 0,
     };
 
-    // inbuxa: one round trip per batch of changed mailboxes (see email.rs)
+    // Hearth Mail: one round trip per batch of changed mailboxes (see email.rs)
     let updated = changed_ids
         .iter()
         .filter(|(_, is_update)| **is_update)

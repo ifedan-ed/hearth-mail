@@ -12,7 +12,7 @@ use email::{
     mailbox::{INBOX_ID, TRASH_ID},
     message::ingest::{EmailIngest, IngestEmail, IngestSource},
 };
-use inbuxa_features::undelete;
+use hearth_mail_features::undelete;
 use mail_parser::MessageParser;
 use registry::schema::{enums::ArchivedItemType, structs::TaskRestoreArchivedItem};
 use store::write::BatchBuilder;
@@ -53,7 +53,7 @@ async fn restore_item(server: &Server, task: &TaskRestoreArchivedItem) -> trc::R
                 .await
                 .caused_by(trc::location!())?;
 
-            // inbuxa: UD-8, UD-11: the item, and where it goes back
+            // Hearth Mail: UD-8, UD-11: the item, and where it goes back
             let data = &server.core.storage.data;
             let Some((item_id, item, extra)) = undelete::records::for_restore(
                 data,
@@ -95,7 +95,7 @@ async fn restore_item(server: &Server, task: &TaskRestoreArchivedItem) -> trc::R
                 return Ok(TaskResult::permanent("Blob not found"));
             };
 
-            // inbuxa: UD-10, UD-14: a restore counts against quota like
+            // Hearth Mail: UD-10, UD-14: a restore counts against quota like
             // anything new, less what the kept copy already counts. Ingest
             // leaves a restore's check to this.
             let counted = undelete::data::counted(data, account_id, item_id)
@@ -133,12 +133,12 @@ async fn restore_item(server: &Server, task: &TaskRestoreArchivedItem) -> trc::R
                 .await
             {
                 Ok(_) => {
-                    // inbuxa: UD-9: the archived record goes, and its copy is released
+                    // Hearth Mail: UD-9: the archived record goes, and its copy is released
                     undelete::records::remove_restored(data, server.registry(), item_id, &item)
                         .await?;
                     Ok(TaskResult::Success(vec![]))
                 }
-                // inbuxa: UD-10: over quota, the item stays archived and the task says why
+                // Hearth Mail: UD-10: over quota, the item stays archived and the task says why
                 Err(err)
                     if err.matches(trc::EventType::Limit(trc::LimitEvent::Quota))
                         || err.matches(trc::EventType::Limit(trc::LimitEvent::TenantQuota)) =>
@@ -165,7 +165,7 @@ async fn restore_item(server: &Server, task: &TaskRestoreArchivedItem) -> trc::R
                 Err(err) => Err(err.caused_by(trc::location!())),
             }
         }
-        // inbuxa: UD-1, UD-8: Sieve scripts, the other kind the fork archives
+        // Hearth Mail: UD-1, UD-8: Sieve scripts, the other kind the fork archives
         ArchivedItemType::SieveScript => {
             let Some((item_id, item, _extra)) = undelete::records::for_restore(
                 &server.core.storage.data,
@@ -177,12 +177,15 @@ async fn restore_item(server: &Server, task: &TaskRestoreArchivedItem) -> trc::R
             else {
                 return Ok(TaskResult::Success(vec![]));
             };
-            match crate::task_manager::inbuxa_restore::restore_other(server, task, item_id, &item)
-                .await?
+            match crate::task_manager::hearth_mail_restore::restore_other(
+                server, task, item_id, &item,
+            )
+            .await?
             {
                 None => Ok(TaskResult::Success(vec![])),
                 Some(reason) => {
-                    crate::task_manager::inbuxa_restore::not_restored(server, item_id, reason).await
+                    crate::task_manager::hearth_mail_restore::not_restored(server, item_id, reason)
+                        .await
                 }
             }
         }

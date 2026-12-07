@@ -183,7 +183,7 @@ impl EmailQuery for Server {
                             }),
                         )));
                     }
-                    // inbuxa: received dates come from the cache when it has
+                    // Hearth Mail: received dates come from the cache when it has
                     // them, so these filters cost no query (see MessagesCache)
                     EmailFilter::Before(date) => {
                         let date = date.timestamp().max(0) as u64;
@@ -292,7 +292,7 @@ impl EmailQuery for Server {
             .unwrap_or_default()
         {
             comparators.push(match comparator.property {
-                // inbuxa: a local sort when the cache carries received dates;
+                // Hearth Mail: a local sort when the cache carries received dates;
                 // upstream pulled every message id of the account, ordered,
                 // from the search store on each query
                 EmailComparator::ReceivedAt => match cached_messages.received_at_order() {

@@ -34,18 +34,18 @@ send) comes from Stalwart's public provider pages and from the payloads in
 
 An identity provider (Entra ID, Okta, a Keycloak extension, a script) is the
 system of record for people. SCIM lets it push their accounts into
-inbuxa-server: create the mailbox the day a person is hired, keep the name,
+hearth-mail-server: create the mailbox the day a person is hired, keep the name,
 aliases and group membership current, suspend the account when they leave,
 and delete it when policy says so.
 
-inbuxa-server is the SCIM **service provider** only. It receives requests at
+hearth-mail-server is the SCIM **service provider** only. It receives requests at
 `/scim/v2` on its existing HTTP listeners and applies them to its own
 accounts. It never sends SCIM anywhere. SCIM doesn't authenticate mail users.
 It's meant to be deployed beside an OIDC (or LDAP or SQL) directory that
 does.
 
 Upstream ships this only in its Enterprise Edition, and answers `/scim/v2`
-with `403 Forbidden` in its Community Edition. inbuxa-server ships it to
+with `403 Forbidden` in its Community Edition. hearth-mail-server ships it to
 everybody. There is no edition check. It's inert until an operator opens a
 domain to it and issues a credential.
 
@@ -101,7 +101,7 @@ Surveyed 2026-09-18 at the v0.16.22 import.
 ## Data model
 
 Unchanged from upstream, so existing data opens as it is (SPEC.md §7).
-Upstream flags three fields as Enterprise. In inbuxa-server they're
+Upstream flags three fields as Enterprise. In hearth-mail-server they're
 ordinary fields, readable and writable over JMAP by anyone with the matching
 `sysDomain*` or `sysAccount*` permission.
 
@@ -181,7 +181,7 @@ Each requirement has an ID, and tests name the IDs they check.
   `pagination` object: `cursor` true, `index` true,
   `defaultPaginationMethod` `index`, `defaultPageSize` 100, `maxPageSize`
   200, `cursorTimeout` 3600 (SCIM-49), and `interopProfileConformant`
-  `false` (SCIM-33). **Decision:** any `documentationUri` points at INBUXA's
+  `false` (SCIM-33). **Decision:** any `documentationUri` points at Hearth Mail's
   own documentation, never upstream's.
 - **SCIM-5.** `/ResourceTypes` lists `User` (endpoint `/Users`) and `Group`
   (endpoint `/Groups`). **Decision:** no `schemaExtensions` are listed. The
@@ -206,7 +206,7 @@ Each requirement has an ID, and tests name the IDs they check.
   `WWW-Authenticate: Bearer` (RFC 6750).
 - **SCIM-8.** The key is issued the way every API key is today: as an
   `x:ApiKey` credential on the service principal's account, created over
-  JMAP (INBUXA Admin, or ihasmail's administration). The server generates the
+  JMAP (Hearth Mail Admin, or ihasmail's administration). The server generates the
   secret, returns it once at creation and stores it hashed. The account's
   `maxApiKeys` quota applies. Nothing SCIM-specific is added to issuing.
 - **SCIM-9.** The key's own controls apply to SCIM like any other use:
@@ -358,7 +358,7 @@ Each requirement has an ID, and tests name the IDs they check.
   `createdAt`), `location` and `version`. `lastModified` isn't returned,
   because accounts don't record one. `location`, `$ref` values and the
   `Location` header are absolute URLs built from the server's public URL
-  (`INBUXA_PUBLIC_URL`).
+  (`HEARTH_MAIL_PUBLIC_URL`).
 - **SCIM-31.** **Defaults on create.** A new user gets the `User` role,
   `Inherit` permissions (so the server's and tenant's defaults), the server's
   default locale, no time zone, and no credentials of any kind. It can sign in
@@ -682,7 +682,7 @@ SCIM error documents (RFC 7644 §3.12): `schemas`
 
 ## ihasmail changes
 
-These go in inbuxa-webmail, not public ihasmail, which stays
+These go in hearth-mail-webmail, not public ihasmail, which stays
 Stalwart-facing (SPEC.md §5).
 
 - **Domains:** an "Allow SCIM provisioning" switch on the domain form. Turning
@@ -697,14 +697,14 @@ Stalwart-facing (SPEC.md §5).
   what Okta leaves behind (it never deletes). Reactivating from ihasmail
   undoes the suspension the same way SCIM-27 does.
 - **Service principal and key:** creating an API key with the SCIM
-  permissions stays in INBUXA Admin. ihasmail links there from the domain
+  permissions stays in Hearth Mail Admin. ihasmail links there from the domain
   switch rather than growing its own screen (SPEC.md §5.4).
 - Every string this adds is new translation work for ihasmail's nine
   languages.
 
 ## Acceptance tests
 
-Every test runs against inbuxa-server built with no Enterprise code. The three
+Every test runs against hearth-mail-server built with no Enterprise code. The three
 surviving suites come back first: rebuild `tests/src/scim/mod.rs` with the
 helpers they import (from this spec, not from the removed file), put
 `pub mod scim;` back in `tests/src/lib.rs`, and re-export the constants they
@@ -805,7 +805,7 @@ removed suites (`auth`, `bulk`, `discovery`, `groups`, `limits`, `query`,
 30. An account created by an administrator is found by `userName` filter,
     adopted by `PATCH` setting `externalId`, and its quota and roles are
     unchanged (SCIM-32, SCIM-55, SCIM-56).
-31. **(compat)** On a copy of INBUXA's data: every `externalId` and flag
+31. **(compat)** On a copy of Hearth Mail's data: every `externalId` and flag
     reads back unchanged, and the SCIM ids equal the account ids JMAP
     returns (SCIM-21).
 
@@ -815,7 +815,7 @@ removed suites (`auth`, `bulk`, `discovery`, `groups`, `limits`, `query`,
    isn't rebuilt (`get_directory_for_domain` returns the default), and no
    feature in SPEC.md §4 claims it. `oidc.rs` needs it. It needs a home: its
    own small spec, or a section of this one.
-2. **Does INBUXA use SCIM today?** If any identity provider provisions into
+2. **Does Hearth Mail use SCIM today?** If any identity provider provisions into
    the live server, cutover must keep it working (SCIM-21, SCIM-44), and
    that should be checked on a copy before cutover, not assumed.
 3. **Visibility of accounts on domains without the flag** (SCIM-16). The
@@ -863,7 +863,7 @@ cover the clients meanwhile.
 Built 2026-09-19 from this spec, clean-room, under the multi-tenancy hand-off
 brief's rules. The wire contract is in `crates/scim-proto`, the service in
 `crates/scim`, the endpoint and its authentication in
-`crates/http/src/scim.rs`; upstream files carry hooks marked `inbuxa:`
+`crates/http/src/scim.rs`; upstream files carry hooks marked `Hearth Mail:`
 (the domain flag in the domain cache, just-in-time sync in
 `crates/common/src/cache/directory.rs`, session revocation in the push
 router). Every SCIM operation is the same `x:Account` get, query or set
@@ -881,7 +881,7 @@ with errors only for its generated non-address `userName`.
 - **Test 5** (`oidc.rs`) is `scim_oidc_tests`, and passes since per-domain
   directories (feature 9) were built (Decision, SCIM-61).
 - **Test 31 (compat)** is `scim_compat`, ignored, and unrun until a copy of
-  INBUXA's data is provided. It checks observed 1.
+  Hearth Mail's data is provided. It checks observed 1.
 - **Settled from the code, not a change of intent:**
   - Locales are stored hyphenated (`en-US`, `ca-ES-valencia`), not with an
     underscore as SCIM-26 assumed, so SCIM's form needs no conversion;
@@ -920,7 +920,7 @@ with errors only for its generated non-address `userName`.
 
 ## Observed
 
-Settled on 2026-09-18 against INBUXA's live Enterprise server (Stalwart
+Settled on 2026-09-18 against Hearth Mail's live Enterprise server (Stalwart
 0.16.22), read-only, as a server-level administrator and the throwaway test
 account. No upstream code was read.
 

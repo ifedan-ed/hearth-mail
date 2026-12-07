@@ -164,7 +164,7 @@ impl Action {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Target {
-    /// An object type (`x:Domain`, `inbuxa:ProtocolPolicy`), or `account`
+    /// An object type (`x:Domain`, `hearth-mail:ProtocolPolicy`), or `account`
     /// for sign-ins and access.
     pub kind: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -294,7 +294,7 @@ mod tests {
             at: 1_800_000_000_000,
             actor: Actor::account(3, "admin@example.com", None),
             via: Some(Via::OAuth {
-                client: "inbuxa-admin".into(),
+                client: "hearth-mail-admin".into(),
             }),
             remote_ip: Some("192.0.2.1".parse().unwrap()),
             action: Action::Update,

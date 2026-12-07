@@ -6,7 +6,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-// inbuxa: composite stores (sharded members, read replicas) nest store
+// Hearth Mail: composite stores (sharded members, read replicas) nest store
 // futures deeply enough to pass rustc's default query depth
 #![recursion_limit = "512"]
 #![warn(clippy::large_futures)]
@@ -63,34 +63,35 @@ use utils::{
     snowflake::SnowflakeIdGenerator,
 };
 
-pub mod audit; // inbuxa: the audit log (audit-hold-lock spec, AU)
+pub mod audit; // Hearth Mail: the audit log (audit-hold-lock spec, AU)
 pub mod auth;
 pub mod cache;
 pub mod config;
 pub mod dav_bridge; // Hearth Mail: the ActiveSync DAV bridge's settings
-pub mod enterprise; // inbuxa: rebuilt features (AI spam classification)
+pub mod enterprise; // Hearth Mail: rebuilt features (AI spam classification)
 pub mod expr;
 pub mod hearth; // Hearth Mail: the channel to Hearth (contacts lookup)
-pub mod hold; // inbuxa: legal holds (audit-hold-lock spec, LH)
+pub mod hold; // Hearth Mail: legal holds (audit-hold-lock spec, LH)
 pub mod i18n;
 pub mod ipc;
 pub mod manager;
-pub mod migration_token; // inbuxa: migrations' run tokens (migrations spec, MG-10)
+pub mod migration_token; // Hearth Mail: migrations' run tokens (migrations spec, MG-10)
 pub mod network;
-pub mod privacy; // inbuxa: the personal-data catalog, evaluated
-pub mod reachability; // inbuxa: whether the outside world reaches each node's ports
+pub mod privacy; // Hearth Mail: the personal-data catalog, evaluated
+pub mod reachability; // Hearth Mail: whether the outside world reaches each node's ports
 pub mod scripts;
 pub mod sharing;
 pub mod storage;
 pub mod telemetry;
-pub mod tenant_lock; // inbuxa: MT-17, inbuxa-admin#257
+pub mod tenant_lock; // Hearth Mail: MT-17, hearth-mail-admin#257
 
 pub use psl;
 
 pub static VERSION_PRIVATE: &str = env!("CARGO_PKG_VERSION");
 pub static VERSION_PUBLIC: &str = "1.0.0";
 
-pub static USER_AGENT: &str = concat!(types::brand!(), "/1.0.0");
+/// A product token (RFC 9110): no space, so not `brand!()`.
+pub static USER_AGENT: &str = "hearth-mail/1.0.0";
 pub static DAEMON_NAME: &str = concat!(types::brand!(), " v", types::brand_version!(),);
 pub static PROD_ID: &str = types::brand_prodid!();
 
@@ -109,7 +110,7 @@ Schema history:
 
 pub const DATABASE_SCHEMA_VERSION: u32 = 6;
 
-// inbuxa: the layout of the store as our own line keeps it, beside the
+// Hearth Mail: the layout of the store as our own line keeps it, beside the
 // schema version above (which stays at 0.16's, so a Stalwart 0.16 store
 // still opens). Kept in the fork's subspace under `Vs`; a store without it
 // was last opened by a release from before the mark, or by Stalwart, and
@@ -120,8 +121,8 @@ pub const DATABASE_SCHEMA_VERSION: u32 = 6;
 //     SL-10); the steps are in crates/migration/src/layout.rs
 // 3 - the audit log, journal, holds and undelete notes have subspaces of
 //     their own (SL-16), and RocksDB's legacy `v` and `c` are gone (SL-20)
-pub const INBUXA_STORE_VERSION: u32 = 3;
-pub const INBUXA_STORE_VERSION_KEY: &[u8] = b"Vs";
+pub const HEARTH_MAIL_STORE_VERSION: u32 = 3;
+pub const HEARTH_MAIL_STORE_VERSION_KEY: &[u8] = b"Vs";
 
 pub const LONG_1D_SLUMBER: Duration = Duration::from_secs(60 * 60 * 24);
 pub const LONG_1Y_SLUMBER: Duration = Duration::from_secs(60 * 60 * 24 * 365);
@@ -144,14 +145,14 @@ pub const KV_GREYLIST: u8 = 16;
 pub const KV_LOCK_QUEUE_MESSAGE: u8 = 21;
 pub const KV_LOCK_TASK: u8 = 23;
 pub const KV_SIEVE_ID: u8 = 26;
-// inbuxa: far above upstream's prefixes, so a new one of theirs never collides
+// Hearth Mail: far above upstream's prefixes, so a new one of theirs never collides
 pub const KV_PORT_REACHABILITY: u8 = 200;
-// inbuxa: device-flow codes live apart from authorization codes, so neither
+// Hearth Mail: device-flow codes live apart from authorization codes, so neither
 // grant can redeem the other's code.
 pub const KV_OAUTH_DEVICE: u8 = 201;
-// inbuxa: K-S4: revoked OAuth tokens, one list per account
+// Hearth Mail: K-S4: revoked OAuth tokens, one list per account
 pub const KV_OAUTH_REVOKED: u8 = 202;
-// inbuxa: passkeys: a registration or sign-in between its two steps
+// Hearth Mail: passkeys: a registration or sign-in between its two steps
 pub const KV_PASSKEY_CEREMONY: u8 = 203;
 // Hearth Mail: the one-use ids of Hearth's console assertions, kept until
 // they expire (crates/http, auth/oauth/hearth_console.rs)
@@ -187,7 +188,7 @@ pub struct Data {
     pub blocked_ips: RwLock<BlockedIps>,
     pub lookup_stores: ArcSwap<AHashMap<Box<str>, InMemoryStore>>,
 
-    // inbuxa: the running listeners and their shutdown switches, so one
+    // Hearth Mail: the running listeners and their shutdown switches, so one
     // protocol's ports can close while the rest keep accepting (LP-2)
     pub listener_control: crate::network::control::ListenerControl,
 
@@ -198,9 +199,9 @@ pub struct Data {
     pub span_id_gen: SnowflakeIdGenerator,
     pub registry_id_gen: SnowflakeIdGenerator,
     pub queue_status: AtomicBool,
-    // inbuxa: coalesces the settings reloads registry writes trigger
+    // Hearth Mail: coalesces the settings reloads registry writes trigger
     pub settings_reload: cache::reload::SettingsReloadGate,
-    // inbuxa: the readiness probe's cached answer
+    // Hearth Mail: the readiness probe's cached answer
     pub store_health: storage::ready::StoreHealth,
 
     pub applications: WebApplications,
@@ -208,23 +209,23 @@ pub struct Data {
 
     pub smtp_connectors: TlsConnectors,
 
-    // inbuxa: the objects that failed to build when the running settings
+    // Hearth Mail: the objects that failed to build when the running settings
     // were built, at boot or by the last applied reload (see reload_registry)
     pub build_errors: Mutex<AHashSet<registry::types::id::ObjectId>>,
 
-    // inbuxa: the audit log's chain heads and recent-access marks (AU)
-    pub audit: inbuxa_features::audit::AuditLog,
+    // Hearth Mail: the audit log's chain heads and recent-access marks (AU)
+    pub audit: hearth_mail_features::audit::AuditLog,
 
-    // inbuxa: the relays outbound mail goes through, and this node's links
+    // Hearth Mail: the relays outbound mail goes through, and this node's links
     // to them (relay spec, RL-20, RL-24)
-    pub relay_senders: inbuxa_features::relay::outbound::Senders,
+    pub relay_senders: hearth_mail_features::relay::outbound::Senders,
 }
 
 #[derive(Clone)]
 pub struct LogoCache {
     domain_id: u32,
     tenant_id: Option<u32>,
-    // inbuxa: read again when the /logo endpoint (per-tenant and per-domain
+    // Hearth Mail: read again when the /logo endpoint (per-tenant and per-domain
     // branding) is rebuilt; docs/spec/features/multi-tenancy.md MT-22.
     #[allow(dead_code)]
     data: Option<Resource<Vec<u8>>>,
@@ -252,7 +253,7 @@ pub struct Caches {
 
     pub dkim_signers: Cache<u32, Arc<DkimSigners>>,
 
-    /// inbuxa: message blobs this node wrote or read recently
+    /// Hearth Mail: message blobs this node wrote or read recently
     pub blobs: Option<storage::blob_cache::BlobCache>,
 
     pub dns_txt: CacheWithTtl<Box<str>, Txt>,
@@ -291,7 +292,7 @@ pub struct MessagesCache {
     pub index: AHashMap<u32, u32>,
     pub keywords: Box<[Box<str>]>,
     pub size: u64,
-    /// inbuxa: every item's `received_at` is filled in, so receivedAt
+    /// Hearth Mail: every item's `received_at` is filled in, so receivedAt
     /// sorts and date filters run on the cache instead of the search store
     pub has_received_at: bool,
 }
@@ -304,7 +305,7 @@ pub struct MessageCache {
     pub thread_id: u32,
     pub change_id: u64,
     pub size: u32,
-    /// inbuxa: the message's received date (IMAP INTERNALDATE) in seconds,
+    /// Hearth Mail: the message's received date (IMAP INTERNALDATE) in seconds,
     /// valid when the owning `MessagesCache::has_received_at` is set
     pub received_at: u64,
 }
@@ -334,16 +335,16 @@ pub struct HttpAuthCache {
     pub revision: u64,
     pub credential_id: Option<u32>,
     pub expires: Instant,
-    // inbuxa: how the cached credentials signed in (AU-5)
-    pub origin: Option<Arc<inbuxa_features::audit::Via>>,
-    // inbuxa: when the cached bearer token expires
+    // Hearth Mail: how the cached credentials signed in (AU-5)
+    pub origin: Option<Arc<hearth_mail_features::audit::Via>>,
+    // Hearth Mail: when the cached bearer token expires
     pub expires_at: Option<u64>,
 }
 
 pub struct Ipc {
     pub push_tx: mpsc::Sender<PushEvent>,
     pub task_tx: Arc<Notify>,
-    // inbuxa: task locks held by this node, released on a graceful stop
+    // Hearth Mail: task locks held by this node, released on a graceful stop
     pub task_locks: Arc<crate::ipc::TaskLocks>,
     pub queue_tx: mpsc::Sender<QueueEvent>,
     pub report_tx: mpsc::Sender<ReportingEvent>,
@@ -379,8 +380,8 @@ pub struct Core {
     pub spam: SpamFilterConfig,
     pub sharing: SharingConfig,
     pub metrics: Metrics,
-    /// Hearth Mail: the channel to Hearth, when `INBUXA_HEARTH_URL` and
-    /// `INBUXA_HEARTH_KEY_FILE` are set (common::hearth). The same channel
+    /// Hearth Mail: the channel to Hearth, when `HEARTH_MAIL_HEARTH_URL` and
+    /// `HEARTH_MAIL_HEARTH_KEY_FILE` are set (common::hearth). The same channel
     /// for the server's whole life, so a settings reload keeps its caches.
     pub hearth: Option<Arc<hearth::HearthChannel>>,
     /// Hearth Mail: the ActiveSync DAV bridge's settings as the start

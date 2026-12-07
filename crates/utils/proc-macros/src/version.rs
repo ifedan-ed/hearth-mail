@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa's version as people see it, worked out from the Cargo one.
+//! Hearth Mail's version as people see it, worked out from the Cargo one.
 //!
 //! Cargo needs three numbers (`27.1.0`, `27.1.0-rc.1`); tags, images and
 //! `--version` name a series without its `.0` (`27.1`, `27.1-rc.1`).

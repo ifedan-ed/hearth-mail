@@ -11,8 +11,8 @@
 pub mod backend;
 pub mod build;
 pub mod dispatch;
-// inbuxa: K-C11: exports to and from S3
-pub mod inbuxa_transfer;
+// Hearth Mail: K-C11: exports to and from S3
+pub mod hearth_mail_transfer;
 pub mod kind; // Hearth Mail: which backend each store is, for the start-up check
 pub mod query;
 pub mod registry;
@@ -74,7 +74,7 @@ pub trait Key: Sync + Send + Clone {
     fn subspace(&self) -> u8;
 }
 
-/// inbuxa: how many keys a caller hands `Store::get_values` at once. Bounds
+/// Hearth Mail: how many keys a caller hands `Store::get_values` at once. Bounds
 /// the archives held in memory while a long FETCH or Email/get streams out.
 pub const READ_BATCH_SIZE: usize = 128;
 
@@ -137,18 +137,18 @@ pub const SUBSPACE_TELEMETRY_METRIC: u8 = b'x';
 pub const SUBSPACE_SEARCH_INDEX: u8 = b'z';
 pub const SUBSPACE_DELETED_ITEMS: u8 = b'j';
 pub const SUBSPACE_SPAM_SAMPLES: u8 = b'w';
-// inbuxa: the fork's own data (masked email ME-*). Not a letter: SQL tables are
+// Hearth Mail: the fork's own data (masked email ME-*). Not a letter: SQL tables are
 // named after the byte, unquoted, and upstream uses every lowercase letter.
-pub const SUBSPACE_INBUXA: u8 = b'_';
+pub const SUBSPACE_HEARTH_MAIL: u8 = b'_';
 
 // TODO: Remove in v1.0
 pub const LEGACY_SUBSPACE_BITMAP_TEXT: u8 = b'v';
 pub const LEGACY_SUBSPACE_BITMAP_TAG: u8 = b'c';
 
-// inbuxa: SL-15: every lowercase letter is taken, so later subspaces take id
+// Hearth Mail: SL-15: every lowercase letter is taken, so later subspaces take id
 // bytes from 0x80 up, which are never letters, and a name of their own.
 pub const SUBSPACE_NAMED_FIRST: u8 = 0x80;
-// inbuxa: SL-16: the fork's large data, out of `_` (layout version 3)
+// Hearth Mail: SL-16: the fork's large data, out of `_` (layout version 3)
 pub const SUBSPACE_AUDIT: u8 = 0x80;
 pub const SUBSPACE_JOURNAL: u8 = 0x81;
 pub const SUBSPACE_HOLDS: u8 = 0x82;
@@ -165,7 +165,7 @@ const ASCII_NAMES: &[u8; 128] = &{
     names
 };
 
-/// inbuxa: SL-15: the name a backend gives a subspace: its SQL table and its
+/// Hearth Mail: SL-15: the name a backend gives a subspace: its SQL table and its
 /// RocksDB column family. A subspace below [`SUBSPACE_NAMED_FIRST`] keeps its
 /// one-byte name, so nothing changes for upstream's subspaces or for `_`.
 /// One from 0x80 up is named `ib_…`; one with no name is a bug.
@@ -215,7 +215,7 @@ pub enum Store {
     #[cfg(feature = "rocks")]
     RocksDb(Arc<backend::rocksdb::RocksDbStore>),
     Ephemeral(Arc<EphemeralStore>),
-    // inbuxa: ST-5 to ST-15: a PostgreSQL or MySQL primary with read replicas
+    // Hearth Mail: ST-5 to ST-15: a PostgreSQL or MySQL primary with read replicas
     Replicated(Arc<backend::scaleout::replica::ReplicatedStore>),
     #[default]
     None,
@@ -229,9 +229,9 @@ pub enum BlobStore {
     S3(Arc<backend::s3::S3Store>),
     #[cfg(feature = "azure")]
     Azure(Arc<backend::azure::AzureStore>),
-    // inbuxa: ST-16 to ST-22
+    // Hearth Mail: ST-16 to ST-22
     Sharded(Arc<backend::scaleout::ShardedBlobStore>),
-    // inbuxa: blob-store-change spec, BM-3: the current store, read through
+    // Hearth Mail: blob-store-change spec, BM-3: the current store, read through
     // to the old ones while a change is unresolved
     Moving(Arc<write::blob_move::MovingBlobStore>),
 }
@@ -250,7 +250,7 @@ pub enum InMemoryStore {
     Redis(Arc<backend::redis::RedisStore>),
     Http(Arc<HttpStore>),
     Static(Arc<StaticMemoryStore>),
-    // inbuxa: ST-23 to ST-29
+    // Hearth Mail: ST-23 to ST-29
     Sharded(Arc<backend::scaleout::ShardedInMemoryStore>),
 }
 
@@ -261,19 +261,19 @@ pub struct RegistryStore(pub(crate) Arc<RegistryStoreInner>);
 pub struct RegistryStoreInner {
     pub(crate) local_path: PathBuf,
     pub(crate) store: Store,
-    // inbuxa: atomic so a node can step down to a fresh id after losing its lease
+    // Hearth Mail: atomic so a node can step down to a fresh id after losing its lease
     pub(crate) node_id: Arc<AtomicU16>,
     pub(crate) env_recovery_mode: bool,
     pub(crate) env_recovery_admin: Option<(String, String)>,
     pub(crate) env_cluster_role: Option<String>,
     pub(crate) env_push_shard_id: u32,
     pub(crate) env_hostname: String,
-    // inbuxa: #458, the name this node leased under before a rename, if any,
+    // Hearth Mail: #458, the name this node leased under before a rename, if any,
     // and when this node started (unix seconds)
     pub(crate) renamed_from: Option<(String, u64)>,
     pub(crate) env_public_url: Option<String>,
     pub(crate) id_generator: SnowflakeIdGenerator,
-    // inbuxa: AU-1.10, shared by every clone of this registry
+    // Hearth Mail: AU-1.10, shared by every clone of this registry
     pub(crate) write_hook: registry::hook::RegistryHookSlot,
 }
 
@@ -721,7 +721,7 @@ impl Store {
             #[cfg(feature = "rocks")]
             (Store::RocksDb(a), Store::RocksDb(b)) => Arc::ptr_eq(a, b),
             (Store::Ephemeral(a), Store::Ephemeral(b)) => Arc::ptr_eq(a, b),
-            // inbuxa: ST-3
+            // Hearth Mail: ST-3
             (Store::Replicated(a), Store::Replicated(b)) => Arc::ptr_eq(a, b),
             (Store::None, Store::None) => true,
             _ => false,
@@ -731,7 +731,7 @@ impl Store {
     #[inline(always)]
     pub fn is_sql(&self) -> bool {
         match self {
-            // inbuxa: ST-3: as its primary
+            // Hearth Mail: ST-3: as its primary
             Store::Replicated(store) => store.primary.is_sql(),
             #[cfg(feature = "sqlite")]
             Store::SQLite(_) => true,
@@ -746,7 +746,7 @@ impl Store {
     #[inline(always)]
     pub fn is_pg_or_mysql(&self) -> bool {
         match self {
-            // inbuxa: ST-3: as its primary
+            // Hearth Mail: ST-3: as its primary
             Store::Replicated(store) => store.primary.is_pg_or_mysql(),
             #[cfg(feature = "mysql")]
             Store::MySQL(_) => true,
@@ -818,7 +818,7 @@ impl From<Value<'static>> for () {
 mod subspace_names {
     use super::*;
 
-    // inbuxa: SL-15: renaming a subspace would orphan its table or column
+    // Hearth Mail: SL-15: renaming a subspace would orphan its table or column
     // family, so every one below 0x80 keeps the name it always had.
     #[test]
     fn one_byte_subspaces_keep_their_names() {
@@ -847,7 +847,7 @@ mod subspace_names {
             SUBSPACE_SEARCH_INDEX,
             SUBSPACE_DELETED_ITEMS,
             SUBSPACE_SPAM_SAMPLES,
-            SUBSPACE_INBUXA,
+            SUBSPACE_HEARTH_MAIL,
             LEGACY_SUBSPACE_BITMAP_TEXT,
             LEGACY_SUBSPACE_BITMAP_TAG,
         ] {

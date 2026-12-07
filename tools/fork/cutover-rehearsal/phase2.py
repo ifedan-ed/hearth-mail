@@ -67,7 +67,7 @@ def main():
     log = lib.logs("new", "200")
     lib.check(True, "the fork started on a store the old build wrote")
 
-    version = subprocess.run([f"{lib.ROOT}/target/debug/inbuxa", "--version"],
+    version = subprocess.run([f"{lib.ROOT}/target/debug/hearth-mail", "--version"],
                              capture_output=True, text=True).stdout.strip()
     lib.check(version == "2026.9.18 (Stalwart 0.16.22)",
               "the version string names the upstream base the data belongs to", version)

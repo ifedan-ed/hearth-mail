@@ -347,11 +347,11 @@ pub async fn branding_tests() {
 /// Acceptance test 18 (compat): the logos a copy of the live data holds are
 /// served or skipped as before cutover.
 ///
-/// INBUXA holds none (spec, observed 1), so this checks whatever a copy of
+/// Hearth Mail holds none (spec, observed 1), so this checks whatever a copy of
 /// its data holds: every domain's logo is served by `/logo` or skipped
 /// (BT-4). Run it with:
 ///
-/// - `INBUXA_COMPAT_ADMIN`: `name:password` of a server-level administrator
+/// - `HEARTH_MAIL_COMPAT_ADMIN`: `name:password` of a server-level administrator
 ///   in that data;
 ///
 /// and the data itself in place of the test store: `NO_INSERT=1` and the
@@ -359,10 +359,10 @@ pub async fn branding_tests() {
 #[ignore]
 #[tokio::test(flavor = "multi_thread")]
 pub async fn branding_compat() {
-    let admin = std::env::var("INBUXA_COMPAT_ADMIN").expect("INBUXA_COMPAT_ADMIN");
+    let admin = std::env::var("HEARTH_MAIL_COMPAT_ADMIN").expect("HEARTH_MAIL_COMPAT_ADMIN");
     assert!(
         std::env::var("NO_INSERT").is_ok(),
-        "NO_INSERT must be set, or the copy of inbuxa's data is wiped"
+        "NO_INSERT must be set, or the copy of Hearth Mail's data is wiped"
     );
     let test = TestServerBuilder::new("branding_compat")
         .await
@@ -379,7 +379,7 @@ pub async fn branding_compat() {
         Id::from(u32::MAX),
     );
 
-    admin.assert_authenticates("INBUXA_COMPAT_ADMIN").await;
+    admin.assert_authenticates("HEARTH_MAIL_COMPAT_ADMIN").await;
 
     // Every domain's logo reads back and is served or skipped, never an error
     let domains = admin

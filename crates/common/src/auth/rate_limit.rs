@@ -20,7 +20,7 @@ impl Server {
         access_token: &AccessToken,
         addr: IpAddr,
     ) -> trc::Result<Option<InFlight>> {
-        // inbuxa: an account with unlimited requests passes both limits
+        // Hearth Mail: an account with unlimited requests passes both limits
         // below anyway, so don't count its requests. The count is a write to
         // one counter per account in the in-memory store, and concurrent
         // requests from one account queue on that key (a row lock on SQL,

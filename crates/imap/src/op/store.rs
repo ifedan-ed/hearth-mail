@@ -128,7 +128,7 @@ impl<T: SessionStream> SessionData<T> {
         }
 
         // Verify that the user can modify messages in this mailbox.
-        // inbuxa: \Deleted needs the right to remove messages and every other
+        // Hearth Mail: \Deleted needs the right to remove messages and every other
         // flag the right to modify them (RFC 4314 "t" and "w"). Keywords
         // belong to the message, so on a shared account the right has to
         // hold on every mailbox the message is in, not only the selected one.
@@ -280,7 +280,7 @@ impl<T: SessionStream> SessionData<T> {
 
         let ids = ids.into_iter().collect::<Vec<_>>();
         for chunk in ids.chunks(READ_BATCH_SIZE) {
-            // inbuxa: one round trip per batch of messages instead of one each
+            // Hearth Mail: one round trip per batch of messages instead of one each
             let keys = chunk
                 .iter()
                 .map(|(id, _)| ValueKey::archive(account_id, Collection::Email, *id))
@@ -304,7 +304,7 @@ impl<T: SessionStream> SessionData<T> {
                     .imap_ctx(response.tag.as_ref().unwrap(), trc::location!())?;
                 let mut new_data = data.inner.to_builder();
 
-                // inbuxa: the rights this message allows (see above); flags
+                // Hearth Mail: the rights this message allows (see above); flags
                 // the user may not change are left as they are
                 let (may_modify, may_remove) = match &shared_rights {
                     Some((modify_ids, remove_ids)) => (

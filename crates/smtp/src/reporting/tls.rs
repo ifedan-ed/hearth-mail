@@ -74,7 +74,7 @@ impl TlsReporting for Server {
         let object_id = ObjectType::TlsInternalReport.to_id();
         let key = ValueClass::Registry(RegistryClass::Item { object_id, item_id });
 
-        // Delete report. inbuxa: only the version read here, so a result
+        // Delete report. Hearth Mail: only the version read here, so a result
         // another node appends meanwhile is sent with it rather than lost
         let mut attempt = 0;
         let report = loop {
@@ -152,7 +152,7 @@ impl TlsReporting for Server {
                     return Ok(());
                 }
 
-                // inbuxa: host names are checked when they resolve
+                // Hearth Mail: host names are checked when they resolve
                 if !has_public_host(uri) {
                     trc::event!(
                         OutgoingReport(OutgoingReportEvent::SubmissionError),
@@ -504,7 +504,7 @@ impl TlsReporting for Server {
                     break;
                 }
                 Err(err) => {
-                    // inbuxa: another node appended first; try again
+                    // Hearth Mail: another node appended first; try again
                     // after a short pause
                     if err.is_assertion_failure() && rety_count < MAX_WRITE_RETRIES {
                         rety_count += 1;

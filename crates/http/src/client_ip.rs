@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! The client's address when inbuxa sits behind reverse proxies.
+//! The client's address when Hearth Mail sits behind reverse proxies.
 //!
 //! Each proxy appends the address it received the request from, so the
 //! client is the right-most address in the chain that no trusted proxy

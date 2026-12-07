@@ -4,12 +4,12 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! Outbound mail through an inbuxa Relay (relay spec, "Outbound routing",
+//! Outbound mail through an Hearth Mail Relay (relay spec, "Outbound routing",
 //! RL-20, RL-24).
 //!
 //! With a relay's `sendThrough` on, every non-local recipient is handed to
 //! one of the relays this node is linked to, in turn; a recipient whose
-//! route is an `InbuxaRelay` route goes to one of the relays it names. The recipients stay
+//! route is an `HearthMailRelay` route goes to one of the relays it names. The recipients stay
 //! in this server's queue, marked [`RCPT_RELAYED`] and shown as handed to
 //! the relay, until the link service reports the relay's final status for
 //! them through [`apply_relayed`]. The usual DSNs follow from there. With
@@ -26,9 +26,9 @@ use common::{
     config::smtp::report::AggregateFrequency,
     ipc::{PolicyType, TlsEvent},
 };
-use inbuxa_features::relay::outbound::{Handed, Refused, record_handed};
-use inbuxa_outbound_tls::{Policy, Tlsa};
-use inbuxa_relay_proto::types::{Address, Envelope};
+use hearth_mail_features::relay::outbound::{Handed, Refused, record_handed};
+use hearth_mail_outbound_tls::{Policy, Tlsa};
+use hearth_mail_relay_proto::types::{Address, Envelope};
 use mail_auth::{
     mta_sts::TlsRpt,
     report::tlsrpt::{FailureDetails, ResultType},
@@ -192,7 +192,7 @@ impl MessageWrapper {
             from.insert("REQUIRETLS".to_string(), None);
         }
         if let Some(env_id) = &self.message.env_id {
-            // inbuxa: in its wire form (xtext), as the relay sends it on
+            // Hearth Mail: in its wire form (xtext), as the relay sends it on
             from.insert(
                 "ENVID".to_string(),
                 Some(crate::queue::xtext(env_id).into_owned()),
@@ -278,7 +278,7 @@ pub enum RelayedStatus {
     },
     /// The relay no longer has the message: hand it over again.
     Lost,
-    /// An administrator cancelled it (`inbuxa:RelayMessage/set` destroy):
+    /// An administrator cancelled it (`hearth-mail:RelayMessage/set` destroy):
     /// failed, like a delivery cancelled in this server's queue, and with
     /// no DSN.
     Cancelled,
@@ -521,10 +521,10 @@ mod tests {
         assert_eq!((ok.policy, ok.failure), (PolicyType::None, None));
 
         let tlsa = Tlsa {
-            entries: vec![inbuxa_outbound_tls::TlsaEntry {
+            entries: vec![hearth_mail_outbound_tls::TlsaEntry {
                 is_end_entity: true,
                 is_spki: true,
-                matching: inbuxa_outbound_tls::TlsaMatching::Sha256,
+                matching: hearth_mail_outbound_tls::TlsaMatching::Sha256,
                 data: vec![1, 2, 3],
             }],
             has_end_entities: true,
@@ -551,8 +551,8 @@ mod tests {
 
         let policy = Policy {
             id: "20260101".into(),
-            mode: inbuxa_outbound_tls::Mode::Enforce,
-            mx: vec![inbuxa_outbound_tls::MxPattern::Equals(
+            mode: hearth_mail_outbound_tls::Mode::Enforce,
+            mx: vec![hearth_mail_outbound_tls::MxPattern::Equals(
                 "mx.example.org".into(),
             )]
             .into_boxed_slice(),

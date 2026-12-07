@@ -6,7 +6,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-pub mod alerts; // inbuxa: monitoring (MON-25 to MON-30)
+pub mod alerts; // Hearth Mail: monitoring (MON-25 to MON-30)
 pub mod metrics;
 pub mod tracers;
 pub mod webhooks;
@@ -21,7 +21,7 @@ use webhooks::spawn_webhook_tracer;
 
 use crate::config::telemetry::{Telemetry, TelemetrySubscriberType};
 
-/// inbuxa: the tracers this server started, by subscriber id, with the
+/// Hearth Mail: the tracers this server started, by subscriber id, with the
 /// settings each was built from. Live-tracing streams and other subscribers
 /// registered elsewhere aren't listed, so a reload leaves them running.
 static RUNNING_TRACERS: Mutex<Option<AHashMap<String, u64>>> = Mutex::new(None);
@@ -48,7 +48,7 @@ impl Telemetry {
         Collector::reload();
     }
 
-    // inbuxa: upstream only refreshed the events, level and lossiness of a
+    // Hearth Mail: upstream only refreshed the events, level and lossiness of a
     // tracer that was already running, so a Log tracer moved to another
     // path (or any tracer whose own settings changed) kept going as it was
     // built until a restart, while the reload reported the change applied.
@@ -130,7 +130,7 @@ impl TelemetrySubscriberType {
             TelemetrySubscriberType::LogTracer(settings) => spawn_log_tracer(builder, settings),
             TelemetrySubscriberType::Webhook(settings) => spawn_webhook_tracer(builder, settings),
             TelemetrySubscriberType::OtelTracer(settings) => spawn_otel_tracer(builder, settings),
-            // inbuxa: MON-10: trace history
+            // Hearth Mail: MON-10: trace history
             TelemetrySubscriberType::StoreTracer(settings) => {
                 tracers::store::spawn_store_tracer(builder, settings.tracing, settings.data)
             }

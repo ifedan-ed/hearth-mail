@@ -43,7 +43,7 @@ const MAX_RETRIES: u32 = 5;
 
 #[allow(unused_variables)]
 async fn acme_management(server: &Server, task: &TaskDomainManagement) -> trc::Result<TaskResult> {
-    // inbuxa: a domain that's gone, or no longer orders its own certificate,
+    // Hearth Mail: a domain that's gone, or no longer orders its own certificate,
     // has nothing for this task to do: it goes quietly instead of failing (#327)
     if !server
         .registry()

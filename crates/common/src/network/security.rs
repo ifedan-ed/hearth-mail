@@ -310,14 +310,14 @@ impl Server {
             .block(IpWithTtl::new(ip, expires_at.unwrap_or(u64::MAX)));
 
         // Write blocked IP to config
-        // inbuxa: AU-1.10: recorded as the server's automatic ban
+        // Hearth Mail: AU-1.10: recorded as the server's automatic ban
         let blocked_ip = Object::from(BlockedIp {
             address: IpAddrOrMask::from_ip(ip),
             created_at: UTCDateTime::from_timestamp(now as i64),
             expires_at: expires_at.map(|ts| UTCDateTime::from_timestamp(ts as i64)),
             reason,
         });
-        let id = match inbuxa_features::audit::scope::system(
+        let id = match hearth_mail_features::audit::scope::system(
             "auto-ban",
             self.registry().write(RegistryWrite::insert(&blocked_ip)),
         )
@@ -325,7 +325,7 @@ impl Server {
         .caused_by(trc::location!())?
         {
             RegistryWriteResult::Success(id) => id,
-            // inbuxa: the address's earlier ban is still on record (it is
+            // Hearth Mail: the address's earlier ban is still on record (it is
             // removed some time after it ends): the new ban replaces it
             // unless that one lasts longer
             RegistryWriteResult::PrimaryKeyConflict { existing_id, .. }
@@ -341,7 +341,7 @@ impl Server {
                 if existing_expires_at >= expires_at.unwrap_or(u64::MAX) {
                     return Ok(());
                 }
-                let RegistryWriteResult::Success(id) = inbuxa_features::audit::scope::system(
+                let RegistryWriteResult::Success(id) = hearth_mail_features::audit::scope::system(
                     "auto-ban",
                     self.registry().write(RegistryWrite::update(
                         existing_id.id(),
@@ -426,7 +426,7 @@ impl Server {
 }
 
 impl Server {
-    /// inbuxa: personal-data catalog, D2: removes bans whose period is over.
+    /// Hearth Mail: personal-data catalog, D2: removes bans whose period is over.
     /// They already stop blocking when they expire, and go when settings are
     /// next loaded; the daily clean-up makes sure a server that seldom
     /// reloads doesn't keep them.
@@ -530,7 +530,7 @@ impl BlockedIps {
 }
 
 impl BlockedIps {
-    /// inbuxa: bans an address. A set keeps the entry it already has, so an
+    /// Hearth Mail: bans an address. A set keeps the entry it already has, so an
     /// address whose earlier ban has ended would otherwise stay unbanned;
     /// the later of the two bans is kept.
     pub fn block(&mut self, ip: IpWithTtl<IpAddr>) {

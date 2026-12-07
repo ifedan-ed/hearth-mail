@@ -85,44 +85,44 @@ spec:
         - name: server
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          args: ["--config", "/etc/inbuxa/config.json"]
+          args: ["--config", "/etc/hearth-mail/config.json"]
           env:
             # Not the pod's name: other servers refuse an EHLO without a
             # domain, and the node keeps one name across pods.
-            - {name: INBUXA_HOSTNAME, value: {{ .Values.hostname | quote }}}
-            - {name: INBUXA_PUBLIC_URL, value: {{ .Values.publicUrl | quote }}}
+            - {name: HEARTH_MAIL_HOSTNAME, value: {{ .Values.hostname | quote }}}
+            - {name: HEARTH_MAIL_PUBLIC_URL, value: {{ .Values.publicUrl | quote }}}
             {{- with .Values.adminUrl }}
-            - {name: INBUXA_ADMIN_URL, value: {{ . | quote }}}
+            - {name: HEARTH_MAIL_ADMIN_URL, value: {{ . | quote }}}
             {{- end }}
-            - {name: INBUXA_CONSOLE_SIGNIN, value: {{ .Values.console.signIn | quote }}}
+            - {name: HEARTH_MAIL_CONSOLE_SIGNIN, value: {{ .Values.console.signIn | quote }}}
             {{- if eq .Values.console.signIn "hearth" }}
-            - {name: INBUXA_CONSOLE_HEARTH_URL, value: {{ .Values.console.hearth.url | quote }}}
-            - {name: INBUXA_CONSOLE_HEARTH_KEY_FILE, value: /run/secrets/hearth-console/{{ .Values.console.hearth.publicKeySecret.key }}}
+            - {name: HEARTH_MAIL_CONSOLE_HEARTH_URL, value: {{ .Values.console.hearth.url | quote }}}
+            - {name: HEARTH_MAIL_CONSOLE_HEARTH_KEY_FILE, value: /run/secrets/hearth-console/{{ .Values.console.hearth.publicKeySecret.key }}}
             {{- end }}
-            - {name: INBUXA_ACTIVESYNC, value: {{ .Values.activesync | quote }}}
+            - {name: HEARTH_MAIL_ACTIVESYNC, value: {{ .Values.activesync | quote }}}
             {{- with .Values.httpBasicAuth }}
-            - {name: INBUXA_HTTP_BASIC_AUTH, value: {{ . | quote }}}
+            - {name: HEARTH_MAIL_HTTP_BASIC_AUTH, value: {{ . | quote }}}
             {{- end }}
             {{- if .Values.dav.url }}
-            - {name: INBUXA_DAV_URL, value: {{ .Values.dav.url | quote }}}
-            - {name: INBUXA_DAV_AUTH, value: {{ .Values.dav.auth | quote }}}
-            - {name: INBUXA_DAV_SCHEDULING, value: {{ .Values.dav.scheduling | quote }}}
-            - {name: INBUXA_DAV_MISSING_FOLDERS, value: {{ .Values.dav.missingFolders | quote }}}
-            - {name: INBUXA_DAV_PRIVATE_NETWORK, value: {{ .Values.dav.privateNetwork | quote }}}
+            - {name: HEARTH_MAIL_DAV_URL, value: {{ .Values.dav.url | quote }}}
+            - {name: HEARTH_MAIL_DAV_AUTH, value: {{ .Values.dav.auth | quote }}}
+            - {name: HEARTH_MAIL_DAV_SCHEDULING, value: {{ .Values.dav.scheduling | quote }}}
+            - {name: HEARTH_MAIL_DAV_MISSING_FOLDERS, value: {{ .Values.dav.missingFolders | quote }}}
+            - {name: HEARTH_MAIL_DAV_PRIVATE_NETWORK, value: {{ .Values.dav.privateNetwork | quote }}}
             {{- end }}
             {{- if .Values.recovery.enabled }}
-            - {name: INBUXA_RECOVERY_MODE, value: "1"}
-            - {name: INBUXA_RECOVERY_ADMIN_FILE, value: /run/secrets/recovery/{{ .Values.recovery.adminSecret.key }}}
+            - {name: HEARTH_MAIL_RECOVERY_MODE, value: "1"}
+            - {name: HEARTH_MAIL_RECOVERY_ADMIN_FILE, value: /run/secrets/recovery/{{ .Values.recovery.adminSecret.key }}}
             {{- end }}
             {{- if .Values.metrics.enabled }}
             # /metrics/prometheus behind this user name and password
-            - name: INBUXA_METRICS_PROMETHEUS_USERNAME
+            - name: HEARTH_MAIL_METRICS_PROMETHEUS_USERNAME
               valueFrom: {secretKeyRef: {name: {{ .Values.metrics.secret.name | quote }}, key: {{ .Values.metrics.secret.usernameKey | quote }}}}
-            - {name: INBUXA_METRICS_PROMETHEUS_SECRET_FILE, value: /run/secrets/metrics/{{ .Values.metrics.secret.passwordKey }}}
+            - {name: HEARTH_MAIL_METRICS_PROMETHEUS_SECRET_FILE, value: /run/secrets/metrics/{{ .Values.metrics.secret.passwordKey }}}
             {{- end }}
             {{- if .Values.hearth.url }}
-            - {name: INBUXA_HEARTH_URL, value: {{ .Values.hearth.url | quote }}}
-            - {name: INBUXA_HEARTH_KEY_FILE, value: /run/secrets/hearth/{{ .Values.hearth.keySecret.key }}}
+            - {name: HEARTH_MAIL_HEARTH_URL, value: {{ .Values.hearth.url | quote }}}
+            - {name: HEARTH_MAIL_HEARTH_KEY_FILE, value: /run/secrets/hearth/{{ .Values.hearth.keySecret.key }}}
             {{- end }}
           ports:
             - {name: smtp, containerPort: 25}
@@ -149,9 +149,9 @@ spec:
             initialDelaySeconds: 30
           resources: {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
-            - {name: etc, mountPath: /etc/inbuxa}
-            - {name: config, mountPath: /etc/inbuxa/config.json, subPath: config.json, readOnly: true}
-            - {name: data, mountPath: /var/lib/inbuxa}
+            - {name: etc, mountPath: /etc/hearth-mail}
+            - {name: config, mountPath: /etc/hearth-mail/config.json, subPath: config.json, readOnly: true}
+            - {name: data, mountPath: /var/lib/hearth-mail}
             - {name: tmp, mountPath: /tmp}
             - {name: postgres, mountPath: /run/secrets/postgres, readOnly: true}
             {{- if .Values.recovery.enabled }}

@@ -1,8 +1,8 @@
 # Feature spec: cleaning up the old store after a blob store change
 
-Status: building, 2026-11-10 (inbuxa-server #342). Approved 2026-11-10
+Status: building, 2026-11-10 (hearth-mail-server #342). Approved 2026-11-10
 (PR #357), with the answers under [Settled](#settled). Not a rebuild (SPEC.md
-§4): inbuxa's own design. It extends `features/blob-store-change.md`
+§4): Hearth Mail's own design. It extends `features/blob-store-change.md`
 (BM-1 to BM-10) and `features/blob-store-copy-ahead.md` (CA-1 to CA-9),
 which it doesn't change except where it says so.
 
@@ -10,8 +10,8 @@ which it doesn't change except where it says so.
 
 | Source | Used for |
 |---|---|
-| inbuxa-server #342, after #333 and forum topic 238 | The need: once a change is resolved, every blob is in the new store, but the old one keeps all of them for good (BM-7) |
-| The blob store change (`features/blob-store-change.md`, `crates/features/src/blob_move/`, `crates/services/src/inbuxa_blob_move.rs`) | The change record, the old store's settings and where they're dropped today (at `copied`), the copy's walk, hash check, throttle and one-run-at-a-time lock |
+| hearth-mail-server #342, after #333 and forum topic 238 | The need: once a change is resolved, every blob is in the new store, but the old one keeps all of them for good (BM-7) |
+| The blob store change (`features/blob-store-change.md`, `crates/features/src/blob_move/`, `crates/services/src/hearth_mail_blob_move.rs`) | The change record, the old store's settings and where they're dropped today (at `copied`), the copy's walk, hash check, throttle and one-run-at-a-time lock |
 | The store snapshot (`features/store-snapshot.md`) | What a snapshot holds, by hard link, and so what space a cleanup can't free while it exists |
 | This server's blob dispatch (`crates/store/src/dispatch/blob.rs`) | Deleting a blob's data from a store without touching the blob index |
 
@@ -148,7 +148,7 @@ about those.
 
 ## The object
 
-`inbuxa:BlobStoreChange` gains:
+`hearth-mail:BlobStoreChange` gains:
 
 | Property | Type | |
 |---|---|---|
@@ -205,7 +205,7 @@ Approved 2026-11-10 with every recommendation:
 
 - The console: **Clean up the old store…** on a resolved change, with
   the preview's numbers, the backup warning and the confirmation
-  (inbuxa-admin), and `inbuxa-cli store` commands to preview, clean up
+  (hearth-mail-admin), and `hearth-mail-cli store` commands to preview, clean up
   and stop.
 - Docs: a "Cleaning up the old store" section in docs.inbuxa.org's
   `run/store.md`, with OC-7, OC-8 and OC-10.

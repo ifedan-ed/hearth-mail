@@ -29,7 +29,7 @@ use crate::core::{Session, State};
 use super::auth::{AUTH_BEARER, SaslToken};
 
 impl<T: SessionStream> Session<T> {
-    /// inbuxa: TLS on this session, or between the sender and the relay
+    /// Hearth Mail: TLS on this session, or between the sender and the relay
     /// that took it (RL-23).
     pub fn is_tls(&self) -> bool {
         self.stream.is_tls() || self.data.relayed.as_ref().is_some_and(|r| r.tls.is_some())
@@ -97,7 +97,7 @@ impl<T: SessionStream> Session<T> {
                                         Limit = self.params.max_message_size,
                                     );
 
-                                    // inbuxa: a refused chunk ends the transaction, so
+                                    // Hearth Mail: a refused chunk ends the transaction, so
                                     // chunks pipelined after it can't queue the message
                                     // with this part missing
                                     self.reset();
@@ -112,7 +112,7 @@ impl<T: SessionStream> Session<T> {
                                 mechanism,
                                 initial_response,
                             } => {
-                                // inbuxa: no bearer token mechanism on clear text
+                                // Hearth Mail: no bearer token mechanism on clear text
                                 let auth = self.sasl_mechanisms().await;
                                 if auth == 0 {
                                     trc::event!(
@@ -130,7 +130,7 @@ impl<T: SessionStream> Session<T> {
 
                                     self.write(b"503 5.5.1 Already authenticated.\r\n").await?;
                                 } else if self.data.mail_from.is_some() {
-                                    // inbuxa: no AUTH during a mail transaction (RFC 4954,
+                                    // Hearth Mail: no AUTH during a mail transaction (RFC 4954,
                                     // Section 4): the sender was checked without it
                                     trc::event!(
                                         Smtp(SmtpEvent::AuthNotAllowed),
@@ -523,7 +523,7 @@ impl<T: AsyncWrite + AsyncRead + Unpin> Session<T> {
         self.data.delivery_by = 0;
         self.data.future_release = 0;
         self.data.rcpt_oks = 0;
-        // inbuxa: what mail flow rules decided was for the last message only
+        // Hearth Mail: what mail flow rules decided was for the last message only
         self.data.mailflow_queue = None;
         self.data.journal_marks.clear();
         self.data.journal_added.clear();

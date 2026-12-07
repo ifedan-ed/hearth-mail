@@ -21,27 +21,27 @@ RUN export DEBIAN_FRONTEND=noninteractive && \
     g++-aarch64-linux-gnu binutils-aarch64-linux-gnu \
     g++-x86-64-linux-gnu binutils-x86-64-linux-gnu
 RUN rustup target add "$(cat /target.txt)"
-# inbuxa: K-S7: cargo-auditable records the crates in the binary, so the
+# Hearth Mail: K-S7: cargo-auditable records the crates in the binary, so the
 # SBOM the release workflow makes from this image lists them (not only the
 # Debian packages)
 ARG CARGO_AUDITABLE_VERSION=0.7.7
 RUN cargo install --locked "cargo-auditable@${CARGO_AUDITABLE_VERSION}"
 COPY --from=planner /recipe.json /recipe.json
-# inbuxa: [patch.crates-io] points sieve-rs at vendor/, and the recipe only
+# Hearth Mail: [patch.crates-io] points sieve-rs at vendor/, and the recipe only
 # carries the workspace's own manifests, so cooking the dependencies needs the
 # vendored crate itself (the context allows it since #27; this puts it here).
 COPY vendor/ vendor/
 RUN RUSTFLAGS="$(cat /flags.txt)" cargo chef cook --target "$(cat /target.txt)" --release --no-default-features --features "sqlite postgres mysql rocks s3 redis azure nats" --recipe-path /recipe.json
 COPY . .
-# inbuxa: the commit being built, for /.well-known/source. The context has no
+# Hearth Mail: the commit being built, for /.well-known/source. The context has no
 # .git, so the release workflow passes it; a build without it serves no
 # source document.
-ARG INBUXA_REVISION=""
-ENV INBUXA_REVISION=${INBUXA_REVISION}
-RUN RUSTFLAGS="$(cat /flags.txt)" cargo auditable build --target "$(cat /target.txt)" --release -p inbuxa --no-default-features --features "sqlite postgres mysql rocks s3 redis azure nats"
+ARG HEARTH_MAIL_REVISION=""
+ENV HEARTH_MAIL_REVISION=${HEARTH_MAIL_REVISION}
+RUN RUSTFLAGS="$(cat /flags.txt)" cargo auditable build --target "$(cat /target.txt)" --release -p hearth-mail --no-default-features --features "sqlite postgres mysql rocks s3 redis azure nats"
 RUN mv "/build/target/$(cat /target.txt)/release" "/output"
 
-# inbuxa: migrations spec, MG-4: the inbuxa-migrate the server runs, a
+# Hearth Mail: migrations spec, MG-4: the hearth-mail-migrate the server runs, a
 # release pinned by its checksums
 FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/debian:trixie-slim AS migrate
 ARG TARGETPLATFORM
@@ -65,25 +65,25 @@ RUN export DEBIAN_FRONTEND=noninteractive && \
     apt-get update && \
     apt-get install -yq --no-install-recommends ca-certificates curl && \
     rm -rf /var/lib/apt/lists/* && \
-    groupadd -r -g 2000 inbuxa && \
-    useradd -r -u 2000 -g 2000 -s /usr/sbin/nologin -M inbuxa && \
-    mkdir -p /etc/inbuxa /var/lib/inbuxa && \
-    chown inbuxa:inbuxa /etc/inbuxa /var/lib/inbuxa
-COPY --from=builder --chmod=0755 /output/inbuxa /usr/local/bin/inbuxa
-COPY --from=migrate --chmod=0755 /migrate/inbuxa-migrate /usr/local/bin/inbuxa-migrate
-COPY --from=migrate /migrate/LICENSES /usr/share/doc/inbuxa-migrate/LICENSES
-COPY --from=migrate /migrate/README.md /usr/share/doc/inbuxa-migrate/README.md
-# inbuxa: K-S1: no file capability on the binary. One would make exec fail
+    groupadd -r -g 2000 hearth-mail && \
+    useradd -r -u 2000 -g 2000 -s /usr/sbin/nologin -M hearth-mail && \
+    mkdir -p /etc/hearth-mail /var/lib/hearth-mail && \
+    chown hearth-mail:hearth-mail /etc/hearth-mail /var/lib/hearth-mail
+COPY --from=builder --chmod=0755 /output/hearth-mail /usr/local/bin/hearth-mail
+COPY --from=migrate --chmod=0755 /migrate/inbuxa-migrate /usr/local/bin/hearth-mail-migrate
+COPY --from=migrate /migrate/LICENSES /usr/share/doc/hearth-mail-migrate/LICENSES
+COPY --from=migrate /migrate/README.md /usr/share/doc/hearth-mail-migrate/README.md
+# Hearth Mail: K-S1: no file capability on the binary. One would make exec fail
 # where every capability is dropped (Kubernetes' restricted pods). Docker
 # lets an unprivileged user bind ports below 1024 on its own networks
 # (net.ipv4.ip_unprivileged_port_start=0); elsewhere, grant that sysctl or
-# CAP_NET_BIND_SERVICE, or move the listeners with INBUXA_LISTENER_PORTS.
-USER inbuxa
-WORKDIR /var/lib/inbuxa
-VOLUME ["/etc/inbuxa", "/var/lib/inbuxa"]
+# CAP_NET_BIND_SERVICE, or move the listeners with HEARTH_MAIL_LISTENER_PORTS.
+USER hearth-mail
+WORKDIR /var/lib/hearth-mail
+VOLUME ["/etc/hearth-mail", "/var/lib/hearth-mail"]
 EXPOSE	443 25 110 587 465 143 993 995 4190 8080
-ENV INBUXA_HEALTHCHECK_URL=https://127.0.0.1:443/healthz/live
+ENV HEARTH_MAIL_HEALTHCHECK_URL=https://127.0.0.1:443/healthz/live
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD curl -fsSk -H "X-Forwarded-For: 127.0.0.1" "$INBUXA_HEALTHCHECK_URL" || curl -fsS -H "X-Forwarded-For: 127.0.0.1" http://127.0.0.1:8080/healthz/live || exit 1
-ENTRYPOINT ["/usr/local/bin/inbuxa"]
-CMD ["--config", "/etc/inbuxa/config.json"]
+    CMD curl -fsSk -H "X-Forwarded-For: 127.0.0.1" "$HEARTH_MAIL_HEALTHCHECK_URL" || curl -fsS -H "X-Forwarded-For: 127.0.0.1" http://127.0.0.1:8080/healthz/live || exit 1
+ENTRYPOINT ["/usr/local/bin/hearth-mail"]
+CMD ["--config", "/etc/hearth-mail/config.json"]

@@ -4,14 +4,14 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! `inbuxa:AiLimits`, the fork's limits on model calls ("Added by
-//! inbuxa-server" in the spec). Stored as JSON under `A` + `l` in the fork's
+//! `hearth-mail:AiLimits`, the fork's limits on model calls ("Added by
+//! hearth-mail-server" in the spec). Stored as JSON under `A` + `l` in the fork's
 //! subspace; unset fields read as the defaults.
 
 use registry::types::duration::Duration;
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
 use store::{
-    Deserialize, SUBSPACE_INBUXA, Store, ValueKey,
+    Deserialize, SUBSPACE_HEARTH_MAIL, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use trc::AddContext;
@@ -26,7 +26,7 @@ pub struct AiLimits {
     pub max_content_bytes: u64,
     pub failure_backoff: Duration,
     pub user_calls_per_hour: u64,
-    /// "Explain this" (`inbuxa-drafts/specs/ai-explain.md`, EX-2, EX-3,
+    /// "Explain this" (`hearth-mail-drafts/specs/ai-explain.md`, EX-2, EX-3,
     /// EX-13, EX-15).
     pub explain_enabled: bool,
     pub explain_model_id: Option<u64>,
@@ -52,7 +52,7 @@ impl Default for AiLimits {
     }
 }
 
-/// The properties `inbuxa:AiLimits` has, as they appear over JMAP.
+/// The properties `hearth-mail:AiLimits` has, as they appear over JMAP.
 pub const PROPERTIES: &[&str] = &[
     "spamMaxAdded",
     "spamMaxSubtracted",
@@ -118,7 +118,7 @@ impl AiLimits {
 
 fn key() -> ValueClass {
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key: b"Al".to_vec(),
     })
 }

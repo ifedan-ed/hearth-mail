@@ -176,7 +176,7 @@ impl EmailConfig {
                 });
             }
         }
-        // INBUXA: with no folder list configured, new accounts also get an
+        // Hearth Mail: with no folder list configured, new accounts also get an
         // Archive folder, which webmail and most clients expect (#374). A
         // configured list is the admin's choice and gets only the five above.
         if !configured_folders {

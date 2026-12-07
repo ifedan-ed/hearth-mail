@@ -80,7 +80,7 @@ impl RequestHandler for Server {
             request.method_calls.len(),
         );
 
-        // inbuxa: ST-6: reads before the request's first write may go to a
+        // Hearth Mail: ST-6: reads before the request's first write may go to a
         // read replica
         let mut has_written = false;
 
@@ -117,7 +117,7 @@ impl RequestHandler for Server {
                 // Add response
                 let method_name = call.name.as_str();
 
-                // inbuxa: ST-6, ST-7: a read before the first write may use a
+                // Hearth Mail: ST-6, ST-7: a read before the first write may use a
                 // replica that has every change the client has seen
                 let eligible = !has_written
                     && matches!(
@@ -137,7 +137,7 @@ impl RequestHandler for Server {
                 if is_write {
                     has_written = true;
                 }
-                // inbuxa: AL-7: what a delegate makes in a locked account
+                // Hearth Mail: AL-7: what a delegate makes in a locked account
                 // may need the lock's grants
                 let makes_containers = is_write && matches!(call.name.obj, MethodObject::Mailbox);
                 let call_name = call.name.as_str().into_owned();
@@ -150,9 +150,9 @@ impl RequestHandler for Server {
                     },
                     _ => None,
                 };
-                // inbuxa: AU-1.6: which accounts it reached by impersonation
+                // Hearth Mail: AU-1.6: which accounts it reached by impersonation
                 let method_call =
-                    crate::inbuxa::audit::collect_access(Box::pin(self.handle_method_call(
+                    crate::hearth_mail::audit::collect_access(Box::pin(self.handle_method_call(
                         call.method,
                         call.name,
                         access_token,
@@ -177,7 +177,7 @@ impl RequestHandler for Server {
                 };
                 let (result, reached) = result;
                 for account_id in reached {
-                    // inbuxa: AL-9: a delegate's access, and what it
+                    // Hearth Mail: AL-9: a delegate's access, and what it
                     // changes, are recorded; anyone else here impersonated
                     if let Some(delegation) = access_token.delegation(account_id) {
                         // MA-S: in a shared mailbox only what is sent as it
@@ -196,7 +196,8 @@ impl RequestHandler for Server {
                         }
                         if makes_containers
                             && result.is_ok()
-                            && let Err(err) = email::inbuxa_lock::reconcile(self, account_id).await
+                            && let Err(err) =
+                                email::hearth_mail_lock::reconcile(self, account_id).await
                         {
                             trc::error!(
                                 err.details("Failed to grant a lock's delegates on new folders")
@@ -425,14 +426,14 @@ impl RequestHandler for Server {
                 }
                 GetRequestMethod::Identity(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    // inbuxa: AL-8: a delegate may send as a locked account
+                    // Hearth Mail: AL-8: a delegate may send as a locked account
                     access_token.assert_can_send(req.account_id)?;
 
                     self.identity_get(*req).await?.into()
                 }
                 GetRequestMethod::EmailSubmission(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    // inbuxa: AL-8: a delegate may send as a locked account
+                    // Hearth Mail: AL-8: a delegate may send as a locked account
                     access_token.assert_can_send(req.account_id)?;
 
                     self.email_submission_get(*req).await?.into()
@@ -453,227 +454,229 @@ impl RequestHandler for Server {
 
                     self.vacation_response_get(*req).await?.into()
                 }
-                // inbuxa: Fastmail's MaskedEmail/get
+                // Hearth Mail: Fastmail's MaskedEmail/get
                 GetRequestMethod::MaskedEmail(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::fastmail::get(self, access_token, *req)
+                    crate::hearth_mail::fastmail::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: inbuxa:DeletedAccount/get (UD-17)
+                // Hearth Mail: hearth-mail:DeletedAccount/get (UD-17)
                 GetRequestMethod::DeletedAccount(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::deleted_account::get(self, access_token, *req)
+                    crate::hearth_mail::deleted_account::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: inbuxa:AiLimits/get
+                // Hearth Mail: hearth-mail:AiLimits/get
                 GetRequestMethod::AiLimits(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::ai_limits::get(self, access_token, *req)
+                    crate::hearth_mail::ai_limits::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: inbuxa:LogSettings/get
+                // Hearth Mail: hearth-mail:LogSettings/get
                 GetRequestMethod::LogSettings(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::log_settings::get(self, access_token, *req)
+                    crate::hearth_mail::log_settings::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: inbuxa:DlpSettings/get
+                // Hearth Mail: hearth-mail:DlpSettings/get
                 GetRequestMethod::DlpSettings(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::dlp_settings::get(self, access_token, *req)
+                    crate::hearth_mail::dlp_settings::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: inbuxa:DataInventory/get
+                // Hearth Mail: hearth-mail:DataInventory/get
                 GetRequestMethod::DataInventory(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::data_inventory::inventory_get(self, access_token, *req)
+                    crate::hearth_mail::data_inventory::inventory_get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: inbuxa:InventorySnapshot/get
+                // Hearth Mail: hearth-mail:InventorySnapshot/get
                 GetRequestMethod::InventorySnapshot(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::data_inventory::snapshot_get(self, access_token, *req)
+                    crate::hearth_mail::data_inventory::snapshot_get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: account lock with delegation (AL-1)
+                // Hearth Mail: account lock with delegation (AL-1)
                 GetRequestMethod::AccountLock(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::account_lock::get(self, access_token, *req)
+                    crate::hearth_mail::account_lock::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: legal hold (LH-1)
-                // inbuxa: legal hold exports (LH-12)
+                // Hearth Mail: legal hold (LH-1)
+                // Hearth Mail: legal hold exports (LH-12)
                 GetRequestMethod::HoldExport(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::hold_export_api::get(self, *req)
+                    crate::hearth_mail::hold_export_api::get(self, *req)
                         .await?
                         .into()
                 }
                 GetRequestMethod::LegalHold(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::legal_hold::get(self, *req).await?.into()
+                    crate::hearth_mail::legal_hold::get(self, *req)
+                        .await?
+                        .into()
                 }
-                // inbuxa: mail held for review
+                // Hearth Mail: mail held for review
                 GetRequestMethod::HeldMessage(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::held_message::get(self, access_token, *req)
+                    crate::hearth_mail::held_message::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: DLP and mail flow rules
+                // Hearth Mail: DLP and mail flow rules
                 GetRequestMethod::MailRule(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::mail_rule::get(self, access_token, *req)
+                    crate::hearth_mail::mail_rule::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: migrations into this server
+                // Hearth Mail: migrations into this server
                 GetRequestMethod::Migration(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::migration::get(self, access_token, *req)
+                    crate::hearth_mail::migration::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: checking the store's blobs
+                // Hearth Mail: checking the store's blobs
                 GetRequestMethod::StoreCheck(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::store_check::get(self, access_token, *req)
+                    crate::hearth_mail::store_check::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: a snapshot of the store
+                // Hearth Mail: a snapshot of the store
                 GetRequestMethod::StoreSnapshot(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::store_snapshot::get(self, access_token, *req)
+                    crate::hearth_mail::store_snapshot::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: a change of blob store
+                // Hearth Mail: a change of blob store
                 GetRequestMethod::BlobStoreChange(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::blob_store_change::get(self, access_token, *req)
+                    crate::hearth_mail::blob_store_change::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: inbuxa Relay
+                // Hearth Mail: Hearth Mail Relay
                 GetRequestMethod::Relay(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::relay::get(self, access_token, *req)
+                    crate::hearth_mail::relay::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: a relay's queues, fetched over the link
+                // Hearth Mail: a relay's queues, fetched over the link
                 GetRequestMethod::RelayMessage(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::relay_message::get(self, access_token, *req)
+                    crate::hearth_mail::relay_message::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: accepted security to-do items
-                // inbuxa: passkeys
+                // Hearth Mail: accepted security to-do items
+                // Hearth Mail: passkeys
                 GetRequestMethod::Passkey(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::passkey::get(self, access_token, *req)
+                    crate::hearth_mail::passkey::get(self, access_token, *req)
                         .await?
                         .into()
                 }
                 GetRequestMethod::SecurityAcceptance(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::security_acceptance::get(self, access_token, *req)
+                    crate::hearth_mail::security_acceptance::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: the deliverability check
+                // Hearth Mail: the deliverability check
                 GetRequestMethod::DeliverabilityReport(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::deliverability::get_reports(self, access_token, *req)
+                    crate::hearth_mail::deliverability::get_reports(self, access_token, *req)
                         .await?
                         .into()
                 }
                 GetRequestMethod::DeliverabilitySettings(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::deliverability::get_settings(self, access_token, *req)
+                    crate::hearth_mail::deliverability::get_settings(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: scheduled reports
+                // Hearth Mail: scheduled reports
                 GetRequestMethod::ScheduledReport(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::scheduled_reports::get_reports(self, access_token, *req)
+                    crate::hearth_mail::scheduled_reports::get_reports(self, access_token, *req)
                         .await?
                         .into()
                 }
                 GetRequestMethod::ScheduledReportSettings(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::scheduled_reports::get_settings(self, access_token, *req)
+                    crate::hearth_mail::scheduled_reports::get_settings(self, access_token, *req)
                         .await?
                         .into()
                 }
                 GetRequestMethod::ReportExport(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::scheduled_reports::get_exports(self, access_token, *req)
+                    crate::hearth_mail::scheduled_reports::get_exports(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: journaling
+                // Hearth Mail: journaling
                 GetRequestMethod::Journal(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::journal::get(self, access_token, *req)
+                    crate::hearth_mail::journal::get(self, access_token, *req)
                         .await?
                         .into()
                 }
                 GetRequestMethod::JournalEntry(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::journal_entry::get(self, access_token, session, *req)
+                    crate::hearth_mail::journal_entry::get(self, access_token, session, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: the audit log (AU-9)
+                // Hearth Mail: the audit log (AU-9)
                 GetRequestMethod::AuditEvent(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::audit_log::event_get(self, access_token, *req)
+                    crate::hearth_mail::audit_log::event_get(self, access_token, *req)
                         .await?
                         .into()
                 }
                 GetRequestMethod::AuditSettings(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::audit_log::settings_get(self, *req)
+                    crate::hearth_mail::audit_log::settings_get(self, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: inbuxa:ProtocolPolicy/get (legacy protocols off)
+                // Hearth Mail: hearth-mail:ProtocolPolicy/get (legacy protocols off)
                 GetRequestMethod::ProtocolPolicy(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::protocol_policy::get(self, access_token, *req)
+                    crate::hearth_mail::protocol_policy::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: inbuxa:TenantProtocolPolicy/get (legacy protocols off, per tenant)
+                // Hearth Mail: hearth-mail:TenantProtocolPolicy/get (legacy protocols off, per tenant)
                 GetRequestMethod::TenantProtocolPolicy(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::tenant_protocol_policy::get(self, access_token, *req)
+                    crate::hearth_mail::tenant_protocol_policy::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: inbuxa:SharingPolicy/get (MA-C, who may share mail)
+                // Hearth Mail: hearth-mail:SharingPolicy/get (MA-C, who may share mail)
                 GetRequestMethod::SharingPolicy(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::sharing_policy::get(self, access_token, *req)
+                    crate::hearth_mail::sharing_policy::get(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: inbuxa:FrontEnds/get (C-4, where the front ends are)
+                // Hearth Mail: hearth-mail:FrontEnds/get (C-4, where the front ends are)
                 GetRequestMethod::FrontEnds(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::front_ends::get(self, access_token, *req)
+                    crate::hearth_mail::front_ends::get(self, access_token, *req)
                         .await?
                         .into()
                 }
@@ -727,7 +730,7 @@ impl RequestHandler for Server {
                 }
                 QueryRequestMethod::EmailSubmission(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    // inbuxa: AL-8: a delegate may send as a locked account
+                    // Hearth Mail: AL-8: a delegate may send as a locked account
                     access_token.assert_can_send(req.account_id)?;
 
                     self.email_submission_query(*req).await?.into()
@@ -753,24 +756,24 @@ impl RequestHandler for Server {
 
                     self.share_notification_query(*req).await?.into()
                 }
-                // inbuxa: the audit log (AU-9)
+                // Hearth Mail: the audit log (AU-9)
                 QueryRequestMethod::AuditEvent(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::audit_log::event_query(self, access_token, *req)
+                    crate::hearth_mail::audit_log::event_query(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: journaling (JR-15)
+                // Hearth Mail: journaling (JR-15)
                 QueryRequestMethod::JournalEntry(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::journal_entry::query(self, access_token, session, *req)
+                    crate::hearth_mail::journal_entry::query(self, access_token, session, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: a relay's queues
+                // Hearth Mail: a relay's queues
                 QueryRequestMethod::RelayMessage(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::relay_message::query(self, access_token, *req)
+                    crate::hearth_mail::relay_message::query(self, access_token, *req)
                         .await?
                         .into()
                 }
@@ -809,7 +812,7 @@ impl RequestHandler for Server {
                 }
                 SetRequestMethod::EmailSubmission(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    // inbuxa: AL-8: a delegate may send as a locked account
+                    // Hearth Mail: AL-8: a delegate may send as a locked account
                     access_token.assert_can_send(req.account_id)?;
 
                     self.email_submission_set(*req, access_token, &session.instance, next_call)
@@ -834,11 +837,11 @@ impl RequestHandler for Server {
 
                     self.vacation_response_set(*req, access_token).await?.into()
                 }
-                // inbuxa: Fastmail's MaskedEmail/set
+                // Hearth Mail: Fastmail's MaskedEmail/set
                 SetRequestMethod::MaskedEmail(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    // inbuxa: AU-1.2, AU-3
-                    crate::inbuxa::audit::recorded(
+                    // Hearth Mail: AU-1.2, AU-3
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -846,16 +849,16 @@ impl RequestHandler for Server {
                         None,
                         None,
                         *req,
-                        |req| Box::pin(crate::inbuxa::fastmail::set(self, access_token, req)),
+                        |req| Box::pin(crate::hearth_mail::fastmail::set(self, access_token, req)),
                     )
                     .await?
                     .into()
                 }
-                // inbuxa: inbuxa:DeletedAccount/set (UD-17)
+                // Hearth Mail: hearth-mail:DeletedAccount/set (UD-17)
                 SetRequestMethod::DeletedAccount(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    // inbuxa: AU-1.2, AU-3
-                    crate::inbuxa::audit::recorded(
+                    // Hearth Mail: AU-1.2, AU-3
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -864,76 +867,7 @@ impl RequestHandler for Server {
                         None,
                         *req,
                         |req| {
-                            Box::pin(crate::inbuxa::deleted_account::set(self, access_token, req))
-                        },
-                    )
-                    .await?
-                    .into()
-                }
-                // inbuxa: inbuxa:AiLimits/set
-                SetRequestMethod::AiLimits(mut req) => {
-                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    // inbuxa: AU-1.2, AU-3
-                    crate::inbuxa::audit::recorded(
-                        self,
-                        access_token,
-                        session,
-                        &method_name.obj.to_string(),
-                        None,
-                        None,
-                        *req,
-                        |req| Box::pin(crate::inbuxa::ai_limits::set(self, access_token, req)),
-                    )
-                    .await?
-                    .into()
-                }
-                // inbuxa: inbuxa:LogSettings/set
-                SetRequestMethod::LogSettings(mut req) => {
-                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    // inbuxa: AU-1.2, AU-3
-                    crate::inbuxa::audit::recorded(
-                        self,
-                        access_token,
-                        session,
-                        &method_name.obj.to_string(),
-                        None,
-                        None,
-                        *req,
-                        |req| Box::pin(crate::inbuxa::log_settings::set(self, access_token, req)),
-                    )
-                    .await?
-                    .into()
-                }
-                // inbuxa: inbuxa:DlpSettings/set
-                SetRequestMethod::DlpSettings(mut req) => {
-                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    // inbuxa: AU-1.2, AU-3
-                    crate::inbuxa::audit::recorded(
-                        self,
-                        access_token,
-                        session,
-                        &method_name.obj.to_string(),
-                        None,
-                        None,
-                        *req,
-                        |req| Box::pin(crate::inbuxa::dlp_settings::set(self, access_token, req)),
-                    )
-                    .await?
-                    .into()
-                }
-                // inbuxa: the audit log (AU-7, AU-11, AU-6)
-                SetRequestMethod::AuditSettings(mut req) => {
-                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::audit::recorded(
-                        self,
-                        access_token,
-                        session,
-                        &method_name.obj.to_string(),
-                        None,
-                        None,
-                        *req,
-                        |req| {
-                            Box::pin(crate::inbuxa::audit_log::settings_set(
+                            Box::pin(crate::hearth_mail::deleted_account::set(
                                 self,
                                 access_token,
                                 req,
@@ -943,7 +877,92 @@ impl RequestHandler for Server {
                     .await?
                     .into()
                 }
-                // inbuxa: account lock with delegation, recorded with its
+                // Hearth Mail: hearth-mail:AiLimits/set
+                SetRequestMethod::AiLimits(mut req) => {
+                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
+                    // Hearth Mail: AU-1.2, AU-3
+                    crate::hearth_mail::audit::recorded(
+                        self,
+                        access_token,
+                        session,
+                        &method_name.obj.to_string(),
+                        None,
+                        None,
+                        *req,
+                        |req| Box::pin(crate::hearth_mail::ai_limits::set(self, access_token, req)),
+                    )
+                    .await?
+                    .into()
+                }
+                // Hearth Mail: hearth-mail:LogSettings/set
+                SetRequestMethod::LogSettings(mut req) => {
+                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
+                    // Hearth Mail: AU-1.2, AU-3
+                    crate::hearth_mail::audit::recorded(
+                        self,
+                        access_token,
+                        session,
+                        &method_name.obj.to_string(),
+                        None,
+                        None,
+                        *req,
+                        |req| {
+                            Box::pin(crate::hearth_mail::log_settings::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
+                    )
+                    .await?
+                    .into()
+                }
+                // Hearth Mail: hearth-mail:DlpSettings/set
+                SetRequestMethod::DlpSettings(mut req) => {
+                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
+                    // Hearth Mail: AU-1.2, AU-3
+                    crate::hearth_mail::audit::recorded(
+                        self,
+                        access_token,
+                        session,
+                        &method_name.obj.to_string(),
+                        None,
+                        None,
+                        *req,
+                        |req| {
+                            Box::pin(crate::hearth_mail::dlp_settings::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
+                    )
+                    .await?
+                    .into()
+                }
+                // Hearth Mail: the audit log (AU-7, AU-11, AU-6)
+                SetRequestMethod::AuditSettings(mut req) => {
+                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
+                    crate::hearth_mail::audit::recorded(
+                        self,
+                        access_token,
+                        session,
+                        &method_name.obj.to_string(),
+                        None,
+                        None,
+                        *req,
+                        |req| {
+                            Box::pin(crate::hearth_mail::audit_log::settings_set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
+                    )
+                    .await?
+                    .into()
+                }
+                // Hearth Mail: account lock with delegation, recorded with its
                 // reason (AL-1, AU-12)
                 SetRequestMethod::AccountLock(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
@@ -958,7 +977,7 @@ impl RequestHandler for Server {
                             })
                         })
                     });
-                    crate::inbuxa::audit::recorded(
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -966,14 +985,20 @@ impl RequestHandler for Server {
                         None,
                         reason,
                         *req,
-                        |req| Box::pin(crate::inbuxa::account_lock::set(self, access_token, req)),
+                        |req| {
+                            Box::pin(crate::hearth_mail::account_lock::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
                     )
                     .await?
                     .into()
                 }
-                // inbuxa: legal hold (LH-1), each change recorded with its
+                // Hearth Mail: legal hold (LH-1), each change recorded with its
                 // reason (AU-12)
-                // inbuxa: legal hold exports, recorded with their reason
+                // Hearth Mail: legal hold exports, recorded with their reason
                 // (AU-1.9, AU-12)
                 SetRequestMethod::HoldExport(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
@@ -988,7 +1013,7 @@ impl RequestHandler for Server {
                             })
                         })
                     });
-                    crate::inbuxa::audit::recorded(
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -997,7 +1022,11 @@ impl RequestHandler for Server {
                         reason,
                         *req,
                         |req| {
-                            Box::pin(crate::inbuxa::hold_export_api::set(self, access_token, req))
+                            Box::pin(crate::hearth_mail::hold_export_api::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
                         },
                     )
                     .await?
@@ -1016,7 +1045,7 @@ impl RequestHandler for Server {
                             })
                         })
                     });
-                    crate::inbuxa::audit::recorded(
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1024,7 +1053,9 @@ impl RequestHandler for Server {
                         None,
                         reason,
                         *req,
-                        |req| Box::pin(crate::inbuxa::legal_hold::set(self, access_token, req)),
+                        |req| {
+                            Box::pin(crate::hearth_mail::legal_hold::set(self, access_token, req))
+                        },
                     )
                     .await?
                     .into()
@@ -1032,7 +1063,7 @@ impl RequestHandler for Server {
                 SetRequestMethod::HeldMessage(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
                     let reason = req.arguments.reason.clone();
-                    crate::inbuxa::audit::recorded(
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1040,7 +1071,13 @@ impl RequestHandler for Server {
                         None,
                         reason,
                         *req,
-                        |req| Box::pin(crate::inbuxa::held_message::set(self, access_token, req)),
+                        |req| {
+                            Box::pin(crate::hearth_mail::held_message::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
                     )
                     .await?
                     .into()
@@ -1048,7 +1085,7 @@ impl RequestHandler for Server {
                 SetRequestMethod::MailRule(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
                     let reason = req.arguments.reason.clone();
-                    crate::inbuxa::audit::recorded(
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1056,7 +1093,7 @@ impl RequestHandler for Server {
                         None,
                         reason,
                         *req,
-                        |req| Box::pin(crate::inbuxa::mail_rule::set(self, access_token, req)),
+                        |req| Box::pin(crate::hearth_mail::mail_rule::set(self, access_token, req)),
                     )
                     .await?
                     .into()
@@ -1064,7 +1101,7 @@ impl RequestHandler for Server {
                 SetRequestMethod::Migration(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
                     let reason = req.arguments.reason.clone();
-                    crate::inbuxa::audit::recorded(
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1072,47 +1109,15 @@ impl RequestHandler for Server {
                         None,
                         reason,
                         *req,
-                        |req| Box::pin(crate::inbuxa::migration::set(self, access_token, req)),
+                        |req| Box::pin(crate::hearth_mail::migration::set(self, access_token, req)),
                     )
                     .await?
                     .into()
                 }
-                // inbuxa: store-check spec, SV-9: starting and stopping are audited
+                // Hearth Mail: store-check spec, SV-9: starting and stopping are audited
                 SetRequestMethod::StoreCheck(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::audit::recorded(
-                        self,
-                        access_token,
-                        session,
-                        &method_name.obj.to_string(),
-                        None,
-                        None,
-                        *req,
-                        |req| Box::pin(crate::inbuxa::store_check::set(self, access_token, req)),
-                    )
-                    .await?
-                    .into()
-                }
-                // inbuxa: store-snapshot spec, SN-8: taking and destroying are audited
-                SetRequestMethod::StoreSnapshot(mut req) => {
-                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::audit::recorded(
-                        self,
-                        access_token,
-                        session,
-                        &method_name.obj.to_string(),
-                        None,
-                        None,
-                        *req,
-                        |req| Box::pin(crate::inbuxa::store_snapshot::set(self, access_token, req)),
-                    )
-                    .await?
-                    .into()
-                }
-                // inbuxa: blob-store-change spec, BM-9: copying, stopping and dismissing are audited
-                SetRequestMethod::BlobStoreChange(mut req) => {
-                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::audit::recorded(
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1121,7 +1126,51 @@ impl RequestHandler for Server {
                         None,
                         *req,
                         |req| {
-                            Box::pin(crate::inbuxa::blob_store_change::set(
+                            Box::pin(crate::hearth_mail::store_check::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
+                    )
+                    .await?
+                    .into()
+                }
+                // Hearth Mail: store-snapshot spec, SN-8: taking and destroying are audited
+                SetRequestMethod::StoreSnapshot(mut req) => {
+                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
+                    crate::hearth_mail::audit::recorded(
+                        self,
+                        access_token,
+                        session,
+                        &method_name.obj.to_string(),
+                        None,
+                        None,
+                        *req,
+                        |req| {
+                            Box::pin(crate::hearth_mail::store_snapshot::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
+                    )
+                    .await?
+                    .into()
+                }
+                // Hearth Mail: blob-store-change spec, BM-9: copying, stopping and dismissing are audited
+                SetRequestMethod::BlobStoreChange(mut req) => {
+                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
+                    crate::hearth_mail::audit::recorded(
+                        self,
+                        access_token,
+                        session,
+                        &method_name.obj.to_string(),
+                        None,
+                        None,
+                        *req,
+                        |req| {
+                            Box::pin(crate::hearth_mail::blob_store_change::set(
                                 self,
                                 access_token,
                                 req,
@@ -1134,7 +1183,7 @@ impl RequestHandler for Server {
                 SetRequestMethod::Relay(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
                     let reason = req.arguments.reason.clone();
-                    crate::inbuxa::audit::recorded(
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1142,7 +1191,7 @@ impl RequestHandler for Server {
                         None,
                         reason,
                         *req,
-                        |req| Box::pin(crate::inbuxa::relay::set(self, access_token, req)),
+                        |req| Box::pin(crate::hearth_mail::relay::set(self, access_token, req)),
                     )
                     .await?
                     .into()
@@ -1150,7 +1199,7 @@ impl RequestHandler for Server {
                 SetRequestMethod::RelayMessage(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
                     let reason = req.arguments.reason.clone();
-                    crate::inbuxa::audit::recorded(
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1158,15 +1207,21 @@ impl RequestHandler for Server {
                         None,
                         reason,
                         *req,
-                        |req| Box::pin(crate::inbuxa::relay_message::set(self, access_token, req)),
+                        |req| {
+                            Box::pin(crate::hearth_mail::relay_message::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
                     )
                     .await?
                     .into()
                 }
-                // inbuxa: passkeys spec, PK-17: every change is audited
+                // Hearth Mail: passkeys spec, PK-17: every change is audited
                 SetRequestMethod::Passkey(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::audit::recorded(
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1174,16 +1229,16 @@ impl RequestHandler for Server {
                         None,
                         None,
                         *req,
-                        |req| Box::pin(crate::inbuxa::passkey::set(self, access_token, req)),
+                        |req| Box::pin(crate::hearth_mail::passkey::set(self, access_token, req)),
                     )
                     .await?
                     .into()
                 }
-                // inbuxa: SS-26, every acceptance made or removed is in the
+                // Hearth Mail: SS-26, every acceptance made or removed is in the
                 // audit log
                 SetRequestMethod::SecurityAcceptance(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::audit::recorded(
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1192,7 +1247,7 @@ impl RequestHandler for Server {
                         None,
                         *req,
                         |req| {
-                            Box::pin(crate::inbuxa::security_acceptance::set(
+                            Box::pin(crate::hearth_mail::security_acceptance::set(
                                 self,
                                 access_token,
                                 req,
@@ -1202,17 +1257,17 @@ impl RequestHandler for Server {
                     .await?
                     .into()
                 }
-                // inbuxa: DL-15, Check now; nothing it changes needs recording
+                // Hearth Mail: DL-15, Check now; nothing it changes needs recording
                 SetRequestMethod::DeliverabilityReport(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::deliverability::set_reports(self, access_token, *req)
+                    crate::hearth_mail::deliverability::set_reports(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: scheduled reports; every change is in the audit log
+                // Hearth Mail: scheduled reports; every change is in the audit log
                 SetRequestMethod::ScheduledReport(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::audit::recorded(
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1221,7 +1276,7 @@ impl RequestHandler for Server {
                         None,
                         *req,
                         |req| {
-                            Box::pin(crate::inbuxa::scheduled_reports::set_reports(
+                            Box::pin(crate::hearth_mail::scheduled_reports::set_reports(
                                 self,
                                 access_token,
                                 req,
@@ -1231,10 +1286,10 @@ impl RequestHandler for Server {
                     .await?
                     .into()
                 }
-                // inbuxa: RP-19; a download is in the audit log too
+                // Hearth Mail: RP-19; a download is in the audit log too
                 SetRequestMethod::ReportExport(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::audit::recorded(
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1243,7 +1298,7 @@ impl RequestHandler for Server {
                         None,
                         *req,
                         |req| {
-                            Box::pin(crate::inbuxa::scheduled_reports::set_exports(
+                            Box::pin(crate::hearth_mail::scheduled_reports::set_exports(
                                 self,
                                 access_token,
                                 req,
@@ -1255,7 +1310,7 @@ impl RequestHandler for Server {
                 }
                 SetRequestMethod::ScheduledReportSettings(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::audit::recorded(
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1264,7 +1319,7 @@ impl RequestHandler for Server {
                         None,
                         *req,
                         |req| {
-                            Box::pin(crate::inbuxa::scheduled_reports::set_settings(
+                            Box::pin(crate::hearth_mail::scheduled_reports::set_settings(
                                 self,
                                 access_token,
                                 req,
@@ -1274,10 +1329,10 @@ impl RequestHandler for Server {
                     .await?
                     .into()
                 }
-                // inbuxa: DL-6; which lists are asked is in the audit log
+                // Hearth Mail: DL-6; which lists are asked is in the audit log
                 SetRequestMethod::DeliverabilitySettings(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::audit::recorded(
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1286,7 +1341,7 @@ impl RequestHandler for Server {
                         None,
                         *req,
                         |req| {
-                            Box::pin(crate::inbuxa::deliverability::set_settings(
+                            Box::pin(crate::hearth_mail::deliverability::set_settings(
                                 self,
                                 access_token,
                                 req,
@@ -1299,7 +1354,7 @@ impl RequestHandler for Server {
                 SetRequestMethod::Journal(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
                     let reason = req.arguments.reason.clone();
-                    crate::inbuxa::audit::recorded(
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1307,33 +1362,38 @@ impl RequestHandler for Server {
                         None,
                         reason,
                         *req,
-                        |req| Box::pin(crate::inbuxa::journal::set(self, access_token, req)),
+                        |req| Box::pin(crate::hearth_mail::journal::set(self, access_token, req)),
                     )
                     .await?
                     .into()
                 }
                 SetRequestMethod::AuditExport(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::audit_log::export_set(self, access_token, session, *req)
+                    crate::hearth_mail::audit_log::export_set(self, access_token, session, *req)
                         .await?
                         .into()
                 }
                 SetRequestMethod::AuditVerification(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::audit_log::verification_set(self, access_token, session, *req)
-                        .await?
-                        .into()
+                    crate::hearth_mail::audit_log::verification_set(
+                        self,
+                        access_token,
+                        session,
+                        *req,
+                    )
+                    .await?
+                    .into()
                 }
-                // inbuxa: journaling (JR-6, JR-16)
+                // Hearth Mail: journaling (JR-6, JR-16)
                 SetRequestMethod::JournalExport(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::journal_entry::export_set(self, access_token, session, *req)
+                    crate::hearth_mail::journal_entry::export_set(self, access_token, session, *req)
                         .await?
                         .into()
                 }
                 SetRequestMethod::JournalVerification(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::journal_entry::verification_set(
+                    crate::hearth_mail::journal_entry::verification_set(
                         self,
                         access_token,
                         session,
@@ -1342,18 +1402,18 @@ impl RequestHandler for Server {
                     .await?
                     .into()
                 }
-                // inbuxa: inbuxa:Explanation/set ("Explain this")
+                // Hearth Mail: hearth-mail:Explanation/set ("Explain this")
                 SetRequestMethod::Explanation(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::inbuxa::explanation::set(self, access_token, *req)
+                    crate::hearth_mail::explanation::set(self, access_token, *req)
                         .await?
                         .into()
                 }
-                // inbuxa: inbuxa:ProtocolPolicy/set (legacy protocols off)
+                // Hearth Mail: hearth-mail:ProtocolPolicy/set (legacy protocols off)
                 SetRequestMethod::ProtocolPolicy(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    // inbuxa: AU-1.2, AU-3
-                    crate::inbuxa::audit::recorded(
+                    // Hearth Mail: AU-1.2, AU-3
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1362,26 +1422,7 @@ impl RequestHandler for Server {
                         None,
                         *req,
                         |req| {
-                            Box::pin(crate::inbuxa::protocol_policy::set(self, access_token, req))
-                        },
-                    )
-                    .await?
-                    .into()
-                }
-                // inbuxa: inbuxa:TenantProtocolPolicy/set (legacy protocols off, per tenant)
-                SetRequestMethod::TenantProtocolPolicy(mut req) => {
-                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    // inbuxa: AU-1.2, AU-3
-                    crate::inbuxa::audit::recorded(
-                        self,
-                        access_token,
-                        session,
-                        &method_name.obj.to_string(),
-                        None,
-                        None,
-                        *req,
-                        |req| {
-                            Box::pin(crate::inbuxa::tenant_protocol_policy::set(
+                            Box::pin(crate::hearth_mail::protocol_policy::set(
                                 self,
                                 access_token,
                                 req,
@@ -1391,11 +1432,11 @@ impl RequestHandler for Server {
                     .await?
                     .into()
                 }
-                // inbuxa: inbuxa:SharingPolicy/set (MA-C, who may share mail)
-                SetRequestMethod::SharingPolicy(mut req) => {
+                // Hearth Mail: hearth-mail:TenantProtocolPolicy/set (legacy protocols off, per tenant)
+                SetRequestMethod::TenantProtocolPolicy(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    // inbuxa: AU-1.2, AU-3
-                    crate::inbuxa::audit::recorded(
+                    // Hearth Mail: AU-1.2, AU-3
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1403,16 +1444,22 @@ impl RequestHandler for Server {
                         None,
                         None,
                         *req,
-                        |req| Box::pin(crate::inbuxa::sharing_policy::set(self, access_token, req)),
+                        |req| {
+                            Box::pin(crate::hearth_mail::tenant_protocol_policy::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
                     )
                     .await?
                     .into()
                 }
-                // inbuxa: inbuxa:FrontEnds/set (C-4, where the front ends are)
-                SetRequestMethod::FrontEnds(mut req) => {
+                // Hearth Mail: hearth-mail:SharingPolicy/set (MA-C, who may share mail)
+                SetRequestMethod::SharingPolicy(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    // inbuxa: AU-1.2, AU-3
-                    crate::inbuxa::audit::recorded(
+                    // Hearth Mail: AU-1.2, AU-3
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1420,7 +1467,32 @@ impl RequestHandler for Server {
                         None,
                         None,
                         *req,
-                        |req| Box::pin(crate::inbuxa::front_ends::set(self, access_token, req)),
+                        |req| {
+                            Box::pin(crate::hearth_mail::sharing_policy::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
+                    )
+                    .await?
+                    .into()
+                }
+                // Hearth Mail: hearth-mail:FrontEnds/set (C-4, where the front ends are)
+                SetRequestMethod::FrontEnds(mut req) => {
+                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
+                    // Hearth Mail: AU-1.2, AU-3
+                    crate::hearth_mail::audit::recorded(
+                        self,
+                        access_token,
+                        session,
+                        &method_name.obj.to_string(),
+                        None,
+                        None,
+                        *req,
+                        |req| {
+                            Box::pin(crate::hearth_mail::front_ends::set(self, access_token, req))
+                        },
                     )
                     .await?
                     .into()
@@ -1436,9 +1508,9 @@ impl RequestHandler for Server {
                     assert_registry_account(self, method_name.obj, access_token, req.account_id)
                         .await?;
 
-                    // inbuxa: AU-1.1, AU-3: recorded before and after
+                    // Hearth Mail: AU-1.1, AU-3: recorded before and after
                     let object_type = method_name.obj.unwrap_registry();
-                    crate::inbuxa::audit::recorded(
+                    crate::hearth_mail::audit::recorded(
                         self,
                         access_token,
                         session,
@@ -1455,13 +1527,13 @@ impl RequestHandler for Server {
             RequestMethod::Changes(mut req) => {
                 resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
 
-                // inbuxa: x:MaskedEmail/changes and x:ArchivedItem/changes
+                // Hearth Mail: x:MaskedEmail/changes and x:ArchivedItem/changes
                 if method_name.obj
                     == MethodObject::Registry(registry::schema::prelude::ObjectType::ArchivedItem)
                 {
-                    crate::inbuxa::undelete::changes(self, access_token, *req).await?
+                    crate::hearth_mail::undelete::changes(self, access_token, *req).await?
                 } else if matches!(method_name.obj, MethodObject::Registry(_)) {
-                    crate::inbuxa::masked_email::changes(self, access_token, *req).await?
+                    crate::hearth_mail::masked_email::changes(self, access_token, *req).await?
                 } else {
                     self.changes(*req, method_name.obj, access_token)
                         .await?
@@ -1543,7 +1615,7 @@ impl RequestHandler for Server {
     }
 }
 
-// inbuxa: ME-19: a tenant administrator reaches the masks of its tenant's
+// Hearth Mail: ME-19: a tenant administrator reaches the masks of its tenant's
 // accounts without impersonate, and a tenant principal never reaches beyond
 // its tenant
 async fn assert_registry_account(
@@ -1559,7 +1631,7 @@ async fn assert_registry_account(
                 | registry::schema::prelude::ObjectType::ArchivedItem
         )
     ) {
-        crate::inbuxa::masked_email::assert_can_manage(
+        crate::hearth_mail::masked_email::assert_can_manage(
             server,
             access_token,
             account_id.document_id(),
@@ -1576,8 +1648,8 @@ pub(crate) fn resolve_account_id(
     access_token: &AccessToken,
 ) -> trc::Result<()> {
     if account_id.id() < INVALID_ACCOUNT_ID {
-        // inbuxa: AU-1.6
-        crate::inbuxa::audit::note_access(account_id.document_id(), access_token);
+        // Hearth Mail: AU-1.6
+        crate::hearth_mail::audit::note_access(account_id.document_id(), access_token);
         Ok(())
     } else if matches!(
         obj,

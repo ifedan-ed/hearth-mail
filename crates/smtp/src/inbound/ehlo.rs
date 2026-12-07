@@ -212,7 +212,7 @@ impl<T: SessionStream> Session<T> {
 
         // Authentication
         if !self.is_authenticated() {
-            // inbuxa: no bearer token mechanism on clear text
+            // Hearth Mail: no bearer token mechanism on clear text
             response.auth_mechanisms = self.sasl_mechanisms().await;
             if response.auth_mechanisms != 0 {
                 response.capabilities |= EXT_AUTH;

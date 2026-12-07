@@ -351,7 +351,7 @@ async fn dkim2_inbound_dsn_validation() {
         .await;
 }
 
-// inbuxa: every value of a DKIM2 signature's s= list is a key lookup and a
+// Hearth Mail: every value of a DKIM2 signature's s= list is a key lookup and a
 // signature check over the signed headers, which include the list itself,
 // so the work grew with the square of the list. A signature with more than
 // four values, or a chain or header past the other limits, isn't checked

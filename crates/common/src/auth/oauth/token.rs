@@ -105,7 +105,7 @@ impl Server {
         }
 
         // Enforce credential revocation for long lived tokens
-        // inbuxa: K-S4: and revocation of the token itself (RFC 7009). Access
+        // Hearth Mail: K-S4: and revocation of the token itself (RFC 7009). Access
         // and refresh tokens are always checked, whatever their credential
         // version: an account with no password still has revocable tokens.
         let revocable = matches!(

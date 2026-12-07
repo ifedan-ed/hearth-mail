@@ -68,7 +68,7 @@ impl EmailDeletion for Server {
         batch
             .with_account_id(account_id)
             .with_collection(Collection::Email);
-        // inbuxa: UD-1, UD-6a, LH-4: how this account's deletions are kept
+        // Hearth Mail: UD-1, UD-6a, LH-4: how this account's deletions are kept
         let keeping = self.keeping(account_id).await?;
         self.archives(
             account_id,
@@ -86,9 +86,9 @@ impl EmailDeletion for Server {
                     );
                 }
                 thread_ids.insert(metadata.inner.thread_id.to_native());
-                // inbuxa: UD-1, UD-4: a deleted message is noted for archiving
+                // Hearth Mail: UD-1, UD-4: a deleted message is noted for archiving
                 if keeping.keeps_anything() {
-                    inbuxa_features::undelete::email::note(
+                    hearth_mail_features::undelete::email::note(
                         batch,
                         &keeping,
                         account_id,
@@ -100,7 +100,7 @@ impl EmailDeletion for Server {
                             .iter()
                             .map(|m| m.mailbox_id.to_native())
                             .collect(),
-                        inbuxa_features::undelete::email::keywords_to_keep(
+                        hearth_mail_features::undelete::email::keywords_to_keep(
                             metadata.inner.keywords.iter().map(|k| k.to_string()),
                         ),
                     )?;

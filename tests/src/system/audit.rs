@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! Audit log acceptance tests, from `inbuxa-drafts/specs/audit-hold-lock.md`
+//! Audit log acceptance tests, from `hearth-mail-drafts/specs/audit-hold-lock.md`
 //! (AU-1 to AU-11, and tests 1 to 5 of its list). Each check names the
 //! requirement or test number.
 
@@ -12,7 +12,7 @@ use crate::utils::{
     account::Account,
     server::{TestServer, TestServerBuilder},
 };
-use inbuxa_features::audit::{EntryId, log};
+use hearth_mail_features::audit::{EntryId, log};
 use registry::{
     schema::{
         prelude::{ObjectType, Property},
@@ -29,7 +29,7 @@ use std::str::FromStr;
 use store::{Deserialize, registry::write::RegistryWrite, write::BatchBuilder};
 use types::id::Id;
 
-const USING: &[&str] = &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"];
+const USING: &[&str] = &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"];
 
 struct Bytes(Vec<u8>);
 
@@ -46,12 +46,12 @@ impl Account {
             .jmap_request(
                 USING,
                 json!([
-                    ["inbuxa:AuditEvent/query", {
+                    ["hearth-mail:AuditEvent/query", {
                         "accountId": self.id_string(), "filter": filter, "limit": 100
                     }, "q"],
-                    ["inbuxa:AuditEvent/get", {
+                    ["hearth-mail:AuditEvent/get", {
                         "accountId": self.id_string(),
-                        "#ids": {"resultOf": "q", "name": "inbuxa:AuditEvent/query", "path": "/ids"}
+                        "#ids": {"resultOf": "q", "name": "hearth-mail:AuditEvent/query", "path": "/ids"}
                     }, "g"]
                 ]),
             )
@@ -83,7 +83,7 @@ impl Account {
     async fn audit_verify(&self) -> Value {
         let (_, response) = self
             .audit_call(
-                "inbuxa:AuditVerification/set",
+                "hearth-mail:AuditVerification/set",
                 json!({"accountId": self.id_string(), "create": {"v": {}}}),
             )
             .await;
@@ -336,7 +336,7 @@ pub async fn test(test: &mut TestServer) {
     );
     let (name, response) = plain
         .audit_call(
-            "inbuxa:AuditEvent/query",
+            "hearth-mail:AuditEvent/query",
             json!({"accountId": user.id_string(), "filter": {}}),
         )
         .await;
@@ -429,7 +429,7 @@ pub async fn test(test: &mut TestServer) {
     );
     let (name, _) = t_admin
         .audit_call(
-            "inbuxa:AuditSettings/set",
+            "hearth-mail:AuditSettings/set",
             json!({"accountId": t_admin.id_string(),
                 "update": {"singleton": {"keepForDays": 400}}}),
         )
@@ -437,7 +437,7 @@ pub async fn test(test: &mut TestServer) {
     assert_eq!(name, "error", "AU-9: a tenant admin changed retention");
     let (name, _) = t_admin
         .audit_call(
-            "inbuxa:AuditVerification/set",
+            "hearth-mail:AuditVerification/set",
             json!({"accountId": t_admin.id_string(), "create": {"v": {}}}),
         )
         .await;
@@ -446,7 +446,7 @@ pub async fn test(test: &mut TestServer) {
     // AU-7: retention
     let (_, response) = admin
         .audit_call(
-            "inbuxa:AuditSettings/set",
+            "hearth-mail:AuditSettings/set",
             json!({"accountId": admin_id, "update": {"singleton": {"keepForDays": 30}}}),
         )
         .await;
@@ -456,7 +456,7 @@ pub async fn test(test: &mut TestServer) {
     );
     let (_, response) = admin
         .audit_call(
-            "inbuxa:AuditSettings/set",
+            "hearth-mail:AuditSettings/set",
             json!({"accountId": admin_id, "update": {"singleton": {"keepForDays": 365}}}),
         )
         .await;
@@ -466,13 +466,13 @@ pub async fn test(test: &mut TestServer) {
     );
     let (_, response) = admin
         .audit_call(
-            "inbuxa:AuditSettings/get",
+            "hearth-mail:AuditSettings/get",
             json!({"accountId": admin_id, "ids": null}),
         )
         .await;
     assert_eq!(response["list"][0]["keepForDays"], 365, "AU-7");
     let settings_changes = admin
-        .audit(json!({"targetKind": "inbuxa:AuditSettings"}))
+        .audit(json!({"targetKind": "hearth-mail:AuditSettings"}))
         .await;
     assert_eq!(
         changed(&settings_changes[0], "keepForDays"),
@@ -483,7 +483,7 @@ pub async fn test(test: &mut TestServer) {
     // AU-11: an export, recorded, with its hash
     let (_, response) = admin
         .audit_call(
-            "inbuxa:AuditExport/set",
+            "hearth-mail:AuditExport/set",
             json!({"accountId": admin_id, "create": {"x": {
                 "format": "jsonl",
                 "filter": {"targetId": domain.to_string()},

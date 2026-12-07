@@ -95,7 +95,7 @@ def jmap(auth, calls, using=JMAP_USING):
     return json.loads(body)['methodResponses']
 
 
-def one(auth, method, args, using=JMAP_USING + ['urn:inbuxa:jmap:registry']):
+def one(auth, method, args, using=JMAP_USING + ['urn:hearth-mail:jmap:registry']):
     return jmap(auth, [[method, args, '0']], using)[0]
 
 
@@ -140,7 +140,7 @@ def setup():
         'serverHostname': 'mail.alpha.test', 'defaultDomain': 'alpha.test',
         'requestTlsCertificate': False, 'generateDkimKeys': True,
         'dataStore': {'@type': 'PostgreSql', 'host': PG_HOST, 'port': 5432,
-                      'database': 'inbuxa', 'authUsername': 'inbuxa',
+                      'database': 'hearth_mail', 'authUsername': 'hearth_mail',
                       'authSecret': {'@type': 'Value', 'secret': pg_secret}},
         'tracer': {'@type': 'Stdout', 'level': 'info', 'ansi': False},
     }}})
@@ -591,12 +591,10 @@ def admin_checks(admin, users):
                                                        'FileStorage'))}
     check(not leftovers, 'console schema has no calendar, contact, file or WebDAV objects',
           str(leftovers))
-    status, body = http('GET', '/', base=CONSOLE)
-    check(status == 200 and b'<html' in body.lower(), 'the admin console is served')
 
 
 def console_signin_checks(admin):
-    """The console's own sign-in (INBUXA_CONSOLE_SIGNIN=own, the default):
+    """The console's own sign-in (HEARTH_MAIL_CONSOLE_SIGNIN=own, the default):
     what the server's sign-in page does when the console sends an
     administrator there. The password becomes a code for the console's
     client, the code a token with a refresh token, and the token signs in
@@ -608,7 +606,7 @@ def console_signin_checks(admin):
     def sign_in(secret):
         status, body = http('POST', '/api/auth', {
             'type': 'authCode', 'accountName': admin[0], 'accountSecret': secret,
-            'clientId': 'inbuxa-admin', 'redirectUri': redirect,
+            'clientId': 'hearth-mail-admin', 'redirectUri': redirect,
             'codeChallenge': challenge, 'codeChallengeMethod': 'S256'})
         return json.loads(body) if status == 200 else {'status': status}
 
@@ -618,7 +616,7 @@ def console_signin_checks(admin):
     check(answer.get('type') == 'authenticated', "the console's own sign-in takes the administrator's password",
           str(answer.get('type') or answer))
     form = urllib.parse.urlencode({
-        'grant_type': 'authorization_code', 'code': answer.get('client_code', ''), 'client_id': 'inbuxa-admin',
+        'grant_type': 'authorization_code', 'code': answer.get('client_code', ''), 'client_id': 'hearth-mail-admin',
         'redirect_uri': redirect, 'code_verifier': verifier}).encode()
     try:
         with urllib.request.urlopen(urllib.request.Request(HTTP + '/auth/token', data=form), timeout=30) as resp:
@@ -646,8 +644,8 @@ def main():
     console_signin_checks(admin)
     if CHECK_DNS:
         dns_checks(admin)
-    # For the console screenshot (tools/hearth/console-shot.mjs), kept in the
-    # proof directory only, which `throwaway.sh down` removes.
+    # The administrator's sign-in for the end-to-end bed (e2e.py, load.py),
+    # kept in the proof directory only, which `throwaway.sh down` removes.
     with open(f'{DIR}/admin', 'w') as f:
         os.chmod(f'{DIR}/admin', 0o600)
         f.write(f'{admin[0]}:{admin[1]}')

@@ -20,7 +20,7 @@ pub async fn test(imap: &mut ImapConnection, _imap_check: &mut ImapConnection, t
         .await
         .assert_response_code("TRYCREATE");
 
-    // inbuxa: a message of more than 65,535 parts is refused, since its part
+    // Hearth Mail: a message of more than 65,535 parts is refused, since its part
     // ids don't fit the stored structure
     let mut message =
         String::from("From: a@example.org\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n");

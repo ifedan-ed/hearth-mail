@@ -142,7 +142,7 @@ impl MailboxGet for Server {
                                 cached_mailbox.acls.as_slice().effective_acl(access_token),
                             )
                         } else if access_token.is_group_member_only(account_id) {
-                            // inbuxa: MA-D0: everything but sharing it on.
+                            // Hearth Mail: MA-D0: everything but sharing it on.
                             let mut acl = Bitmap::<Acl>::all();
                             acl.remove(Acl::Share);
                             JmapRights::rights::<Mailbox>(acl)

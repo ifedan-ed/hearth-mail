@@ -45,7 +45,7 @@ pub enum PushEvent {
         account_id: u32,
         broadcast: bool,
     },
-    // inbuxa: SCIM-52: ends the push subscriptions the account itself holds
+    // Hearth Mail: SCIM-52: ends the push subscriptions the account itself holds
     // (IMAP IDLE, JMAP event streams and WebSockets) on this node
     Revoke {
         account_id: u32,
@@ -76,9 +76,9 @@ pub enum BroadcastEvent {
     CacheInvalidateNegative,
     MtaQueueStatus { is_running: bool },
     QueueRefresh,
-    // inbuxa: AL-3: end an account's open sessions on every node
+    // Hearth Mail: AL-3: end an account's open sessions on every node
     EndSessions(u32),
-    // inbuxa: deliverability spec, DL-15: every node checks itself now
+    // Hearth Mail: deliverability spec, DL-15: every node checks itself now
     DeliverabilityCheck,
 }
 
@@ -321,7 +321,7 @@ impl EmailPush {
     }
 }
 
-/// inbuxa: the task locks this node holds, so a graceful stop can hand them
+/// Hearth Mail: the task locks this node holds, so a graceful stop can hand them
 /// back instead of leaving the tasks blocked until the locks expire.
 pub struct TaskLocks {
     held: parking_lot::Mutex<ahash::AHashSet<u64>>,
@@ -331,7 +331,7 @@ pub struct TaskLocks {
 
 impl TaskLocks {
     /// How long a task lock lasts, in seconds, unless it is released first
-    /// or renewed. inbuxa: upstream held a lock for an hour, so a killed
+    /// or renewed. Hearth Mail: upstream held a lock for an hour, so a killed
     /// node's tasks waited that long; the lock is now a five-minute lease
     /// that the task manager renews every third of it while the task runs
     /// (renew_task_locks), so a dead node's tasks run elsewhere within
@@ -360,12 +360,12 @@ impl TaskLocks {
         self.held.lock().len()
     }
 
-    /// inbuxa: the tasks this node holds, to renew their locks.
+    /// Hearth Mail: the tasks this node holds, to renew their locks.
     pub fn held_ids(&self) -> Vec<u64> {
         self.held.lock().iter().copied().collect()
     }
 
-    /// inbuxa: whether this node holds (and is running) the task.
+    /// Hearth Mail: whether this node holds (and is running) the task.
     pub fn is_held(&self, id: u64) -> bool {
         self.held.lock().contains(&id)
     }

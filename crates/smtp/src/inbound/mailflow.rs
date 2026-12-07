@@ -4,16 +4,16 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: DLP at DATA (dlp-and-mail-flow-rules spec, §2.1, §2.4–§2.7).
+//! Hearth Mail: DLP at DATA (dlp-and-mail-flow-rules spec, §2.1, §2.4–§2.7).
 //!
 //! Runs after the DATA system script and before headers and DKIM signing,
 //! on mail an authenticated sender submits over SMTP or JMAP. The rules and
-//! the detectors are `inbuxa_features::mailflow`; this is the glue: build
+//! the detectors are `hearth_mail_features::mailflow`; this is the glue: build
 //! what they look at from the message, apply the decision, record it.
 
 use crate::core::{DlpRefusal, Session};
 use common::network::SessionStream;
-use inbuxa_features::{
+use hearth_mail_features::{
     audit::{Action, Actor, Outcome, Record, Target},
     mailflow::{
         cache,
@@ -692,8 +692,16 @@ impl<T: SessionStream> Session<T> {
             .join("; ");
         let (what, outcome, reason) = match decision {
             Decision::Hold { .. } => ("held for review", Outcome::success(), None),
-            Decision::Block(_) => ("blocked", Outcome::refused("inbuxa:dlpBlocked", None), None),
-            Decision::Warn(_) => ("warned", Outcome::refused("inbuxa:dlpWarning", None), None),
+            Decision::Block(_) => (
+                "blocked",
+                Outcome::refused("hearth-mail:dlpBlocked", None),
+                None,
+            ),
+            Decision::Warn(_) => (
+                "warned",
+                Outcome::refused("hearth-mail:dlpWarning", None),
+                None,
+            ),
             Decision::Pass => (
                 "sent after a warning",
                 Outcome::success(),

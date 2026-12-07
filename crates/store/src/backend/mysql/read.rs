@@ -74,7 +74,7 @@ impl MysqlStore {
         let end = params.end.serialize(0);
         let keys = if params.values { "k, v" } else { "k" };
 
-        // inbuxa: a scan may run for hours, so the query limit bounds each
+        // Hearth Mail: a scan may run for hours, so the query limit bounds each
         // wait for the database (preparing, the query starting, the next
         // row) rather than the scan. A wait that runs out closes the
         // connection.

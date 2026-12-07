@@ -11,7 +11,7 @@ pub mod directory;
 pub mod http;
 pub mod jose;
 pub mod order;
-pub mod relay; // inbuxa: relay certificates (relay spec, RL-27)
+pub mod relay; // Hearth Mail: relay certificates (relay spec, RL-27)
 pub mod renew;
 pub mod resolver;
 
@@ -83,7 +83,7 @@ pub struct Directory {
     pub new_nonce: String,
     pub new_account: String,
     pub new_order: String,
-    /// inbuxa: a tenant's provider, so every request goes only to public
+    /// Hearth Mail: a tenant's provider, so every request goes only to public
     /// HTTPS addresses (see `http::https`).
     #[serde(skip)]
     pub public_only: bool,

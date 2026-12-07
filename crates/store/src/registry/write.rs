@@ -55,7 +55,7 @@ pub enum RegistryWriteResult {
         errors: Vec<ValidationError>,
     },
     NotSupported,
-    /// inbuxa: K-S5: the object lives in a file the server can't write,
+    /// Hearth Mail: K-S5: the object lives in a file the server can't write,
     /// because something outside it manages that file
     ManagedOutside,
 }
@@ -78,14 +78,14 @@ pub enum RegistryWrite<'x> {
 }
 
 impl RegistryStore {
-    /// inbuxa: installs the audit log's hook (AU-1.10). Only the first one
+    /// Hearth Mail: installs the audit log's hook (AU-1.10). Only the first one
     /// installed is kept.
     pub fn set_write_hook(&self, hook: std::sync::Arc<dyn super::hook::RegistryWriteHook>) {
         let _ = self.0.write_hook.set(hook);
     }
 
     pub async fn write(&self, write: RegistryWrite<'_>) -> trc::Result<RegistryWriteResult> {
-        // inbuxa: AU-1.10: the hook hears of every write that succeeded
+        // Hearth Mail: AU-1.10: the hook hears of every write that succeeded
         let Some(hook) = self.0.write_hook.get() else {
             return self.write_unhooked(write).await;
         };
@@ -215,7 +215,7 @@ impl RegistryStore {
             if generate_id {
                 return Ok(RegistryWriteResult::NotSupported);
             }
-            // inbuxa: K-S5: a config.json managed outside the server (a
+            // Hearth Mail: K-S5: a config.json managed outside the server (a
             // read-only mount) is refused as that, not failed as an error
             if !self.data_store_is_writable().await {
                 return Ok(RegistryWriteResult::ManagedOutside);

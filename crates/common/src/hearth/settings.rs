@@ -5,8 +5,8 @@
  */
 
 //! The two settings of the channel to Hearth, read once as the server
-//! starts: `INBUXA_HEARTH_URL` (Hearth's internal listener, for example
-//! `http://hearth:8081`) and `INBUXA_HEARTH_KEY_FILE` (a file holding the
+//! starts: `HEARTH_MAIL_HEARTH_URL` (Hearth's internal listener, for example
+//! `http://hearth:8081`) and `HEARTH_MAIL_HEARTH_KEY_FILE` (a file holding the
 //! key both sides share).
 //!
 //! There is one way to say each thing and no guessing: both settings or
@@ -55,7 +55,7 @@ impl HearthSettings {
                 Ok(value) => Ok(Some(value)),
                 Err(std::env::VarError::NotPresent) => Ok(None),
                 Err(std::env::VarError::NotUnicode(_)) => {
-                    Err(format!("INBUXA_{name} isn't valid UTF-8"))
+                    Err(format!("HEARTH_MAIL_{name} isn't valid UTF-8"))
                 }
             },
             |path| std::fs::read_to_string(path),
@@ -64,7 +64,7 @@ impl HearthSettings {
 
     /// As [`Self::from_env`], with the environment and the file system
     /// passed in, so every refusal can be tested without touching either.
-    /// `var` takes a setting's name without the `INBUXA_` prefix. A
+    /// `var` takes a setting's name without the `HEARTH_MAIL_` prefix. A
     /// setting that is empty counts as not set, as a Compose file's
     /// `${NAME:-}` leaves it.
     pub(crate) fn read(
@@ -80,8 +80,8 @@ impl HearthSettings {
         for old in REPLACED {
             if set(old)?.is_some() {
                 return Err(format!(
-                    "INBUXA_{old} is set, but it was replaced by INBUXA_HEARTH_URL and \
-                     INBUXA_HEARTH_KEY_FILE (the channel to Hearth, which now answers the \
+                    "HEARTH_MAIL_{old} is set, but it was replaced by HEARTH_MAIL_HEARTH_URL and \
+                     HEARTH_MAIL_HEARTH_KEY_FILE (the channel to Hearth, which now answers the \
                      contacts lookup). Remove it and start again."
                 ));
             }
@@ -92,14 +92,14 @@ impl HearthSettings {
             (Some(url), Some(key_file)) => (url, key_file),
             (Some(_), None) => {
                 return Err(
-                    "INBUXA_HEARTH_URL is set without INBUXA_HEARTH_KEY_FILE: set both, or \
+                    "HEARTH_MAIL_HEARTH_URL is set without HEARTH_MAIL_HEARTH_KEY_FILE: set both, or \
                      neither."
                         .into(),
                 );
             }
             (None, Some(_)) => {
                 return Err(
-                    "INBUXA_HEARTH_KEY_FILE is set without INBUXA_HEARTH_URL: set both, or \
+                    "HEARTH_MAIL_HEARTH_KEY_FILE is set without HEARTH_MAIL_HEARTH_URL: set both, or \
                      neither."
                         .into(),
                 );
@@ -108,13 +108,13 @@ impl HearthSettings {
 
         let base = parse_base(&url)?;
         let contents = read_file(&key_file)
-            .map_err(|err| format!("INBUXA_HEARTH_KEY_FILE: can't read {key_file}: {err}"))?;
+            .map_err(|err| format!("HEARTH_MAIL_HEARTH_KEY_FILE: can't read {key_file}: {err}"))?;
         // Hearth trims its copy the same way, so a trailing newline in one
         // of the two files doesn't make the keys differ
         let key = contents.trim();
         if key.chars().count() < MIN_KEY_LENGTH {
             return Err(format!(
-                "INBUXA_HEARTH_KEY_FILE: the key in {key_file} is shorter than \
+                "HEARTH_MAIL_HEARTH_KEY_FILE: the key in {key_file} is shorter than \
                  {MIN_KEY_LENGTH} characters"
             ));
         }
@@ -122,7 +122,7 @@ impl HearthSettings {
         // fail later, on every request
         if !key.chars().all(|ch| ch.is_ascii_graphic()) {
             return Err(format!(
-                "INBUXA_HEARTH_KEY_FILE: the key in {key_file} must be one line of printable \
+                "HEARTH_MAIL_HEARTH_KEY_FILE: the key in {key_file} must be one line of printable \
                  ASCII without spaces"
             ));
         }
@@ -138,20 +138,21 @@ impl HearthSettings {
 /// the endpoint paths are fixed and added here. Plain `http` is allowed:
 /// the channel runs on a private network.
 fn parse_base(url: &str) -> Result<Url, String> {
-    let parsed = Url::parse(url).map_err(|err| format!("INBUXA_HEARTH_URL: {err}"))?;
+    let parsed = Url::parse(url).map_err(|err| format!("HEARTH_MAIL_HEARTH_URL: {err}"))?;
     if !matches!(parsed.scheme(), "http" | "https") {
-        return Err("INBUXA_HEARTH_URL must start with http:// or https://".into());
+        return Err("HEARTH_MAIL_HEARTH_URL must start with http:// or https://".into());
     }
     if parsed.host_str().is_none_or(str::is_empty) {
-        return Err("INBUXA_HEARTH_URL has no host".into());
+        return Err("HEARTH_MAIL_HEARTH_URL has no host".into());
     }
     if !parsed.username().is_empty() || parsed.password().is_some() {
-        return Err("INBUXA_HEARTH_URL must not carry a user name or password".into());
+        return Err("HEARTH_MAIL_HEARTH_URL must not carry a user name or password".into());
     }
     if !matches!(parsed.path(), "" | "/") || parsed.query().is_some() || parsed.fragment().is_some()
     {
         return Err(
-            "INBUXA_HEARTH_URL is the base only, such as http://hearth:8081, without a path".into(),
+            "HEARTH_MAIL_HEARTH_URL is the base only, such as http://hearth:8081, without a path"
+                .into(),
         );
     }
     Ok(parsed)
@@ -210,12 +211,12 @@ mod tests {
     fn one_of_the_pair_refuses_the_start() {
         let err = read(&[("HEARTH_URL", "http://hearth:8081")], KEY).unwrap_err();
         assert!(
-            err.contains("INBUXA_HEARTH_URL is set without INBUXA_HEARTH_KEY_FILE"),
+            err.contains("HEARTH_MAIL_HEARTH_URL is set without HEARTH_MAIL_HEARTH_KEY_FILE"),
             "{err}"
         );
         let err = read(&[("HEARTH_KEY_FILE", "/run/secrets/hearth-key")], KEY).unwrap_err();
         assert!(
-            err.contains("INBUXA_HEARTH_KEY_FILE is set without INBUXA_HEARTH_URL"),
+            err.contains("HEARTH_MAIL_HEARTH_KEY_FILE is set without HEARTH_MAIL_HEARTH_URL"),
             "{err}"
         );
     }
@@ -239,8 +240,10 @@ mod tests {
                 vars.extend_from_slice(extra);
                 let err = read(&vars, KEY).unwrap_err();
                 assert!(
-                    err.starts_with(&format!("INBUXA_{old} is set"))
-                        && err.contains("replaced by INBUXA_HEARTH_URL and INBUXA_HEARTH_KEY_FILE"),
+                    err.starts_with(&format!("HEARTH_MAIL_{old} is set"))
+                        && err.contains(
+                            "replaced by HEARTH_MAIL_HEARTH_URL and HEARTH_MAIL_HEARTH_KEY_FILE"
+                        ),
                     "{err}"
                 );
             }
@@ -260,7 +263,7 @@ mod tests {
             "not a url",
         ] {
             let err = with_url(url).unwrap_err();
-            assert!(err.starts_with("INBUXA_HEARTH_URL"), "{url}: {err}");
+            assert!(err.starts_with("HEARTH_MAIL_HEARTH_URL"), "{url}: {err}");
         }
         // A trailing slash is the same base
         assert_eq!(
@@ -296,7 +299,7 @@ mod tests {
         )
         .unwrap_err();
         assert!(
-            err.starts_with("INBUXA_HEARTH_KEY_FILE: can't read /k: "),
+            err.starts_with("HEARTH_MAIL_HEARTH_KEY_FILE: can't read /k: "),
             "{err}"
         );
     }

@@ -5,7 +5,7 @@
  */
 
 //! Dated copies of the evaluated inventory (personal-data catalog spec, §6,
-//! `inbuxa:InventorySnapshot`), so the Overview can show when and why what
+//! `hearth-mail:InventorySnapshot`), so the Overview can show when and why what
 //! the server holds changed. Stored as JSON under `C` `i` and the time taken
 //! (seconds, big-endian) in the fork's subspace; kept as long as the audit
 //! log keeps its records (settled 2026-09-28).
@@ -13,7 +13,7 @@
 use super::{Inventory, Summary};
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
 use store::{
-    Deserialize, IterateParams, SUBSPACE_INBUXA, Store, U64_LEN, ValueKey,
+    Deserialize, IterateParams, SUBSPACE_HEARTH_MAIL, Store, U64_LEN, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass, key::DeserializeBigEndian},
 };
 use trc::AddContext;
@@ -48,7 +48,7 @@ fn key(taken_at: u64) -> Vec<u8> {
 
 fn class(taken_at: u64) -> ValueClass {
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key: key(taken_at),
     })
 }

@@ -171,7 +171,7 @@ impl EmailIngest for Server {
         let tenant_id = params.access_token.tenant_id();
         let mut raw_message_len = params.raw_message.len() as u64;
         let account = self.account(account_id).await.caused_by(trc::location!())?;
-        // inbuxa: UD-14: a restore checks for itself, crediting what its kept
+        // Hearth Mail: UD-14: a restore checks for itself, crediting what its kept
         // copy already counts
         if params.source != IngestSource::Restore {
             self.has_available_quota(&account, raw_message_len)
@@ -188,7 +188,7 @@ impl EmailIngest for Server {
                 .ctx(trc::Key::Reason, "Failed to parse e-mail message.")
         })?;
 
-        // inbuxa: a message whose part ids don't fit the stored structure is
+        // Hearth Mail: a message whose part ids don't fit the stored structure is
         // refused
         if !fits_stored_metadata(&message) {
             return Err(
@@ -285,7 +285,7 @@ impl EmailIngest for Server {
                 verified_sender,
                 mut is_spam,
             } => {
-                // inbuxa: a signed-in sender is known by its envelope address,
+                // Hearth Mail: a signed-in sender is known by its envelope address,
                 // which submission checks against the account; the From header
                 // is trusted only when it passed DMARC
                 let sender = match verified_sender {
@@ -521,7 +521,7 @@ impl EmailIngest for Server {
             false
         };
 
-        // inbuxa: the size stored is the message after encryption, with the
+        // Hearth Mail: the size stored is the message after encryption, with the
         // headers added on delivery; check that when it's more than was
         // checked at the start
         let stored_len = (message.raw_message.len() + extra_headers.len()) as u64;
@@ -747,7 +747,7 @@ impl EmailIngest for Server {
                 .descending(),
                 |key, value| {
                     if key.len() == key_len {
-                        // inbuxa: only the newest messages with this thread name
+                        // Hearth Mail: only the newest messages with this thread name
                         // are candidates
                         if candidates_left == 0 {
                             return Ok(false);
@@ -900,11 +900,11 @@ impl EmailIngest for Server {
             }
             .to_pickled_vec();
 
-            // inbuxa: UD-14a: a held sample is noted, so its hold can end
+            // Hearth Mail: UD-14a: a held sample is noted, so its hold can end
             // with the account's own copy of the message
             if hold_sample {
                 let linked_to = batch.last_account_id().unwrap_or(account_id);
-                inbuxa_features::undelete::samples::note(batch, linked_to, &hash, until);
+                hearth_mail_features::undelete::samples::note(batch, linked_to, &hash, until);
             }
 
             let object_id = ObjectType::SpamTrainingSample.to_id();
@@ -987,7 +987,7 @@ async fn add_stored_message_sample(
     Ok(())
 }
 
-// inbuxa: how many of the newest messages sharing a thread name (or sharing
+// Hearth Mail: how many of the newest messages sharing a thread name (or sharing
 // none) a new message is compared with. Every delivery used to read all of
 // them, so mail sent with one subject over and over made each delivery to that
 // account slower than the last.

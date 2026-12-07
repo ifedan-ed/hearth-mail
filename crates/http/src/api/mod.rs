@@ -68,7 +68,7 @@ impl ManagementApi for Server {
         let path = req.uri().path().split('/').skip(2).collect::<Vec<_>>();
 
         match path.first().copied().unwrap_or_default() {
-            // inbuxa: passkeys spec, PK-10: a sign-in challenge
+            // Hearth Mail: passkeys spec, PK-10: a sign-in challenge
             "auth" if is_post && path.get(1).copied() == Some("passkey") => {
                 self.is_http_anonymous_request_allowed(session.remote_ip)
                     .await?;
@@ -83,7 +83,7 @@ impl ManagementApi for Server {
                 ))
                 .await
             }
-            // inbuxa: passkeys: the registration page's two steps (PK-6 to PK-8)
+            // Hearth Mail: passkeys: the registration page's two steps (PK-6 to PK-8)
             "passkey" if is_post && path.get(1).copied() == Some("register") => {
                 self.is_http_anonymous_request_allowed(session.remote_ip)
                     .await?;
@@ -103,10 +103,10 @@ impl ManagementApi for Server {
                     Err(trc::ResourceEvent::NotFound.into_err())
                 }
             }
-            // inbuxa: EX-23, "Explain this", streamed as the model writes
+            // Hearth Mail: EX-23, "Explain this", streamed as the model writes
             "explain" if is_post => {
                 let (in_flight, access_token) = self.authenticate_headers(req, session).await?;
-                jmap::inbuxa::explanation::assert_allowed(&access_token)?;
+                jmap::hearth_mail::explanation::assert_allowed(&access_token)?;
                 let subject = body
                     .as_deref()
                     .and_then(|body| serde_json::from_slice::<serde_json::Value>(body).ok())
@@ -117,7 +117,7 @@ impl ManagementApi for Server {
                             .details("Expected {\"subject\": …}")
                     })?;
                 let question =
-                    jmap::inbuxa::explanation::question(self, &access_token, &subject).await?;
+                    jmap::hearth_mail::explanation::question(self, &access_token, &subject).await?;
                 Ok(explain_stream(
                     self.clone(),
                     access_token,
@@ -125,29 +125,29 @@ impl ManagementApi for Server {
                     in_flight,
                 ))
             }
-            // inbuxa: try a saved directory before anything signs in through it
+            // Hearth Mail: try a saved directory before anything signs in through it
             "directory" if is_post && path.get(1).copied() == Some("test") => {
                 let (_in_flight, access_token) = self.authenticate_headers(req, session).await?;
-                jmap::inbuxa::directory_test::assert_allowed(&access_token)?;
+                jmap::hearth_mail::directory_test::assert_allowed(&access_token)?;
                 let request = body
                     .as_deref()
                     .and_then(|body| serde_json::from_slice::<serde_json::Value>(body).ok())
                     .unwrap_or_default();
-                let answer = jmap::inbuxa::directory_test::test(self, &request).await?;
+                let answer = jmap::hearth_mail::directory_test::test(self, &request).await?;
                 Ok(JsonResponse::new(answer).no_cache().into_http_response())
             }
-            // inbuxa: send one sample event to a saved webhook
+            // Hearth Mail: send one sample event to a saved webhook
             "webhook" if is_post && path.get(1).copied() == Some("test") => {
                 let (_in_flight, access_token) = self.authenticate_headers(req, session).await?;
-                jmap::inbuxa::webhook_test::assert_allowed(&access_token)?;
+                jmap::hearth_mail::webhook_test::assert_allowed(&access_token)?;
                 let request = body
                     .as_deref()
                     .and_then(|body| serde_json::from_slice::<serde_json::Value>(body).ok())
                     .unwrap_or_default();
-                let answer = jmap::inbuxa::webhook_test::test(self, &request).await?;
+                let answer = jmap::hearth_mail::webhook_test::test(self, &request).await?;
                 Ok(JsonResponse::new(answer).no_cache().into_http_response())
             }
-            // inbuxa: whether the outside world reaches each node's ports
+            // Hearth Mail: whether the outside world reaches each node's ports
             "ports" if path.get(1).copied() == Some("check") => {
                 let (_in_flight, access_token) = self.authenticate_headers(req, session).await?;
                 if access_token.tenant_id().is_some() {
@@ -179,7 +179,7 @@ impl ManagementApi for Server {
                     include_str!("../../../../resources/schema/schema.json.sha256");
 
                 if path.get(1).is_some_and(|hash| hash == &SCHEMA_HASH) {
-                    // inbuxa: private, not public. This is behind
+                    // Hearth Mail: private, not public. This is behind
                     // authenticate_headers and its CORS headers vary by
                     // Origin, so a shared or origin-agnostic cache entry is
                     // wrong -- and, being immutable, wrong for a year.
@@ -214,7 +214,7 @@ impl ManagementApi for Server {
                                 .await?,
                             ))
                     }
-                    // inbuxa: MON-23: a live telemetry token, valid 60 seconds
+                    // Hearth Mail: MON-23: a live telemetry token, valid 60 seconds
                     Some(kind @ ("tracing" | "metrics")) => {
                         let (grant, permission) = if kind == "tracing" {
                             (GrantType::LiveTracing, Permission::LiveTracing)
@@ -240,7 +240,7 @@ impl ManagementApi for Server {
                     _ => Err(trc::ResourceEvent::NotFound.into_err()),
                 }
             }
-            // inbuxa: the paths upstream's docs name, as aliases (MON-20, MON-22)
+            // Hearth Mail: the paths upstream's docs name, as aliases (MON-20, MON-22)
             "telemetry" if req.method() == Method::GET && path.get(2).copied() == Some("live") => {
                 let access_token = self.management_access_token(req, session).await?;
                 crate::live::assert_server_level(&access_token)?;
@@ -298,7 +298,7 @@ impl ManagementApi for Server {
                                 },
                             ))))
                     }
-                    // inbuxa: MON-20 to MON-22: live telemetry
+                    // Hearth Mail: MON-20 to MON-22: live telemetry
                     ("tracing", _, &Method::GET) => {
                         access_token.enforce_permission(Permission::LiveTracing)?;
                         crate::live::assert_server_level(&access_token)?;
@@ -329,7 +329,7 @@ impl ManagementApi for Server {
             } else if path.starts_with("/api/live/tracing")
                 || path.starts_with("/api/telemetry/traces/live")
             {
-                // inbuxa: MON-23
+                // Hearth Mail: MON-23
                 Some((GrantType::LiveTracing, Permission::LiveTracing))
             } else if path.starts_with("/api/live/metrics")
                 || path.starts_with("/api/telemetry/metrics/live")
@@ -416,7 +416,7 @@ impl UnauthorizedResponse for HttpResponse {
     }
 }
 
-/// inbuxa: EX-23, the explanation as server-sent events: `delta` pieces as
+/// Hearth Mail: EX-23, the explanation as server-sent events: `delta` pieces as
 /// the model writes, then `done` with the whole explanation, or one `error`.
 /// The answer runs in its own task, so a client that goes away doesn't stop
 /// it: it finishes and is remembered (EX-24).
@@ -424,15 +424,15 @@ fn explain_stream(
     server: Server,
     access_token: common::auth::AccessToken,
     question: Result<
-        jmap::inbuxa::explanation::Question,
+        jmap::hearth_mail::explanation::Question,
         jmap_proto::error::set::SetError<
-            jmap_proto::object::inbuxa_explanation::ExplanationProperty,
+            jmap_proto::object::hearth_mail_explanation::ExplanationProperty,
         >,
     >,
     in_flight: Option<common::network::limiter::InFlight>,
 ) -> HttpResponse {
     use hyper::body::{Bytes, Frame};
-    use jmap::inbuxa::explanation::{answer, to_value};
+    use jmap::hearth_mail::explanation::{answer, to_value};
 
     fn event(name: &str, data: &serde_json::Value) -> Frame<Bytes> {
         Frame::data(Bytes::from(format!("event: {name}\ndata: {data}\n\n")))

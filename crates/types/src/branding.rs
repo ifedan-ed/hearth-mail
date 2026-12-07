@@ -14,15 +14,15 @@
 //! These are macros, not constants, so they can be joined into other string
 //! literals at compile time with `concat!`.
 
-/// The product name: `INBUXA`.
+/// The product name: `Hearth Mail`.
 #[macro_export]
 macro_rules! brand {
     () => {
-        "inbuxa"
+        "Hearth Mail"
     };
 }
 
-/// The server's full name: `INBUXA Server`.
+/// The server's full name: `Hearth Mail Server`.
 #[macro_export]
 macro_rules! brand_server {
     () => {
@@ -44,11 +44,12 @@ macro_rules! brand_prodid {
     };
 }
 
-/// The project's website, given to clients as the support URL (IMAP `ID`).
+/// The project's home (its repository; there is no website), given to
+/// clients as the support URL (IMAP `ID`).
 #[macro_export]
 macro_rules! brand_url {
     () => {
-        "https://inbuxa.org"
+        "https://github.com/ifedan-ed/hearth-mail"
     };
 }
 
@@ -62,36 +63,35 @@ macro_rules! brand_repository {
 }
 
 /// The commit this build was made from, as the release build passes it in
-/// `INBUXA_REVISION`. A build that wasn't told has none.
-pub const BUILD_REVISION: Option<&str> = option_env!("INBUXA_REVISION");
+/// `HEARTH_MAIL_REVISION`. A build that wasn't told has none.
+pub const BUILD_REVISION: Option<&str> = option_env!("HEARTH_MAIL_REVISION");
 
 /// Reads one of the server's environment variables by its unprefixed name,
-/// such as `RECOVERY_ADMIN`, from `INBUXA_<name>`.
+/// such as `RECOVERY_ADMIN`, from `HEARTH_MAIL_<name>`.
 ///
 /// The upstream prefix isn't read (SPEC §2.4). An install moved over from
 /// upstream that still sets it stops here with the variable to rename, rather
 /// than starting on defaults the operator didn't choose.
 pub fn env_var(name: &str) -> Result<String, std::env::VarError> {
-    let found = std::env::var(format!("INBUXA_{name}"));
+    let found = std::env::var(format!("HEARTH_MAIL_{name}"));
     if matches!(found, Err(std::env::VarError::NotPresent))
         && let Some(legacy) = legacy_setting(name, |var| std::env::var_os(var).is_some())
     {
         eprintln!(
-            "Error: {legacy} is set, but inbuxa reads INBUXA_{name}. Rename it and start again \
-             (https://docs.inbuxa.org/install/migrating/)."
+            "Error: {legacy} is set, but Hearth Mail reads HEARTH_MAIL_{name}. Rename it and start again."
         );
         std::process::exit(1);
     }
     found
 }
 
-/// inbuxa: K-S2: the secrets the server takes from its environment. Each can
-/// come instead from a file that `INBUXA_<name>_FILE` names (a mounted
+/// Hearth Mail: K-S2: the secrets the server takes from its environment. Each can
+/// come instead from a file that `HEARTH_MAIL_<name>_FILE` names (a mounted
 /// Kubernetes or Docker secret), so it never has to be in the environment.
 pub const SECRET_ENV_VARS: &[&str] = &["RECOVERY_ADMIN", "WEBMAIL_CLIENT_SECRET"];
 
-/// inbuxa: K-S2: one of [`SECRET_ENV_VARS`], from `INBUXA_<name>` or from the
-/// file `INBUXA_<name>_FILE` names. `Ok(None)` when neither is set. Setting
+/// Hearth Mail: K-S2: one of [`SECRET_ENV_VARS`], from `HEARTH_MAIL_<name>` or from the
+/// file `HEARTH_MAIL_<name>_FILE` names. `Ok(None)` when neither is set. Setting
 /// both is refused, as is a file that can't be read or holds nothing; the
 /// message names the variable and the path, never the secret.
 pub fn secret_env_var(name: &str) -> Result<Option<String>, String> {
@@ -99,14 +99,14 @@ pub fn secret_env_var(name: &str) -> Result<Option<String>, String> {
         Ok(value) => Some(value),
         Err(std::env::VarError::NotPresent) => None,
         Err(std::env::VarError::NotUnicode(_)) => {
-            return Err(format!("INBUXA_{name} isn't valid UTF-8"));
+            return Err(format!("HEARTH_MAIL_{name} isn't valid UTF-8"));
         }
     };
     let file = match env_var(&format!("{name}_FILE")) {
         Ok(path) => Some(path),
         Err(std::env::VarError::NotPresent) => None,
         Err(std::env::VarError::NotUnicode(_)) => {
-            return Err(format!("INBUXA_{name}_FILE isn't valid UTF-8"));
+            return Err(format!("HEARTH_MAIL_{name}_FILE isn't valid UTF-8"));
         }
     };
     resolve_secret(name, value, file, |path| std::fs::read_to_string(path))
@@ -132,16 +132,16 @@ fn resolve_secret(
         .filter(|path| !path.is_empty());
     match (value, file) {
         (Some(_), Some(_)) => Err(format!(
-            "INBUXA_{name} and INBUXA_{name}_FILE are both set: set one of them"
+            "HEARTH_MAIL_{name} and HEARTH_MAIL_{name}_FILE are both set: set one of them"
         )),
         (Some(value), None) => Ok(Some(value)),
         (None, Some(path)) => {
             let contents = read(&path)
-                .map_err(|err| format!("INBUXA_{name}_FILE: can't read {path}: {err}"))?;
+                .map_err(|err| format!("HEARTH_MAIL_{name}_FILE: can't read {path}: {err}"))?;
             // A secret file usually ends in a newline that isn't the secret's
             let secret = contents.trim_end_matches(['\n', '\r']);
             if secret.is_empty() {
-                Err(format!("INBUXA_{name}_FILE: {path} is empty"))
+                Err(format!("HEARTH_MAIL_{name}_FILE: {path} is empty"))
             } else {
                 Ok(Some(secret.to_string()))
             }
@@ -159,7 +159,7 @@ fn legacy_setting(name: &str, is_set: impl Fn(&str) -> bool) -> Option<String> {
     is_set(&legacy).then_some(legacy)
 }
 
-/// inbuxa's version as tags, images and `--version` name it: `27.1` for a
+/// Hearth Mail's version as tags, images and `--version` name it: `27.1` for a
 /// series, `27.1.3` for its patches, `27.1-rc.1` for a release candidate. It
 /// comes from the one version in the workspace Cargo.toml (`27.1.0`, `27.1.3`,
 /// `27.1.0-rc.1`), so a release changes that and nothing else.
@@ -216,25 +216,25 @@ mod tests {
         );
         assert_eq!(
             both,
-            Err("INBUXA_X and INBUXA_X_FILE are both set: set one of them".into())
+            Err("HEARTH_MAIL_X and HEARTH_MAIL_X_FILE are both set: set one of them".into())
         );
         assert_eq!(
             resolve_secret("X", None, Some("/run/s".into()), read_as("\n")),
-            Err("INBUXA_X_FILE: /run/s is empty".into())
+            Err("HEARTH_MAIL_X_FILE: /run/s is empty".into())
         );
         let missing = resolve_secret("X", None, Some("/no/such".into()), |path| {
             std::fs::read_to_string(path)
         })
         .unwrap_err();
         assert!(
-            missing.starts_with("INBUXA_X_FILE: can't read /no/such: "),
+            missing.starts_with("HEARTH_MAIL_X_FILE: can't read /no/such: "),
             "{missing}"
         );
     }
 
     #[test]
     fn a_secret_file_is_read_from_disk() {
-        let dir = std::env::temp_dir().join(format!("inbuxa-secret-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hearth-mail-secret-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("secret");
         std::fs::write(&path, "from-a-file\n").unwrap();

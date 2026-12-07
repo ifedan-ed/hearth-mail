@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa Relay, the downstream's side (docs/spec/features/relay.md, "The
-//! downstream"): the `inbuxa:Relay` objects, and the keys every node of
+//! Hearth Mail Relay, the downstream's side (docs/spec/features/relay.md, "The
+//! downstream"): the `hearth-mail:Relay` objects, and the keys every node of
 //! this server or cluster shares to link to them.
 //!
-//! Kept in the fork's subspace (`store::SUBSPACE_INBUXA`), never in the
+//! Kept in the fork's subspace (`store::SUBSPACE_HEARTH_MAIL`), never in the
 //! registry, so an upstream schema import never touches them. Every key
 //! starts with `E` (edge), then one byte for the kind:
 //!
@@ -27,7 +27,7 @@
 //!
 //! Numbers are big-endian. There are few relays, so they're read whole.
 //! The secrets in `k` and `r` are wrapped under the key file
-//! `INBUXA_RELAY_KEY_FILE` names, when it names one ([`wrap`], RL-35).
+//! `HEARTH_MAIL_RELAY_KEY_FILE` names, when it names one ([`wrap`], RL-35).
 
 pub mod certificate;
 pub mod dns;
@@ -36,7 +36,7 @@ pub mod messages;
 pub mod outbound;
 pub mod wrap;
 
-use inbuxa_relay_proto::{
+use hearth_mail_relay_proto::{
     b64,
     pin::{Pin, spki_pin},
     seal,
@@ -46,7 +46,7 @@ use inbuxa_relay_proto::{
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize, de::DeserializeOwned};
 use std::str::FromStr;
 use store::{
-    Deserialize, IterateParams, SUBSPACE_INBUXA, Serialize, Store, ValueKey,
+    Deserialize, IterateParams, SUBSPACE_HEARTH_MAIL, Serialize, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass, assert::AssertValue},
 };
 use trc::AddContext;
@@ -202,7 +202,7 @@ impl Join {
     }
 }
 
-/// One `inbuxa:Relay`.
+/// One `hearth-mail:Relay`.
 #[derive(Clone, PartialEq, Eq, SerdeSerialize, SerdeDeserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Relay {
@@ -480,7 +480,7 @@ fn new_link_ca() -> trc::Result<(String, String, Pin)> {
     params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Constrained(0));
     params
         .distinguished_name
-        .push(rcgen::DnType::CommonName, "inbuxa relay link CA");
+        .push(rcgen::DnType::CommonName, "Hearth Mail relay link CA");
     params.key_usages = vec![
         rcgen::KeyUsagePurpose::KeyCertSign,
         rcgen::KeyUsagePurpose::CrlSign,
@@ -529,7 +529,7 @@ fn class(kind: u8, id: Option<u32>) -> ValueClass {
         key.extend_from_slice(&id.to_be_bytes());
     }
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }
@@ -830,7 +830,7 @@ pub async fn delete(data: &Store, id: u32) -> trc::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use inbuxa_relay_proto::{time, token::JoinToken};
+    use hearth_mail_relay_proto::{time, token::JoinToken};
 
     fn relay() -> Relay {
         Relay {

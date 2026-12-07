@@ -80,7 +80,7 @@ pub struct SessionData {
     pub message: Vec<u8>,
 
     pub authenticated_as: Option<AccountInfo>,
-    // inbuxa: MA-S, AL-8: the signed-in token, for its delegations' sendAs
+    // Hearth Mail: MA-S, AL-8: the signed-in token, for its delegations' sendAs
     // and the audit record of a send as someone else (MA-D0a, AL-9)
     pub access_token: Option<AccessToken>,
     pub auth_errors: usize,
@@ -98,7 +98,7 @@ pub struct SessionData {
     pub spf_mail_from: Option<SpfOutput>,
     pub dnsbl_error: Option<Vec<u8>>,
 
-    // inbuxa: DLP (dlp-and-mail-flow-rules spec, §2.5): the reason a JMAP
+    // Hearth Mail: DLP (dlp-and-mail-flow-rules spec, §2.5): the reason a JMAP
     // sender gave to send despite a warning, and why DATA refused a
     // message, for the submission to report
     pub dlp_override: Option<String>,
@@ -106,22 +106,22 @@ pub struct SessionData {
     // Hearth Mail: the daily sending limit (in recipients) that refused
     // this message, for a JMAP submission to report as overQuota
     pub send_limit_refusal: Option<u32>,
-    // inbuxa: a mail flow rule's route for this message
+    // Hearth Mail: a mail flow rule's route for this message
     pub mailflow_queue: Option<String>,
-    // inbuxa: journaling (JR-3, JR-10): journals rules sent this message
+    // Hearth Mail: journaling (JR-3, JR-10): journals rules sent this message
     // to, and recipients rules added, by rule name
     pub journal_marks: Vec<u32>,
     pub journal_added: Vec<(String, String)>,
-    // inbuxa: RL-23: a message a relay took on port 25, judged here as if
+    // Hearth Mail: RL-23: a message a relay took on port 25, judged here as if
     // this server had taken the session
     pub relayed: Option<Relayed>,
-    // inbuxa (#373): recipients RCPT took only because they are report
+    // Hearth Mail (#373): recipients RCPT took only because they are report
     // addresses on one of our domains; no account has them, so DATA drops
     // them once any report in the message has been read
     pub report_only_rcpts: Vec<String>,
 }
 
-/// inbuxa: RL-23: what a relay saw of the session it took a message in.
+/// Hearth Mail: RL-23: what a relay saw of the session it took a message in.
 /// Only the relay link service sets it, for a pinned relay.
 #[derive(Debug, Clone, Default)]
 pub struct Relayed {
@@ -135,7 +135,7 @@ pub struct Relayed {
     pub dmarc_pass: bool,
 }
 
-/// inbuxa: a DATA refusal by DLP rules: blocked, or a warning the sender
+/// Hearth Mail: a DATA refusal by DLP rules: blocked, or a warning the sender
 /// may override, with each rule's name and notice.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DlpRefusal {
