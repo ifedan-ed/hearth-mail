@@ -332,12 +332,16 @@ What each answer does:
 
 A lockout is kept here for the Retry-After Hearth sent (60 seconds when it
 sent none; always between 1 second and 1 hour, whatever the header says):
-until it ends every sign-in with that login from that network, whatever
-the password or protocol, is answered here without asking Hearth, so
-guesses against a locked login are not passed on. The network is the
-client's IPv4 address, or its IPv6 /64, as Hearth counts it: the same
-login from another network is asked as usual, so one address guessing at
-a login doesn't shut the person's phones out elsewhere. At most 64
+until it ends the same login and password from that network, whatever
+the protocol, is answered here without asking Hearth, so a client
+repeating a held-back password is not passed on. Any other password is
+asked: Hearth holds back a wrong app password, never the login, and a
+right one always signs in (kept per login, one revoked password still on
+a phone refused that phone's new one for an hour, 2026-12-07). The
+network is the client's IPv4 address, or its IPv6 /64, as Hearth counts
+it: the same login from another network is asked as usual, so one
+address guessing at a login doesn't shut the person's phones out
+elsewhere. At most 64
 sign-ins wait for Hearth at once; the next is the temporary failure at
 once. A Hearth that can't be asked (unreachable, too slow, a 5xx, its
 key refused) never counts toward the ban, even after a stored password

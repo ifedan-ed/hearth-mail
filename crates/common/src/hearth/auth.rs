@@ -34,10 +34,15 @@
 //! reason to accept anything.
 //!
 //! A lockout (429) is remembered too, for the wait Hearth names (held
-//! between [`MIN_LOCK_WAIT`] and [`MAX_LOCK_WAIT`]), under the login and
-//! the client's network: Hearth locks per secret and per network, so one
-//! address guessing at a login must not shut that person's phones out
-//! everywhere else.
+//! between [`MIN_LOCK_WAIT`] and [`MAX_LOCK_WAIT`]), under the login, the
+//! secret and the client's network: the same wrong password sent again
+//! from there is answered here, any other password is asked. Hearth holds
+//! back a wrong app password, never the login, and lets a right one
+//! through at once; kept per login alone, one revoked password still on a
+//! phone shut that phone's new, right password out for an hour
+//! (2026-12-07, a reinstalled phone profile). Guesses with a new password
+//! each time reach Hearth, which refuses a held-back network or account
+//! from Valkey alone; MAX_IN_FLIGHT bounds them.
 
 use super::HearthChannel;
 use aws_lc_rs::hmac;
@@ -170,9 +175,9 @@ pub(super) struct AuthCache {
     /// Successes, keyed by [`AuthCache::cache_key`].
     entries: CacheWithTtl<String, Verified>,
     /// Lockouts Hearth announced (429), keyed by [`AuthCache::lock_key`]:
-    /// until one ends, every sign-in with that login from that network is
-    /// answered here, so guessing against a locked login costs Hearth
-    /// nothing; the same login from elsewhere is still asked.
+    /// until one ends, that login and secret from that network is answered
+    /// here, so a client repeating a held-back password costs Hearth
+    /// nothing; another password, or the same from elsewhere, is asked.
     locked: CacheWithTtl<String, Lockout>,
     /// Room for the requests waiting for Hearth (MAX_IN_FLIGHT).
     in_flight: Semaphore,
@@ -219,12 +224,13 @@ impl AuthCache {
         self.digest(&["ok", protocol.as_str(), login, secret])
     }
 
-    /// The key of a lockout: the login, lowercased, and the client's
-    /// network ([`network`]), whatever the password or protocol. Keyed on
-    /// the login alone, one attacker's address would lock the person out
-    /// on every phone and network they use, which Hearth itself never does.
-    fn lock_key(&self, login: &str, remote_ip: IpAddr) -> String {
-        self.digest(&["locked", &login.to_lowercase(), &network(remote_ip)])
+    /// The key of a lockout: the login, lowercased, the secret and the
+    /// client's network ([`network`]), whatever the protocol. Without the
+    /// secret a held-back wrong password would refuse the right one too;
+    /// without the network one attacker's address would lock the person
+    /// out on every phone and network they use. Hearth does neither.
+    fn lock_key(&self, login: &str, secret: &str, remote_ip: IpAddr) -> String {
+        self.digest(&["locked", &login.to_lowercase(), secret, &network(remote_ip)])
     }
 }
 
@@ -248,7 +254,7 @@ impl HearthChannel {
     /// Asks Hearth whether `secret` is a valid mail app password for
     /// `login` (what the client typed, unchanged), or answers from what is
     /// remembered: a success less than the cache time ago, or a lockout of
-    /// this login from this network that hasn't ended. With MAX_IN_FLIGHT requests already waiting for
+    /// this login and secret from this network that hasn't ended. With MAX_IN_FLIGHT requests already waiting for
     /// Hearth, the answer is `Unavailable` at once.
     pub async fn check_app_password(
         &self,
@@ -260,7 +266,7 @@ impl HearthChannel {
         if let Some((account, until)) = self.remembered(login, secret, protocol) {
             return Verdict::Valid { account, until };
         }
-        let lock_key = self.auth.lock_key(login, remote_ip);
+        let lock_key = self.auth.lock_key(login, secret, remote_ip);
         let now = now();
         if let Some(lockout) = self.auth.locked.get(&lock_key)
             && lockout.until > now
@@ -351,8 +357,8 @@ impl HearthChannel {
                 Ok(refusal) if refusal.error == "invalid" => Verdict::Refused,
                 _ => Verdict::Unavailable("Hearth refused the channel's key (401)".into()),
             },
-            // The wait Hearth names, kept here so the login isn't asked
-            // about again from that network before it ends, held between
+            // The wait Hearth names, kept here so this login and secret
+            // aren't asked about again from that network before it ends, held between
             // MIN_LOCK_WAIT and MAX_LOCK_WAIT (`lock_wait`); a 429 without
             // one is held for LOCK_WAIT_WITHOUT_RETRY_AFTER
             429 => Verdict::Locked {
@@ -570,17 +576,25 @@ mod tests {
         assert_eq!(hearth.hits(), 2);
     }
 
-    /// Hearth's 429 is kept for its Retry-After: until it ends every
-    /// sign-in with that login (any password, any protocol, any case) from
-    /// that address is answered here and Hearth hears nothing more, so guesses against a
-    /// locked login can't be amplified onto Hearth. Other logins are asked
-    /// as usual, and after the wait the login is asked again.
+    /// Hearth's 429 is kept for its Retry-After: until it ends the same
+    /// login and password (any protocol, any case of the login) from that
+    /// address is answered here and Hearth hears nothing more, so a client
+    /// repeating a held-back password costs Hearth nothing. Another
+    /// password is asked: Hearth holds back a wrong password, never the
+    /// login, so the right one signs in during the wait (2026-12-07: a
+    /// phone still sending its revoked profile password had its new one
+    /// refused here for an hour). Other logins are asked as usual, and
+    /// after the wait the password is asked again.
     #[tokio::test]
     async fn a_lockout_is_kept_for_its_wait_and_answered_here() {
         let locked = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
         let flag = locked.clone();
         let hearth = StandIn::start(move |request| {
-            if flag.load(std::sync::atomic::Ordering::SeqCst)
+            if request.contains(r#""login":"ann@example.com""#)
+                && request.contains(r#""secret":"hearth-app-pw""#)
+            {
+                Reply::ok(GRANTED)
+            } else if flag.load(std::sync::atomic::Ordering::SeqCst)
                 && request.contains(r#""login":"ann@example.com""#)
             {
                 Reply::status("429 Too Many Requests", r#"{"error":"locked"}"#)
@@ -592,13 +606,13 @@ mod tests {
         .await;
         let channel = hearth.channel();
         assert_eq!(
-            check(&channel, "ann@example.com", "guess-0").await,
+            check(&channel, "ann@example.com", "revoked-pw").await,
             Verdict::Locked {
                 retry_after: 2,
                 fresh: true
             }
         );
-        // 100 more guesses, other passwords, protocols and spellings
+        // The same password 100 more times, by other protocols and spellings
         for n in 1..=100 {
             let login = if n % 2 == 0 {
                 "ann@example.com"
@@ -606,7 +620,7 @@ mod tests {
                 "Ann@Example.com"
             };
             let verdict = channel
-                .check_app_password(login, &format!("guess-{n}"), SignInProtocol::Jmap, IP)
+                .check_app_password(login, "revoked-pw", SignInProtocol::Jmap, IP)
                 .await;
             assert!(
                 matches!(verdict, Verdict::Locked { fresh: false, retry_after } if retry_after <= 2),
@@ -614,20 +628,31 @@ mod tests {
             );
         }
         assert_eq!(hearth.hits(), 1, "Hearth asked once for 101 sign-ins");
+        // The right password, from the same address during the wait: asked,
+        // and signed in
+        let verdict = check(&channel, "ann@example.com", "hearth-app-pw").await;
+        assert!(matches!(verdict, Verdict::Valid { .. }), "{verdict:?}");
+        assert_eq!(hearth.hits(), 2);
+        // Another wrong password is asked too, and held on its own
+        assert!(matches!(
+            check(&channel, "ann@example.com", "guess-2").await,
+            Verdict::Locked { fresh: true, .. }
+        ));
+        assert_eq!(hearth.hits(), 3);
         // Another login is still asked
         assert_eq!(
             check(&channel, "bob@example.com", "x").await,
             Verdict::Refused
         );
-        assert_eq!(hearth.hits(), 2);
+        assert_eq!(hearth.hits(), 4);
         // The wait over (and the lock lifted on Hearth's side): asked again
         locked.store(false, std::sync::atomic::Ordering::SeqCst);
         tokio::time::sleep(Duration::from_millis(2100)).await;
         assert_eq!(
-            check(&channel, "ann@example.com", "guess-101").await,
+            check(&channel, "ann@example.com", "revoked-pw").await,
             Verdict::Refused
         );
-        assert_eq!(hearth.hits(), 3);
+        assert_eq!(hearth.hits(), 5);
 
         // A 429 without Retry-After is kept for the documented wait
         let hearth =
@@ -642,7 +667,7 @@ mod tests {
         );
     }
 
-    /// A lockout holds one login from one network: the same login from
+    /// A lockout holds one login and password from one network: the same login from
     /// another address is asked as usual (Hearth locks per secret and per
     /// network, and so must this server's memory of it), and so is the
     /// same address for another login. An IPv6 client counts by its /64,
@@ -673,9 +698,10 @@ mod tests {
             check(&channel, "ann@example.com", "guess").await,
             Verdict::Locked { fresh: true, .. }
         ));
-        // From the attacker's address: answered here, Hearth not asked
+        // The same guess from the attacker's address: answered here,
+        // Hearth not asked
         assert!(matches!(
-            check(&channel, "ann@example.com", "hearth-app-pw").await,
+            check(&channel, "ann@example.com", "guess").await,
             Verdict::Locked { fresh: false, .. }
         ));
         assert_eq!(hearth.hits(), 1);
@@ -767,7 +793,7 @@ mod tests {
                 "{header:?}"
             );
             // Remembered with that wait, no longer
-            let verdict = check(&channel, "ann@example.com", "y").await;
+            let verdict = check(&channel, "ann@example.com", "x").await;
             assert!(
                 matches!(verdict, Verdict::Locked { fresh: false, retry_after } if retry_after <= held),
                 "{header:?}: {verdict:?}"

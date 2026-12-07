@@ -28,8 +28,9 @@
 //!   recovery administrator never reach Hearth;
 //! - Hearth's lockout and a Hearth that is down are a temporary failure on
 //!   every protocol, never a sign-in, while stored passwords keep working;
-//! - Hearth's lockout is kept for its wait: a hundred guesses cost Hearth
-//!   one request;
+//! - Hearth's lockout is kept for its wait, per login and password: a
+//!   hundred tries of one held-back password cost Hearth one request, and
+//!   another password is asked;
 //! - `hearthAuthOnly` on a domain refuses its stored passwords, at once
 //!   and without a restart (an alias login too), and gives them back when
 //!   switched off; it can't be turned on without the channel, nor without
@@ -1099,18 +1100,25 @@ pub async fn hearth_auth_tests() {
     assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "{line}");
     assert_eq!(hearth.last()["login"], BOBBY);
     assert!(imap(BOBBY, "hearth-bobby").await.contains(" OK "));
-    // Hearth's lockout is kept here for its wait: on this domain, where no
-    // stored password is tried, a hundred guesses at Bob's login cost
-    // Hearth one request, and count nothing here
+    // Hearth's lockout is kept here for its wait, for that login and
+    // password: on this domain, where no stored password is tried, a
+    // hundred tries of one held-back password at Bob's login cost Hearth
+    // one request, and count nothing here. Another password is asked, so
+    // a right one is never shut out by a wrong one's wait
     hearth.set(Mode::Locked);
     let asked = hearth.asked();
     for n in 0..100 {
-        let err = sign_in(&server, BOB, &format!("guess {n}"), "10.9.8.7")
+        let err = sign_in(&server, BOB, "a revoked password", "10.9.8.7")
             .await
             .unwrap_err();
-        assert!(is_unavailable(&err), "guess {n}: {err:?}");
+        assert!(is_unavailable(&err), "try {n}: {err:?}");
     }
     assert_eq!(hearth.asked(), asked + 1);
+    let err = sign_in(&server, BOB, "another password", "10.9.8.7")
+        .await
+        .unwrap_err();
+    assert!(is_unavailable(&err), "{err:?}");
+    assert_eq!(hearth.asked(), asked + 2, "another password is asked");
     hearth.set(Mode::Up);
     tokio::time::sleep(Duration::from_millis(2100)).await;
     // With Hearth down his stored password is no way in either
