@@ -41,6 +41,13 @@ Every changed file carries a Coffey Labs notice in its header.
   hundred bytes for as little as four bytes of input, so a 100 MB header
   block took gigabytes. SMTP DATA refuses a message the parser left fields
   out of. The `header_fields_are_capped` test in `crates/email` covers it.
+- `src/parsers/preview.rs`: `preview_plain` and `looks_like_html`. A
+  text/plain part that is really an HTML document (it begins with a
+  doctype or `<html>`, or holds an `<html ...> ... </html>` pair; some
+  senders label their HTML so) previews as its words, not its markup. The
+  stored preview (`crates/email`) and Email/parse's (`crates/jmap`) use it.
+  The `html_in_plain_part_previews_as_words` test in `crates/email` covers
+  it.
 
 ## Updating
 
