@@ -9,7 +9,7 @@ Status: building, 2026-11-08 (hearth-mail-server #322). Not a rebuild (SPEC.md
 |---|---|
 | Forum topic 238 | The need: a mail whose metadata was there and whose blob wasn't, on a server that looked healthy, and a backup that copied it |
 | This server's blob links (`crates/store/src/write/blob.rs`) and `BlobHash` (`crates/types/src/blob_hash.rs`) | What a document holds on to, and how a blob proves its content |
-| This server's `hearth-mail:HoldExport` and `hearth-mail:Migration` | How a fork object, a background job and their permission are built |
+| This server's `hearth-mail:HoldExport` (and `hearth-mail:Migration`, removed 2026-12-07) | How a fork object, a background job and their permission are built |
 
 Upstream's open code has nothing like it, and nothing here comes from
 Enterprise code.

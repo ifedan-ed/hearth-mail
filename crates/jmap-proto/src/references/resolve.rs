@@ -55,7 +55,6 @@ impl Response<'_> {
                 GetRequestMethod::AccountLock(request) => request.resolve_references(self)?,
                 GetRequestMethod::LegalHold(request) => request.resolve_references(self)?,
                 GetRequestMethod::MailRule(request) => request.resolve_references(self)?,
-                GetRequestMethod::Migration(request) => request.resolve_references(self)?,
                 GetRequestMethod::StoreCheck(request) => request.resolve_references(self)?,
                 GetRequestMethod::StoreSnapshot(request) => request.resolve_references(self)?,
                 GetRequestMethod::BlobStoreChange(request) => request.resolve_references(self)?,
@@ -142,9 +141,6 @@ impl Response<'_> {
                     request.resolve_references(self, 1, false)?
                 }
                 SetRequestMethod::MailRule(request) => {
-                    request.resolve_references(self, 1, false)?
-                }
-                SetRequestMethod::Migration(request) => {
                     request.resolve_references(self, 1, false)?
                 }
                 SetRequestMethod::StoreCheck(request) => {

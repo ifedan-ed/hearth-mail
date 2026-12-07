@@ -290,8 +290,9 @@ Done 2026-09-18:
   empty, stops the server at startup with the variable and path named,
   never the secret. The relay's `HEARTH_MAIL_RELAY_JOIN_TOKEN` takes `_FILE` the
   same way.
-- The spam filter's blobs moved from `STALWART_SPAM_*` to `HEARTH_MAIL_SPAM_*` on
-  2026-09-22; every start moves any left under the old keys
+- The spam filter's blobs moved from `STALWART_SPAM_*` on 2026-09-22, and
+  from inbuxa's `INBUXA_SPAM_*` to `HEARTH_MAIL_SPAM_*` on 2026-12-07; every
+  start moves any left under the old keys (inbuxa's first)
   (`migration::try_migrate`), so no trained model is orphaned.
   `STALWART_APP_` stays: it's hashed into a blob key and never seen.
 - New installs default to `/var/lib/hearth-mail` for data and `/var/log/hearth-mail` for
@@ -392,7 +393,7 @@ Not a rebuild: the **deliverability check** is Hearth Mail's own design (hearth-
 
 Not a rebuild: **scheduled reports and the weekly digest** are Hearth Mail's own design (hearth-mail-drafts `specs/scheduled-reports.md`). An administrator picks sections, a schedule in a time zone and recipients on this server; every node looks for due reports once a minute, one claims each run with the task lock, and the report is built from data the server already keeps and mailed DKIM-signed: `hearth-mail:ScheduledReport`, `hearth-mail:ScheduledReportSettings` and `hearth-mail:ReportExport` (a download: a ZIP of a summary and CSVs) (`crates/jmap/src/hearth-mail/scheduled_reports.rs`, `crates/features/src/scheduled_reports/`, `crates/services/src/hearth_mail_scheduled_reports.rs`, `crates/smtp/src/reporting/hearth_mail_send.rs`), and the `sysScheduledReportGet` and `sysScheduledReportUpdate` permissions. The weekly digest is a built-in report, on by default.
 
-Not a rebuild: **migrations into this server** are Hearth Mail's own design (`features/migrations.md`, approved 2026-10-30, in progress). An administrator moves a domain in from Hearth Mail Admin; the server keeps the answers as `hearth-mail:Migration` and runs the bundled hearth-mail-migrate on them as a child of one node, writing in as that administrator with a run token held in memory only (`crates/jmap/src/hearth-mail/migration.rs`, `crates/features/src/migration/`, `crates/services/src/hearth_mail_migrations.rs`, `crates/common/src/migration_token.rs`), and the `sysMigrationRun` permission.
+Removed: **migrations into this server** (an administrator moving a domain in from the admin console, the server running upstream's inbuxa-migrate on the answers) went on 2026-12-07 with the console, unused (the maintainer: an organisation moving in plans its own move, or Hearth Mail builds its own importer). `docs/decisions.md`, 2026-12-07.
 
 Not a rebuild: the **store check** is Hearth Mail's own design (`features/store-check.md`, hearth-mail-server #322, building). An administrator starts a check of the store's blobs, quick (each one is there) or full (each one reads back intact), and gets a list of what's missing, damaged or no longer linked. One node runs it in the background, throttled, and keeps its progress: `hearth-mail:StoreCheck` (`crates/jmap/src/hearth-mail/store_check.rs`, `crates/features/src/store_check/`, `crates/services/src/hearth_mail_store_check.rs`, `crates/store/src/write/blob_check.rs`), and the `sysStoreCheck` permission.
 

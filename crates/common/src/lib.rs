@@ -75,7 +75,6 @@ pub mod hold; // Hearth Mail: legal holds (audit-hold-lock spec, LH)
 pub mod i18n;
 pub mod ipc;
 pub mod manager;
-pub mod migration_token; // Hearth Mail: migrations' run tokens (migrations spec, MG-10)
 pub mod network;
 pub mod privacy; // Hearth Mail: the personal-data catalog, evaluated
 pub mod reachability; // Hearth Mail: whether the outside world reaches each node's ports

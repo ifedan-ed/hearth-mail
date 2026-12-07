@@ -82,9 +82,8 @@ directory::directory_tests` (containers, a coordinator).
 ci/build-image.sh builds the release binary (fat LTO, so `HM_MEM` 24g),
 copies it out of the target volume into dist/, and lays out the image with
 ci/image.Dockerfile: Debian trixie-slim pinned by digest, user 2000,
-/etc/hearth-mail and /var/lib/hearth-mail, the same ports, health check, entry point
-and hearth-mail-migrate (the pinned upstream release, checksum-checked) as the
-Hearth Mail image. The commit goes into the binary (`HEARTH_MAIL_REVISION`, shown by
+/etc/hearth-mail and /var/lib/hearth-mail, the same ports, health check and entry
+point as the Hearth Mail image. The commit goes into the binary (`HEARTH_MAIL_REVISION`, shown by
 `/.well-known/source`) and into the image label. Tag:
 `hearth-mail:<12-character commit>`. Outside a git checkout,
 `HM_REVISION=<commit>` names the commit.

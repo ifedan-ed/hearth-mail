@@ -31,7 +31,6 @@ pub mod legal_hold; // Hearth Mail: legal hold
 pub mod mail_rules; // Hearth Mail: DLP and mail flow rules
 pub mod masked_email;
 pub mod masked_secrets; // Hearth Mail: "****" is never saved as a secret
-pub mod migration; // Hearth Mail: migrations into this server
 pub mod monitoring;
 pub mod oidc;
 pub mod passkeys; // Hearth Mail: passkeys

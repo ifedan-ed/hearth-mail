@@ -32,7 +32,6 @@ pub mod log_settings;
 pub mod mail_rule;
 pub mod masked_email;
 pub mod masked_secrets; // Hearth Mail: "****" is never saved as a secret
-pub mod migration; // Hearth Mail: migrations into this server
 pub mod oidc_directory; // Hearth Mail: http-directory-services-13
 pub mod passkey; // Hearth Mail: passkeys
 pub mod protocol_policy;

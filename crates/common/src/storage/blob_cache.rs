@@ -142,8 +142,8 @@ mod tests {
         let hash = [7u8; BLOB_HASH_LEN];
         cache.insert(&hash, b"hello");
         assert_eq!(cache.get(&hash).as_deref(), Some(&b"hello"[..]));
-        cache.insert(b"INBUXA_SPAM_CLASSIFIER_MODEL", b"x");
-        assert!(cache.get(b"INBUXA_SPAM_CLASSIFIER_MODEL").is_none());
+        cache.insert(b"HEARTH_MAIL_SPAM_CLASSIFIER_MODEL", b"x");
+        assert!(cache.get(b"HEARTH_MAIL_SPAM_CLASSIFIER_MODEL").is_none());
         let big = vec![0u8; 1024 * 1024 + 1];
         let other = [9u8; BLOB_HASH_LEN];
         cache.insert(&other, &big);

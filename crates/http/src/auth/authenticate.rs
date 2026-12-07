@@ -123,10 +123,7 @@ impl Authenticator for Server {
                     .min(lifetime),
                 None => lifetime,
             };
-            // Hearth Mail: migrations spec, MG-10: a run token is checked on every
-            // request, so it ends with its run and stays loopback-only
-            let is_run_token = token.starts_with(common::migration_token::PREFIX);
-            if !lifetime.is_zero() && !is_run_token {
+            if !lifetime.is_zero() {
                 self.inner.cache.http_auth.insert(
                     token.into(),
                     HttpAuthCache {
