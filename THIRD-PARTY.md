@@ -1,10 +1,11 @@
 # Third-party code
 
-INBUXA is a fork of Stalwart. Stalwart is original work by Stalwart Labs LLC,
-not a fork of anything, but a few of its files carry code, adapted or ported,
-from other projects under permissive licenses. Those parts stay under their own
-licenses, not the AGPL, and their notices are reproduced here as the licenses
-require. Where a project offers MIT or Apache-2.0, INBUXA takes it under MIT.
+Hearth Mail is a fork of inbuxa, which is a fork of Stalwart. Stalwart is
+original work by Stalwart Labs LLC, not a fork of anything, but a few of its
+files carry code, adapted or ported, from other projects under permissive
+licenses. Those parts stay under their own licenses, not the AGPL, and their
+notices are reproduced here as the licenses require. Where a project offers
+MIT or Apache-2.0, inbuxa took it under MIT, and Hearth Mail keeps that choice.
 
 `tools/fork/strip.py` lists every such file on each upstream import and names
 any this page doesn't cover yet (docs/spec/SPEC.md §2.2). The fork's own code,
