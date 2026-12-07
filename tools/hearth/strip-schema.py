@@ -38,6 +38,7 @@ import argparse
 import base64
 import gzip
 import hashlib
+import importlib.util
 import json
 import re
 import subprocess
@@ -158,6 +159,11 @@ FIELDS = [
      500, 'x:Email/EmailDefaults', 'maxSubmissions', 'Daily Recipients'),
 ]
 
+# Console pages that went with their feature (the console builds them
+# itself; the schema only links them): migrations into this server, removed
+# 2026-12-07.
+VIEWS_REMOVED = {'CustomComponent/Migrations'}
+
 # Values Hearth Mail added to enums that stay, each after the value named.
 ENUM_VALUES = [
     ('StorageQuota', 'maxDiskQuota', {
@@ -226,7 +232,7 @@ def refers_to_removed(node):
         return False
     for key in ('schemaName', 'viewName', 'objectName', 'object'):
         value = node.get(key)
-        if isinstance(value, str) and value.split('/')[0] in OBJECTS:
+        if isinstance(value, str) and (value.split('/')[0] in OBJECTS or value in VIEWS_REMOVED):
             return True
     return False
 
@@ -328,6 +334,27 @@ def strip(schema, gone):
     return schema
 
 
+def renamed(text):
+    """The schema's text with inbuxa's names as Hearth Mail's."""
+    spec = importlib.util.spec_from_file_location(
+        'rename_to_hearth_mail', ROOT / 'tools/fork/rename-to-hearth-mail.py')
+    rename = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rename)
+    # Bare values the rename's rules leave to a person, as main has them:
+    # database names and users in SQL spelling, the rest as a program's.
+    for old, new in (('"authUsername":"inbuxa"', '"authUsername":"hearth_mail"'),
+                     ('"database":"inbuxa"', '"database":"hearth_mail"'),
+                     ('"prefix":"inbuxa"', '"prefix":"hearth-mail"'),
+                     ('"placeholder":"inbuxa"', '"placeholder":"hearth-mail"')):
+        text = text.replace(old, new)
+    undecided = []
+    out = ''.join(rename.rename_line(line, 'resources/schema/schema.json', undecided)
+                  for line in text.splitlines(keepends=True))
+    if undecided:
+        sys.exit(f'strip-schema: the rename left {len(undecided)} name(s) undecided in the schema')
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--base', default='v27.1-rc.39')
@@ -335,7 +362,10 @@ def main():
     args = ap.parse_args()
     base = subprocess.check_output(['git', 'show', f'{args.base}:resources/schema/schema.json.gz'],
                                    cwd=ROOT)
-    schema = json.loads(gzip.decompress(base))
+    # The base is upstream inbuxa's schema: its names become Hearth Mail's
+    # first, by the rules the code was renamed with (tools/fork/
+    # rename-to-hearth-mail.py), so the parsers' renamed values are kept.
+    schema = json.loads(renamed(gzip.decompress(base).decode('utf-8')))
     before = json.dumps(schema, sort_keys=True)
     gone = removed_names(args.base)
     schema = strip(schema, gone)
