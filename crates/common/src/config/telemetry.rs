@@ -31,7 +31,7 @@ pub struct TelemetrySubscriber {
     pub interests: Interests,
     pub typ: TelemetrySubscriberType,
     pub lossy: bool,
-    /// inbuxa: a hash of the settings the running tracer is built from
+    /// Hearth Mail: a hash of the settings the running tracer is built from
     /// (everything but its events, level and lossiness, which change in
     /// place), so a reload can tell which tracers to start over.
     pub settings: u64,
@@ -46,7 +46,7 @@ pub enum TelemetrySubscriberType {
     Webhook(WebhookTracer),
     #[cfg(unix)]
     JournalTracer(crate::telemetry::tracers::journald::Subscriber),
-    // inbuxa: MON-10: trace history
+    // Hearth Mail: MON-10: trace history
     StoreTracer(StoreTracer),
 }
 
@@ -71,7 +71,7 @@ pub struct OtelMetrics {
     pub instrumentation: InstrumentationScope,
     pub exporter: MetricExporter,
     pub interval: Duration,
-    // inbuxa: K-C10: pushed by every node, whatever its role. Each process
+    // Hearth Mail: K-C10: pushed by every node, whatever its role. Each process
     // counts only its own traffic; an exporter set from the environment
     // names its pod in the resource (OTEL_RESOURCE_ATTRIBUTES), so every
     // pod pushes and the collector adds them up.
@@ -92,7 +92,7 @@ pub struct LogTracer {
     pub rotate: RotationStrategy,
     pub ansi: bool,
     pub multiline: bool,
-    // inbuxa: #456, one JSON object per line instead of text
+    // Hearth Mail: #456, one JSON object per line instead of text
     pub json: bool,
 }
 
@@ -489,7 +489,7 @@ impl Tracers {
                 };
 
                 // Parse webhook events
-                // inbuxa: personal-data catalog, finding 1: an include list is
+                // Hearth Mail: personal-data catalog, finding 1: an include list is
                 // sent as named; otherwise a webhook honors its level as a
                 // tracer does, and never sends a protocol's raw input or
                 // output (whole messages)
@@ -511,7 +511,7 @@ impl Tracers {
                 }
             }
 
-            // inbuxa: MON-10 to MON-12: trace history, when a tracing store is set:
+            // Hearth Mail: MON-10 to MON-12: trace history, when a tracing store is set:
             // info and above, the span edges and MAIL FROM, never raw I/O
             if !storage.tracing.is_none() {
                 let mut interests = Interests::default();
@@ -525,7 +525,7 @@ impl Tracers {
                             || event_type.is_span_start()
                             || event_type.is_span_end()
                             || event_type.as_str().starts_with("smtp.mail-from")
-                            // inbuxa-admin #228: debug, so it reaches no info log
+                            // hearth-mail-admin #228: debug, so it reaches no info log
                             || *event_type == EventType::Queue(trc::QueueEvent::MessageSubject))
                     {
                         interests.set(event_type.to_id() as usize);
@@ -611,14 +611,14 @@ impl Metrics {
     pub async fn parse(bp: &mut Bootstrap) -> Self {
         let metrics = bp.setting_infallible::<structs::Metrics>().await;
         let resource = Resource::builder()
-            .with_service_name("inbuxa")
+            .with_service_name("hearth-mail")
             .with_attribute(KeyValue::new(SERVICE_VERSION, types::brand_version!()))
             .build();
-        let instrumentation = InstrumentationScope::builder("inbuxa")
+        let instrumentation = InstrumentationScope::builder("hearth-mail")
             .with_version(types::brand_version!())
             .build();
 
-        // inbuxa: K-C10: scraping and OTLP set by the deployment (Kubernetes),
+        // Hearth Mail: K-C10: scraping and OTLP set by the deployment (Kubernetes),
         // over what the store says. A pod reads the scrape password from a
         // mounted file, and the OTLP exporter from the standard OTEL_ variables.
         let env_prometheus = prometheus_from_env(bp);
@@ -742,7 +742,7 @@ impl Metrics {
     }
 }
 
-// inbuxa: what a tracer is built from, less what changes in place
+// Hearth Mail: what a tracer is built from, less what changes in place
 macro_rules! in_place_reset {
     ($tracer:expr) => {{
         $tracer.enable = true;
@@ -772,7 +772,7 @@ fn tracer_settings(tracer: &Tracer) -> u64 {
     settings_hash(&tracer)
 }
 
-/// inbuxa: whether a webhook at `level` receives this event type. Its own
+/// Hearth Mail: whether a webhook at `level` receives this event type. Its own
 /// error event never, or a failing webhook would report itself to itself.
 /// An event `named` in an include list always: naming it is the choice.
 /// Otherwise (the exclude policy, the default) only events at or above its
@@ -851,8 +851,8 @@ fn apply_metrics(
     }
 }
 
-/// Prometheus scraping from INBUXA_METRICS_PROMETHEUS_USERNAME and
-/// INBUXA_METRICS_PROMETHEUS_SECRET_FILE. Both or neither: the endpoint is
+/// Prometheus scraping from HEARTH_MAIL_METRICS_PROMETHEUS_USERNAME and
+/// HEARTH_MAIL_METRICS_PROMETHEUS_SECRET_FILE. Both or neither: the endpoint is
 /// never opened without a password this way.
 fn prometheus_from_env(bp: &mut Bootstrap) -> Option<PrometheusMetrics> {
     let username = types::branding::env_var("METRICS_PROMETHEUS_USERNAME").ok();
@@ -865,8 +865,8 @@ fn prometheus_from_env(bp: &mut Bootstrap) -> Option<PrometheusMetrics> {
         _ => {
             bp.build_error(
                 ObjectType::Metrics.singleton(),
-                "Set both INBUXA_METRICS_PROMETHEUS_USERNAME and \
-                 INBUXA_METRICS_PROMETHEUS_SECRET_FILE, or neither. The setting in the store \
+                "Set both HEARTH_MAIL_METRICS_PROMETHEUS_USERNAME and \
+                 HEARTH_MAIL_METRICS_PROMETHEUS_SECRET_FILE, or neither. The setting in the store \
                  applies.",
             );
             return None;
@@ -882,7 +882,7 @@ fn prometheus_from_env(bp: &mut Bootstrap) -> Option<PrometheusMetrics> {
         Ok(_) => {
             bp.build_error(
                 ObjectType::Metrics.singleton(),
-                format!("{secret_file} (INBUXA_METRICS_PROMETHEUS_SECRET_FILE) is empty"),
+                format!("{secret_file} (HEARTH_MAIL_METRICS_PROMETHEUS_SECRET_FILE) is empty"),
             );
             None
         }
@@ -890,7 +890,7 @@ fn prometheus_from_env(bp: &mut Bootstrap) -> Option<PrometheusMetrics> {
             bp.build_error(
                 ObjectType::Metrics.singleton(),
                 format!(
-                    "Unable to read {secret_file} (INBUXA_METRICS_PROMETHEUS_SECRET_FILE): {err}"
+                    "Unable to read {secret_file} (HEARTH_MAIL_METRICS_PROMETHEUS_SECRET_FILE): {err}"
                 ),
             );
             None
@@ -905,7 +905,7 @@ fn prometheus_from_env(bp: &mut Bootstrap) -> Option<PrometheusMetrics> {
 /// (the default), and OTEL_METRIC_EXPORT_INTERVAL the interval in
 /// milliseconds (60000). OTEL_RESOURCE_ATTRIBUTES is added to the resource.
 /// Headers that carry a token can come from a file instead of the
-/// environment: INBUXA_OTLP_HEADERS_FILE, key=value pairs separated by
+/// environment: HEARTH_MAIL_OTLP_HEADERS_FILE, key=value pairs separated by
 /// commas or lines.
 fn otel_from_env(
     bp: &mut Bootstrap,
@@ -935,7 +935,7 @@ fn otel_from_env(
             Err(err) => {
                 bp.build_error(
                     ObjectType::Metrics.singleton(),
-                    format!("{path} (INBUXA_OTLP_HEADERS_FILE): {err}. No OTLP metrics."),
+                    format!("{path} (HEARTH_MAIL_OTLP_HEADERS_FILE): {err}. No OTLP metrics."),
                 );
                 return None;
             }
@@ -1103,7 +1103,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod inbuxa_env_tests {
+mod hearth_mail_env_tests {
     use super::parse_otlp_headers;
 
     #[test]

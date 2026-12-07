@@ -4,7 +4,7 @@ The published [calcard](https://crates.io/crates/calcard) **0.3.14**, taken
 from crates.io (`.crate` sha256
 `c601473ec15a875626bce73db1a1f0fc81e9c949ca25f1463b714947c0a70a1f`, the
 checksum the server's `Cargo.lock` had for it) under Apache-2.0 OR MIT.
-INBUXA takes it under MIT. The root `Cargo.toml` patches it in with
+Hearth Mail takes it under MIT. The root `Cargo.toml` patches it in with
 `[patch.crates-io]`.
 
 Left out: the top-level `resources/` (26 MB of iCalendar, vCard,

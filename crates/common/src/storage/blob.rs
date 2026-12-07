@@ -204,7 +204,7 @@ impl Server {
         ))
     }
 
-    /// inbuxa: a message blob, from this node's cache when it has it. Only
+    /// Hearth Mail: a message blob, from this node's cache when it has it. Only
     /// for content-hash keys; a key that is rewritten in place must go to
     /// `blob_store().get_blob()`.
     pub async fn get_message_blob(
@@ -237,7 +237,7 @@ impl Server {
         ))
     }
 
-    /// inbuxa: remembers a blob this node just wrote, so a read that
+    /// Hearth Mail: remembers a blob this node just wrote, so a read that
     /// follows (delivery, indexing, the client fetching what it sent) is
     /// served from memory.
     pub fn cache_message_blob(&self, hash: &[u8], data: &[u8]) {

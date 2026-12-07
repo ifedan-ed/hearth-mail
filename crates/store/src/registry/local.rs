@@ -41,7 +41,7 @@ impl RegistryStoreInner {
                 .ok()
                 .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
                 .unwrap_or(false),
-            // inbuxa: K-S2: or from INBUXA_RECOVERY_ADMIN_FILE; boot has
+            // Hearth Mail: K-S2: or from HEARTH_MAIL_RECOVERY_ADMIN_FILE; boot has
             // already refused a bad one (check_secret_env_vars)
             env_recovery_admin: types::branding::secret_env_var("RECOVERY_ADMIN")
                 .ok()
@@ -114,7 +114,7 @@ impl RegistryStore {
             })
     }
 
-    /// inbuxa: K-S5: whether the data store settings file can be written. It
+    /// Hearth Mail: K-S5: whether the data store settings file can be written. It
     /// can't where something outside the server manages it, such as a
     /// read-only mount on Kubernetes (the chart's server.dataStore).
     pub async fn data_store_is_writable(&self) -> bool {
@@ -129,7 +129,7 @@ impl RegistryStore {
     }
 }
 
-/// inbuxa: K-S5: an error that says the file is managed elsewhere, as
+/// Hearth Mail: K-S5: an error that says the file is managed elsewhere, as
 /// against one worth reporting as a failure
 pub(crate) fn is_read_only(err: &std::io::Error) -> bool {
     matches!(
@@ -142,12 +142,13 @@ pub(crate) fn is_read_only(err: &std::io::Error) -> bool {
 mod tests {
     use super::is_read_only;
 
-    // inbuxa: K-S5: a read-only config.json is one managed elsewhere, so a
+    // Hearth Mail: K-S5: a read-only config.json is one managed elsewhere, so a
     // save is refused as that rather than failed
     #[test]
     fn a_read_only_file_is_managed_elsewhere() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("inbuxa-ro-config-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hearth-mail-ro-config-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("config.json");
         std::fs::write(&path, "{}").unwrap();

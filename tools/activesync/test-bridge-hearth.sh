@@ -24,9 +24,9 @@
 #      of the Mail scope (tools/activesync/hearth-people.py);
 #   4. builds the tests crate with ci/cargo.sh and runs the suite's binary
 #      in the toolchain image on that network, the mail accounts' passwords
-#      being Hearth's app passwords (INBUXA_DAV_AUTH=passthrough,
-#      INBUXA_DAV_SCHEDULING=server, INBUXA_DAV_MISSING_FOLDERS=leave,
-#      INBUXA_DAV_PRIVATE_NETWORK=true);
+#      being Hearth's app passwords (HEARTH_MAIL_DAV_AUTH=passthrough,
+#      HEARTH_MAIL_DAV_SCHEDULING=server, HEARTH_MAIL_DAV_MISSING_FOLDERS=leave,
+#      HEARTH_MAIL_DAV_PRIVATE_NETWORK=true);
 #   5. removes the containers, network, volumes and temporary files,
 #      whatever happened (a trap), and never touches images.
 #
@@ -204,11 +204,11 @@ python3 -I "$root/tools/activesync/hearth-people.py" \
   "http://127.0.0.1:$port" http://localhost:8080 "$tmp/people" "$tmp/secrets.env"
 
 cat >"$tmp/test.env" "$tmp/secrets.env" - <<ENV
-INBUXA_DAV_URL=http://hearth:8080/remote.php/dav
-INBUXA_DAV_AUTH=passthrough
-INBUXA_DAV_SCHEDULING=server
-INBUXA_DAV_MISSING_FOLDERS=leave
-INBUXA_DAV_PRIVATE_NETWORK=true
+HEARTH_MAIL_DAV_URL=http://hearth:8080/remote.php/dav
+HEARTH_MAIL_DAV_AUTH=passthrough
+HEARTH_MAIL_DAV_SCHEDULING=server
+HEARTH_MAIL_DAV_MISSING_FOLDERS=leave
+HEARTH_MAIL_DAV_PRIVATE_NETWORK=true
 ACTIVESYNC_CLOUD=hearth
 STORE=$STORE
 RUST_MIN_STACK=8388608

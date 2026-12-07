@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
-//! inbuxa: K-C5: `--check`, whether the data layer this server is set up for
+//! Hearth Mail: K-C5: `--check`, whether the data layer this server is set up for
 //! can be used: the data store, the blob store and the coordinator, in that
 //! order. It reads the settings and writes one small object to the blob
 //! store, which it deletes again; it starts nothing and claims no node id.
@@ -91,14 +91,14 @@ async fn blob_store(bp: &mut Bootstrap) -> Result<String, StartupError> {
 
     // Everything the server does to a blob: write it, read it back, delete it
     let key = format!(
-        ".inbuxa-check/{}-{}",
+        ".hearth-mail-check/{}-{}",
         bp.registry.local_hostname(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or_default()
     );
-    let data = b"inbuxa --check";
+    let data = b"hearth-mail --check";
     let failed = |what: &str, err: trc::Error| {
         StartupError::of_part(part, StartupFailure::of(&err), format!("{what}: {err}"))
     };

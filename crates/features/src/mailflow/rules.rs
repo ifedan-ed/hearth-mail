@@ -7,7 +7,7 @@
 //! Mail flow rules and DLP rules (dlp-and-mail-flow-rules spec, §2.2–§2.4):
 //! what a rule is, what makes one valid, and where it's kept.
 //!
-//! Kept in the fork's subspace (`store::SUBSPACE_INBUXA`), never in the
+//! Kept in the fork's subspace (`store::SUBSPACE_HEARTH_MAIL`), never in the
 //! registry, so an upstream schema import never touches them. Every key
 //! starts with `R`, then one byte for the kind:
 //!
@@ -18,7 +18,7 @@
 use super::{detectors, words};
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize, de::DeserializeOwned};
 use store::{
-    Deserialize, IterateParams, SUBSPACE_INBUXA, Serialize, Store, ValueKey,
+    Deserialize, IterateParams, SUBSPACE_HEARTH_MAIL, Serialize, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass, assert::AssertValue},
 };
 use trc::AddContext;
@@ -555,7 +555,7 @@ fn class(id: u32) -> ValueClass {
     key.push(KIND_RULE);
     key.extend_from_slice(&id.to_be_bytes());
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }

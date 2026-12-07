@@ -972,21 +972,21 @@ pub enum Property {
     RequestTlsCertificate = 123,
     Require = 551,
     RequireAudience = 607,
-    // inbuxa: http-directory-services-13
+    // Hearth Mail: http-directory-services-13
     OpaqueTokens = 935,
     IntrospectionUrl = 936,
     IntrospectionClientId = 937,
     IntrospectionClientSecret = 938,
-    // inbuxa: relay spec, RL-24
+    // Hearth Mail: relay spec, RL-24
     Relays = 939,
-    // inbuxa: #397: a trace's kind, as x:Trace/query filters it
+    // Hearth Mail: #397: a trace's kind, as x:Trace/query filters it
     Kind = 940,
-    // inbuxa: branding BT-27, dark-mode logos
+    // Hearth Mail: branding BT-27, dark-mode logos
     LogoDark = 941,
     LogoUrlDark = 942,
-    // inbuxa: #401, links in QR codes
+    // Hearth Mail: #401, links in QR codes
     ScanQrCodes = 943,
-    // inbuxa: passkeys spec, the settings
+    // Hearth Mail: passkeys spec, the settings
     PasskeysAllowed = 944,
     PasskeyRpId = 945,
     MaxPasskeys = 946,

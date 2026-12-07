@@ -295,7 +295,7 @@ async fn addresses<T>(
     Ok((records, Some(lookup.valid_until())))
 }
 
-// inbuxa: hickory 0.26.3 calls some valid answers bogus, and the queue then
+// Hearth Mail: hickory 0.26.3 calls some valid answers bogus, and the queue then
 // retries those hosts until the message expires. Two cases seen in production
 // (the hickory vendored since upstream v0.16.26 gets both right in the
 // `--ignored` tests below; this stays as the fallback):
@@ -752,7 +752,7 @@ mod tests {
     // which has no TLSA record. Cloudflare's resolver answers with a compact
     // denial at the name itself; Hetzner's (and others) follow the CNAME, and
     // hickory then calls the answer bogus. Point the lookup at a resolver that
-    // follows it with INBUXA_TEST_DNS_TCP=<ip:port> (TCP), for instance over
+    // follows it with HEARTH_MAIL_TEST_DNS_TCP=<ip:port> (TCP), for instance over
     // an SSH tunnel to 185.12.64.2:53 from a Hetzner host.
     #[tokio::test]
     #[ignore]
@@ -764,7 +764,7 @@ mod tests {
             net::runtime::TokioRuntimeProvider,
         };
 
-        let config = match std::env::var("INBUXA_TEST_DNS_TCP") {
+        let config = match std::env::var("HEARTH_MAIL_TEST_DNS_TCP") {
             Ok(addr) => {
                 let addr: std::net::SocketAddr = addr.parse().unwrap();
                 let mut ns = NameServerConfig::new(addr.ip(), true, vec![ConnectionConfig::tcp()]);

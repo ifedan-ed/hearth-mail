@@ -69,7 +69,7 @@ impl TryFrom<&str> for Semver {
         let mut parts = value.splitn(3, '.');
         let major = parts.next().ok_or(())?.parse().map_err(|_| ())?;
         let minor = parts.next().ok_or(())?.parse().map_err(|_| ())?;
-        // inbuxa: a pre-release or build suffix (27.1.0-rc.1) is not part of
+        // Hearth Mail: a pre-release or build suffix (27.1.0-rc.1) is not part of
         // the number; without this, Semver::current() panics on an RC.
         let patch = parts.next().ok_or(())?;
         let patch = patch

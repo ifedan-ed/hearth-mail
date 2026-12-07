@@ -21,7 +21,7 @@ use registry::{
 };
 use std::str::FromStr;
 use store::{
-    SUBSPACE_INBUXA, ValueKey,
+    SUBSPACE_HEARTH_MAIL, ValueKey,
     rand::{RngExt, distr::Alphanumeric, rng},
     registry::{
         bootstrap::Bootstrap,
@@ -65,8 +65,8 @@ async fn insert_safe_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
     let is_recovery_mode = bp.registry.is_recovery_mode();
     let is_bootstrap_mode = bp.registry.is_bootstrap_mode();
 
-    // inbuxa: no web interface is installed on the mail host, and nothing is
-    // downloaded for one (docs/spec/SPEC.md §5.3). Administration is INBUXA
+    // Hearth Mail: no web interface is installed on the mail host, and nothing is
+    // downloaded for one (docs/spec/SPEC.md §5.3). Administration is Hearth Mail
     // Admin and webmail is ihasmail, both deployed separately. An install
     // upgraded from Stalwart keeps any web application it already has.
 
@@ -88,7 +88,7 @@ async fn insert_safe_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
     }
 
     if is_recovery_mode {
-        // inbuxa: a server that has never started normally is still a new
+        // Hearth Mail: a server that has never started normally is still a new
         // install after recovery mode, even once a role is made there (#265)
         if bp.registry.count_object(ObjectType::Role).await? == 0 {
             set_first_boot_pending(bp, true).await?;
@@ -96,7 +96,7 @@ async fn insert_safe_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
         return Ok(());
     }
 
-    // inbuxa: #436: one node at a time, so a node starting beside another on
+    // Hearth Mail: #436: one node at a time, so a node starting beside another on
     // a fresh store never takes half-written defaults as the whole set
     let store = bp.data_store.clone();
     let lease = super::defaults_lease::DefaultsLease::take(&store).await?;
@@ -108,11 +108,11 @@ async fn insert_safe_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
 async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
     let is_new_install = is_new_install(bp).await?;
 
-    // inbuxa: a store brought over from Stalwart doesn't serve upstream's web
+    // Hearth Mail: a store brought over from Stalwart doesn't serve upstream's web
     // interface (docs/spec/import-0.16.md), before the applications load
     super::first_party::disable_imported_web_interface(bp).await?;
 
-    // inbuxa: registration is required (contract C-5), so the first-party
+    // Hearth Mail: registration is required (contract C-5), so the first-party
     // front ends are registered on every start (C-6)
     super::first_party::ensure_first_party_clients(bp).await?;
 
@@ -412,7 +412,7 @@ async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
         }
     }
 
-    // inbuxa: personal-data catalog, defaults D2, D3, D4 and D6 (settled
+    // Hearth Mail: personal-data catalog, defaults D2, D3, D4 and D6 (settled
     // 2026-09-28): privacy-leaning values, for new installs only. A server
     // that has started normally before is not new, and keeps its settings
     // whether saved or left at the default. Each singleton is read, changed
@@ -439,7 +439,7 @@ async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
 
         // D1: rotated log files are kept 30 days (a fork-owned setting,
         // since x:TracerLog is also stored inside x:Bootstrap)
-        use inbuxa_features::security::log_files;
+        use hearth_mail_features::security::log_files;
         if !log_files::is_set(&bp.data_store).await? {
             log_files::set(
                 &bp.data_store,
@@ -510,12 +510,12 @@ async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
         set_first_boot_pending(bp, false).await?;
     }
 
-    // inbuxa: administrator roles stored before a permission existed get it once
+    // Hearth Mail: administrator roles stored before a permission existed get it once
     super::granted_permissions::grant_new_admin_permissions(bp).await?;
-    // inbuxa: personal-data catalog: the compliance roles, once per server
+    // Hearth Mail: personal-data catalog: the compliance roles, once per server
     super::compliance_roles::ensure_compliance_roles(&bp.registry, &bp.data_store).await?;
 
-    // inbuxa: K-S1: INBUXA_LISTENER_PORTS moves the default listeners, so a
+    // Hearth Mail: K-S1: HEARTH_MAIL_LISTENER_PORTS moves the default listeners, so a
     // pod without the privilege to bind ports below 1024 can start. Checked on
     // every start, so a mistake in it is found before it matters. Once the
     // listeners exist it changes nothing: the registry holds them
@@ -592,9 +592,9 @@ async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
                 &Tracer::Log(TracerLog {
                     enable: true,
                     ansi: false,
-                    prefix: "inbuxa.log".into(),
+                    prefix: "hearth-mail.log".into(),
                     rotate: LogRotateFrequency::Daily,
-                    path: "/var/log/inbuxa".into(),
+                    path: "/var/log/hearth-mail".into(),
                     ..Default::default()
                 })
                 .into(),
@@ -606,7 +606,7 @@ async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
     {
         use types::id::Id;
 
-        // inbuxa: rules are always to hand, since a copy ships with the server
+        // Hearth Mail: rules are always to hand, since a copy ships with the server
         // (spam_rules). They load on first boot, and again when the bundled
         // rules differ from the ones last loaded: new tags and rules, fixes to
         // rules nobody edited, never a changed score or an admin's edit.
@@ -634,19 +634,19 @@ async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
     Ok(())
 }
 
-/// inbuxa: noted by recovery mode on a server with no roles yet, so the
+/// Hearth Mail: noted by recovery mode on a server with no roles yet, so the
 /// first normal start still seeds the built-in roles and the new-install
 /// defaults when a role was made in recovery mode (#265). Cleared once they
 /// are seeded. A server from before this note has roles and no note, and
 /// keeps its settings as they are.
 fn first_boot_key() -> ValueClass {
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key: b"Bd".to_vec(),
     })
 }
 
-/// inbuxa: K-S8: a store no start has set up yet: no roles, or a first boot
+/// Hearth Mail: K-S8: a store no start has set up yet: no roles, or a first boot
 /// that hasn't finished. The same test the defaults use.
 pub async fn is_new_install(bp: &Bootstrap) -> trc::Result<bool> {
     Ok(bp.registry.count_object(ObjectType::Role).await? == 0 || first_boot_pending(bp).await?)
@@ -674,7 +674,7 @@ async fn set_first_boot_pending(bp: &Bootstrap, pending: bool) -> trc::Result<()
         .map(|_| ())
 }
 
-/// inbuxa: the new-install values of defaults D2, D3, D4 and D6 from the
+/// Hearth Mail: the new-install values of defaults D2, D3, D4 and D6 from the
 /// personal-data catalog spec. Automatic IP bans expire after 30 days instead
 /// of never; spam training samples are kept 90 days instead of 180; Pyzor,
 /// which sends a digest of each message's text to a public server, is off;

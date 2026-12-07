@@ -2,13 +2,13 @@
 
 Status: 2026-09-19. Since 2026-12-04 Hearth Mail's plain run is on
 PostgreSQL (`HM_PG=1 STORE=PostgreSql ci/cargo.sh test -p tests`; README,
-"Stores"); the RocksDb runs below are inbuxa's, kept as they were.
+"Stores"); the RocksDb runs below are Hearth Mail's, kept as they were.
 
 `cargo test -p tests` runs everything that needs nothing but a store on
 disk. The fork's own feature suites are `#[ignore]`d on top of that,
 because each one needs something the plain run hasn't got: a container, a
 `STORE` the harness only builds on request, or, for the eight `*_compat`
-tests, a copy of INBUXA's data. A green regression therefore says nothing
+tests, a copy of Hearth Mail's data. A green regression therefore says nothing
 about them, and they have to be run by name.
 
 The compat eight have their own runbook, `compat-tests.md`. This one
@@ -181,7 +181,7 @@ them.
 ## The last sweep
 
 All nine were re-run on 2026-09-19, one at a time, after `docker rm -f` on
-every `inbuxa-test-` and `stalwart-test-` container, so each suite built
+every `hearth-mail-test-` and `stalwart-test-` container, so each suite built
 its own from scratch. All nine pass:
 
 | Suite | Time |
@@ -208,7 +208,7 @@ passed on a second run against the same, now warm, pair.
 The containers are reused between runs, so a suite that fails in a way its
 own assertions don't explain is worth re-running once against fresh ones:
 `docker rm -f` the containers it names (they are all prefixed
-`inbuxa-test-`) and run it again. A replica pair left paused or stopped by
+`hearth-mail-test-`) and run it again. A replica pair left paused or stopped by
 an interrupted run is the usual cause — `replica_tests` pauses WAL replay,
 and `mysql_replica_position_tests` changes the replica's parallel-apply
 settings, both of which they restore only if they finish.

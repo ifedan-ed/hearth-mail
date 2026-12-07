@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! The link between inbuxa-relay and its downstream server or cluster
+//! The link between hearth-mail-relay and its downstream server or cluster
 //! (docs/spec/features/relay.md).
 //!
 //! The relay is a small JMAP server; the downstream is a JMAP client that
@@ -22,7 +22,7 @@ pub mod token;
 pub mod types;
 
 /// The relay's JMAP capability.
-pub const CAPABILITY: &str = "urn:inbuxa:jmap:relay";
+pub const CAPABILITY: &str = "urn:hearth-mail:jmap:relay";
 
 /// The link protocol's version. A downstream refuses a relay with a higher
 /// major version than it knows (RL-28).

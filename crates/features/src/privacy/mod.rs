@@ -87,7 +87,7 @@ pub enum Days {
 #[derive(Debug, Clone, Default)]
 pub struct LiveFacts {
     /// Duration settings by name (`x:DataRetention.holdTracesFor`,
-    /// `inbuxa:AuditSettings.keepForDays` ...). A setting not here is
+    /// `hearth-mail:AuditSettings.keepForDays` ...). A setting not here is
     /// reported by name, without a value.
     pub durations: BTreeMap<String, Days>,
     /// Whether each source or object is collected at all, by catalog id. An
@@ -376,7 +376,7 @@ mod tests {
             .insert("x:DataRetention.holdTracesFor".into(), Days::Days(14));
         facts
             .durations
-            .insert("inbuxa:LogSettings.keepForDays".into(), Days::Days(30));
+            .insert("hearth-mail:LogSettings.keepForDays".into(), Days::Days(30));
         facts
             .endpoints
             .insert("spam-pyzor".into(), vec!["public.pyzor.org:24441".into()]);

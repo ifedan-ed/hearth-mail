@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! `inbuxa:ProtocolPolicy`, the server-wide legacy mail protocols switch
+//! `hearth-mail:ProtocolPolicy`, the server-wide legacy mail protocols switch
 //! (legacy-protocols spec, data model and LP-1 to LP-8). Stored as JSON under
 //! `P` + `p` in the fork's subspace; unset fields read as the defaults.
 //!
@@ -27,7 +27,7 @@
 
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
 use store::{
-    Deserialize, SUBSPACE_INBUXA, Store, ValueKey,
+    Deserialize, SUBSPACE_HEARTH_MAIL, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use trc::AddContext;
@@ -120,7 +120,7 @@ impl Default for ProtocolPolicy {
     }
 }
 
-/// The properties `inbuxa:ProtocolPolicy` has, as they appear over JMAP.
+/// The properties `hearth-mail:ProtocolPolicy` has, as they appear over JMAP.
 pub const PROPERTIES: &[&str] = &[
     "legacyProtocols",
     "imap",
@@ -144,7 +144,7 @@ pub const INBOUND_SMTP_PORT: u16 = 25;
 /// Protocols the switch may never close, whatever is asked of it (LP-21).
 ///
 /// `http` carries JMAP, so closing it would lock every account out of its mail
-/// and the operator out of INBUXA Admin. `smtp` is locked whole — inbound and
+/// and the operator out of Hearth Mail Admin. `smtp` is locked whole — inbound and
 /// submission alike — by John's decision of 2026-09-20; LP-3 already spared
 /// inbound, and this extends it to 465 and 587. `lmtp` is internal and was
 /// never a candidate.
@@ -338,7 +338,7 @@ impl ProtocolPolicy {
 
 fn key() -> ValueClass {
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key: b"Pp".to_vec(),
     })
 }

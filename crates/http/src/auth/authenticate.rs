@@ -12,9 +12,9 @@ use common::{
     network::limiter::InFlight,
 };
 use directory::Credentials;
+use hearth_mail_features::audit::Via;
 use http_proto::{HttpRequest, HttpSessionData};
 use hyper::header;
-use inbuxa_features::audit::Via;
 use mail_parser::decoders::base64::base64_decode;
 use std::future::Future;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -50,7 +50,7 @@ impl Authenticator for Server {
                         http_cache.credential_id,
                         session.remote_ip,
                     )?
-                    // inbuxa: AU-5
+                    // Hearth Mail: AU-5
                     .with_origin_arc(http_cache.origin.clone())
                     .with_expires_at(http_cache.expires_at);
 
@@ -113,7 +113,7 @@ impl Authenticator for Server {
             };
 
             // Cache credentials
-            // inbuxa: a bearer token's sign-in is remembered no longer than
+            // Hearth Mail: a bearer token's sign-in is remembered no longer than
             // the token is valid
             let lifetime = Duration::from_secs(self.core.oauth.oauth_expiry_token);
             let lifetime = match access_token.expires_at() {
@@ -123,7 +123,7 @@ impl Authenticator for Server {
                     .min(lifetime),
                 None => lifetime,
             };
-            // inbuxa: migrations spec, MG-10: a run token is checked on every
+            // Hearth Mail: migrations spec, MG-10: a run token is checked on every
             // request, so it ends with its run and stays loopback-only
             let is_run_token = token.starts_with(common::migration_token::PREFIX);
             if !lifetime.is_zero() && !is_run_token {

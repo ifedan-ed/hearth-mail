@@ -102,7 +102,7 @@ fi
 # the proof folder, whose files belong to root and to the server's user.
 # The folder itself stays: a runner may give it as a mount point of its
 # own (mailrun's job folder), which cannot be removed from inside.
-docker rm -f hmproof-admin hmproof-server hmproof-pg hmproof-dns hmproof-sink hmproof-hearth >/dev/null 2>&1
+docker rm -f hmproof-server hmproof-pg hmproof-dns hmproof-sink hmproof-hearth >/dev/null 2>&1
 docker network rm hmproof >/dev/null 2>&1
 docker run --rm -v "$dir:/proof" "$driver" find /proof -mindepth 1 -delete
 echo "ci/e2e.sh: $image: $([ $status = 0 ] && echo PASS || echo FAIL)"

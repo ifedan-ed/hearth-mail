@@ -35,7 +35,7 @@ use std::{
     time::{Duration, Instant},
 };
 use store::{
-    SUBSPACE_INBUXA,
+    SUBSPACE_HEARTH_MAIL,
     registry::{
         bootstrap::Bootstrap,
         write::{RegistryWrite, RegistryWriteResult},
@@ -258,7 +258,7 @@ async fn a_failed_removal_holds_up_no_other_default() {
         )
         // The step has not run on this store yet
         .clear(ValueClass::Any(AnyClass {
-            subspace: SUBSPACE_INBUXA,
+            subspace: SUBSPACE_HEARTH_MAIL,
             key: DONE_KEY.to_vec(),
         }));
     test.server.store().write(batch.build_all()).await.unwrap();

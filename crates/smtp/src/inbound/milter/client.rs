@@ -27,7 +27,7 @@ impl MilterClient<TcpStream> {
     pub async fn connect(config: &Milter, session_id: u64) -> Result<Self> {
         tokio::time::timeout(config.timeout_command, async {
             let mut last_err = Error::Disconnected;
-            // inbuxa: a hostname is resolved here, per connection, rather
+            // Hearth Mail: a hostname is resolved here, per connection, rather
             // than while the settings are built
             let resolved;
             let addrs = if config.addrs.is_empty() {

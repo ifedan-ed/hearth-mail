@@ -80,9 +80,9 @@ pub enum RoutingStrategy {
     Local,
     Mx(MxConfig),
     Relay(RelayConfig),
-    // inbuxa: handed to an inbuxa Relay over its link (relay spec, RL-24):
+    // Hearth Mail: handed to an Hearth Mail Relay over its link (relay spec, RL-24):
     // one of the relays named, or any relay when none are
-    InbuxaRelay(Vec<String>),
+    HearthMailRelay(Vec<String>),
 }
 
 #[derive(Clone, Debug)]
@@ -415,11 +415,11 @@ impl QueueConfig {
                         .routing_strategy
                         .insert(route.name, RoutingStrategy::Local);
                 }
-                // inbuxa: relay spec, RL-24
-                MtaRoute::InbuxaRelay(route) => {
+                // Hearth Mail: relay spec, RL-24
+                MtaRoute::HearthMailRelay(route) => {
                     queue.routing_strategy.insert(
                         route.name,
-                        RoutingStrategy::InbuxaRelay(route.relays.into_iter().collect()),
+                        RoutingStrategy::HearthMailRelay(route.relays.into_iter().collect()),
                     );
                 }
             }

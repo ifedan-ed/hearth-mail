@@ -37,7 +37,7 @@ use types::id::Id;
 pub(crate) async fn report_set(
     set: RegistrySetResponse<'_>,
 ) -> trc::Result<RegistrySetResponse<'_>> {
-    // inbuxa: task locks taken to reschedule reports are released however
+    // Hearth Mail: task locks taken to reschedule reports are released however
     // the request ends; a held lock is renewed, so a leaked one would keep
     // the report's task from ever running
     let server = set.server;
@@ -111,7 +111,7 @@ async fn report_set_locked<'x>(
                 .get_value::<Object>(ValueKey::from(key.clone()))
                 .await?
             {
-                // inbuxa: the report's task shares its id. Hold the task
+                // Hearth Mail: the report's task shares its id. Hold the task
                 // while its queue rows move, as x:Task/set does, and move the
                 // row the task is actually queued under
                 if !set.server.try_lock_task(item_id).await {
@@ -211,7 +211,7 @@ async fn report_set_locked<'x>(
             .write(batch.build_all())
             .await
             .caused_by(trc::location!())?;
-        // inbuxa: a rescheduled report may now be due sooner than the task
+        // Hearth Mail: a rescheduled report may now be due sooner than the task
         // manager's next scan
         set.server.notify_task_queue();
     }

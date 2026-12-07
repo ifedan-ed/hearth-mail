@@ -7,9 +7,9 @@
 //! `GET /logo` (branding spec BT-5 to BT-8).
 
 use common::Server;
+use hearth_mail_features::branding::logo::Logo;
 use http_proto::{HttpRequest, HttpResponse};
 use hyper::{StatusCode, header};
-use inbuxa_features::branding::logo::Logo;
 
 const LOGO_CACHE: &str = "public, max-age=300";
 const SVG_CSP: &str = "default-src 'none'; style-src 'unsafe-inline'; sandbox";

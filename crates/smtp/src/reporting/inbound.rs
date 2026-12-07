@@ -131,7 +131,7 @@ impl LogReport for Report {
     }
 }
 
-/// inbuxa: whether a DMARC report shows mail that failed DMARC: a row where
+/// Hearth Mail: whether a DMARC report shows mail that failed DMARC: a row where
 /// neither the aligned SPF nor the aligned DKIM result passed. One failing
 /// on its own is not a warning: forwarded mail fails SPF and still passes on
 /// DKIM, which is what DMARC is for, and the console's reports page counts it

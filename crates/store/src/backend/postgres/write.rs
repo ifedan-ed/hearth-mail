@@ -35,7 +35,7 @@ enum CommitError {
     //Retry,
 }
 
-// INBUXA: on a single node every statement is a microsecond away, so upstream
+// Hearth Mail: on a single node every statement is a microsecond away, so upstream
 // awaits each one before building the next. On a cluster each await is a
 // network round trip, and a batch of a few hundred operations held the
 // account's change-id row locked for all of them. Statements that need no
@@ -186,7 +186,7 @@ impl PostgresStore {
         let has_changes = !batch.changes.is_empty();
 
         if has_changes {
-            // INBUXA: one round trip for every account in the batch, not one each.
+            // Hearth Mail: one round trip for every account in the batch, not one each.
             let s = trx
                 .prepare_cached(concat!(
                     "INSERT INTO n (k, v) VALUES ($1, 1) ",
@@ -412,7 +412,7 @@ impl PostgresStore {
                                     .and_then(|row| row.try_get::<_, i64>(0))?,
                             );
                         }
-                        // inbuxa: SL-10: the counter keeps its expiry in its row
+                        // Hearth Mail: SL-10: the counter keeps its expiry in its row
                         ValueOp::AddAndGetExpiring(by, expires_at) => {
                             pipeline.flush().await?;
                             let s = trx
@@ -535,7 +535,7 @@ impl PostgresStore {
         bounded(conn, result, limit)
     }
 
-    /// inbuxa: SL-12
+    /// Hearth Mail: SL-12
     pub(crate) async fn purge_expired_counters(&self, now: u64) -> trc::Result<u64> {
         let conn = self.conn_pool.get().await.map_err(into_pool_error)?;
         let limit = self.timeouts.maintenance;
@@ -553,7 +553,7 @@ impl PostgresStore {
         bounded(conn, result, limit)
     }
 
-    /// inbuxa: SL-17: copies the rows from `from` up to `to` into subspace
+    /// Hearth Mail: SL-17: copies the rows from `from` up to `to` into subspace
     /// `dest`, without their first `strip` bytes, in one statement on the
     /// server. A row already there is overwritten, so a copy can run again.
     pub(crate) async fn copy_range(

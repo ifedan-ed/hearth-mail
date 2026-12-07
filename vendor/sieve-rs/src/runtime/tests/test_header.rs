@@ -172,7 +172,7 @@ impl TestHeader {
                     self.mime_anychild,
                     |header, _, _| {
                         ctx.find_header_values(header, &mime_opts, |value| {
-                            // inbuxa: each value is compared with those kept so far
+                            // Hearth Mail: each value is compared with those kept so far
                             if ctx.charge_scan(value.len().saturating_mul(values.len() + 1)) {
                                 return true;
                             }
@@ -241,7 +241,7 @@ impl Context<'_> {
 
         while let Some((part_id, message_part)) = part_iter.next() {
             'outer: for header_name in header_names {
-                // inbuxa: looking for a header scans the part's headers
+                // Hearth Mail: looking for a header scans the part's headers
                 if self.charge_scan(header_bytes(message_part)) {
                     return true;
                 }
@@ -383,7 +383,7 @@ impl Context<'_> {
     }
 }
 
-// inbuxa: the size of a part's header block, as it came in
+// Hearth Mail: the size of a part's header block, as it came in
 pub(crate) fn header_bytes(part: &MessagePart) -> usize {
     part.raw_body_offset()
         .saturating_sub(part.raw_header_offset()) as usize

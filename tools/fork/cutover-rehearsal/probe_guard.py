@@ -32,8 +32,8 @@ def try_fork_on(path, read_only=False, label=""):
     lib.docker(
         "run", "-d", "--name", PROBE,
         "--user", f"{os.getuid()}:{os.getgid()}",
-        "--entrypoint", "/usr/local/bin/inbuxa",
-        "-v", f"{lib.ROOT}/target/debug/inbuxa:/usr/local/bin/inbuxa:ro",
+        "--entrypoint", "/usr/local/bin/hearth-mail",
+        "-v", f"{lib.ROOT}/target/debug/hearth-mail:/usr/local/bin/hearth-mail:ro",
         "-v", f"{path}/etc:/etc/stalwart" + (":ro" if read_only else ""),
         "-v", mount,
         lib.IMAGE, "--config", "/etc/stalwart/config.json",

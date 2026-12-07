@@ -477,14 +477,14 @@ pub async fn hearth_password_tests() {
     let admin = test.account(ADMIN);
     let response = admin
         .jmap_request(
-            &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
+            &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"],
             json!([
-                ["inbuxa:AuditEvent/query", {
+                ["hearth-mail:AuditEvent/query", {
                     "accountId": admin.id_string(), "filter": {"action": "export"}, "limit": 100
                 }, "q"],
-                ["inbuxa:AuditEvent/get", {
+                ["hearth-mail:AuditEvent/get", {
                     "accountId": admin.id_string(),
-                    "#ids": {"resultOf": "q", "name": "inbuxa:AuditEvent/query", "path": "/ids"}
+                    "#ids": {"resultOf": "q", "name": "hearth-mail:AuditEvent/query", "path": "/ids"}
                 }, "g"]
             ]),
         )

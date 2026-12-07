@@ -549,7 +549,7 @@ impl Message {
         dsn.push_str(&DateTime::from_timestamp(self.created as i64).to_rfc822());
         dsn.push_str("\r\n");
         if let Some(env_id) = &self.env_id {
-            // inbuxa: as xtext, so nothing in it can start a field of its own
+            // Hearth Mail: as xtext, so nothing in it can start a field of its own
             let _ = write!(dsn, "Original-Envelope-Id: {}\r\n", xtext(env_id));
         }
         dsn.push_str("\r\n");
@@ -712,7 +712,7 @@ trait WriteDsn {
 mod envelope_field_tests {
     use super::*;
 
-    // inbuxa: the envelope id and the original recipient go into a DSN as
+    // Hearth Mail: the envelope id and the original recipient go into a DSN as
     // xtext, so a line break in them can't add a field of its own
     #[test]
     fn envelope_fields_stay_on_their_line() {

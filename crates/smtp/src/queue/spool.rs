@@ -370,7 +370,7 @@ pub(crate) struct QueueParams<'x, 'y> {
     pub session_id: u64,
     pub server: &'y Server,
     pub train_spam: Option<(bool, String)>,
-    // inbuxa: journaling, JR-3, JR-10
+    // Hearth Mail: journaling, JR-3, JR-10
     pub journal: crate::queue::journal::Hints,
 }
 
@@ -396,7 +396,7 @@ impl MessageWrapper {
             ..
         } = params;
         let event = self.message.queued_event();
-        // inbuxa: inbuxa-admin #228: the subject, only while delivery
+        // Hearth Mail: hearth-mail-admin #228: the subject, only while delivery
         // history is kept
         let subject = if !server.tracing_store().is_none() {
             crate::queue::message_subject(raw_message)
@@ -464,10 +464,10 @@ impl MessageWrapper {
 
             return false;
         }
-        // inbuxa: delivery and indexing on this node read it straight back
+        // Hearth Mail: delivery and indexing on this node read it straight back
         server.cache_message_blob(self.message.blob_hash.as_slice(), message.as_ref());
 
-        // inbuxa: journaling, JR-1: the copy is taken before the message is
+        // Hearth Mail: journaling, JR-1: the copy is taken before the message is
         // queued; if it can't be, the message isn't queued either
         if let Err(err) = crate::queue::journal::capture(
             server,
@@ -510,7 +510,7 @@ impl MessageWrapper {
             NextDsn = self.message.next_dsn(None).map(trc::Value::Timestamp),
             Expires = self.message.expires(None).map(trc::Value::Timestamp),
         );
-        // inbuxa: inbuxa-admin #228: the subject for delivery history
+        // Hearth Mail: hearth-mail-admin #228: the subject for delivery history
         if let Some(subject) = subject {
             trc::event!(
                 Queue(trc::QueueEvent::MessageSubject),
@@ -845,7 +845,7 @@ impl MessageWrapper {
     }
 
     pub async fn remove(self, server: &Server, prev_event: Option<u64>) -> bool {
-        // inbuxa: journaling, JR-7: a journal report the archive never took
+        // Hearth Mail: journaling, JR-7: a journal report the archive never took
         // goes into the built-in journal before it leaves the queue
         if self.message.flags & crate::queue::journal::FROM_JOURNAL != 0
             && let Err(err) =
@@ -1033,7 +1033,7 @@ impl MessageWrapper {
         server: &Server,
         prev_events: AHashMap<QueueName, u64>,
     ) -> bool {
-        // inbuxa: journaling, JR-7, as in `remove`
+        // Hearth Mail: journaling, JR-7, as in `remove`
         if self.message.flags & crate::queue::journal::FROM_JOURNAL != 0
             && let Err(err) =
                 crate::queue::journal::settle(server, self.queue_id, &self.message).await
@@ -1205,7 +1205,7 @@ impl<'x, 'y> QueueParams<'x, 'y> {
         }
     }
 
-    /// inbuxa: journals mail flow rules sent the message to, and the
+    /// Hearth Mail: journals mail flow rules sent the message to, and the
     /// recipients they added, by rule name.
     pub fn with_journal(mut self, marks: Vec<u32>, added: Vec<(String, String)>) -> Self {
         self.journal = crate::queue::journal::Hints { marks, added };

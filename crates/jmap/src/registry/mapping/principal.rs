@@ -261,7 +261,7 @@ pub async fn validate_account(
         }
     };
 
-    // inbuxa: whoever changes an account must hold every permission it has,
+    // Hearth Mail: whoever changes an account must hold every permission it has,
     // not only when its permissions are what changes; otherwise a limited
     // administrator could reset a fuller one's password (SCIM-13: SCIM excepted)
     if origin == SetOrigin::Jmap
@@ -275,7 +275,7 @@ pub async fn validate_account(
 
     let mut result = if validate_permissions {
         let allowed = match old_account {
-            // inbuxa: SCIM-13: a change SCIM makes is checked for what it adds,
+            // Hearth Mail: SCIM-13: a change SCIM makes is checked for what it adds,
             // so it can turn off an administrator's sign-in
             AccountUpdate::Update(old_account) if origin == SetOrigin::Scim => {
                 server

@@ -36,10 +36,10 @@ Two uses of a language model the operator runs:
    named model and gets the answer back as a string, for example to file mail
    by topic.
 
-Both are off until the operator sets them up. inbuxa-server ships no model
+Both are off until the operator sets them up. hearth-mail-server ships no model
 and no endpoint.
 
-**Project policy, which this spec enforces.** AI in INBUXA products must bring
+**Project policy, which this spec enforces.** AI in Hearth Mail products must bring
 real value and use a local model the operator can audit. There is no hosted
 API by default. An operator may point a model at a hosted OpenAI-compatible
 endpoint, but nothing is ever preset to one, and no message content leaves
@@ -47,9 +47,9 @@ the server unless the operator configured the endpoint it goes to. Docs and UI
 text describe the feature as it is, including that it is AI. They never claim
 the product has no AI.
 
-Upstream ships both only in its Enterprise Edition. inbuxa-server ships them to
+Upstream ships both only in its Enterprise Edition. hearth-mail-server ships them to
 everybody. The fork left a signpost: `crates/common/src/scripts/plugins/llm_prompt.rs`
-registers `llm_prompt` but always returns `false` (`inbuxa:` comment).
+registers `llm_prompt` but always returns `false` (`Hearth Mail:` comment).
 
 **Non-goals.** The model doesn't train the statistical classifier, move or
 delete mail on its own, reply to mail, or see attachments. It isn't a
@@ -118,14 +118,14 @@ Permissions: `sysSpamLlmGet`, `sysSpamLlmUpdate`.
   spam result's `llm_result` (a category string and an explanation) as
   `X-Spam-LLM: {category} ({explanation})`.
 
-### Added by inbuxa-server
+### Added by hearth-mail-server
 
 A server-level singleton for the fork's limits, in the fork's own namespace,
 so upstream's records stay exactly as upstream wrote them. **Decision**: these
 are new, and every default below is this spec's own. **Decision** (2026-09-18)
-on where: `inbuxa:AiLimits`, a singleton read and changed with
-`inbuxa:AiLimits/get` and `inbuxa:AiLimits/set` under `urn:inbuxa:jmap`
-(the pattern of undelete's `inbuxa:DeletedAccount`), stored in the fork's own
+on where: `hearth-mail:AiLimits`, a singleton read and changed with
+`hearth-mail:AiLimits/get` and `hearth-mail:AiLimits/set` under `urn:hearth-mail:jmap`
+(the pattern of undelete's `hearth-mail:DeletedAccount`), stored in the fork's own
 subspace. Its id is `singleton`, as for `x:` singletons. It's server-level:
 reading needs `sysSpamLlmGet` and changing needs `sysSpamLlmUpdate`, and a
 principal in a tenant can do neither (AI-27). Unset fields read as the
@@ -135,7 +135,7 @@ defaults target low-end CPU-only instances, since few deployments will have a
 GPU. `maxContentBytes` is 2048, not 16384: sending more text measured no
 better and is what pushes a 2-core model past `spamCallCeiling`.
 `spamMaxAdded` is 2.0, not 5.0: tested models pushed 20 to 26% of legitimate
-mail up by 2 to 3 points under INBUXA's tag scores, so the model's word alone
+mail up by 2 to 3 points under Hearth Mail's tag scores, so the model's word alone
 adds at most 2.
 
 | Field | Default | Meaning |
@@ -160,7 +160,7 @@ adds at most 2.
 - **AI-2.** When a model's `url` host isn't `localhost`, a loopback address, an
   RFC 1918 or RFC 4193 private address, or a name resolving only to those,
   the server logs a warning at startup and on every change that message
-  content will leave this network. INBUXA Admin shows the same warning on the
+  content will leave this network. Hearth Mail Admin shows the same warning on the
   model's form. **Decision.** The check is advisory. It never blocks an
   endpoint the operator chose.
 - **AI-3.** The classifier sends only the subject and the message's text:
@@ -294,7 +294,7 @@ adds at most 2.
 ### The Sieve function `llm_prompt`
 
 - **AI-20.** `llm_prompt(model, prompt, temperature)`, available with
-  `require "vnd.inbuxa.expressions"`. `model` names an `x:AiModel` by its
+  `require "vnd.hearth-mail.expressions"`. `model` names an `x:AiModel` by its
   `name`, or failing that by its id. `prompt` is sent as is. `temperature` is
   clamped to 0.0–1.0. A value that isn't a number uses the model's own
   `temperature`. **Decision** on name first, see open question 4.
@@ -345,15 +345,15 @@ adds at most 2.
   `temperature`, a `modelId` that doesn't exist). Destroying a model in use is
   refused with the registry's existing error for a linked object, naming
   `x:SpamLlm`.
-- **New:** `inbuxa:AiLimits/get` and `/set` (the limits singleton) under
-  `urn:inbuxa:jmap`.
+- **New:** `hearth-mail:AiLimits/get` and `/set` (the limits singleton) under
+  `urn:hearth-mail:jmap`.
 - **The model's wire format** is AI-6 to AI-8 and AI-21. Any server that speaks
   the OpenAI-compatible chat or text completions API works. The docs name
   local servers first.
 
 ## ihasmail changes
 
-These go in the INBUXA fork of ihasmail, inbuxa-webmail, never in public
+These go in the Hearth Mail fork of ihasmail, hearth-mail-webmail, never in public
 ihasmail, which stays Stalwart-facing (SPEC.md §5).
 
 - **Reading:** when a message has an `X-Spam-LLM` header, the message details
@@ -361,14 +361,14 @@ ihasmail, which stays Stalwart-facing (SPEC.md §5).
   opinion" with the tag's category and confidence and the explanation. It's
   labelled as one signal among several, never as the reason on its own.
 - **Administration:** nothing new. Model and classifier settings are server
-  configuration, and live in INBUXA Admin (SPEC.md §5.4). ihasmail's dashboard
+  configuration, and live in Hearth Mail Admin (SPEC.md §5.4). ihasmail's dashboard
   may link there.
 - **Translation:** 2 new strings ("Language model's opinion" and "One of
   several signals the spam filter weighed"), each needed in all nine language
   catalogues: 18 entries. Categories and explanations come from the server
   and aren't translated.
 
-**INBUXA Admin** (schema-driven, so it picks up both objects with no work)
+**Hearth Mail Admin** (schema-driven, so it picks up both objects with no work)
 needs only: the locality warning on the model form (AI-2); a local example
 URL as the `url` placeholder; the fork's default prompt prefilled when the
 classifier is switched to `Enable` (see below); and a note on the classifier
@@ -386,7 +386,7 @@ project's own:
 
 ## Acceptance tests
 
-Every test runs against inbuxa-server built with no Enterprise code. None
+Every test runs against hearth-mail-server built with no Enterprise code. None
 needs a hosted model. Each uses a local stub endpoint on loopback, spawned by
 the test (the suite already has `spawn_mock_http_server`), which records what
 it received and answers as each test needs. The gated `llm` case in
@@ -440,21 +440,21 @@ read the last message rather than the first (AI-6).
     `x:SpamLlm/set` (AI-27).
 21. A model on `https://mail.example.net/…` logs the locality warning. One on
     `127.0.0.1` or `10.0.0.5` doesn't (AI-2).
-22. **(compat)** INBUXA's `x:AiModel` and `x:SpamLlm` records, if any, and
+22. **(compat)** Hearth Mail's `x:AiModel` and `x:SpamLlm` records, if any, and
     its `LLM_*` `x:SpamTag` entries read back unchanged after cutover.
 
 ## Open questions / to observe
 
-To check read-only against INBUXA's live Enterprise server later, as the
+To check read-only against Hearth Mail's live Enterprise server later, as the
 throwaway account and an administrator, with no settings changed:
 
-1. Whether INBUXA has any `x:AiModel` (`/query`) or `x:SpamLlm` set to
+1. Whether Hearth Mail has any `x:AiModel` (`/query`) or `x:SpamLlm` set to
    `Enable`, and where any model points. If none, compat test 22 has nothing
    to carry.
 2. The `LLM_*` entries in `x:SpamTag/query`, and their scores. They show
    upstream's defaults for the ten tags not documented.
 3. The exact `X-Spam-LLM` format upstream writes, from any message in the
-   mail store that carries one. Only possible if INBUXA ever ran the
+   mail store that carries one. Only possible if Hearth Mail ever ran the
    classifier. AI-15 is a **Decision** until then.
 4. Whether `llm_prompt` names a model by `name` or by id. The shared Sieve
    test uses `echo-test`, which reads like a name. Where upstream's
@@ -475,26 +475,26 @@ Not for observation, but open:
 8. A per-account or per-domain opt-out from classification, for users who
    don't want their mail read by a model even locally. Not in upstream's
    schema. A later addition in the fork's namespace if asked for.
-9. A "test this model" action for INBUXA Admin. Useful, not required.
+9. A "test this model" action for Hearth Mail Admin. Useful, not required.
 10. ~~The name of the fork's limits singleton.~~ Settled 2026-09-18:
-    `inbuxa:AiLimits` (see "Added by inbuxa-server").
+    `hearth-mail:AiLimits` (see "Added by hearth-mail-server").
 
 ## Implementation status
 
 Built 2026-09-19 from this spec, clean-room, under the multi-tenancy hand-off
-brief's rules. The rules live in `crates/features` (`inbuxa-features`, module
+brief's rules. The rules live in `crates/features` (`hearth-mail-features`, module
 `ai`); the model call in `crates/common/src/enterprise/llm.rs`, at the path
 the shared tests name; the classifier step in
-`crates/spam-filter/src/analysis/llm.rs`; `inbuxa:AiLimits` in
-`crates/jmap/src/inbuxa/ai_limits.rs`; upstream files carry hooks marked
-`inbuxa:`. Acceptance tests 1 and 3 to 21 pass as `tests/src/system/ai.rs`,
+`crates/spam-filter/src/analysis/llm.rs`; `hearth-mail:AiLimits` in
+`crates/jmap/src/hearth-mail/ai_limits.rs`; upstream files carry hooks marked
+`Hearth Mail:`. Acceptance tests 1 and 3 to 21 pass as `tests/src/system/ai.rs`,
 against a stub model on loopback. Test 2 passes as the shared `llm` case in
 `tests/src/smtp/inbound/antispam.rs`, re-enabled with its mock reading the
 last message.
 
 - **AI-1 to AI-28:** built.
 - **Test 22 (compat)** is written as `ai_compat`, ignored, and unrun until a
-  copy of INBUXA's data is provided. It checks the twelve `LLM_*` tags and
+  copy of Hearth Mail's data is provided. It checks the twelve `LLM_*` tags and
   scores in observed 2.
 - **Calibrated** 2026-09-19 against real local models; see "Calibration".
   The recommended model is Qwen3 4B Instruct 2507 (Apache-2.0) on 4 vCPU.
@@ -504,7 +504,7 @@ last message.
     flight.
   - The shared antispam suite's setup reads spam rules from a developer's own
     checkout path. It now carries on when that file is missing (a test-only
-    change marked `inbuxa:`), so its `llm` case runs; its other cases still
+    change marked `Hearth Mail:`), so its `llm` case runs; its other cases still
     need the rules file.
   - Test 21's warning count is checked only when `registry.build-warning` is
     a metric of interest; the warning itself is always logged.
@@ -516,7 +516,7 @@ Measured 2026-09-19 against real local models, with
 classifier sends and reads answers with the classifier's own parser. Mail:
 300 messages from the SpamAssassin public corpus (150 ham, 50 of them "hard
 ham" such as newsletters, and 150 spam from 2002 to 2005), the fork's default
-prompt, INBUXA's `LLM_*` scores (observed 2). Models ran under llama.cpp,
+prompt, Hearth Mail's `LLM_*` scores (observed 2). Models ran under llama.cpp,
 quantized to Q4_K_M. Accuracy doesn't depend on hardware, so it was measured
 on a GPU; latency on CPU cores pinned to model a small VPS (Zen 5 cores,
 faster than most VPS vCPUs, so real instances will be slower).
@@ -543,7 +543,7 @@ Findings:
   Phi-3.5 mini writes "High confidence" on a new line, which the parser
   rightly doesn't accept.
 - **Licences.** Qwen2.5 3B is licensed for non-commercial use only, so it
-  can't be the recommendation for INBUXA's customers. Commercially usable
+  can't be the recommendation for Hearth Mail's customers. Commercially usable
   models were measured next, at 2 KiB:
 
 | Model (licence) | In format | Spam pushed ≥ +2 | Ham pushed ≥ +2 | 2 cores, p50 / p95 | 4 cores, p50 / p95 |
@@ -570,7 +570,7 @@ Findings:
 
 ## Observed
 
-Settled on 2026-09-18 against INBUXA's live Enterprise server (Stalwart
+Settled on 2026-09-18 against Hearth Mail's live Enterprise server (Stalwart
 0.16.22), read-only, as a server-level administrator and the throwaway test
 account. No upstream code was read.
 
@@ -583,7 +583,7 @@ account. No upstream code was read.
    positive `HIGH` scores to 2.0 and the `LEGITIMATE` `HIGH` and `MEDIUM`
    scores to −1.0.
 3. **`X-Spam-LLM`** (open question 3). Not observable: the classifier has
-   never run on INBUXA.
+   never run on Hearth Mail.
 4. **`interactAi`** (open question 5). Ordinary accounts hold it: the test
    account's effective permissions include it, through the default `User`
    role. This repository's defaults match what upstream ships. The public

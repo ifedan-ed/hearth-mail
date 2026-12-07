@@ -1,6 +1,6 @@
 # The run
 
-Status: 2026-09-19. The sheet for INBUXA's own cutover, to be followed at
+Status: 2026-09-19. The sheet for Hearth Mail's own cutover, to be followed at
 the terminal.
 
 `cutover.md` is why; this is what to type. Where they disagree, this page is
@@ -26,7 +26,7 @@ Fill these in before starting, rather than looking them up mid-window:
 | | |
 |---|---|
 | Fork prefix | `______` (its config and unit; **not** under `/opt/stalwart`) |
-| Fork store | `/var/lib/inbuxa` |
+| Fork store | `/var/lib/hearth-mail` |
 | Old webmail container | `______` |
 | Administrator | `______` |
 | Printer account, port, auth | `______` |
@@ -36,7 +36,7 @@ Fill these in before starting, rather than looking them up mid-window:
 1. **The artifact exists and says the right thing.**
 
    ```sh
-   inbuxa --version      # 2026.9.18 (Stalwart 0.16.22)
+   hearth-mail --version      # 2026.9.18 (Stalwart 0.16.22)
    ```
 
    Built `--release`, on this machine's glibc or in the image that will run
@@ -46,7 +46,7 @@ Fill these in before starting, rather than looking them up mid-window:
    and the unit runs as it.
 
    ```sh
-   id inbuxa || useradd -r -s /usr/sbin/nologin inbuxa
+   id Hearth Mail || useradd -r -s /usr/sbin/nologin hearth-mail
    ```
 
 3. **The config and unit are written and point at the fork's own paths.**
@@ -79,8 +79,8 @@ Fill these in before starting, rather than looking them up mid-window:
    runs as.
 
    ```sh
-   cp -a /opt/stalwart/data /var/lib/inbuxa
-   chown -R inbuxa:inbuxa /var/lib/inbuxa
+   cp -a /opt/stalwart/data /var/lib/hearth-mail
+   chown -R hearth-mail:hearth-mail /var/lib/hearth-mail
    ```
 
    A copy, never a move. `cp -a` preserves ownership, so the chown is not
@@ -101,12 +101,12 @@ Fill these in before starting, rather than looking them up mid-window:
 8. **Start the fork, and read the log before anything else.**
 
    ```sh
-   systemctl enable --now inbuxa
-   journalctl -u inbuxa -n 50 --no-pager
+   systemctl enable --now Hearth Mail
+   journalctl -u hearth-mail -n 50 --no-pager
    ```
 
    Expect deprecation warnings naming any `STALWART_*` settings to rename,
-   and a note that `INBUXA_RECOVERY_ADMIN` is ignored on a configured server
+   and a note that `HEARTH_MAIL_RECOVERY_ADMIN` is ignored on a configured server
    — both are normal. Anything at ERROR is not.
 
 9. **Reboot the host.**
@@ -118,7 +118,7 @@ Fill these in before starting, rather than looking them up mid-window:
    ```sh
    reboot
    # then
-   systemctl is-active inbuxa     # active
+   systemctl is-active Hearth Mail     # active
    systemctl is-enabled stalwart  # masked
    ```
 
@@ -126,7 +126,7 @@ Fill these in before starting, rather than looking them up mid-window:
 
 10. Work down this list. It is short because the install is.
 
-    - `inbuxa --version` names the right base.
+    - `hearth-mail --version` names the right base.
     - Every listener is up, and the certificate served on 443 and 993 is the
       real one, not a self-signed fallback.
     - **Both people** sign in, with the passwords they already had, over
@@ -157,7 +157,7 @@ Minutes, and no restore, because the old install and its store are
 untouched.
 
 ```sh
-systemctl disable --now inbuxa
+systemctl disable --now Hearth Mail
 chattr -i /opt/stalwart/data     # FIRST — step 7 blocks the old build too
 systemctl unmask stalwart
 systemctl enable --now stalwart
@@ -187,7 +187,7 @@ not a recovery path and cannot be made into one.
   renewal answers it in a day instead.
 - **Point a stock ihasmail at the fork** and note what it can no longer do,
   each difference being either a regression against upstream's contract or a
-  feature that now expects INBUXA's own front ends (`cutover.md`).
+  feature that now expects Hearth Mail's own front ends (`cutover.md`).
 - **Time every phase and keep the numbers.** This run is the first run of
   the migration tool (`migration.md`), and what it measures here is what
   that tool will advertise. A small server's migration should be minutes;

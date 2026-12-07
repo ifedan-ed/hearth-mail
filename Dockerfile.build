@@ -122,7 +122,7 @@ RUN \
     --mount=type=cache,target=/usr/local/cargo/git \
     source /env-cargo && \
     if [ ! -z "${FDB_ARCH}" ]; then \
-        env "${FDB_RUSTFLAGS_VAR}=-L /usr/lib" cargo chef cook --recipe-path recipe.json --zigbuild --release --target ${BUILD_TARGET} -p inbuxa --no-default-features --features "foundationdb s3 redis nats"; \
+        env "${FDB_RUSTFLAGS_VAR}=-L /usr/lib" cargo chef cook --recipe-path recipe.json --zigbuild --release --target ${BUILD_TARGET} -p hearth-mail --no-default-features --features "foundationdb s3 redis nats"; \
     fi
 RUN \
     --mount=type=secret,id=ACTIONS_RESULTS_URL,env=ACTIONS_RESULTS_URL \
@@ -130,7 +130,7 @@ RUN \
     --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     source /env-cargo && \
-    cargo chef cook --recipe-path recipe.json --zigbuild --release --target ${BUILD_TARGET} -p inbuxa --no-default-features --features "sqlite postgres mysql rocks s3 redis azure nats"
+    cargo chef cook --recipe-path recipe.json --zigbuild --release --target ${BUILD_TARGET} -p hearth-mail --no-default-features --features "sqlite postgres mysql rocks s3 redis azure nats"
 # Copy the source code
 COPY . .
 ENV RUSTC_WRAPPER="sccache" \
@@ -143,8 +143,8 @@ RUN \
     --mount=type=cache,target=/usr/local/cargo/git \
     source /env-cargo && \
     if [ ! -z "${FDB_ARCH}" ]; then \
-        env "${FDB_RUSTFLAGS_VAR}=-L /usr/lib" cargo zigbuild --release --target ${BUILD_TARGET} -p inbuxa --no-default-features --features "foundationdb s3 redis nats" && \
-        mv /app/target/${TARGET}/release/inbuxa /app/artifact/inbuxa-foundationdb; \
+        env "${FDB_RUSTFLAGS_VAR}=-L /usr/lib" cargo zigbuild --release --target ${BUILD_TARGET} -p hearth-mail --no-default-features --features "foundationdb s3 redis nats" && \
+        mv /app/target/${TARGET}/release/hearth-mail /app/artifact/hearth-mail-foundationdb; \
     fi
 # Build generic version
 RUN \
@@ -153,8 +153,8 @@ RUN \
     --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     source /env-cargo && \
-    cargo zigbuild --release --target ${BUILD_TARGET} -p inbuxa --no-default-features --features "sqlite postgres mysql rocks s3 redis azure nats" && \
-    mv /app/target/${TARGET}/release/inbuxa /app/artifact/inbuxa
+    cargo zigbuild --release --target ${BUILD_TARGET} -p hearth-mail --no-default-features --features "sqlite postgres mysql rocks s3 redis azure nats" && \
+    mv /app/target/${TARGET}/release/hearth-mail /app/artifact/hearth-mail
 
 # *****************
 # Binary stage
@@ -170,25 +170,25 @@ RUN export DEBIAN_FRONTEND=noninteractive && \
     apt-get update && \
     apt-get install -yq --no-install-recommends ca-certificates curl tzdata && \
     rm -rf /var/lib/apt/lists/* && \
-    groupadd -r -g 2000 inbuxa && \
-    useradd -r -u 2000 -g 2000 -s /usr/sbin/nologin -M inbuxa && \
-    mkdir -p /etc/inbuxa /var/lib/inbuxa && \
-    chown inbuxa:inbuxa /etc/inbuxa /var/lib/inbuxa
-COPY --from=builder --chmod=0755 /app/artifact/inbuxa /usr/local/bin/inbuxa
-# inbuxa: K-S1: no file capability on the binary. One would make exec fail
+    groupadd -r -g 2000 hearth-mail && \
+    useradd -r -u 2000 -g 2000 -s /usr/sbin/nologin -M hearth-mail && \
+    mkdir -p /etc/hearth-mail /var/lib/hearth-mail && \
+    chown hearth-mail:hearth-mail /etc/hearth-mail /var/lib/hearth-mail
+COPY --from=builder --chmod=0755 /app/artifact/hearth-mail /usr/local/bin/hearth-mail
+# Hearth Mail: K-S1: no file capability on the binary. One would make exec fail
 # where every capability is dropped (Kubernetes' restricted pods). Docker
 # lets an unprivileged user bind ports below 1024 on its own networks
 # (net.ipv4.ip_unprivileged_port_start=0); elsewhere, grant that sysctl or
-# CAP_NET_BIND_SERVICE, or move the listeners with INBUXA_LISTENER_PORTS.
-USER inbuxa
-WORKDIR /var/lib/inbuxa
-VOLUME ["/etc/inbuxa", "/var/lib/inbuxa"]
+# CAP_NET_BIND_SERVICE, or move the listeners with HEARTH_MAIL_LISTENER_PORTS.
+USER hearth-mail
+WORKDIR /var/lib/hearth-mail
+VOLUME ["/etc/hearth-mail", "/var/lib/hearth-mail"]
 EXPOSE	443 25 110 587 465 143 993 995 4190 8080
-ENV INBUXA_HEALTHCHECK_URL=https://127.0.0.1:443/healthz/live
+ENV HEARTH_MAIL_HEALTHCHECK_URL=https://127.0.0.1:443/healthz/live
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD curl -fsSk -H "X-Forwarded-For: 127.0.0.1" "$INBUXA_HEALTHCHECK_URL" || curl -fsS -H "X-Forwarded-For: 127.0.0.1" http://127.0.0.1:8080/healthz/live || exit 1
-ENTRYPOINT ["/usr/local/bin/inbuxa"]
-CMD ["--config", "/etc/inbuxa/config.json"]
+    CMD curl -fsSk -H "X-Forwarded-For: 127.0.0.1" "$HEARTH_MAIL_HEALTHCHECK_URL" || curl -fsS -H "X-Forwarded-For: 127.0.0.1" http://127.0.0.1:8080/healthz/live || exit 1
+ENTRYPOINT ["/usr/local/bin/hearth-mail"]
+CMD ["--config", "/etc/hearth-mail/config.json"]
 
 # *****************
 # Runtime image for musl targets
@@ -196,22 +196,22 @@ CMD ["--config", "/etc/inbuxa/config.json"]
 FROM --platform=$TARGETPLATFORM alpine AS musl
 RUN apk add --update --no-cache ca-certificates curl tzdata && \
     rm -rf /var/cache/apk/* && \
-    addgroup -S -g 2000 inbuxa && \
-    adduser -S -D -H -u 2000 -G inbuxa -s /sbin/nologin inbuxa && \
-    mkdir -p /etc/inbuxa /var/lib/inbuxa && \
-    chown inbuxa:inbuxa /etc/inbuxa /var/lib/inbuxa
-COPY --from=builder --chmod=0755 /app/artifact/inbuxa /usr/local/bin/inbuxa
-# inbuxa: K-S1: no file capability on the binary. One would make exec fail
+    addgroup -S -g 2000 hearth-mail && \
+    adduser -S -D -H -u 2000 -G hearth-mail -s /sbin/nologin hearth-mail && \
+    mkdir -p /etc/hearth-mail /var/lib/hearth-mail && \
+    chown hearth-mail:hearth-mail /etc/hearth-mail /var/lib/hearth-mail
+COPY --from=builder --chmod=0755 /app/artifact/hearth-mail /usr/local/bin/hearth-mail
+# Hearth Mail: K-S1: no file capability on the binary. One would make exec fail
 # where every capability is dropped (Kubernetes' restricted pods). Docker
 # lets an unprivileged user bind ports below 1024 on its own networks
 # (net.ipv4.ip_unprivileged_port_start=0); elsewhere, grant that sysctl or
-# CAP_NET_BIND_SERVICE, or move the listeners with INBUXA_LISTENER_PORTS.
-USER inbuxa
-WORKDIR /var/lib/inbuxa
-VOLUME ["/etc/inbuxa", "/var/lib/inbuxa"]
+# CAP_NET_BIND_SERVICE, or move the listeners with HEARTH_MAIL_LISTENER_PORTS.
+USER hearth-mail
+WORKDIR /var/lib/hearth-mail
+VOLUME ["/etc/hearth-mail", "/var/lib/hearth-mail"]
 EXPOSE	443 25 110 587 465 143 993 995 4190 8080
-ENV INBUXA_HEALTHCHECK_URL=https://127.0.0.1:443/healthz/live
+ENV HEARTH_MAIL_HEALTHCHECK_URL=https://127.0.0.1:443/healthz/live
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD curl -fsSk -H "X-Forwarded-For: 127.0.0.1" "$INBUXA_HEALTHCHECK_URL" || curl -fsS -H "X-Forwarded-For: 127.0.0.1" http://127.0.0.1:8080/healthz/live || exit 1
-ENTRYPOINT ["/usr/local/bin/inbuxa"]
-CMD ["--config", "/etc/inbuxa/config.json"]
+    CMD curl -fsSk -H "X-Forwarded-For: 127.0.0.1" "$HEARTH_MAIL_HEALTHCHECK_URL" || curl -fsS -H "X-Forwarded-For: 127.0.0.1" http://127.0.0.1:8080/healthz/live || exit 1
+ENTRYPOINT ["/usr/local/bin/hearth-mail"]
+CMD ["--config", "/etc/hearth-mail/config.json"]

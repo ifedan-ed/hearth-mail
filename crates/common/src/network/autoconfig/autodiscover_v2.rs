@@ -43,7 +43,7 @@ impl Server {
         }
 
         if protocol.eq_ignore_ascii_case("activesync") {
-            // With ActiveSync turned off (INBUXA_ACTIVESYNC=off) no address
+            // With ActiveSync turned off (HEARTH_MAIL_ACTIVESYNC=off) no address
             // is served by it
             if !crate::manager::store_support::activesync_enabled()
                 || self.domain(domain).await?.is_none()

@@ -270,7 +270,7 @@ impl VacationResponseSet for Server {
             if build_script {
                 let script = self.build_script(obj.changes_mut().unwrap())?;
 
-                // inbuxa: a bigger script counts against quota, as a Sieve
+                // Hearth Mail: a bigger script counts against quota, as a Sieve
                 // script's does
                 let new_size = obj.changes_mut().unwrap().size as u64;
                 if new_size > prev_size {

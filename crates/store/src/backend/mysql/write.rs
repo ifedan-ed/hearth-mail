@@ -316,7 +316,7 @@ impl MysqlStore {
                                 })?,
                             );
                         }
-                        // inbuxa: SL-10: the counter keeps its expiry in its row
+                        // Hearth Mail: SL-10: the counter keeps its expiry in its row
                         ValueOp::AddAndGetExpiring(by, expires_at) => {
                             let s = trx
                                 .prep(format!(
@@ -432,7 +432,7 @@ impl MysqlStore {
         bounded(conn, result, limit)
     }
 
-    /// inbuxa: SL-12
+    /// Hearth Mail: SL-12
     pub(crate) async fn purge_expired_counters(&self, now: u64) -> trc::Result<u64> {
         let mut conn = self.conn().await?;
         let limit = self.timeouts.maintenance;
@@ -452,7 +452,7 @@ impl MysqlStore {
         bounded(conn, result, limit)
     }
 
-    /// inbuxa: SL-17: copies the rows from `from` up to `to` into subspace
+    /// Hearth Mail: SL-17: copies the rows from `from` up to `to` into subspace
     /// `dest`, without their first `strip` bytes, in one statement on the
     /// server. A row already there is overwritten, so a copy can run again.
     pub(crate) async fn copy_range(

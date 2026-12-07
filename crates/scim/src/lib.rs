@@ -12,7 +12,7 @@
 // release was not.
 #![recursion_limit = "256"]
 
-//! SCIM 2.0 provisioning (`docs/spec/features/scim.md`). inbuxa-server is the
+//! SCIM 2.0 provisioning (`docs/spec/features/scim.md`). hearth-mail-server is the
 //! service provider: an identity provider pushes users and groups to
 //! `/scim/v2`, and each request becomes the same `x:Account` reads and
 //! writes JMAP makes, so permissions, tenancy, address uniqueness and quotas
@@ -213,7 +213,7 @@ impl ScimResponse {
         if error.status == 401 {
             response.headers.push((
                 "WWW-Authenticate",
-                "Bearer realm=\"inbuxa SCIM\"".to_string(),
+                "Bearer realm=\"Hearth Mail SCIM\"".to_string(),
             ));
         }
         response

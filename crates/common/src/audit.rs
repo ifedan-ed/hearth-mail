@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: the audit log's server side (audit-hold-lock spec, AU-1 to
+//! Hearth Mail: the audit log's server side (audit-hold-lock spec, AU-1 to
 //! AU-11). The records, the chain and queries live in
-//! `inbuxa_features::audit`; this is what needs the running server: the
+//! `hearth_mail_features::audit`; this is what needs the running server: the
 //! node's id, account names, and the sign-in and access hooks.
 
 use crate::{
@@ -14,10 +14,10 @@ use crate::{
     auth::{AccessToken, AuthRequest, permissions::DefaultPermissions},
 };
 use directory::Credentials;
-use inbuxa_features::audit::{
+use hearth_mail_features::audit::{
     Action, Actor, AuditLog, EntryId, Outcome, Record, Target, Via, diff, log, scope,
 };
-use inbuxa_features::hold::{self, Member};
+use hearth_mail_features::hold::{self, Member};
 use registry::{
     jmap::IntoValue,
     schema::{enums::Permission, prelude::ObjectType},

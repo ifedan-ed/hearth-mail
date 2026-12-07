@@ -23,7 +23,7 @@ impl Notify {
     pub(crate) fn exec(&self, ctx: &mut Context) {
         // Do not notify on Auto-Submitted messages
         for header in &ctx.message.parts[0].headers {
-            // inbuxa: mail-parser names Auto-Submitted itself; matching
+            // Hearth Mail: mail-parser names Auto-Submitted itself; matching
             // HeaderName::Other never found it
             if header.name == HeaderName::AutoSubmitted && is_auto_submitted(&header.value) {
                 return;

@@ -22,7 +22,7 @@ use utils::{map::bitmap::Bitmap, snowflake::SnowflakeIdGenerator};
 impl Server {
     pub async fn commit_batch(&self, mut builder: BatchBuilder) -> trc::Result<AssignedIds> {
         let mut assigned_ids = AssignedIds::default();
-        // inbuxa: MT-20: tenant storage changes follow the data's owner
+        // Hearth Mail: MT-20: tenant storage changes follow the data's owner
         self.resolve_tenant_quota(&mut builder).await?;
         let mut commit_points = builder.commit_points();
 

@@ -71,7 +71,7 @@ impl Server {
                     let domain = mailbox.rsplit_once('@').map_or("", |(_, domain)| domain);
                     let local = !domain.is_empty() && self.domain(domain).await?.is_some();
                     users.push((mailbox.as_str(), local));
-                    // inbuxa: legacy-protocols LP-7, LP-14a, as the POX answer
+                    // Hearth Mail: legacy-protocols LP-7, LP-14a, as the POX answer
                     off.push((mailbox.as_str(), self.legacy_off_for(domain).await?));
                 }
                 user_settings_response(

@@ -5,7 +5,7 @@
  */
 
 //! Account lock with delegation acceptance tests, from
-//! `inbuxa-drafts/specs/audit-hold-lock.md` (AL-1 to AL-12; tests 10 to 15
+//! `hearth-mail-drafts/specs/audit-hold-lock.md` (AL-1 to AL-12; tests 10 to 15
 //! of its list). Each check names the requirement or test number.
 
 use crate::{
@@ -37,7 +37,7 @@ const USING: &[&str] = &[
     "urn:ietf:params:jmap:core",
     "urn:ietf:params:jmap:mail",
     "urn:ietf:params:jmap:submission",
-    "urn:inbuxa:jmap",
+    "urn:hearth-mail:jmap",
 ];
 
 const OWNER_SECRET: &str = "owner-secret-4471";
@@ -62,8 +62,8 @@ impl Account {
     async fn lock_set(&self, arguments: Value) -> Value {
         let mut arguments = arguments;
         arguments["accountId"] = self.id_string().into();
-        let (name, response) = self.call("inbuxa:AccountLock/set", arguments).await;
-        assert_eq!(name, "inbuxa:AccountLock/set", "{response}");
+        let (name, response) = self.call("hearth-mail:AccountLock/set", arguments).await;
+        assert_eq!(name, "hearth-mail:AccountLock/set", "{response}");
         response
     }
 
@@ -195,7 +195,7 @@ pub async fn test(test: &mut TestServer) {
     let entry = &session["accounts"][owner_id.as_str()];
     assert_eq!(entry["isPersonal"], false, "AL-7: {session}");
     assert_eq!(entry["isReadOnly"], true, "AL-6: {entry}");
-    let delegation = &entry["accountCapabilities"]["urn:inbuxa:jmap"]["delegation"];
+    let delegation = &entry["accountCapabilities"]["urn:hearth-mail:jmap"]["delegation"];
     assert_eq!(delegation["locked"], true, "AL-7: {entry}");
     assert_eq!(delegation["access"], "read", "AL-7");
     assert_eq!(delegation["sendAs"], false, "AL-7");
@@ -404,13 +404,13 @@ pub async fn test(test: &mut TestServer) {
     // AL-9, AU-12: every step is recorded, with its reason
     let (_, query) = admin
         .call(
-            "inbuxa:AuditEvent/query",
-            json!({"accountId": admin.id_string(), "filter": {"targetKind": "inbuxa:AccountLock"}}),
+            "hearth-mail:AuditEvent/query",
+            json!({"accountId": admin.id_string(), "filter": {"targetKind": "hearth-mail:AccountLock"}}),
         )
         .await;
     let (_, records) = admin
         .call(
-            "inbuxa:AuditEvent/get",
+            "hearth-mail:AuditEvent/get",
             json!({"accountId": admin.id_string(), "ids": query["ids"]}),
         )
         .await;
@@ -433,7 +433,7 @@ pub async fn test(test: &mut TestServer) {
     }
     let (_, query) = admin
         .call(
-            "inbuxa:AuditEvent/query",
+            "hearth-mail:AuditEvent/query",
             json!({"accountId": admin.id_string(),
                 "filter": {"actorId": delegate.id_string(), "accountId": owner_id}}),
         )
@@ -612,7 +612,7 @@ async fn shared_mailbox(
     );
     let (_, got) = admin
         .call(
-            "inbuxa:AccountLock/get",
+            "hearth-mail:AccountLock/get",
             json!({"accountId": admin.id_string(), "ids": [support_id]}),
         )
         .await;
@@ -627,7 +627,7 @@ async fn shared_mailbox(
 
     // It says what it is to the people in it
     let session = agent.jmap_session_object().await.0;
-    let delegation = &session["accounts"][support_id.as_str()]["accountCapabilities"]["urn:inbuxa:jmap"]
+    let delegation = &session["accounts"][support_id.as_str()]["accountCapabilities"]["urn:hearth-mail:jmap"]
         ["delegation"];
     assert_eq!(delegation["kind"], "sharedMailbox", "MA-S: {session}");
     assert_eq!(
@@ -725,14 +725,14 @@ async fn shared_mailbox(
     // apply in a shared mailbox
     let (_, query) = admin
         .call(
-            "inbuxa:AuditEvent/query",
+            "hearth-mail:AuditEvent/query",
             json!({"accountId": admin.id_string(),
                 "filter": {"actorId": agent.id_string(), "accountId": support_id}}),
         )
         .await;
     let (_, records) = admin
         .call(
-            "inbuxa:AuditEvent/get",
+            "hearth-mail:AuditEvent/get",
             json!({"accountId": admin.id_string(), "ids": query["ids"]}),
         )
         .await;
@@ -794,14 +794,14 @@ async fn shared_mailbox(
     session.mail_from("desk0@example.com", "250").await;
     let (_, query) = admin
         .call(
-            "inbuxa:AuditEvent/query",
+            "hearth-mail:AuditEvent/query",
             json!({"accountId": admin.id_string(),
                 "filter": {"actorId": agent.id_string(), "accountId": support_id}}),
         )
         .await;
     let (_, records) = admin
         .call(
-            "inbuxa:AuditEvent/get",
+            "hearth-mail:AuditEvent/get",
             json!({"accountId": admin.id_string(), "ids": query["ids"]}),
         )
         .await;

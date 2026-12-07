@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! `inbuxa:LogSettings`, how long rotated log files are kept (personal-data
+//! `hearth-mail:LogSettings`, how long rotated log files are kept (personal-data
 //! catalog spec, default D1, settled 2026-09-28). Stored as JSON under `T` +
 //! `l` in the fork's subspace, not on `x:TracerLog`: that object is also
 //! stored inside `x:Bootstrap` with fields after it, so a new field there
@@ -19,7 +19,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 use store::{
-    Deserialize, SUBSPACE_INBUXA, Store, ValueKey,
+    Deserialize, SUBSPACE_HEARTH_MAIL, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use trc::AddContext;
@@ -43,7 +43,7 @@ pub struct LogSettings {
     pub keep_for_days: Option<u64>,
 }
 
-/// The properties `inbuxa:LogSettings` has, as they appear over JMAP.
+/// The properties `hearth-mail:LogSettings` has, as they appear over JMAP.
 pub const PROPERTIES: &[&str] = &["keepForDays"];
 
 impl LogSettings {
@@ -61,7 +61,7 @@ impl LogSettings {
 
 fn key() -> ValueClass {
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key: b"Tl".to_vec(),
     })
 }
@@ -171,7 +171,7 @@ mod tests {
 
     fn file(name: &str, age_days: u64, now: SystemTime) -> LogFile {
         LogFile {
-            path: PathBuf::from(format!("/var/log/inbuxa/{name}")),
+            path: PathBuf::from(format!("/var/log/hearth-mail/{name}")),
             name: name.to_string(),
             modified: now - DAY * age_days as u32,
             is_file: true,
@@ -182,20 +182,20 @@ mod tests {
     fn only_this_logs_old_files_go() {
         let now = SystemTime::now();
         let files = [
-            file("inbuxa.log.2026-08-01", 58, now),
-            file("inbuxa.log.2026-09-27", 1, now),
-            file("inbuxa.log", 0, now),
+            file("hearth-mail.log.2026-08-01", 58, now),
+            file("hearth-mail.log.2026-09-27", 1, now),
+            file("hearth-mail.log", 0, now),
             file("other.log.2026-01-01", 270, now),
-            file("inbuxa.logs.old", 90, now),
+            file("hearth-mail.logs.old", 90, now),
             LogFile {
                 is_file: false,
-                ..file("inbuxa.log.dir", 90, now)
+                ..file("hearth-mail.log.dir", 90, now)
             },
         ];
-        let gone: Vec<_> = expired(&files, "inbuxa.log", 30 * DAY, now)
+        let gone: Vec<_> = expired(&files, "hearth-mail.log", 30 * DAY, now)
             .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
             .collect();
-        assert_eq!(gone, vec!["inbuxa.log.2026-08-01"]);
+        assert_eq!(gone, vec!["hearth-mail.log.2026-08-01"]);
     }
 
     #[test]
@@ -212,10 +212,11 @@ mod tests {
 
     #[test]
     fn purge_deletes_on_disk() {
-        let dir = std::env::temp_dir().join(format!("inbuxa-log-purge-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hearth-mail-log-purge-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let old = dir.join("inbuxa.log.2020-01-01");
-        let new = dir.join("inbuxa.log.today");
+        let old = dir.join("hearth-mail.log.2020-01-01");
+        let new = dir.join("hearth-mail.log.today");
         let other = dir.join("keep-me.txt");
         for path in [&old, &new, &other] {
             std::fs::write(path, b"x").unwrap();
@@ -234,7 +235,7 @@ mod tests {
             .set_modified(long_ago)
             .unwrap();
 
-        assert_eq!(purge(&dir, "inbuxa.log", 30 * DAY).unwrap(), 1);
+        assert_eq!(purge(&dir, "hearth-mail.log", 30 * DAY).unwrap(), 1);
         assert!(!old.exists());
         assert!(new.exists());
         assert!(

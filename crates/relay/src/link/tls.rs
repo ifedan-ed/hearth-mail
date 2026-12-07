@@ -8,7 +8,7 @@
 //! certificate required, chained to the downstream link CA whose key is
 //! pinned. A client without one gets a TLS alert and nothing else.
 
-use inbuxa_relay_proto::pin::{Pin, pins_match, spki_pin};
+use hearth_mail_relay_proto::pin::{Pin, pins_match, spki_pin};
 use rustls::{
     DigitallySignedStruct, DistinguishedName, Error, SignatureScheme,
     client::danger::HandshakeSignatureValid,
@@ -35,7 +35,7 @@ pub fn new_link_identity(relay_id: &str) -> Result<(String, String), rcgen::Erro
     let mut params = rcgen::CertificateParams::new(vec![format!("{relay_id}.relay.invalid")])?;
     params.distinguished_name.push(
         rcgen::DnType::CommonName,
-        format!("inbuxa-relay {relay_id}"),
+        format!("hearth-mail-relay {relay_id}"),
     );
     // The pin is the identity; the dates only have to cover its life.
     params.not_before = rcgen::date_time_ymd(2026, 1, 1);

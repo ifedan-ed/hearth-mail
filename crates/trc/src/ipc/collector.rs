@@ -82,7 +82,7 @@ const SPAN_MAX_HOLD: u64 = 60 * 60 * 24; // 1 day
 pub(crate) static COLLECTOR_THREAD: LazyLock<Arc<CollectorThread>> = LazyLock::new(|| {
     Arc::new(
         Builder::new()
-            .name("inbuxa-collector".to_string())
+            .name("hearth-mail-collector".to_string())
             .spawn(move || {
                 Collector::default().collect();
             })
@@ -246,7 +246,7 @@ impl Collector {
                     self.receivers.push(receiver);
                 }
                 Update::RegisterSubscriber { mut subscriber } => {
-                    // inbuxa: a subscriber registered under the id of a
+                    // Hearth Mail: a subscriber registered under the id of a
                     // running one replaces it (a tracer whose settings
                     // changed). Every event collected so far went to the old
                     // one, every later event goes to the new one: the old

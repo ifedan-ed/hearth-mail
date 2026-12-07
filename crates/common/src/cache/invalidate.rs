@@ -140,11 +140,11 @@ impl CacheInvalidationBuilder {
                     || (current.sub_addressing != new.sub_addressing)
                     || (current.allow_relaying != new.allow_relaying)
                     || (current.is_enabled != new.is_enabled)
-                    // inbuxa: SCIM-60, the flag is cached as DOMAIN_FLAG_SCIM,
+                    // Hearth Mail: SCIM-60, the flag is cached as DOMAIN_FLAG_SCIM,
                     // so turning SCIM's authority on or off has to take effect
                     // without a restart
                     || (current.allow_scim_provisioning != new.allow_scim_provisioning)
-                    // inbuxa: MT-24, a name proven or put back to unproven
+                    // Hearth Mail: MT-24, a name proven or put back to unproven
                     || (current.unverified_names != new.unverified_names)
                     // Hearth Mail: cached as DOMAIN_FLAG_HEARTH_AUTH_ONLY; the
                     // switch must apply to the next sign-in, not the next start
@@ -403,8 +403,8 @@ impl Server {
                         .registry()
                         .linked_objects(ObjectId::new(ObjectType::Role, role_id.into()))
                         .await?;
-                    // inbuxa: MT-16: a role a tenant holds sets its ceiling
-                    for tenant_id in inbuxa_features::tenancy::members::tenants_using_role(
+                    // Hearth Mail: MT-16: a role a tenant holds sets its ceiling
+                    for tenant_id in hearth_mail_features::tenancy::members::tenants_using_role(
                         self.registry(),
                         &linked_objects,
                     )
@@ -429,7 +429,7 @@ impl Server {
             }
         }
 
-        // inbuxa: MT-16: a tenant's change reaches its people on their next request
+        // Hearth Mail: MT-16: a tenant's change reaches its people on their next request
         let tenant_ids = changes
             .iter()
             .filter_map(|change| match change {
@@ -439,7 +439,7 @@ impl Server {
             .collect::<Vec<_>>();
         for tenant_id in tenant_ids {
             for account_id in
-                inbuxa_features::tenancy::members::accounts(self.registry(), tenant_id).await?
+                hearth_mail_features::tenancy::members::accounts(self.registry(), tenant_id).await?
             {
                 changes.insert(CacheInvalidation::AccessToken(account_id));
             }

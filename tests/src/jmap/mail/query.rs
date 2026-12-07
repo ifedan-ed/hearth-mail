@@ -815,7 +815,7 @@ pub async fn create(test: &TestServer, account: &Account) {
                 || keyword == "artist"
                 || keyword == "Bronze"
             {
-                // inbuxa: a keyword can't hold a space (RFC 8621 section 4.1.1)
+                // Hearth Mail: a keyword can't hold a space (RFC 8621 section 4.1.1)
                 keywords.push(keyword.replace(' ', "_"));
             }
         }

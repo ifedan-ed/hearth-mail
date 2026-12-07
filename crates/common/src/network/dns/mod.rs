@@ -8,5 +8,5 @@
 
 pub mod records;
 pub mod resolve;
-pub mod tenant_endpoints; // inbuxa: a tenant's DNS provider stays on public addresses
+pub mod tenant_endpoints; // Hearth Mail: a tenant's DNS provider stays on public addresses
 pub mod update;

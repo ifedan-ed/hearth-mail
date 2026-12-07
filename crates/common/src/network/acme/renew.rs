@@ -75,7 +75,7 @@ impl Server {
             .acme_certificate_renewal_due(&domains, renew_before, now())
             .await?
         {
-            // INBUXA: a certificate already covering these names (one stored by
+            // Hearth Mail: a certificate already covering these names (one stored by
             // hand before the domain was switched to automatic, say) isn't a
             // failure: schedule the renewal for when it falls due. Returning
             // NotDue here ended the task for good, and nothing renewed the

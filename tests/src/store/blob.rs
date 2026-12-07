@@ -54,8 +54,11 @@ pub async fn blob_tests() {
     let hash = BlobHash::generate(b"abc".as_slice());
     assert!(!store.blob_exists(&hash).await.unwrap());
 
-    // Reserve blob
-    let until = now() + 1;
+    // Reserve blob. Hearth Mail: for three seconds, not one: a reservation
+    // is readable while `expires > now()` in whole seconds, so with one the
+    // checks below failed whenever a second boundary passed before them (a
+    // busy machine on PostgreSQL, 2026-12-06).
+    let until = now() + 3;
     store
         .write(
             BatchBuilder::new()
@@ -129,8 +132,11 @@ pub async fn blob_tests() {
             .unwrap()
     );
 
-    // Purge expired blobs
-    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    // Purge expired blobs, once the reservation has run out
+    tokio::time::sleep(std::time::Duration::from_secs(
+        (until + 1).saturating_sub(now()),
+    ))
+    .await;
     store
         .purge_blobs_all_shards(blob_store.clone())
         .await

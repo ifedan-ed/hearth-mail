@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: commands a client pipelines in one write run in order. A
+//! Hearth Mail: commands a client pipelines in one write run in order. A
 //! command that changes state waits for the commands before it and the
 //! commands after it wait for it, so they see its result.
 

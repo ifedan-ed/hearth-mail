@@ -58,7 +58,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use trc::SecurityEvent;
 use types::{blob::BlobId, id::Id};
 
-// inbuxa: passkeys: where a passkey is registered (PK-6)
+// Hearth Mail: passkeys: where a passkey is registered (PK-6)
 static PASSKEY_PAGE: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../resources/html-templates/passkey.html.min.gz"
@@ -98,7 +98,7 @@ impl ParseHttp for Server {
             }
         }
 
-        // inbuxa: JMAP and the API take a token, never a password (contract C-23)
+        // Hearth Mail: JMAP and the API take a token, never a password (contract C-23)
         if is_refused_basic(&req, self.core.network.http.basic_auth_everywhere) {
             trc::event!(
                 Auth(trc::AuthEvent::Failed),
@@ -170,7 +170,7 @@ impl ParseHttp for Server {
                             path.next().and_then(BlobId::from_base32),
                             path.next(),
                         ) {
-                            // inbuxa: ST-6: a download may be served by a read replica
+                            // Hearth Mail: ST-6: a download may be served by a read replica
                             let blob = store::backend::scaleout::replica::replica_read(
                                 access_token.all_ids().map(|account_id| (account_id, 0)),
                                 self.blob_download(&blob_id, &access_token),
@@ -187,7 +187,7 @@ impl ParseHttp for Server {
                                                 .find(|(k, _)| k == "accept")
                                                 .map(|(_, v)| v.into_owned())
                                         })
-                                        // inbuxa: only a type that can be a header
+                                        // Hearth Mail: only a type that can be a header
                                         .filter(|v| hyper::header::HeaderValue::from_str(v).is_ok())
                                         .unwrap_or("application/octet-stream".to_string()),
                                     blob,
@@ -317,7 +317,7 @@ impl ParseHttp for Server {
                         };
                     }
                 }
-                // inbuxa: where this build's source is (/.well-known/source)
+                // Hearth Mail: where this build's source is (/.well-known/source)
                 ("source", &Method::GET | &Method::HEAD) => {
                     // Limit anonymous requests
                     self.is_http_anonymous_request_allowed(session.remote_ip)
@@ -410,7 +410,7 @@ impl ParseHttp for Server {
 
                     return self.handle_token_request(&mut req, session).await;
                 }
-                // inbuxa: K-S4: RFC 7009
+                // Hearth Mail: K-S4: RFC 7009
                 ("revoke", &Method::POST) => {
                     self.is_http_anonymous_request_allowed(session.remote_ip)
                         .await?;
@@ -480,13 +480,13 @@ impl ParseHttp for Server {
                         .map(|resource| resource.into_http_response().with_sandbox_policy());
                 }
             }
-            // inbuxa: SCIM 2.0 provisioning (feature 7)
+            // Hearth Mail: SCIM 2.0 provisioning (feature 7)
             "scim" => {
                 if path.next() == Some("v2") {
                     return Ok(crate::scim::handle(self, &mut req, &session).await);
                 }
             }
-            // inbuxa: BT-5: the logo that applies, anonymous
+            // Hearth Mail: BT-5: the logo that applies, anonymous
             "logo" if req.method() == Method::GET => {
                 self.is_http_anonymous_request_allowed(session.remote_ip)
                     .await?;
@@ -569,7 +569,7 @@ impl ParseHttp for Server {
                 .await;
             }
             // Hearth Mail: Exchange ActiveSync (docs/activesync.md). Turned
-            // off with INBUXA_ACTIVESYNC=off, the path is not found, as any
+            // off with HEARTH_MAIL_ACTIVESYNC=off, the path is not found, as any
             // path nothing serves.
             name if name.eq_ignore_ascii_case("Microsoft-Server-ActiveSync")
                 && common::manager::store_support::activesync_enabled() =>
@@ -591,7 +591,7 @@ impl ParseHttp for Server {
             "healthz" => {
                 let check = path.next().unwrap_or_default();
 
-                // inbuxa: K-C10: liveness answers before the limit. The limit
+                // Hearth Mail: K-C10: liveness answers before the limit. The limit
                 // is kept in the in-memory store, which may be the data store,
                 // so with that down the check waited on it, the probe timed
                 // out, and the orchestrator restarted a process that was
@@ -606,7 +606,7 @@ impl ParseHttp for Server {
 
                 match check {
                     "ready" => {
-                        // inbuxa: #485: not ready while a configured
+                        // Hearth Mail: #485: not ready while a configured
                         // listener isn't open, naming each one
                         let unbound = self.inner.data.listener_control.failures().lines();
                         if !unbound.is_empty() {
@@ -617,7 +617,7 @@ impl ParseHttp for Server {
                             .no_cache()
                             .into_http_response());
                         }
-                        // inbuxa: ready only while the data store answers
+                        // Hearth Mail: ready only while the data store answers
                         // (a cached, time-limited read); liveness stays 200
                         return Ok(JsonProblemResponse({
                             if self.is_data_store_ready().await {
@@ -628,7 +628,7 @@ impl ParseHttp for Server {
                         })
                         .into_http_response());
                     }
-                    // inbuxa: the cluster coordinator's connection, for
+                    // Hearth Mail: the cluster coordinator's connection, for
                     // monitoring. It stays out of live and ready on purpose:
                     // a node without its coordinator still serves mail, and
                     // failing those would have an orchestrator restart, or
@@ -763,7 +763,7 @@ impl ParseHttp for Server {
     }
 }
 
-// inbuxa: one HTTP/1 connection, as every HTTP listener serves it. hyper
+// Hearth Mail: one HTTP/1 connection, as every HTTP listener serves it. hyper
 // times the request head; a client that stops reading its answer is dropped
 // after WRITE_STALL_TIMEOUT (HTTP-JMAP-PREAUTH-1)
 pub(crate) fn serve_http1<S, Svc, B>(
@@ -847,10 +847,10 @@ async fn handle_session<T: SessionStream>(inner: Arc<Inner>, session: SessionDat
                     );
                 }
 
-                // inbuxa: kept for the cross-origin allowlist (contract C-14)
+                // Hearth Mail: kept for the cross-origin allowlist (contract C-14)
                 let origin = req.headers().get(hyper::header::ORIGIN).cloned();
 
-                // inbuxa: offer Basic only where it's accepted (contract C-23)
+                // Hearth Mail: offer Basic only where it's accepted (contract C-23)
                 let challenge = if server.core.network.http.basic_auth_everywhere
                     || !is_token_only_path(req.uri().path())
                 {
@@ -907,15 +907,15 @@ async fn handle_session<T: SessionStream>(inner: Arc<Inner>, session: SessionDat
                     }
                 }
 
-                // inbuxa: L-2: anti-framing on pages, nosniff, and HSTS
+                // Hearth Mail: L-2: anti-framing on pages, nosniff, and HSTS
                 // on TLS, unless the answer or the operator set them
                 crate::security_headers::add_security_headers(response.headers_mut(), is_tls);
 
-                // inbuxa: echo an allowed front end's origin, never `*`
+                // Hearth Mail: echo an allowed front end's origin, never `*`
                 // (contract C-14). Responses that already set their own
                 // CORS headers, such as public discovery metadata, keep
                 // them (C-15).
-                // inbuxa: Vary goes on every response, not only when an
+                // Hearth Mail: Vary goes on every response, not only when an
                 // origin list exists. A response cached while the list was
                 // empty -- before the front ends were configured -- would
                 // otherwise carry neither CORS headers nor Vary, and a
@@ -958,7 +958,7 @@ async fn handle_session<T: SessionStream>(inner: Arc<Inner>, session: SessionDat
     {
         if http_err.is_parse() {
             let server = inner.build_server();
-            // inbuxa: a trusted proxy's address stands for many clients
+            // Hearth Mail: a trusted proxy's address stands for many clients
             if !(server.core.network.http.use_forwarded
                 && client_ip::is_trusted_proxy(
                     &server.core.network.http.trusted_proxies,

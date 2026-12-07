@@ -129,7 +129,7 @@ pub enum Keyword {
 impl Keyword {
     pub const MAX_LENGTH: usize = 128;
 
-    /// inbuxa: RFC 8621 section 4.1.1: 1 to 255 characters from %x21-%x7E
+    /// Hearth Mail: RFC 8621 section 4.1.1: 1 to 255 characters from %x21-%x7E
     /// except ( ) { ] % * " \, which also makes the keyword an IMAP atom.
     /// Anything else could break out of an IMAP FLAGS list.
     pub fn is_valid_name(name: &str) -> bool {
@@ -140,7 +140,7 @@ impl Keyword {
             })
     }
 
-    /// inbuxa: whether the keyword may be stored from JMAP or written to IMAP
+    /// Hearth Mail: whether the keyword may be stored from JMAP or written to IMAP
     pub fn is_valid(&self) -> bool {
         match self {
             Keyword::Other(name) => Self::is_valid_name(name),

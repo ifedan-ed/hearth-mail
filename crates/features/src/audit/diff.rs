@@ -30,7 +30,7 @@ const ALWAYS_SECRET: &[&str] = &[
 /// credentials and all, under names the rules above don't catch.
 const HOLDS_SECRETS: &[(&str, &str)] = &[
     // blob-store-copy-ahead spec, CA-1: the planned store's settings
-    ("inbuxa:BlobStoreChange", "target"),
+    ("hearth-mail:BlobStoreChange", "target"),
 ];
 
 /// Whether `property` of `object` (`x:AiModel`, `apiKey`) holds a secret.
@@ -178,7 +178,7 @@ mod tests {
         // Unchanged secrets aren't mentioned at all
         assert!(diff("x:AiModel", Some(&before), Some(&before)).is_empty());
         // A private key by any name, like a relay's STARTTLS key
-        assert!(is_secret("inbuxa:Relay", "smtpPrivateKey"));
+        assert!(is_secret("hearth-mail:Relay", "smtpPrivateKey"));
     }
 
     #[test]
@@ -187,7 +187,11 @@ mod tests {
             "target": {"@type": "S3", "bucket": "mail", "secretKey": "s3-secret",
                        "sessionToken": "s3-session"},
         });
-        let changes = patch("inbuxa:BlobStoreChange", None, create.as_object().unwrap());
+        let changes = patch(
+            "hearth-mail:BlobStoreChange",
+            None,
+            create.as_object().unwrap(),
+        );
         assert_eq!(changes, vec![Change::redacted("target")]);
         let text = serde_json::to_string(&changes).unwrap();
         assert!(!text.contains("s3-secret") && !text.contains("s3-session"));

@@ -10,16 +10,16 @@ out of the identifiers it spells into the Sieve language (docs/spec/SPEC.md
 Every changed file carries the AGPL 5(a) notice in its header.
 
 - `src/compiler/grammar/mod.rs`: the extensions scripts `require` and
-  ManageSieve advertises are `vnd.inbuxa.while` and
-  `vnd.inbuxa.expressions`. The pre-rename `vnd.stalwart.*` spellings are
+  ManageSieve advertises are `vnd.hearth-mail.while` and
+  `vnd.hearth-mail.expressions`. The pre-rename `vnd.stalwart.*` spellings are
   still accepted, never advertised, so a script written for upstream compiles
   when it's edited. Without them, the name is treated as an unknown extension
   and `let` or `eval` fails with "Undeclared capability". The
   `legacy_extension_names` tests cover both.
-- `src/runtime/mod.rs`: the default `environment "name"` is `inbuxa Sieve`
+- `src/runtime/mod.rs`: the default `environment "name"` is `Hearth Mail Sieve`
   (the server sets its own name on both of its runtimes anyway), and the
-  test-only capability is `vnd.inbuxa.testsuite`.
-- `src/lib.rs`: the test-suite environment variables are `vnd.inbuxa.*`.
+  test-only capability is `vnd.hearth-mail.testsuite`.
+- `src/lib.rs`: the test-suite environment variables are `vnd.hearth-mail.*`.
 - `src/runtime/tests/comparator.rs`, `src/compiler/grammar/mod.rs`: every
   `:regex` pattern is built through `build_regex`, which holds the compiled
   matcher and its lazy DFA to 1 MiB each (fancy-regex's default is 10 MiB),

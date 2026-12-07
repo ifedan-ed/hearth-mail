@@ -109,8 +109,8 @@ impl<T: SessionStream> SessionData<T> {
             .account(account_id)
             .await
             .imap_ctx(&arguments.tag, trc::location!())?;
-        // inbuxa: the limit the account will really meet, its own quota or
-        // its tenant's remaining space (inbuxa-admin#257)
+        // Hearth Mail: the limit the account will really meet, its own quota or
+        // its tenant's remaining space (hearth-mail-admin#257)
         let (used_quota, disk_limit) = self
             .server
             .effective_disk_quota(&account)
@@ -173,8 +173,8 @@ impl<T: SessionStream> SessionData<T> {
             .account(account_id)
             .await
             .imap_ctx(&arguments.tag, trc::location!())?;
-        // inbuxa: the limit the account will really meet, its own quota or
-        // its tenant's remaining space (inbuxa-admin#257)
+        // Hearth Mail: the limit the account will really meet, its own quota or
+        // its tenant's remaining space (hearth-mail-admin#257)
         let (used_quota, disk_limit) = self
             .server
             .effective_disk_quota(&account)

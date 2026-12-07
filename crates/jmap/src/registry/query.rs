@@ -124,23 +124,27 @@ impl RegistryQuery for Server {
             .await
             .and_then(|response| response.build()),
 
-            // inbuxa: monitoring history (MON-17, MON-31)
-            ObjectType::Trace => crate::inbuxa::telemetry::trace_query(RegistryQueryResponse {
-                server: self,
-                access_token,
-                object_type,
-                request,
-            })
-            .await
-            .and_then(|response| response.build()),
-            ObjectType::Metric => crate::inbuxa::telemetry::metric_query(RegistryQueryResponse {
-                server: self,
-                access_token,
-                object_type,
-                request,
-            })
-            .await
-            .and_then(|response| response.build()),
+            // Hearth Mail: monitoring history (MON-17, MON-31)
+            ObjectType::Trace => {
+                crate::hearth_mail::telemetry::trace_query(RegistryQueryResponse {
+                    server: self,
+                    access_token,
+                    object_type,
+                    request,
+                })
+                .await
+                .and_then(|response| response.build())
+            }
+            ObjectType::Metric => {
+                crate::hearth_mail::telemetry::metric_query(RegistryQueryResponse {
+                    server: self,
+                    access_token,
+                    object_type,
+                    request,
+                })
+                .await
+                .and_then(|response| response.build())
+            }
             ObjectType::Log => log_query(RegistryQueryResponse {
                 server: self,
                 access_token,
@@ -150,25 +154,29 @@ impl RegistryQuery for Server {
             .await
             .and_then(|response| response.build()),
 
-            // inbuxa: filters on type, archivedAt and text (undelete)
-            ObjectType::ArchivedItem => crate::inbuxa::undelete::query(RegistryQueryResponse {
-                server: self,
-                access_token,
-                object_type,
-                request,
-            })
-            .await
-            .and_then(|response| response.build()),
+            // Hearth Mail: filters on type, archivedAt and text (undelete)
+            ObjectType::ArchivedItem => {
+                crate::hearth_mail::undelete::query(RegistryQueryResponse {
+                    server: self,
+                    access_token,
+                    object_type,
+                    request,
+                })
+                .await
+                .and_then(|response| response.build())
+            }
 
-            // inbuxa: filters on enabled, forDomain and text (masked email)
-            ObjectType::MaskedEmail => crate::inbuxa::masked_email::query(RegistryQueryResponse {
-                server: self,
-                access_token,
-                object_type,
-                request,
-            })
-            .await
-            .and_then(|response| response.build()),
+            // Hearth Mail: filters on enabled, forDomain and text (masked email)
+            ObjectType::MaskedEmail => {
+                crate::hearth_mail::masked_email::query(RegistryQueryResponse {
+                    server: self,
+                    access_token,
+                    object_type,
+                    request,
+                })
+                .await
+                .and_then(|response| response.build())
+            }
 
             ObjectType::Action => Err(trc::JmapEvent::InvalidArguments
                 .into_err()
@@ -304,7 +312,7 @@ impl RegistryQuery for Server {
                     }
                 };
 
-                // inbuxa: MT-12: inside a tenant, only its own tenant object
+                // Hearth Mail: MT-12: inside a tenant, only its own tenant object
                 let mut results = results;
                 if object_type == ObjectType::Tenant
                     && let Some(tenant_id) = access_token.tenant_id()

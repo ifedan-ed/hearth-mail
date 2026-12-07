@@ -5,7 +5,7 @@
  */
 
 //! Changing the blob store (docs/spec/features/blob-store-change.md): the
-//! `inbuxa:BlobStoreChange` objects. A change is recorded when a node
+//! `hearth-mail:BlobStoreChange` objects. A change is recorded when a node
 //! starts with its blob store somewhere else than the store last said
 //! (BM-2), and keeps the old store's settings so it can be read through
 //! (BM-3) and copied from (BM-5). A change can also be planned before the
@@ -13,9 +13,9 @@
 //! (docs/spec/features/blob-store-copy-ahead.md). Once resolved, its old
 //! store's settings are kept so the blobs left there can be cleaned up
 //! (docs/spec/features/blob-store-cleanup.md). The copy and the cleanup run
-//! in `services::inbuxa_blob_move`; this module keeps what a change is.
+//! in `services::hearth_mail_blob_move`; this module keeps what a change is.
 //!
-//! Kept in the fork's subspace (`store::SUBSPACE_INBUXA`), never in the
+//! Kept in the fork's subspace (`store::SUBSPACE_HEARTH_MAIL`), never in the
 //! registry. Every key starts with `W` (where blobs are), then one byte for
 //! the kind:
 //!
@@ -33,8 +33,8 @@
 use registry::schema::structs;
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize, de::DeserializeOwned};
 use store::{
-    Deserialize, IterateParams, SUBSPACE_INBUXA, Serialize, SerializeInfallible, Store, U32_LEN,
-    U64_LEN, ValueKey,
+    Deserialize, IterateParams, SUBSPACE_HEARTH_MAIL, Serialize, SerializeInfallible, Store,
+    U32_LEN, U64_LEN, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass, assert::AssertValue},
 };
 use trc::AddContext;
@@ -356,7 +356,7 @@ pub struct NodePlace {
     pub at: u64,
 }
 
-/// An `inbuxa:BlobStoreChange`.
+/// An `hearth-mail:BlobStoreChange`.
 #[derive(Debug, Clone, PartialEq, SerdeSerialize, SerdeDeserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BlobStoreChange {
@@ -501,7 +501,7 @@ impl<T: DeserializeOwned + Sync + Send> Deserialize for Json<T> {
 
 fn any(key: Vec<u8>) -> ValueClass {
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }

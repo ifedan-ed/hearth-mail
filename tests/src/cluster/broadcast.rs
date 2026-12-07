@@ -217,7 +217,7 @@ pub async fn cluster_tests() {
         Some("John Doe")
     );
 
-    // inbuxa: a settings write applies on every node, no ReloadSettings
+    // Hearth Mail: a settings write applies on every node, no ReloadSettings
     let queue_id = admin
         .registry_create_object(MtaVirtualQueue {
             name: "clusterq".into(),

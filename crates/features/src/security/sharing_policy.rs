@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! `inbuxa:SharingPolicy`, whether people may share their own mail and add
+//! `hearth-mail:SharingPolicy`, whether people may share their own mail and add
 //! other accounts to the webmail (multi-account spec, MA-C, MA-10 to MA-14).
 //!
 //! Two levels, as the legacy-protocols switch has: the server's policy, and
@@ -20,7 +20,7 @@
 
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
 use store::{
-    Deserialize, SUBSPACE_INBUXA, Store, ValueKey,
+    Deserialize, SUBSPACE_HEARTH_MAIL, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use trc::AddContext;
@@ -90,7 +90,7 @@ fn key(tenant_id: Option<u32>) -> ValueClass {
         }
     }
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }

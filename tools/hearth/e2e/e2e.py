@@ -86,7 +86,7 @@ PORTS = dict(smtp=22525, submissions=22465, submission=22587, imaps=22993, pop3s
 USING = ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:mail',
          'urn:ietf:params:jmap:submission', 'urn:ietf:params:jmap:vacationresponse',
          'urn:ietf:params:jmap:quota']
-REGISTRY = ['urn:ietf:params:jmap:core', 'urn:inbuxa:jmap:registry']
+REGISTRY = ['urn:ietf:params:jmap:core', 'urn:hearth-mail:jmap:registry']
 
 results = []
 

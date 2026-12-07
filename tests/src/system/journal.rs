@@ -13,7 +13,7 @@ use crate::utils::{
     server::{TestServer, TestServerBuilder},
     smtp::SmtpConnection,
 };
-use inbuxa_features::journal::{
+use hearth_mail_features::journal::{
     Direction,
     entries::{self, Entry, EntryId},
     report,
@@ -31,8 +31,8 @@ const USING: &[&str] = &[
     "urn:ietf:params:jmap:core",
     "urn:ietf:params:jmap:mail",
     "urn:ietf:params:jmap:submission",
-    "urn:inbuxa:jmap",
-    "urn:inbuxa:jmap:registry",
+    "urn:hearth-mail:jmap",
+    "urn:hearth-mail:jmap:registry",
 ];
 
 async fn call(account: &Account, method: &str, mut arguments: Value) -> (String, Value) {
@@ -170,7 +170,7 @@ pub async fn test(test: &mut TestServer) {
     // Journals: checked when written, the server's own properties refused
     let (_, response) = call(
         &admin,
-        "inbuxa:Journal/set",
+        "hearth-mail:Journal/set",
         json!({"create": {
             "short": {"name": "Short", "enabled": true, "direction": "any",
                       "scope": {"everyone": true}, "retentionDays": 29},
@@ -222,14 +222,14 @@ pub async fn test(test: &mut TestServer) {
         .as_str()
         .unwrap()
         .to_string();
-    let (_, response) = call(&admin, "inbuxa:Journal/get", json!({"ids": null})).await;
+    let (_, response) = call(&admin, "hearth-mail:Journal/get", json!({"ids": null})).await;
     let list = response["list"].as_array().unwrap();
     assert_eq!(list.len(), 2, "{response}");
     assert_eq!(list[0]["name"], "Everything");
     assert_eq!(list[0]["createdBy"], "admin@example.com");
     assert_eq!(list[1]["scope"]["accounts"], json!([sender.id_string()]));
     // Each node reads journals again within 30 seconds; this one at once
-    inbuxa_features::journal::invalidate();
+    hearth_mail_features::journal::invalidate();
 
     // Internal mail with a Bcc recipient: one entry, the whole envelope
     let response = send(
@@ -428,7 +428,7 @@ pub async fn test(test: &mut TestServer) {
     let before = entry_for(test, "Leaving").await.unwrap().1.expires_at;
     let (_, response) = call(
         &admin,
-        "inbuxa:Journal/set",
+        "hearth-mail:Journal/set",
         json!({"update": {outgoing.clone(): {"retentionDays": 30}}}),
     )
     .await;
@@ -441,13 +441,13 @@ pub async fn test(test: &mut TestServer) {
     // Journals turned off or removed take nothing more; entries stay
     let (_, response) = call(
         &admin,
-        "inbuxa:Journal/set",
+        "hearth-mail:Journal/set",
         json!({"update": {everything.clone(): {"enabled": false}}, "destroy": [outgoing]}),
     )
     .await;
     assert!(response["updated"].get(&everything).is_some(), "{response}");
     assert_eq!(response["destroyed"].as_array().map(|d| d.len()), Some(1));
-    inbuxa_features::journal::invalidate();
+    hearth_mail_features::journal::invalidate();
     let count = all_entries(test).await.len();
     let response = send(
         &sender,
@@ -465,8 +465,8 @@ pub async fn test(test: &mut TestServer) {
     // Every change to a journal is in the audit log
     let (_, response) = call(
         &admin,
-        "inbuxa:AuditEvent/query",
-        json!({"filter": {"targetKind": "inbuxa:Journal"}}),
+        "hearth-mail:AuditEvent/query",
+        json!({"filter": {"targetKind": "hearth-mail:Journal"}}),
     )
     .await;
     assert!(
@@ -516,7 +516,7 @@ pub async fn archive(test: &mut TestServer) {
 
     let (_, response) = call(
         &admin,
-        "inbuxa:Journal/set",
+        "hearth-mail:Journal/set",
         json!({"create": {
             "rules": {"name": "Only what rules send", "enabled": true, "direction": "any",
                       "scope": {}, "retentionDays": 30},
@@ -539,7 +539,7 @@ pub async fn archive(test: &mut TestServer) {
     let number = |id: &str| types::id::Id::from_str(id).unwrap().document_id();
     let (_, response) = call(
         &admin,
-        "inbuxa:MailRule/set",
+        "hearth-mail:MailRule/set",
         json!({"create": {"r": {
             "name": "Copy and journal", "kind": "transport", "direction": "outgoing",
             "conditions": [{"type": "words", "words": ["journal-me"]}],
@@ -554,7 +554,7 @@ pub async fn archive(test: &mut TestServer) {
         .as_str()
         .unwrap_or_else(|| panic!("{response}"))
         .to_string();
-    inbuxa_features::journal::invalidate();
+    hearth_mail_features::journal::invalidate();
 
     // A rule sends it to a journal whose scope takes nobody, and says who
     // it added
@@ -629,7 +629,7 @@ pub async fn archive(test: &mut TestServer) {
     assert!(kept.iter().any(|e| e.journals == vec![number(&remote)]));
     let (_, response) = call(
         &admin,
-        "inbuxa:Journal/get",
+        "hearth-mail:Journal/get",
         json!({"ids": [remote.clone()]}),
     )
     .await;
@@ -646,7 +646,7 @@ pub async fn archive(test: &mut TestServer) {
     );
     let (_, response) = call(
         &admin,
-        "inbuxa:Journal/get",
+        "hearth-mail:Journal/get",
         json!({"ids": [local.clone()]}),
     )
     .await;
@@ -689,20 +689,25 @@ pub async fn archive(test: &mut TestServer) {
     );
     let (_, response) = call(
         &admin,
-        "inbuxa:Journal/get",
+        "hearth-mail:Journal/get",
         json!({"ids": [local.clone()]}),
     )
     .await;
     assert_eq!(response["list"][0]["archiveFailures"]["count"], 0);
 
-    call(&admin, "inbuxa:MailRule/set", json!({"destroy": [rule]})).await;
     call(
         &admin,
-        "inbuxa:Journal/set",
+        "hearth-mail:MailRule/set",
+        json!({"destroy": [rule]}),
+    )
+    .await;
+    call(
+        &admin,
+        "hearth-mail:Journal/set",
         json!({"destroy": [rules_only, local, remote]}),
     )
     .await;
-    inbuxa_features::journal::invalidate();
+    hearth_mail_features::journal::invalidate();
 }
 
 /// Phase 4: searching, reading and exporting over JMAP, by a Compliance
@@ -736,7 +741,7 @@ pub async fn search(test: &mut TestServer) {
     let mailbox = response["created"]["m"]["id"].as_str().unwrap().to_string();
     let (_, response) = call(
         &admin,
-        "inbuxa:Journal/set",
+        "hearth-mail:Journal/set",
         json!({"create": {"s": {"name": "Search sender", "enabled": true, "direction": "any",
             "scope": {"accounts": [sender.id_string()]}, "retentionDays": 30}}}),
     )
@@ -745,7 +750,7 @@ pub async fn search(test: &mut TestServer) {
         .as_str()
         .unwrap_or_else(|| panic!("{response}"))
         .to_string();
-    inbuxa_features::journal::invalidate();
+    hearth_mail_features::journal::invalidate();
     for subject in ["Budget draft", "Budget final", "Lunch"] {
         let response = send(
             &sender,
@@ -762,7 +767,7 @@ pub async fn search(test: &mut TestServer) {
     // Administrators set journals up but don't read them
     let (name, response) = call(
         &admin,
-        "inbuxa:JournalEntry/query",
+        "hearth-mail:JournalEntry/query",
         json!({"filter": {"sender": "search-sender"}}),
     )
     .await;
@@ -803,13 +808,18 @@ pub async fn search(test: &mut TestServer) {
         .await;
     let (_, response) = call(
         &officer,
-        "inbuxa:JournalEntry/query",
+        "hearth-mail:JournalEntry/query",
         json!({"filter": {"sender": "search-sender", "text": "budget"}, "calculateTotal": true}),
     )
     .await;
     assert_eq!(response["total"], 2, "{response}");
     let ids = response["ids"].clone();
-    let (_, response) = call(&officer, "inbuxa:JournalEntry/get", json!({"ids": ids})).await;
+    let (_, response) = call(
+        &officer,
+        "hearth-mail:JournalEntry/get",
+        json!({"ids": ids}),
+    )
+    .await;
     let list = response["list"].as_array().unwrap();
     assert_eq!(list.len(), 2, "{response}");
     assert_eq!(list[0]["subject"], "Budget final", "newest first");
@@ -819,7 +829,7 @@ pub async fn search(test: &mut TestServer) {
     let first = list[0]["id"].as_str().unwrap().to_string();
     let (_, response) = call(
         &officer,
-        "inbuxa:JournalEntry/get",
+        "hearth-mail:JournalEntry/get",
         json!({"ids": [first.clone()], "properties": ["subject", "report"]}),
     )
     .await;
@@ -831,14 +841,14 @@ pub async fn search(test: &mut TestServer) {
     assert!(report.contains("Sender: search-sender@example.com\r\n"));
     let (_, response) = call(
         &officer,
-        "inbuxa:JournalEntry/query",
+        "hearth-mail:JournalEntry/query",
         json!({"filter": {"journalId": journal_id, "direction": "incoming"}}),
     )
     .await;
     assert_eq!(response["ids"], json!([]), "{response}");
     let (name, _) = call(
         &officer,
-        "inbuxa:JournalEntry/query",
+        "hearth-mail:JournalEntry/query",
         json!({"filter": {"colour": "red"}}),
     )
     .await;
@@ -847,7 +857,7 @@ pub async fn search(test: &mut TestServer) {
     // Exports need a reason, and hold every report the filter matches
     let (_, response) = call(
         &officer,
-        "inbuxa:JournalExport/set",
+        "hearth-mail:JournalExport/set",
         json!({"create": {"x": {"filter": {"sender": "search-sender"}}}}),
     )
     .await;
@@ -858,7 +868,7 @@ pub async fn search(test: &mut TestServer) {
     );
     let (_, response) = call(
         &officer,
-        "inbuxa:JournalExport/set",
+        "hearth-mail:JournalExport/set",
         json!({"create": {"x": {"filter": {"sender": "search-sender"}, "reason": "Case 12"}}}),
     )
     .await;
@@ -870,7 +880,7 @@ pub async fn search(test: &mut TestServer) {
     // The chain check, which the officer may run too
     let (_, response) = call(
         &officer,
-        "inbuxa:JournalVerification/set",
+        "hearth-mail:JournalVerification/set",
         json!({"create": {"v": {}}}),
     )
     .await;
@@ -879,7 +889,7 @@ pub async fn search(test: &mut TestServer) {
     // The officer changes no journals
     let (name, _) = call(
         &officer,
-        "inbuxa:Journal/set",
+        "hearth-mail:Journal/set",
         json!({"destroy": [journal_id.clone()]}),
     )
     .await;
@@ -888,12 +898,12 @@ pub async fn search(test: &mut TestServer) {
     // Every search, listing, read, export and check is recorded
     let (_, response) = call(
         &admin,
-        "inbuxa:AuditEvent/query",
-        json!({"filter": {"targetKind": "inbuxa:JournalEntry", "actorId": officer.id_string()}}),
+        "hearth-mail:AuditEvent/query",
+        json!({"filter": {"targetKind": "hearth-mail:JournalEntry", "actorId": officer.id_string()}}),
     )
     .await;
     let ids = response["ids"].clone();
-    let (_, response) = call(&admin, "inbuxa:AuditEvent/get", json!({"ids": ids})).await;
+    let (_, response) = call(&admin, "hearth-mail:AuditEvent/get", json!({"ids": ids})).await;
     let details: Vec<String> = response["list"]
         .as_array()
         .unwrap()
@@ -915,11 +925,11 @@ pub async fn search(test: &mut TestServer) {
 
     call(
         &admin,
-        "inbuxa:Journal/set",
+        "hearth-mail:Journal/set",
         json!({"destroy": [journal_id]}),
     )
     .await;
-    inbuxa_features::journal::invalidate();
+    hearth_mail_features::journal::invalidate();
 }
 
 struct Raw(Vec<u8>);

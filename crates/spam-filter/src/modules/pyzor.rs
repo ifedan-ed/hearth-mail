@@ -21,7 +21,7 @@ use utils::HexEncode;
 const MIN_LINE_LENGTH: usize = 8;
 const ATOMIC_NUM_LINES: usize = 4;
 const DIGEST_SPEC: &[(usize, usize)] = &[(20, 3), (60, 3)];
-// inbuxa: Pyzor's own clients pick thread ids in this range; ids below
+// Hearth Mail: Pyzor's own clients pick thread ids in this range; ids below
 // 1024 are reserved
 const MIN_THREAD_ID: u16 = 1024;
 
@@ -40,7 +40,7 @@ pub(crate) async fn pyzor_check(
         return Ok(None);
     };
 
-    // Send message to address. inbuxa: in tests, a fixed table answers
+    // Send message to address. Hearth Mail: in tests, a fixed table answers
     // instead of a public server (test_response).
     #[cfg(not(feature = "test_mode"))]
     let response = match tokio::time::timeout(config.timeout, config.address()).await {
@@ -63,7 +63,7 @@ pub(crate) async fn pyzor_check(
     })
 }
 
-/// inbuxa: the answers tests get, by digest, instead of a public server's,
+/// Hearth Mail: the answers tests get, by digest, instead of a public server's,
 /// whose counts change and which a test may not be able to reach. Upstream
 /// answered the first three here and sent every other digest to the network.
 #[cfg(feature = "test_mode")]
@@ -94,7 +94,7 @@ async fn pyzor_send_message(
     timeout: Duration,
     message: &str,
 ) -> std::io::Result<PyzorResponse> {
-    // inbuxa: the socket is connected, so the kernel drops datagrams from
+    // Hearth Mail: the socket is connected, so the kernel drops datagrams from
     // anyone but the server, and a reply counts only if it carries the
     // request's thread id. Before, the first datagram from any host that
     // reached the port was taken as the verdict, so anyone could mark
@@ -165,7 +165,7 @@ async fn pyzor_send_message(
     }
 }
 
-// inbuxa: the Thread value of a Pyzor request or reply
+// Hearth Mail: the Thread value of a Pyzor request or reply
 fn message_thread(message: &str) -> Option<&str> {
     message.lines().find_map(|line| {
         line.split_once(':')
@@ -220,7 +220,7 @@ impl PyzorCheck for Message<'_> {
             .duration_since(SystemTime::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
 
-        // inbuxa: a random thread id, not one derived from the time, so
+        // Hearth Mail: a random thread id, not one derived from the time, so
         // a forged reply can't guess it
         pyzor_create_message(
             self,
@@ -513,7 +513,7 @@ mod test {
         );
     }
 
-    // inbuxa: a stand-in Pyzor server on localhost that answers one request.
+    // Hearth Mail: a stand-in Pyzor server on localhost that answers one request.
     // Before its own reply, `forger` (a second socket on another port, like
     // an off-path host spraying the client's port) and the server itself
     // send a reply for another thread, both saying the message is listed.
@@ -562,7 +562,7 @@ mod test {
         response
     }
 
-    // inbuxa: only the server's reply to this request counts
+    // Hearth Mail: only the server's reply to this request counts
     #[tokio::test]
     async fn pyzor_reply_from_another_host_is_ignored() {
         assert_eq!(
@@ -587,7 +587,7 @@ mod test {
         );
     }
 
-    // inbuxa: thread ids are random, not taken from the clock
+    // Hearth Mail: thread ids are random, not taken from the clock
     #[test]
     fn pyzor_thread_ids_are_random() {
         use super::PyzorCheck;

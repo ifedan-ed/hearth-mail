@@ -6,7 +6,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-// inbuxa: composite stores (sharded members, read replicas) nest store
+// Hearth Mail: composite stores (sharded members, read replicas) nest store
 // futures deeply enough to pass rustc's default query depth
 #![recursion_limit = "512"]
 #![warn(clippy::large_futures)]

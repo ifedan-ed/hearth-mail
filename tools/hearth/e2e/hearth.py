@@ -2,8 +2,8 @@
 """A stand-in for Hearth's internal listener for the end-to-end run.
 
 Hearth Mail asks Hearth a few things over a private channel
-(docs/integration.md, section 1b: `INBUXA_HEARTH_URL` and
-`INBUXA_HEARTH_KEY_FILE`). This answers them the way Hearth does, from a
+(docs/integration.md, section 1b: `HEARTH_MAIL_HEARTH_URL` and
+`HEARTH_MAIL_HEARTH_KEY_FILE`). This answers them the way Hearth does, from a
 small state file the run writes, and records every request, so the run can
 see what the mail server asked and decide what it is told:
 

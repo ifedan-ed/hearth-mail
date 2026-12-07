@@ -12,7 +12,7 @@ use std::borrow::Cow;
 const MAX_HEADER_NAME_LEN: usize = 34;
 
 impl<'x> MessageStream<'x> {
-    // inbuxa: keeps at most `max_headers` fields in `headers`; fields past
+    // Hearth Mail: keeps at most `max_headers` fields in `headers`; fields past
     // that are read past and left out
     pub fn parse_headers(
         &mut self,

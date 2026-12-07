@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Local end-to-end check that INBUXA_PRIVATE_TLDS lets a network that runs
+"""Local end-to-end check that HEARTH_MAIL_PRIVATE_TLDS lets a network that runs
 its own DNS use its own top-level domain.
 
 Run it with `python3 tests/e2e/private_tlds.py` after
-`cargo build -p inbuxa`. Needs Docker. Working state goes under target/e2e.
+`cargo build -p hearth-mail`. Needs Docker. Working state goes under target/e2e.
 
 Domains are only accepted when their suffix is public or one of a few
 reserved private ones (test, internal, lan, home, ...). This boots the debug
 binary and checks that:
 - without the variable, the setup wizard refuses a domain under `.myownlab`;
-- with INBUXA_PRIVATE_TLDS=myownlab, the wizard accepts it;
+- with HEARTH_MAIL_PRIVATE_TLDS=myownlab, the wizard accepts it;
 - after setup, a second domain and an account under `.myownlab` can be created,
   and that account signs in;
 - once the variable is gone again, a new `.myownlab` domain is refused.
@@ -22,11 +22,11 @@ import base64, json, os, secrets, shutil, subprocess, sys, time, urllib.error, u
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DIR = f"{ROOT}/target/e2e"
-NAME = "inbuxa-private-tlds"
+NAME = "hearth-mail-private-tlds"
 PORT = 18197
 HTTP = f"http://127.0.0.1:{PORT}"
 # Another build to check, such as one from before the change.
-BINARY = os.environ.get("INBUXA_BINARY", f"{ROOT}/target/debug/inbuxa")
+BINARY = os.environ.get("HEARTH_MAIL_BINARY", f"{ROOT}/target/debug/hearth-mail")
 
 failures = []
 
@@ -58,16 +58,16 @@ def start(env=None):
             f.write(f"{key}={value}\n")
     os.chmod(env_file, 0o600)
     docker("run", "-d", "--name", NAME, "--user", f"{os.getuid()}:{os.getgid()}",
-           "--entrypoint", "/usr/local/bin/inbuxa",
-           "-v", f"{BINARY}:/usr/local/bin/inbuxa:ro",
-           "-v", f"{DIR}/etc-tlds:/etc/inbuxa", "-v", f"{DIR}/data-tlds:/var/lib/inbuxa",
+           "--entrypoint", "/usr/local/bin/hearth-mail",
+           "-v", f"{BINARY}:/usr/local/bin/hearth-mail:ro",
+           "-v", f"{DIR}/etc-tlds:/etc/hearth-mail", "-v", f"{DIR}/data-tlds:/var/lib/hearth-mail",
            "-p", f"127.0.0.1:{PORT}:8080",
            # A debug build's workers need more than the default stack.
            "-e", "RUST_MIN_STACK=16777216",
            # Signing in with a password over JMAP keeps the script short.
-           "-e", "INBUXA_HTTP_BASIC_AUTH=all",
+           "-e", "HEARTH_MAIL_HTTP_BASIC_AUTH=all",
            "--env-file", env_file,
-           "stalwartlabs/stalwart:v0.16.22", "--config", "/etc/inbuxa/config.json")
+           "stalwartlabs/stalwart:v0.16.22", "--config", "/etc/hearth-mail/config.json")
     for _ in range(120):
         try:
             urllib.request.urlopen(f"{HTTP}/.well-known/jmap", timeout=2)
@@ -90,7 +90,7 @@ def restart(env=None):
 
 
 def jmap(user, password, calls):
-    body = json.dumps({"using": ["urn:ietf:params:jmap:core", "urn:inbuxa:jmap:registry"],
+    body = json.dumps({"using": ["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap:registry"],
                        "methodCalls": calls}).encode()
     req = urllib.request.Request(f"{HTTP}/jmap/", data=body, method="POST")
     req.add_header("Content-Type", "application/json")
@@ -139,15 +139,15 @@ def main():
     os.chmod(f"{DIR}/secrets", 0o700)
 
     recovery = secret_file("tlds-recovery")
-    start({"INBUXA_RECOVERY_ADMIN": f"admin:{recovery}"})
+    start({"HEARTH_MAIL_RECOVERY_ADMIN": f"admin:{recovery}"})
     updated, refused = bootstrap(recovery)
     check(not updated and bool(refused),
           f"without the variable, the wizard refuses home.myownlab ({(refused or {}).get('description')})")
 
-    private = {"INBUXA_PRIVATE_TLDS": "myownlab"}
-    restart({"INBUXA_RECOVERY_ADMIN": f"admin:{recovery}", **private})
+    private = {"HEARTH_MAIL_PRIVATE_TLDS": "myownlab"}
+    restart({"HEARTH_MAIL_RECOVERY_ADMIN": f"admin:{recovery}", **private})
     updated, refused = bootstrap(recovery)
-    check(bool(updated), "with INBUXA_PRIVATE_TLDS=myownlab, the wizard accepts home.myownlab")
+    check(bool(updated), "with HEARTH_MAIL_PRIVATE_TLDS=myownlab, the wizard accepts home.myownlab")
     if not updated:
         sys.exit(json.dumps(refused))
     admin, admin_pw = updated["username"], secret_file("tlds-admin", updated["secret"])

@@ -31,7 +31,7 @@ use registry::schema::{
 };
 use registry::types::map::Map;
 use store::{
-    RegistryStore, SUBSPACE_INBUXA, Store, ValueKey,
+    RegistryStore, SUBSPACE_HEARTH_MAIL, Store, ValueKey,
     registry::write::{RegistryWrite, RegistryWriteResult},
     write::{AnyClass, BatchBuilder, ValueClass},
 };
@@ -116,7 +116,7 @@ fn created_key(tenant: Option<Id>) -> ValueClass {
         key.extend_from_slice(&tenant.id().to_be_bytes());
     }
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }

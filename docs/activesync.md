@@ -75,22 +75,22 @@ goes through the search index, which a background task fills shortly
 after delivery: a message that arrives in that moment can be left out of
 the device's first listing, and the device gets it only after a resync.
 So the server does not start with ActiveSync on and such a search store:
-it says why and exits. `INBUXA_ACTIVESYNC=off` turns ActiveSync off (its
+it says why and exits. `HEARTH_MAIL_ACTIVESYNC=off` turns ActiveSync off (its
 address is then not found and Autodiscover does not offer it), and the
 server starts on those stores. The gap itself is not fixed.
 
 ### Calendars, contacts, tasks, notes: the DAV bridge
 
-- Settings (environment). Without `INBUXA_DAV_URL` the bridge is off and
-  devices get mail only. With it, `INBUXA_DAV_AUTH`,
-  `INBUXA_DAV_SCHEDULING` and `INBUXA_DAV_MISSING_FOLDERS` are required:
+- Settings (environment). Without `HEARTH_MAIL_DAV_URL` the bridge is off and
+  devices get mail only. With it, `HEARTH_MAIL_DAV_AUTH`,
+  `HEARTH_MAIL_DAV_SCHEDULING` and `HEARTH_MAIL_DAV_MISSING_FOLDERS` are required:
   none has a default, and the server stops at its start, naming the
   setting, when one is missing or has another value than those below (a
   bridge that is quietly off, or on with a value nobody chose, is worse
   than a server that says what it needs).
-  - `INBUXA_DAV_URL`: the cloud's DAV root
+  - `HEARTH_MAIL_DAV_URL`: the cloud's DAV root
     (`https://<cloud>/remote.php/dav` for Hearth and Nextcloud).
-  - `INBUXA_DAV_AUTH`, how Hearth Mail signs in there:
+  - `HEARTH_MAIL_DAV_AUTH`, how Hearth Mail signs in there:
     - `passthrough`: with the credentials the device signed in with. For
       a cloud that accepts the same passwords: Hearth (the phone's
       password is a Hearth app password of the Mail scope, which Hearth
@@ -101,12 +101,12 @@ server starts on those stores. The gap itself is not fixed.
       Hearth Mail in Nextcloud; Nextcloud hands over an app password that
       the person can revoke there at any time). Kept in the store, per
       account.
-  - `INBUXA_DAV_SCHEDULING`, who sends the mail a meeting needs
+  - `HEARTH_MAIL_DAV_SCHEDULING`, who sends the mail a meeting needs
     ("Meetings" below): `server` or `client`.
-  - `INBUXA_DAV_MISSING_FOLDERS`, what happens when the cloud lists no
+  - `HEARTH_MAIL_DAV_MISSING_FOLDERS`, what happens when the cloud lists no
     calendar for tasks, or none for notes: `create` or `leave`
     ("Discovery" below).
-  - `INBUXA_DAV_PRIVATE_NETWORK` (`true` or `false`; unset is `false`).
+  - `HEARTH_MAIL_DAV_PRIVATE_NETWORK` (`true` or `false`; unset is `false`).
     The cloud's address must be `https`. Plain `http` is taken only with
     `true`, which says the cloud is on a private network with the mail
     server (`http://hearth:8080/remote.php/dav` between two containers).
@@ -131,7 +131,7 @@ server starts on those stores. The gap itself is not fixed.
   events and to-dos, a to-do list "Inbox" and "Contacts"). Read-only
   collections (the birthday
   calendar) are left out. When no calendar holds VTODO or VJOURNAL,
-  `INBUXA_DAV_MISSING_FOLDERS` decides: with `create` a "Tasks" or "Notes"
+  `HEARTH_MAIL_DAV_MISSING_FOLDERS` decides: with `create` a "Tasks" or "Notes"
   calendar is made (MKCALENDAR) the first time a device asks for folders
   (Nextcloud 35's own calendars hold events only); with `leave` nothing is
   made and the device has no folder of that class. Hearth takes `leave`:
@@ -161,7 +161,7 @@ server starts on those stores. The gap itself is not fixed.
   counterpart is kept: the original iCalendar or vCard is read before a
   change is written, and only the properties ActiveSync carries are
   replaced, so a field set in Nextcloud survives an edit on the phone.
-- Meetings (`INBUXA_DAV_SCHEDULING`). Exactly one side must send a
+- Meetings (`HEARTH_MAIL_DAV_SCHEDULING`). Exactly one side must send a
   meeting's mail, or the organizer gets two answers or none.
   - `server`: the cloud is the scheduling agent (RFC 6638). MeetingResponse
     writes the attendee's answer (PARTSTAT) into the calendar and the cloud
@@ -193,7 +193,7 @@ Per account, device and folder: the sync key, the folder's state at that
 key (the JMAP state for mail, the DAV sync token for the rest), and which
 items the device has (ActiveSync needs to know what to delete). Kept in
 the in-memory key-value store under its own prefix (`KV_ACTIVESYNC`), not
-in a new store layout: nothing changes for the data inbuxa reads, so the
+in a new store layout: nothing changes for the data Hearth Mail reads, so the
 rollback in docs/cutover.md stays as it is. Each entry expires after 60
 days without use; a device whose state expired is told to sync again from
 the start (status 3 or 9, as the specification provides). The previous
@@ -221,7 +221,7 @@ accepted (the specification's limits; Exchange allows up to 59 minutes).
 | ItemOperations | Fetch of a message, a body or an attachment; EmptyFolderContents |
 | MoveItems | `Email/set` mailboxIds |
 | SendMail, SmartReply, SmartForward | `Email/import` into Sent and `EmailSubmission/set`; SmartReply and SmartForward add the original (quoted, or as attachments when the device sends no `ReplaceMime`) |
-| MeetingResponse | from an invitation in the mail or an event in a calendar: the event is written to the calendar with the attendee's answer (PARTSTAT), or the cloud's own copy of it is answered; the iTIP REPLY (RFC 5546) to the organizer is the cloud's with `INBUXA_DAV_SCHEDULING=server` and Hearth Mail's with `client`; the invitation's mail is moved to Deleted Items, as Exchange does |
+| MeetingResponse | from an invitation in the mail or an event in a calendar: the event is written to the calendar with the attendee's answer (PARTSTAT), or the cloud's own copy of it is answered; the iTIP REPLY (RFC 5546) to the organizer is the cloud's with `HEARTH_MAIL_DAV_SCHEDULING=server` and Hearth Mail's with `client`; the invitation's mail is moved to Deleted Items, as Exchange does |
 | Search | Mailbox (JMAP text search in a folder or everywhere) and GAL (the people in the directory the account can see) |
 | Settings | Oof (JMAP VacationResponse, with the message and the dates), DeviceInformation (kept with the device), UserInformation (the account's addresses) |
 | Ping | above |
@@ -256,9 +256,9 @@ Alongside the Thunderbird autoconfig that is there now:
 
 `/setup` (Hearth Mail's own small page, no console needed): the person
 signs in with address and password; the page offers "Download for iPhone
-and Mac" and, with `INBUXA_DAV_AUTH=app-password`, "Connect Nextcloud".
+and Mac" and, with `HEARTH_MAIL_DAV_AUTH=app-password`, "Connect Nextcloud".
 The profile holds a `com.apple.mail.managed` payload (IMAP on 993, SMTP on
-465, the address as user name) and, when `INBUXA_DAV_URL` is a public
+465, the address as user name) and, when `HEARTH_MAIL_DAV_URL` is a public
 `https` address, `com.apple.caldav.account` and `com.apple.carddav.account`
 payloads for it with the cloud user name (a cloud on a private network
 has an address phones cannot use, so the profile then has mail only); no

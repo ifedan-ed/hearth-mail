@@ -17,7 +17,7 @@
 @device ApplDAVTEST0001 iPhone Apple-iPhone16C2/2201.170 16.1 plain
 
 # The throwaway cloud is on a private network (http://hearth:8080, with
-# INBUXA_DAV_PRIVATE_NETWORK=true): an address phones can't use, so the
+# HEARTH_MAIL_DAV_PRIVATE_NETWORK=true): an address phones can't use, so the
 # profile carries mail only. (A public https cloud is in it: the profile's
 # unit test.)
 !setup/apple.mobileconfig
@@ -182,7 +182,7 @@ END:VCALENDAR
 <MeetingResponse xmlns="MeetingResponse:"><Result>
   <RequestId>$invite</RequestId><Status>1</Status><CalendarId>$accepted</CalendarId>
 </Result></MeetingResponse>
-# Who mails the answer to the organizer is INBUXA_DAV_SCHEDULING: the
+# Who mails the answer to the organizer is HEARTH_MAIL_DAV_SCHEDULING: the
 # cloud with `server`, this server with `client`. Never both.
 !reply-sent Planning
 

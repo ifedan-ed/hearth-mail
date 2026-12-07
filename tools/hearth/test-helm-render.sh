@@ -72,8 +72,6 @@ networkPolicy:
     - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
   httpFrom:
     - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress}}
-  adminFrom:
-    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress}}
   extraEgress:
     - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: hearth}}}]
       ports: [{protocol: TCP, port: 8080}, {protocol: TCP, port: 8081}]
@@ -111,7 +109,7 @@ check '! grep -q "kind: ServiceMonitor\|kind: NetworkPolicy\|x-hearth-mail-metri
   "metrics, ServiceMonitor and NetworkPolicies are off by default"
 check 'doc all Service x-hearth-mail-metrics | grep -q "name: metrics, port: 8080, targetPort: http"' \
   "metrics on: a Service with the port metrics"
-check 'doc all Deployment x-hearth-mail | grep -q "INBUXA_METRICS_PROMETHEUS_SECRET_FILE, value: /run/secrets/metrics/password"' \
+check 'doc all Deployment x-hearth-mail | grep -q "HEARTH_MAIL_METRICS_PROMETHEUS_SECRET_FILE, value: /run/secrets/metrics/password"' \
   "metrics on: the server reads the scrape password from the mounted Secret"
 sm=$(doc all ServiceMonitor x-hearth-mail)
 check 'grep -q "path: /metrics/prometheus" <<<"$sm" && grep -q "release: prom" <<<"$sm" && grep -q "app.kubernetes.io/component: metrics" <<<"$sm"' \
@@ -121,11 +119,9 @@ check '(for p in 25 465 587 143 993 995 4190 443 8080; do grep -q "port: $p}" <<
   "the server's policy lets in the mail ports and 8080"
 check 'grep -q "protocol: UDP, port: 53" <<<"$np" && grep -q "protocol: TCP, port: 53" <<<"$np" && grep -q "port: 5432}" <<<"$np" && grep -q "kubernetes.io/metadata.name: hearth" <<<"$np"' \
   "the server's policy lets out DNS on UDP and TCP, PostgreSQL and the extra rule"
-check 'doc all Deployment x-hearth-mail | grep -q "INBUXA_HEARTH_URL, value: \"http://hearth.hearth.svc.cluster.local:8081\"" && doc all Deployment x-hearth-mail | grep -q "INBUXA_HEARTH_KEY_FILE, value: /run/secrets/hearth/hearth-key" && doc all Deployment x-hearth-mail | grep -q "secretName: hearth-key"' \
+check 'doc all Deployment x-hearth-mail | grep -q "HEARTH_MAIL_HEARTH_URL, value: \"http://hearth.hearth.svc.cluster.local:8081\"" && doc all Deployment x-hearth-mail | grep -q "HEARTH_MAIL_HEARTH_KEY_FILE, value: /run/secrets/hearth/hearth-key" && doc all Deployment x-hearth-mail | grep -q "secretName: hearth-key"' \
   "the channel to Hearth on: its URL and key file set, the key mounted"
-check '! grep -q "INBUXA_HEARTH\|CONTACTS_LOOKUP" "$work/default.yaml"' "the channel to Hearth off: neither setting"
-check 'doc all NetworkPolicy x-hearth-mail-admin | grep -q "policyTypes: \[Ingress\]"' \
-  "the admin console's policy limits ingress only"
+check '! grep -q "HEARTH_MAIL_HEARTH\|CONTACTS_LOOKUP" "$work/default.yaml"' "the channel to Hearth off: neither setting"
 
 # ------------------------------------------------------------ refusals ----
 refused() { ! "$HELM" template x "$CHART" "$@" >/dev/null 2>&1; }

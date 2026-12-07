@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: the store version mark. A store without it gets it on start, a
+//! Hearth Mail: the store version mark. A store without it gets it on start, a
 //! marked store is left alone, and a store marked by a newer release is
 //! refused before anything is written to it. A store opened for the first
 //! time has upstream's web interface switched off (docs/spec/import-0.16.md).
@@ -14,19 +14,19 @@
 
 use crate::utils::server::TestServerBuilder;
 use common::{
-    INBUXA_STORE_VERSION, INBUXA_STORE_VERSION_KEY, Server,
+    HEARTH_MAIL_STORE_VERSION, HEARTH_MAIL_STORE_VERSION_KEY, Server,
     manager::first_party::disable_imported_web_interface,
 };
 use futures::FutureExt;
-use inbuxa_features::audit::{Action, Actor, AuditLog, Outcome, Record, Target, log};
+use hearth_mail_features::audit::{Action, Actor, AuditLog, Outcome, Record, Target, log};
 use registry::{
     schema::{prelude::ObjectInner, structs::Application},
     types::map::Map,
 };
 use std::{panic::AssertUnwindSafe, time::Duration};
 use store::{
-    Deserialize, InMemoryStore, IterateParams, SUBSPACE_AUDIT, SUBSPACE_HOLDS, SUBSPACE_INBUXA,
-    SUBSPACE_JOURNAL, SUBSPACE_UNDELETE, SerializeInfallible, Store, ValueKey,
+    Deserialize, InMemoryStore, IterateParams, SUBSPACE_AUDIT, SUBSPACE_HEARTH_MAIL,
+    SUBSPACE_HOLDS, SUBSPACE_JOURNAL, SUBSPACE_UNDELETE, SerializeInfallible, Store, ValueKey,
     dispatch::lookup::KeyValue,
     registry::{bootstrap::Bootstrap, write::RegistryWrite},
     write::{AnyClass, AnyKey, BatchBuilder, InMemoryClass, Operation, ValueClass, ValueOp, now},
@@ -39,8 +39,8 @@ async fn read_mark(server: &Server) -> Option<u32> {
     server
         .store()
         .get_value::<u32>(AnyKey {
-            subspace: SUBSPACE_INBUXA,
-            key: INBUXA_STORE_VERSION_KEY.to_vec(),
+            subspace: SUBSPACE_HEARTH_MAIL,
+            key: HEARTH_MAIL_STORE_VERSION_KEY.to_vec(),
         })
         .await
         .unwrap()
@@ -48,8 +48,8 @@ async fn read_mark(server: &Server) -> Option<u32> {
 
 async fn write_mark(server: &Server, version: Option<u32>) {
     let class = ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
-        key: INBUXA_STORE_VERSION_KEY.to_vec(),
+        subspace: SUBSPACE_HEARTH_MAIL,
+        key: HEARTH_MAIL_STORE_VERSION_KEY.to_vec(),
     });
     let mut batch = BatchBuilder::new();
     match version {
@@ -73,14 +73,14 @@ async fn store_version() {
     // A store from before the mark (or from Stalwart) gets it on start.
     write_mark(server, None).await;
     migration::try_migrate(server).await.unwrap();
-    assert_eq!(read_mark(server).await, Some(INBUXA_STORE_VERSION));
+    assert_eq!(read_mark(server).await, Some(HEARTH_MAIL_STORE_VERSION));
 
     // Starting again leaves it as it is.
     migration::try_migrate(server).await.unwrap();
-    assert_eq!(read_mark(server).await, Some(INBUXA_STORE_VERSION));
+    assert_eq!(read_mark(server).await, Some(HEARTH_MAIL_STORE_VERSION));
 
     // A store marked by a newer release is refused, and the mark stays.
-    let newer = INBUXA_STORE_VERSION + 1;
+    let newer = HEARTH_MAIL_STORE_VERSION + 1;
     write_mark(server, Some(newer)).await;
     let result = AssertUnwindSafe(migration::try_migrate(server))
         .catch_unwind()
@@ -89,7 +89,7 @@ async fn store_version() {
     assert_eq!(read_mark(server).await, Some(newer));
 
     // Put back, so the store is usable again.
-    write_mark(server, Some(INBUXA_STORE_VERSION)).await;
+    write_mark(server, Some(HEARTH_MAIL_STORE_VERSION)).await;
     migration::try_migrate(server).await.unwrap();
 
     layout_step_1_2(server).await;
@@ -161,7 +161,7 @@ async fn layout_step_1_2(server: &Server) {
 
     write_mark(server, Some(1)).await;
     migration::try_migrate(server).await.unwrap();
-    assert_eq!(read_mark(server).await, Some(INBUXA_STORE_VERSION));
+    assert_eq!(read_mark(server).await, Some(HEARTH_MAIL_STORE_VERSION));
 
     for _ in 0..2 {
         assert_eq!(
@@ -204,7 +204,7 @@ async fn layout_step_1_2(server: &Server) {
         migration::layout::run_steps(server, server.registry().node_id())
             .await
             .unwrap();
-        assert_eq!(read_mark(server).await, Some(INBUXA_STORE_VERSION));
+        assert_eq!(read_mark(server).await, Some(HEARTH_MAIL_STORE_VERSION));
     }
 
     // The purge finds the moved expiry
@@ -238,7 +238,7 @@ async fn write_lease(server: &Server, node_id: u16, expires_at: u64) {
     let mut batch = BatchBuilder::new();
     batch.set(
         ValueClass::Any(AnyClass {
-            subspace: SUBSPACE_INBUXA,
+            subspace: SUBSPACE_HEARTH_MAIL,
             key: migration::layout::LAYOUT_LEASE_KEY.to_vec(),
         }),
         [node_id.to_be_bytes().as_slice(), &expires_at.to_be_bytes()].concat(),
@@ -250,7 +250,7 @@ async fn lease_held(server: &Server) -> bool {
     // A lease is a node id and an expiry, so it's read as it is
     get_raw(
         server.store(),
-        SUBSPACE_INBUXA,
+        SUBSPACE_HEARTH_MAIL,
         migration::layout::LAYOUT_LEASE_KEY,
     )
     .await
@@ -273,7 +273,7 @@ async fn layout_lease(server: &Server) {
         "ran the steps under another node's lease"
     );
     assert_eq!(read_mark(server).await, Some(1));
-    write_mark(server, Some(INBUXA_STORE_VERSION)).await;
+    write_mark(server, Some(HEARTH_MAIL_STORE_VERSION)).await;
     tokio::time::timeout(Duration::from_secs(15), waiting)
         .await
         .expect("still waiting after the mark moved")
@@ -290,7 +290,7 @@ async fn layout_lease(server: &Server) {
     .await
     .expect("an expired lease was not taken over")
     .unwrap();
-    assert_eq!(read_mark(server).await, Some(INBUXA_STORE_VERSION));
+    assert_eq!(read_mark(server).await, Some(HEARTH_MAIL_STORE_VERSION));
     assert!(!lease_held(server).await, "lease not released");
 
     // Two nodes together
@@ -306,11 +306,11 @@ async fn layout_lease(server: &Server) {
             .unwrap()
             .unwrap();
     }
-    assert_eq!(read_mark(server).await, Some(INBUXA_STORE_VERSION));
+    assert_eq!(read_mark(server).await, Some(HEARTH_MAIL_STORE_VERSION));
     assert!(!lease_held(server).await, "lease not released");
 }
 
-// inbuxa: K-C9: `--upgrade-plan` names the steps an upgrade would run and
+// Hearth Mail: K-C9: `--upgrade-plan` names the steps an upgrade would run and
 // whether one needs every other node stopped, and writes nothing.
 async fn upgrade_plan(server: &Server) {
     use migration::UpgradePlan;
@@ -326,10 +326,10 @@ async fn upgrade_plan(server: &Server) {
         other => panic!("expected steps, got {other:?}"),
     };
 
-    write_mark(server, Some(INBUXA_STORE_VERSION)).await;
+    write_mark(server, Some(HEARTH_MAIL_STORE_VERSION)).await;
     assert_eq!(
         steps(migration::upgrade_plan(server).await.unwrap()),
-        (INBUXA_STORE_VERSION, vec![])
+        (HEARTH_MAIL_STORE_VERSION, vec![])
     );
 
     // From 2026.x (layout 1): both steps, the second not rolling-safe
@@ -346,29 +346,29 @@ async fn upgrade_plan(server: &Server) {
         (2, vec![(2, false)])
     );
 
-    write_mark(server, Some(INBUXA_STORE_VERSION + 1)).await;
+    write_mark(server, Some(HEARTH_MAIL_STORE_VERSION + 1)).await;
     assert_eq!(
         migration::upgrade_plan(server).await.unwrap(),
-        UpgradePlan::Newer(INBUXA_STORE_VERSION + 1)
+        UpgradePlan::Newer(HEARTH_MAIL_STORE_VERSION + 1)
     );
 
-    write_mark(server, Some(INBUXA_STORE_VERSION)).await;
+    write_mark(server, Some(HEARTH_MAIL_STORE_VERSION)).await;
 }
 
-// inbuxa: K-S3: `--upgrade-store` upgrades and stops; it changes nothing on
+// Hearth Mail: K-S3: `--upgrade-store` upgrades and stops; it changes nothing on
 // a current store, and refuses, rather than waits, while another node holds
 // the lease.
 async fn upgrade_store_only(server: &Server) {
     use migration::layout::Outcome;
 
     // Current: nothing to do, twice over
-    write_mark(server, Some(INBUXA_STORE_VERSION)).await;
+    write_mark(server, Some(HEARTH_MAIL_STORE_VERSION)).await;
     for _ in 0..2 {
         assert_eq!(
             migration::upgrade_store(server).await.unwrap(),
             Outcome::Current
         );
-        assert_eq!(read_mark(server).await, Some(INBUXA_STORE_VERSION));
+        assert_eq!(read_mark(server).await, Some(HEARTH_MAIL_STORE_VERSION));
     }
 
     // Another node holds the lease: refused at once, and its lease is left
@@ -398,7 +398,7 @@ async fn upgrade_store_only(server: &Server) {
         migration::upgrade_store(server).await.unwrap(),
         Outcome::Upgraded { from: 1 }
     );
-    assert_eq!(read_mark(server).await, Some(INBUXA_STORE_VERSION));
+    assert_eq!(read_mark(server).await, Some(HEARTH_MAIL_STORE_VERSION));
     assert!(!lease_held(server).await, "lease not released");
     assert_eq!(
         migration::upgrade_store(server).await.unwrap(),
@@ -568,7 +568,7 @@ async fn back_to_v2(store: &Store) {
         for (key, value) in rows(store, subspace).await {
             let mut old = vec![letter];
             old.extend_from_slice(&key);
-            set_raw(store, SUBSPACE_INBUXA, &old, &value).await;
+            set_raw(store, SUBSPACE_HEARTH_MAIL, &old, &value).await;
             clear_raw(store, subspace, &key).await;
         }
     }
@@ -576,8 +576,8 @@ async fn back_to_v2(store: &Store) {
 
 /// The rows left in `_` under the moved letters, but for the settings that
 /// stay.
-async fn left_in_inbuxa(store: &Store) -> Vec<Vec<u8>> {
-    rows(store, SUBSPACE_INBUXA)
+async fn left_in_hearth_mail(store: &Store) -> Vec<Vec<u8>> {
+    rows(store, SUBSPACE_HEARTH_MAIL)
         .await
         .into_iter()
         .map(|(key, _)| key)
@@ -647,15 +647,15 @@ async fn layout_step_2_3(server: &Server) {
     )
     .await;
     // Settings and another feature's key, which stay in `_`
-    set_raw(store, SUBSPACE_INBUXA, b"Ls", b"{\"keepFor\":100}").await;
+    set_raw(store, SUBSPACE_HEARTH_MAIL, b"Ls", b"{\"keepFor\":100}").await;
     set_raw(
         store,
-        SUBSPACE_INBUXA,
+        SUBSPACE_HEARTH_MAIL,
         b"Jj\x00\x00\x00\x01",
         b"{\"journal\":\"def\"}",
     )
     .await;
-    set_raw(store, SUBSPACE_INBUXA, b"Kl\x00\x00\x00\x05", b"lock").await;
+    set_raw(store, SUBSPACE_HEARTH_MAIL, b"Kl\x00\x00\x00\x05", b"lock").await;
     let audit_rows = rows(store, SUBSPACE_AUDIT).await;
     let mut expected = Vec::new();
     for (subspace, _) in MOVED {
@@ -676,35 +676,35 @@ async fn layout_step_2_3(server: &Server) {
     back_to_v2(store).await;
     assert!(rows(store, SUBSPACE_AUDIT).await.is_empty());
     assert_eq!(
-        left_in_inbuxa(store).await.len(),
+        left_in_hearth_mail(store).await.len(),
         expected.iter().map(Vec::len).sum::<usize>()
     );
     write_mark(server, Some(2)).await;
     migration::try_migrate(server).await.unwrap();
-    assert_eq!(read_mark(server).await, Some(INBUXA_STORE_VERSION));
+    assert_eq!(read_mark(server).await, Some(HEARTH_MAIL_STORE_VERSION));
     assert_eq!(moved_rows(store.clone()).await, expected);
-    assert!(left_in_inbuxa(store).await.is_empty(), "left in _");
+    assert!(left_in_hearth_mail(store).await.is_empty(), "left in _");
     assert!(
         get_raw(
             store,
-            SUBSPACE_INBUXA,
+            SUBSPACE_HEARTH_MAIL,
             migration::fork_subspaces::CHECKED_KEY
         )
         .await
         .is_none()
     );
     assert_eq!(
-        get_raw(store, SUBSPACE_INBUXA, b"Ls").await.as_deref(),
+        get_raw(store, SUBSPACE_HEARTH_MAIL, b"Ls").await.as_deref(),
         Some(&b"{\"keepFor\":100}"[..])
     );
     assert_eq!(
-        get_raw(store, SUBSPACE_INBUXA, b"Jj\x00\x00\x00\x01")
+        get_raw(store, SUBSPACE_HEARTH_MAIL, b"Jj\x00\x00\x00\x01")
             .await
             .as_deref(),
         Some(&b"{\"journal\":\"def\"}"[..])
     );
     assert_eq!(
-        get_raw(store, SUBSPACE_INBUXA, b"Kl\x00\x00\x00\x05")
+        get_raw(store, SUBSPACE_HEARTH_MAIL, b"Kl\x00\x00\x00\x05")
             .await
             .as_deref(),
         Some(&b"lock"[..])
@@ -730,18 +730,18 @@ async fn layout_step_2_3(server: &Server) {
     migration::layout::run_steps(server, server.registry().node_id())
         .await
         .unwrap();
-    assert_eq!(read_mark(server).await, Some(INBUXA_STORE_VERSION));
+    assert_eq!(read_mark(server).await, Some(HEARTH_MAIL_STORE_VERSION));
     assert_eq!(moved_rows(store.clone()).await, expected);
 
     // A run that stopped while deleting: copies checked, some originals left
     for (key, value) in &expected[2] {
         let mut old = vec![b'H'];
         old.extend_from_slice(key);
-        set_raw(store, SUBSPACE_INBUXA, &old, value).await;
+        set_raw(store, SUBSPACE_HEARTH_MAIL, &old, value).await;
     }
     set_raw(
         store,
-        SUBSPACE_INBUXA,
+        SUBSPACE_HEARTH_MAIL,
         migration::fork_subspaces::CHECKED_KEY,
         &[1],
     )
@@ -751,11 +751,11 @@ async fn layout_step_2_3(server: &Server) {
         .await
         .unwrap();
     assert_eq!(moved_rows(store.clone()).await, expected);
-    assert!(left_in_inbuxa(store).await.is_empty());
+    assert!(left_in_hearth_mail(store).await.is_empty());
     assert!(
         get_raw(
             store,
-            SUBSPACE_INBUXA,
+            SUBSPACE_HEARTH_MAIL,
             migration::fork_subspaces::CHECKED_KEY
         )
         .await
@@ -765,15 +765,15 @@ async fn layout_step_2_3(server: &Server) {
     // A key nobody claims stops the step before it changes anything
     back_to_v2(store).await;
     write_mark(server, Some(2)).await;
-    let before = rows(store, SUBSPACE_INBUXA).await;
-    set_raw(store, SUBSPACE_INBUXA, b"Zz", b"?").await;
+    let before = rows(store, SUBSPACE_HEARTH_MAIL).await;
+    set_raw(store, SUBSPACE_HEARTH_MAIL, b"Zz", b"?").await;
     let err = migration::layout::run_steps(server, server.registry().node_id())
         .await
         .unwrap_err();
     assert!(format!("{err:?}").contains("Zz"), "{err:?}");
     assert_eq!(read_mark(server).await, Some(2));
-    clear_raw(store, SUBSPACE_INBUXA, b"Zz").await;
-    assert_eq!(rows(store, SUBSPACE_INBUXA).await, before);
+    clear_raw(store, SUBSPACE_HEARTH_MAIL, b"Zz").await;
+    assert_eq!(rows(store, SUBSPACE_HEARTH_MAIL).await, before);
     assert!(rows(store, SUBSPACE_AUDIT).await.is_empty());
 
     // A copy that doesn't match its originals stops it with nothing deleted
@@ -787,7 +787,7 @@ async fn layout_step_2_3(server: &Server) {
     assert!(format!("{err:?}").contains("audit log"), "{err:?}");
     assert_eq!(read_mark(server).await, Some(2));
     assert_eq!(
-        rows(store, SUBSPACE_INBUXA).await,
+        rows(store, SUBSPACE_HEARTH_MAIL).await,
         before,
         "deleted after a mismatch"
     );
@@ -797,7 +797,7 @@ async fn layout_step_2_3(server: &Server) {
     migration::layout::run_steps(server, server.registry().node_id())
         .await
         .unwrap();
-    assert_eq!(read_mark(server).await, Some(INBUXA_STORE_VERSION));
+    assert_eq!(read_mark(server).await, Some(HEARTH_MAIL_STORE_VERSION));
     expected.iter_mut().for_each(|rows| rows.sort());
     let mut after = moved_rows(store.clone()).await;
     after.iter_mut().for_each(|rows| rows.sort());
@@ -811,7 +811,7 @@ async fn layout_step_2_3(server: &Server) {
         key.extend_from_slice(&n.to_be_bytes());
         batch.set(
             ValueClass::Any(AnyClass {
-                subspace: SUBSPACE_INBUXA,
+                subspace: SUBSPACE_HEARTH_MAIL,
                 key,
             }),
             n.to_be_bytes().to_vec(),
@@ -833,7 +833,7 @@ async fn layout_step_2_3(server: &Server) {
         .collect::<Vec<_>>();
     assert_eq!(notes.len(), many as usize);
     assert!(notes.iter().all(|(key, value)| key[1..] == value[..]));
-    assert!(left_in_inbuxa(store).await.is_empty());
+    assert!(left_in_hearth_mail(store).await.is_empty());
 
     // Clean up
     for (subspace, _) in MOVED {
@@ -842,6 +842,6 @@ async fn layout_step_2_3(server: &Server) {
         }
     }
     for key in [&b"Ls"[..], b"Jj\x00\x00\x00\x01", b"Kl\x00\x00\x00\x05"] {
-        clear_raw(store, SUBSPACE_INBUXA, key).await;
+        clear_raw(store, SUBSPACE_HEARTH_MAIL, key).await;
     }
 }

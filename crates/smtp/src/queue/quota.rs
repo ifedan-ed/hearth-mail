@@ -65,7 +65,7 @@ impl HasQueueQuota for Server {
 
         if !self.core.smtp.queue.quota.rcpt_domain.is_empty() {
             for quota in &self.core.smtp.queue.quota.rcpt_domain {
-                // inbuxa: each quota counts every domain once; a set shared
+                // Hearth Mail: each quota counts every domain once; a set shared
                 // by all of them left every quota after the first unchecked
                 let mut seen_domains = AHashSet::new();
                 for (rcpt_idx, rcpt) in message.message.recipients.iter().enumerate() {

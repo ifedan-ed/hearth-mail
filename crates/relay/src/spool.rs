@@ -19,7 +19,7 @@ use crate::{
     changelog::Changelog,
     state::{set_private, sync_dir, write_atomic},
 };
-use inbuxa_relay_proto::{
+use hearth_mail_relay_proto::{
     seal::Sealer,
     time,
     types::{DoorCheck, Envelope, Inbound, InboundState, Session, Verdict},
@@ -135,7 +135,7 @@ impl Spool {
                 {
                     Some(meta) => meta,
                     None => {
-                        eprintln!("inbuxa-relay: unreadable spool entry {id}, skipped");
+                        eprintln!("hearth-mail-relay: unreadable spool entry {id}, skipped");
                         continue;
                     }
                 };
@@ -495,7 +495,7 @@ impl Incoming {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use inbuxa_relay_proto::{
+    use hearth_mail_relay_proto::{
         seal,
         types::{Address, Reply},
     };
@@ -523,8 +523,10 @@ mod tests {
     }
 
     fn dir(name: &str) -> PathBuf {
-        let d =
-            std::env::temp_dir().join(format!("inbuxa-relay-spool-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!(
+            "hearth-mail-relay-spool-{name}-{}",
+            std::process::id()
+        ));
         let _ = fs::remove_dir_all(&d);
         d
     }

@@ -41,7 +41,7 @@ pub struct Queue {
     pub urgent_refresh: bool,
     pub last_scan: Instant,
     pub last_full_scan: Instant,
-    /// inbuxa: whether this node's role included outboundMta when last
+    /// Hearth Mail: whether this node's role included outboundMta when last
     /// checked (None before the first check)
     pub role_enabled: Option<bool>,
 }
@@ -76,7 +76,7 @@ impl SpawnQueue for mpsc::Receiver<QueueEvent> {
 const BACK_PRESSURE_WARN_INTERVAL: Duration = Duration::from_secs(60);
 const MIN_SCAN_INTERVAL: Duration = Duration::from_millis(100);
 const FULL_SCAN_INTERVAL: Duration = Duration::from_secs(QUEUE_REFRESH / 2);
-/// inbuxa: how often a node without the outbound MTA role looks at its role
+/// Hearth Mail: how often a node without the outbound MTA role looks at its role
 /// again when nothing else wakes it (a settings reload does)
 const ROLE_RECHECK_INTERVAL: Duration = Duration::from_secs(30);
 
@@ -136,7 +136,7 @@ impl Queue {
                 continue;
             }
 
-            // inbuxa: follow the node's role live. Without outboundMta the
+            // Hearth Mail: follow the node's role live. Without outboundMta the
             // queue claims nothing new; deliveries already running finish
             // and report back as usual, releasing their locks. When the role
             // comes back, the whole queue is scanned at once.

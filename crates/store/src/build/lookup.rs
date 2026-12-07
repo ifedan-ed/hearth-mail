@@ -51,7 +51,7 @@ impl LookupStores {
                 LookupStore::RedisCluster(redis_cluster_store) => {
                     crate::backend::redis::RedisStore::open_cluster(redis_cluster_store).await
                 }
-                // inbuxa: ST-28
+                // Hearth Mail: ST-28
                 LookupStore::Sharded(sharded) => {
                     let mut warnings = Vec::new();
                     let result = crate::backend::scaleout::ShardedInMemoryStore::open(

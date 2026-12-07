@@ -81,7 +81,7 @@ impl SearchIndexTask for Server {
                             build_email_document(self, account_id, document_id).await
                         }
                         IndexDocumentType::File => {
-                            // File indexing not implemented yet. inbuxa: still
+                            // File indexing not implemented yet. Hearth Mail: still
                             // one result per task: update_tasks pairs them by
                             // position, and a missing one shifts every result
                             // after it onto the wrong task
@@ -485,7 +485,7 @@ async fn build_tracing_span_document(
     )))
 }
 
-/// inbuxa: MON-16: the search document for a stored trace.
+/// Hearth Mail: MON-16: the search document for a stored trace.
 ///
 /// The event type and queue id columns are integers on every search backend
 /// (BIGINT on PostgreSQL and MySQL, long on Elasticsearch), and each holds a
@@ -598,15 +598,15 @@ async fn delete_email_metadata(
                 .caused_by(trc::location!())?;
             metadata.unindex(batch);
 
-            // inbuxa: UD-1, UD-4: a message noted at deletion is archived
+            // Hearth Mail: UD-1, UD-4: a message noted at deletion is archived
             let root = metadata.contents.first().and_then(|c| c.parts.first());
             let blob_hash = BlobHash::from(&metadata.blob_hash);
-            let archived = inbuxa_features::undelete::email::archive(
+            let archived = hearth_mail_features::undelete::email::archive(
                 &server.core.storage.data,
                 server.registry(),
                 account_id,
                 document_id,
-                inbuxa_features::undelete::email::Summary {
+                hearth_mail_features::undelete::email::Summary {
                     blob_hash: blob_hash.clone(),
                     from: root.and_then(|part| part.from()),
                     subject: root.and_then(|part| part.subject()),
@@ -615,9 +615,9 @@ async fn delete_email_metadata(
             )
             .await
             .caused_by(trc::location!())?;
-            // inbuxa: UD-14a: with no archived copy, its spam-sample holds end
+            // Hearth Mail: UD-14a: with no archived copy, its spam-sample holds end
             if !archived {
-                inbuxa_features::undelete::samples::release(
+                hearth_mail_features::undelete::samples::release(
                     &server.core.storage.data,
                     account_id,
                     &blob_hash,

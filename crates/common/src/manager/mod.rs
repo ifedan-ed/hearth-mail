@@ -17,19 +17,19 @@ use utils::HttpLimitResponse;
 
 pub mod application;
 pub mod backup;
-pub mod blob_moves; // inbuxa: blob-store-change spec, a blob store that moved
+pub mod blob_moves; // Hearth Mail: blob-store-change spec, a blob store that moved
 pub mod boot;
-pub mod check; // inbuxa: K-C5, --check
-pub mod compliance_roles; // inbuxa: personal-data catalog, the compliance roles
+pub mod check; // Hearth Mail: K-C5, --check
+pub mod compliance_roles; // Hearth Mail: personal-data catalog, the compliance roles
 pub mod console;
 pub mod defaults;
-pub mod defaults_lease; // inbuxa: #436, one node at a time sets up the defaults
+pub mod defaults_lease; // Hearth Mail: #436, one node at a time sets up the defaults
 pub mod first_party;
-pub mod granted_permissions; // inbuxa: permissions added after roles were stored
-pub mod listener_ports; // inbuxa: K-S1, default listener ports from the environment
+pub mod granted_permissions; // Hearth Mail: permissions added after roles were stored
+pub mod listener_ports; // Hearth Mail: K-S1, default listener ports from the environment
 pub mod restore;
 pub mod shipped_limits; // Hearth Mail: limits earlier versions shipped, removed once
-pub mod spam_rules; // inbuxa: rules bundled with the server
+pub mod spam_rules; // Hearth Mail: rules bundled with the server
 pub mod store_support; // Hearth Mail: which stores this build supports, checked at start
 #[cfg(target_os = "linux")]
 pub mod systemd;

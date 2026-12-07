@@ -17,7 +17,7 @@ use crate::{
     events::data,
     spool::{Incoming, Meta},
 };
-use inbuxa_relay_proto::{
+use hearth_mail_relay_proto::{
     recipient::Lookup,
     time,
     types::{
@@ -120,7 +120,7 @@ impl TlsCache {
                 Some(config)
             }
             Err(e) => {
-                eprintln!("inbuxa-relay: STARTTLS is off: {e}");
+                eprintln!("hearth-mail-relay: STARTTLS is off: {e}");
                 None
             }
         }
@@ -146,7 +146,7 @@ pub async fn serve(app: Arc<App>) {
             let keep = wanted.contains(addr) && !task.is_finished();
             if !keep {
                 task.abort();
-                eprintln!("inbuxa-relay: port 25 closed on {addr}");
+                eprintln!("hearth-mail-relay: port 25 closed on {addr}");
             }
             keep
         });
@@ -156,7 +156,7 @@ pub async fn serve(app: Arc<App>) {
             }
             match TcpListener::bind(addr).await {
                 Ok(listener) => {
-                    eprintln!("inbuxa-relay: SMTP listening on {addr}");
+                    eprintln!("hearth-mail-relay: SMTP listening on {addr}");
                     let app = app.clone();
                     let tls = tls.clone();
                     listeners.insert(addr, tokio::spawn(accept_loop(app, tls, listener)));
@@ -987,8 +987,10 @@ mod tests {
     use crate::state::{Identity, JoinStage, Paths};
 
     fn test_app(name: &str, settings: RelaySettings) -> (std::path::PathBuf, Arc<App>) {
-        let dir =
-            std::env::temp_dir().join(format!("inbuxa-relay-smtp-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "hearth-mail-relay-smtp-{name}-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         let paths = Paths::new(&dir);
         paths.create_dirs().unwrap();
@@ -1141,7 +1143,7 @@ mod tests {
     /// don't.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn mail_being_received_counts_toward_the_spool_cap() {
-        let (_, public) = inbuxa_relay_proto::seal::generate_keypair();
+        let (_, public) = hearth_mail_relay_proto::seal::generate_keypair();
         let settings = RelaySettings {
             spool_max_bytes: 1024 * 1024,
             max_message_size: 1024 * 1024,

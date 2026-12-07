@@ -5,7 +5,7 @@
  */
 
 //! "Explain this": the local model explains something in the admin console
-//! (`inbuxa-drafts/specs/ai-explain.md`, EX-1 to EX-21). This module holds
+//! (`hearth-mail-drafts/specs/ai-explain.md`, EX-1 to EX-21). This module holds
 //! the rules: what may be asked about (EX-8), what the model is told (EX-5 to
 //! EX-7), and how its answer is trimmed (EX-12). The server reads the data
 //! and makes the call.
@@ -38,7 +38,7 @@ pub const MAX_VALUE_CHARS: usize = 512;
 pub const MAX_TAGS: usize = 200;
 
 /// What the administrator asked about (the `subject` of an
-/// `inbuxa:Explanation`).
+/// `hearth-mail:Explanation`).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Subject {
     DeliveryFailure {

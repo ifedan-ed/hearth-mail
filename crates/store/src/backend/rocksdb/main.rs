@@ -97,8 +97,8 @@ impl RocksDbStore {
             (SUBSPACE_TELEMETRY_METRIC, CfProfile::Scan),
             (SUBSPACE_SEARCH_INDEX, CfProfile::Scan),
             (SUBSPACE_SPAM_SAMPLES, CfProfile::Churn),
-            (crate::SUBSPACE_INBUXA, CfProfile::PointLookup), // inbuxa: masked email
-            // inbuxa: SL-16: the fork's large data, from layout version 3
+            (crate::SUBSPACE_HEARTH_MAIL, CfProfile::PointLookup), // Hearth Mail: masked email
+            // Hearth Mail: SL-16: the fork's large data, from layout version 3
             (crate::SUBSPACE_AUDIT, CfProfile::Scan),
             (crate::SUBSPACE_JOURNAL, CfProfile::Scan),
             (crate::SUBSPACE_HOLDS, CfProfile::PointLookup),
@@ -113,7 +113,7 @@ impl RocksDbStore {
             ));
         }
 
-        // inbuxa: SL-20: the legacy `v` and `c` are opened only where they
+        // Hearth Mail: SL-20: the legacy `v` and `c` are opened only where they
         // still exist, for store layout step 2 -> 3 to drop. RocksDB won't
         // open a database without every column family it has.
         let existing = rocksdb::DB::list_cf(&Options::default(), &idx_path).unwrap_or_default();
@@ -157,7 +157,7 @@ impl RocksDbStore {
         })))
     }
 
-    /// inbuxa: SL-20: drops the legacy `v` and `c` column families where
+    /// Hearth Mail: SL-20: drops the legacy `v` and `c` column families where
     /// they exist, and returns how many it dropped.
     pub(crate) async fn drop_legacy_subspaces(&self) -> trc::Result<u64> {
         let db = self.db.clone();
@@ -274,11 +274,12 @@ fn cf_options(profile: CfProfile, cache: &Cache, write_buffer_size: usize) -> Op
 mod tests {
     use super::*;
 
-    // inbuxa: SL-20: a store from before step 2 -> 3 has `v` and `c`. It
+    // Hearth Mail: SL-20: a store from before step 2 -> 3 has `v` and `c`. It
     // still opens, the step drops them, and it opens again without them.
     #[tokio::test]
     async fn legacy_column_families_are_dropped() {
-        let dir = std::env::temp_dir().join(format!("inbuxa-legacy-cf-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hearth-mail-legacy-cf-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         {
             let mut opts = Options::default();

@@ -94,7 +94,7 @@ impl<T: SessionStream> Session<T> {
             }
         }
 
-        // inbuxa: a FETCH that marks messages \Seen changes the mailbox
+        // Hearth Mail: a FETCH that marks messages \Seen changes the mailbox
         let kind = if mailbox.is_select
             && ops.iter().any(|op| {
                 op.as_ref()
@@ -143,7 +143,7 @@ impl<T: SessionStream> Session<T> {
     }
 }
 
-// inbuxa: errs on the side of a write; a header-only section counts too
+// Hearth Mail: errs on the side of a write; a header-only section counts too
 fn may_set_seen(attributes: &[Attribute]) -> bool {
     attributes.iter().any(|attribute| {
         matches!(
@@ -202,7 +202,7 @@ impl<T: SessionStream> SessionData<T> {
 
         // Convert state to modseq
         if let Some(changed_since) = arguments.changed_since {
-            // inbuxa: ST-7: a replica must have the state the client knows
+            // Hearth Mail: ST-7: a replica must have the state the client knows
             store::backend::scaleout::replica::present_change(self.account_id, changed_since);
             // Obtain changes since the modseq.
             let changelog = self
@@ -385,7 +385,7 @@ impl<T: SessionStream> SessionData<T> {
             .imap_ctx(&arguments.tag, trc::location!())?;
 
         for chunk in ids.chunks(READ_BATCH_SIZE) {
-            // inbuxa: the metadata of a batch of messages in one round trip,
+            // Hearth Mail: the metadata of a batch of messages in one round trip,
             // and the message data of those about to be marked \Seen in a
             // second, instead of one or two round trips per message
             let keys = chunk
@@ -956,7 +956,7 @@ impl AsImapDataItem for ArchivedMessageMetadata {
         let mut message = &self.contents[0];
         let mut root_part = None;
         let mut message_id = 0;
-        // inbuxa: a message stored with wrapped ids can list a part under
+        // Hearth Mail: a message stored with wrapped ids can list a part under
         // itself or under several multiparts, or nest itself, so a walk only
         // goes on to parts after the multipart and to messages after the
         // current one, and emits no more parts than the message has
@@ -1429,7 +1429,7 @@ mod tests {
         count
     }
 
-    // inbuxa: part ids and nested message ids stored as u16 wrapped for a
+    // Hearth Mail: part ids and nested message ids stored as u16 wrapped for a
     // message of more than 65,535 parts, so a multipart could list itself
     // or a nested message be the message itself, and BODYSTRUCTURE never
     // ended; a walk now only goes on to later parts and later messages, and

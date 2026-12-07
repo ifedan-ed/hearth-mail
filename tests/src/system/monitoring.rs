@@ -529,16 +529,16 @@ pub async fn test(test: &mut TestServer) {
     test.wait_for_tasks().await;
 }
 
-/// Acceptance test 26 (compat): INBUXA's settings read back as observed 1,
+/// Acceptance test 26 (compat): Hearth Mail's settings read back as observed 1,
 /// its stored history in the stripped encoding is skipped, not an error, and
 /// one purge past its age removes it. Run against a copy of its data with
-/// `INBUXA_COMPAT_ADMIN` (`name:password`), `NO_INSERT=1`, and the store's
+/// `HEARTH_MAIL_COMPAT_ADMIN` (`name:password`), `NO_INSERT=1`, and the store's
 /// `TMPDIR`/`STORE` pointing at the copy. The purge deletes history, so never
 /// point it at the live store.
 #[ignore]
 #[tokio::test(flavor = "multi_thread")]
 pub async fn monitoring_compat() {
-    let admin = std::env::var("INBUXA_COMPAT_ADMIN").expect("INBUXA_COMPAT_ADMIN");
+    let admin = std::env::var("HEARTH_MAIL_COMPAT_ADMIN").expect("HEARTH_MAIL_COMPAT_ADMIN");
     assert!(std::env::var("NO_INSERT").is_ok(), "NO_INSERT must be set");
     let test = TestServerBuilder::new("monitoring_compat")
         .await
@@ -555,7 +555,7 @@ pub async fn monitoring_compat() {
         Id::from(u32::MAX),
     );
 
-    admin.assert_authenticates("INBUXA_COMPAT_ADMIN").await;
+    admin.assert_authenticates("HEARTH_MAIL_COMPAT_ADMIN").await;
 
     // Observed 1: 30 and 90 days, hourly, both stores Default, no alerts
     let retention = admin

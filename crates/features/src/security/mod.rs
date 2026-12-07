@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! Security hardening INBUXA adds of its own.
+//! Security hardening Hearth Mail adds of its own.
 //!
 //! Unlike the rest of this crate, these are not rebuilds of anything upstream
-//! ships. The legacy-protocols switch is INBUXA's own design, specified in
+//! ships. The legacy-protocols switch is Hearth Mail's own design, specified in
 //! `legacy-protocols.md`.
 
 pub mod acceptance;

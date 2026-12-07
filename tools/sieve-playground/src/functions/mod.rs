@@ -179,7 +179,7 @@ mod tests {
         let script = Compiler::new()
             .register_functions(&mut super::register())
             .compile(
-                br#"require ["vnd.inbuxa.expressions", "variables"];
+                br#"require ["vnd.hearth-mail.expressions", "variables"];
                 let "a" "trim(' x ')";
                 let "b" "substring('hello', 1, 3)";
                 let "c" "split_n('a,b,c', ',', 1)";

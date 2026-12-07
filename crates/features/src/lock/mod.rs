@@ -11,7 +11,7 @@
 //! through real ACL grants on its containers (the sharing every protocol
 //! already honors), at a level the administrator chose.
 //!
-//! Kept in the fork's subspace (`store::SUBSPACE_INBUXA`). Every key starts
+//! Kept in the fork's subspace (`store::SUBSPACE_HEARTH_MAIL`). Every key starts
 //! with `K`, then one byte for the kind:
 //!
 //! - `l` + account: the lock, as JSON.
@@ -23,7 +23,7 @@
 
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
 use store::{
-    Deserialize, IterateParams, SUBSPACE_INBUXA, Serialize, Store, ValueKey,
+    Deserialize, IterateParams, SUBSPACE_HEARTH_MAIL, Serialize, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use trc::AddContext;
@@ -410,7 +410,7 @@ fn class(kind: u8, parts: &[u32]) -> ValueClass {
         key.extend_from_slice(&part.to_be_bytes());
     }
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }
@@ -575,7 +575,7 @@ mod tests {
             panic!()
         };
         assert_eq!(parse_key(&any.key, KIND_DELEGATE, 2), Some(vec![7, 9]));
-        let mut with_subspace = vec![SUBSPACE_INBUXA];
+        let mut with_subspace = vec![SUBSPACE_HEARTH_MAIL];
         with_subspace.extend_from_slice(&any.key);
         assert_eq!(
             parse_key(&with_subspace, KIND_DELEGATE, 2),

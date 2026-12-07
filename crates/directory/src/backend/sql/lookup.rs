@@ -202,7 +202,7 @@ impl SqlMappings {
     }
 }
 
-// inbuxa: #364: the recipient query, for the log line that explains a
+// Hearth Mail: #364: the recipient query, for the log line that explains a
 // refused recipient
 impl SqlDirectory {
     pub fn recipient_query(&self) -> String {

@@ -113,7 +113,7 @@ impl Diagnostic {
                 invalid.line_pos(),
                 format!("Unknown or invalid instruction {:?}", invalid.name()),
             ),
-            // inbuxa: 0.7 prints nothing for this one
+            // Hearth Mail: 0.7 prints nothing for this one
             RuntimeError::TooManyIncludes => {
                 (0, 0, "Too many nested includes".to_string())
             }

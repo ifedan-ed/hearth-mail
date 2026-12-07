@@ -24,7 +24,7 @@ use testcontainers::{
 };
 
 const HTTP_PORT: u16 = 11_310;
-const TOPIC: &str = "inbuxa-coordinator-test";
+const TOPIC: &str = "hearth-mail-coordinator-test";
 
 #[tokio::test(flavor = "multi_thread")]
 pub async fn coordinator_reconnect_tests() {

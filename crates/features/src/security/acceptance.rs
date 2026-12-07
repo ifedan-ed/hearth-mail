@@ -13,7 +13,7 @@
 //! sees that value, which the console compares. Acceptances are created and
 //! removed, never edited.
 //!
-//! Kept in the fork's subspace (`store::SUBSPACE_INBUXA`). Every key starts
+//! Kept in the fork's subspace (`store::SUBSPACE_HEARTH_MAIL`). Every key starts
 //! with `Q`, then one byte for the kind:
 //!
 //! - `a` + acceptance id (u32): the acceptance, as JSON.
@@ -23,7 +23,7 @@
 
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
 use store::{
-    Deserialize, IterateParams, SUBSPACE_INBUXA, Serialize, Store, ValueKey,
+    Deserialize, IterateParams, SUBSPACE_HEARTH_MAIL, Serialize, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass, assert::AssertValue},
 };
 use trc::AddContext;
@@ -144,7 +144,7 @@ fn class(id: u32) -> ValueClass {
     key.push(KIND_ACCEPTANCE);
     key.extend_from_slice(&id.to_be_bytes());
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }

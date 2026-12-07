@@ -1,15 +1,15 @@
-# Feature spec: inbuxa's own store layout, changed in steps
+# Feature spec: Hearth Mail's own store layout, changed in steps
 
 Status: approved direction, 2026-11-08 (John: "follow your recommendations").
-Not a rebuild (SPEC.md §4): inbuxa's own design.
+Not a rebuild (SPEC.md §4): Hearth Mail's own design.
 
 ## Provenance
 
 | Source | Used for |
 |---|---|
-| The store-independence decision (2026-10-29) and `docs/spec/import-0.16.md` | inbuxa owns its layout from 27.1. The Stalwart 0.16.27 layout is a frozen import format, not a promise |
-| This server's store mark (`INBUXA_STORE_VERSION`, key `Vs` in `_`, `crates/migration`) | Where a store's layout version lives, and the refusal of a newer one |
-| This server's in-memory store on SQL (`crates/store/src/dispatch/lookup.rs`) and the fork's subspace (`SUBSPACE_INBUXA`) | The two changes this spec makes |
+| The store-independence decision (2026-10-29) and `docs/spec/import-0.16.md` | Hearth Mail owns its layout from 27.1. The Stalwart 0.16.27 layout is a frozen import format, not a promise |
+| This server's store mark (`HEARTH_MAIL_STORE_VERSION`, key `Vs` in `_`, `crates/migration`) | Where a store's layout version lives, and the refusal of a newer one |
+| This server's in-memory store on SQL (`crates/store/src/dispatch/lookup.rs`) and the fork's subspace (`SUBSPACE_HEARTH_MAIL`) | The two changes this spec makes |
 
 Nothing here comes from Enterprise code or from upstream's 1.0 layout.
 
@@ -35,9 +35,9 @@ before January, else 27.7. Release candidates may carry it before then.
 - **SL-1.** `crates/migration` holds one function per step, keyed by the
   version it starts from. At boot the runner reads the mark, treats a
   missing mark on an existing store as 1, and runs every step from there up
-  to `INBUXA_STORE_VERSION`. It writes the mark right after each step's last
+  to `HEARTH_MAIL_STORE_VERSION`. It writes the mark right after each step's last
   write; SL-2 makes a step that stopped before the mark safe to run again. A
-  new install is marked at `INBUXA_STORE_VERSION` straight away. The steps
+  new install is marked at `HEARTH_MAIL_STORE_VERSION` straight away. The steps
   are in `crates/migration/src/layout.rs`.
 - **SL-2.** Every step can run twice safely. A step interrupted half-way
   runs again from the start on the next boot and comes to the same result.
@@ -147,7 +147,7 @@ can't place, before it writes anything. The table is `OWNERS` in
 | `B` | first boot defaults | stays |
 | `C` | account snapshots | stays |
 | `D` | deliverability reports | stays |
-| `E` | inbuxa relay | stays |
+| `E` | Hearth Mail relay | stays |
 | `F` | front ends | stays |
 | `G` | scheduled reports | stays |
 | `H` | legal holds (`h`, `o`, `e`) | moves to `ib_holds` (0x82) |

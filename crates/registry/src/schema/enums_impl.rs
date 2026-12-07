@@ -5507,7 +5507,7 @@ impl<'de> serde::Deserialize<'de> for Locale {
     }
 }
 
-// inbuxa: #456
+// Hearth Mail: #456
 impl EnumImpl for LogFormat {
     fn parse(value: &str) -> Option<Self> {
         hashify::tiny_map! {
@@ -6544,7 +6544,7 @@ impl EnumImpl for MtaRouteType {
             b"Mx" => MtaRouteType::Mx,
             b"Relay" => MtaRouteType::Relay,
             b"Local" => MtaRouteType::Local,
-            b"InbuxaRelay" => MtaRouteType::InbuxaRelay,
+            b"HearthMailRelay" => MtaRouteType::HearthMailRelay,
         }
     }
 
@@ -6553,7 +6553,7 @@ impl EnumImpl for MtaRouteType {
             MtaRouteType::Mx => "Mx",
             MtaRouteType::Relay => "Relay",
             MtaRouteType::Local => "Local",
-            MtaRouteType::InbuxaRelay => "InbuxaRelay",
+            MtaRouteType::HearthMailRelay => "HearthMailRelay",
         }
     }
 
@@ -6566,7 +6566,7 @@ impl EnumImpl for MtaRouteType {
             0 => Some(MtaRouteType::Mx),
             1 => Some(MtaRouteType::Relay),
             2 => Some(MtaRouteType::Local),
-            3 => Some(MtaRouteType::InbuxaRelay),
+            3 => Some(MtaRouteType::HearthMailRelay),
             _ => None,
         }
     }
@@ -10255,8 +10255,8 @@ impl EnumImpl for SieveCapability {
             b"spamtest" => SieveCapability::Spamtest,
             b"spamtestplus" => SieveCapability::Spamtestplus,
             b"virustest" => SieveCapability::Virustest,
-            b"vnd.inbuxa.while" => SieveCapability::VndStalwartWhile,
-            b"vnd.inbuxa.expressions" => SieveCapability::VndStalwartExpressions,
+            b"vnd.hearth-mail.while" => SieveCapability::VndStalwartWhile,
+            b"vnd.hearth-mail.expressions" => SieveCapability::VndStalwartExpressions,
         }
     }
 
@@ -10309,8 +10309,8 @@ impl EnumImpl for SieveCapability {
             SieveCapability::Spamtest => "spamtest",
             SieveCapability::Spamtestplus => "spamtestplus",
             SieveCapability::Virustest => "virustest",
-            SieveCapability::VndStalwartWhile => "vnd.inbuxa.while",
-            SieveCapability::VndStalwartExpressions => "vnd.inbuxa.expressions",
+            SieveCapability::VndStalwartWhile => "vnd.hearth-mail.while",
+            SieveCapability::VndStalwartExpressions => "vnd.hearth-mail.expressions",
         }
     }
 

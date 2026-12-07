@@ -177,7 +177,7 @@ pub async fn test(test: &TestServer) {
     }
     db.write(batch.build_all()).await.unwrap();
 
-    // inbuxa: registry objects kept outside the registry subspace (archived
+    // Hearth Mail: registry objects kept outside the registry subspace (archived
     // items for undelete, spam training samples, directory entries) and the
     // fork's own subspace. Exports used to leave the first two behind.
     println!("Creating archived items, spam samples and fork data...");
@@ -198,7 +198,7 @@ pub async fn test(test: &TestServer) {
         }
         batch.set(
             ValueClass::Any(AnyClass {
-                subspace: SUBSPACE_INBUXA,
+                subspace: SUBSPACE_HEARTH_MAIL,
                 key: [b'M', b'm']
                     .into_iter()
                     .chain(item_id.to_be_bytes())
@@ -206,7 +206,7 @@ pub async fn test(test: &TestServer) {
             }),
             random_bytes(32),
         );
-        // inbuxa: SL-19: the fork's large data, in the compliance family
+        // Hearth Mail: SL-19: the fork's large data, in the compliance family
         for subspace in [
             store::SUBSPACE_AUDIT,
             store::SUBSPACE_JOURNAL,
@@ -224,7 +224,7 @@ pub async fn test(test: &TestServer) {
     }
     db.write(batch.build_all()).await.unwrap();
 
-    // inbuxa: the trained spam classifier lives in blobs with fixed names
+    // Hearth Mail: the trained spam classifier lives in blobs with fixed names
     let mut named_blobs = Vec::new();
     for key in [SPAM_CLASSIFIER_KEY, SPAM_TRAINER_KEY] {
         let data = random_bytes(4096);
@@ -257,7 +257,7 @@ pub async fn test(test: &TestServer) {
     for subspace in [
         SUBSPACE_DELETED_ITEMS,
         SUBSPACE_SPAM_SAMPLES,
-        SUBSPACE_INBUXA,
+        SUBSPACE_HEARTH_MAIL,
         store::SUBSPACE_AUDIT,
         store::SUBSPACE_JOURNAL,
         store::SUBSPACE_HOLDS,
@@ -278,17 +278,17 @@ pub async fn test(test: &TestServer) {
         .backup(BackupParams::new(temp_dir.path.clone()))
         .await;
 
-    // inbuxa: K-C11: a record in the fork's subspace, which every start
+    // Hearth Mail: K-C11: a record in the fork's subspace, which every start
     // writes (here whichever one the test server wrote first)
     let mut startup_key = None;
     db.iterate(
         IterateParams::new(
             AnyKey {
-                subspace: SUBSPACE_INBUXA,
+                subspace: SUBSPACE_HEARTH_MAIL,
                 key: vec![0u8],
             },
             AnyKey {
-                subspace: SUBSPACE_INBUXA,
+                subspace: SUBSPACE_HEARTH_MAIL,
                 key: vec![u8::MAX; 32],
             },
         )
@@ -318,12 +318,12 @@ pub async fn test(test: &TestServer) {
             .write("localhost")
             .finalize(),
     );
-    // inbuxa: K-C11: and over what any start writes first, the import's own
+    // Hearth Mail: K-C11: and over what any start writes first, the import's own
     // too: a record in the fork's subspace, with a value the import has to
     // set over. Refused as data in the store until rc.34.
     batch.set(
         ValueClass::Any(AnyClass {
-            subspace: SUBSPACE_INBUXA,
+            subspace: SUBSPACE_HEARTH_MAIL,
             key: startup_key,
         }),
         b"written at start-up".to_vec(),
@@ -339,7 +339,7 @@ pub async fn test(test: &TestServer) {
     for subspace in [
         SUBSPACE_DELETED_ITEMS,
         SUBSPACE_SPAM_SAMPLES,
-        SUBSPACE_INBUXA,
+        SUBSPACE_HEARTH_MAIL,
         store::SUBSPACE_AUDIT,
         store::SUBSPACE_JOURNAL,
         store::SUBSPACE_HOLDS,
@@ -358,7 +358,7 @@ pub async fn test(test: &TestServer) {
     assert_named_blobs(test.server.blob_store(), &named_blobs).await;
     println!(" GREAT SUCCESS!");
 
-    // inbuxa: import the same export into a fresh store of another backend,
+    // Hearth Mail: import the same export into a fresh store of another backend,
     // the way a move from one database to another does it
     #[cfg(all(feature = "rocks", feature = "sqlite"))]
     cross_backend(test, &db, &temp_dir, &named_blobs).await;
@@ -567,7 +567,7 @@ impl Snapshot {
             (SUBSPACE_REPORT_OUT, true),
             (SUBSPACE_REPORT_IN, true),
             (SUBSPACE_DIRECTORY, true),
-            (SUBSPACE_INBUXA, true),
+            (SUBSPACE_HEARTH_MAIL, true),
             (store::SUBSPACE_AUDIT, true),
             (store::SUBSPACE_JOURNAL, true),
             (store::SUBSPACE_HOLDS, true),

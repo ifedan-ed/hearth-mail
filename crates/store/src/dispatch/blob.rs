@@ -58,7 +58,7 @@ impl BlobStore {
         }
     }
 
-    /// inbuxa: a blob's content from what the backend keeps, as
+    /// Hearth Mail: a blob's content from what the backend keeps, as
     /// [`BlobStore::get_blob`] reads it (blob-store-change spec, BM-5: a copy
     /// checks a blob's hash before writing it as it was stored).
     pub fn content_of_stored(key: &[u8], data: Vec<u8>) -> trc::Result<Vec<u8>> {
@@ -170,7 +170,7 @@ impl BlobStore {
                 #[cfg(feature = "rocks")]
                 Store::RocksDb(store) => store.get_blob(key, 0..usize::MAX).await,
                 Store::Ephemeral(store) => store.get_blob(key, 0..usize::MAX).await,
-                // inbuxa: ST-9: a replica, then the primary for what it lacks
+                // Hearth Mail: ST-9: a replica, then the primary for what it lacks
                 Store::Replicated(store) => match store.read_target(crate::SUBSPACE_BLOBS).await {
                     Some(index) => match crate::sql_backend!(
                         &store.replicas[index].store,
@@ -204,9 +204,9 @@ impl BlobStore {
             BlobStore::S3(store) => store.get_blob(key, 0..usize::MAX).await,
             #[cfg(feature = "azure")]
             BlobStore::Azure(store) => store.get_blob(key, 0..usize::MAX).await,
-            // inbuxa: ST-17
+            // Hearth Mail: ST-17
             BlobStore::Sharded(store) => store.get(key).await,
-            // inbuxa: BM-3
+            // Hearth Mail: BM-3
             BlobStore::Moving(store) => store.raw_get(key).await,
         }
     }
@@ -235,9 +235,9 @@ impl BlobStore {
             BlobStore::S3(store) => store.put_blob(key, data).await,
             #[cfg(feature = "azure")]
             BlobStore::Azure(store) => store.put_blob(key, data).await,
-            // inbuxa: ST-18
+            // Hearth Mail: ST-18
             BlobStore::Sharded(store) => store.put(key, data).await,
-            // inbuxa: BM-3: writes go to the current store only
+            // Hearth Mail: BM-3: writes go to the current store only
             BlobStore::Moving(store) => Box::pin(store.current.raw_put(key, data)).await,
         }
     }
@@ -266,9 +266,9 @@ impl BlobStore {
             BlobStore::S3(store) => store.delete_blob(key).await,
             #[cfg(feature = "azure")]
             BlobStore::Azure(store) => store.delete_blob(key).await,
-            // inbuxa: ST-18
+            // Hearth Mail: ST-18
             BlobStore::Sharded(store) => store.delete(key).await,
-            // inbuxa: BM-3: nothing is deleted from an old store; CA-4: a
+            // Hearth Mail: BM-3: nothing is deleted from an old store; CA-4: a
             // planned store follows
             BlobStore::Moving(store) => Box::pin(store.raw_delete(key)).await,
         }

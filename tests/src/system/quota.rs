@@ -538,7 +538,7 @@ pub async fn test(test: &mut TestServer) {
         .await
         .assert_destroyed(&[account_id, other_account_id]);
 
-    // inbuxa: put the upload limits back; with a one-second upload lifetime
+    // Hearth Mail: put the upload limits back; with a one-second upload lifetime
     // the next suite's uploads can expire before their import under load
     admin
         .registry_update_setting(

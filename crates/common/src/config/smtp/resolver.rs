@@ -37,7 +37,7 @@ pub struct Resolvers {
     pub dnssec_available: bool,
     /// The same servers, asked without /etc/hosts, for what the world sees
     /// of a name. In a container /etc/hosts maps the container's own name to
-    /// its private addresses (inbuxa-server#408).
+    /// its private addresses (hearth-mail-server#408).
     pub public: TokioResolver,
 }
 
@@ -56,8 +56,8 @@ pub struct DnssecResolver {
     pub resolver: TokioResolver,
 }
 
-// inbuxa: shared with inbuxa-relay (RL-30)
-pub use inbuxa_outbound_tls::{Mode, MxPattern, Policy, Tlsa, TlsaEntry, TlsaMatching};
+// Hearth Mail: shared with hearth-mail-relay (RL-30)
+pub use hearth_mail_outbound_tls::{Mode, MxPattern, Policy, Tlsa, TlsaEntry, TlsaMatching};
 
 impl Resolvers {
     pub async fn parse(bp: &mut Bootstrap) -> Self {

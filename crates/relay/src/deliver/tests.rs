@@ -15,10 +15,10 @@ use crate::{
     app::App,
     state::{Identity, Paths},
 };
-use inbuxa_outbound_tls::{
+use hearth_mail_outbound_tls::{
     Mode, MxPattern, Policy, Tlsa, TlsaEntry, TlsaMatching, dnssec::TlsaResult,
 };
-use inbuxa_relay_proto::{
+use hearth_mail_relay_proto::{
     time,
     token::JoinToken,
     types::{Address, Delivered, Envelope, Outbound, RelaySettings},
@@ -195,7 +195,7 @@ async fn talk<S: AsyncRead + AsyncWrite + Unpin>(
 
 async fn relay(name: &str) -> (Arc<App>, std::path::PathBuf) {
     let dir = std::env::temp_dir().join(format!(
-        "inbuxa-relay-deliver-{name}-{}",
+        "hearth-mail-relay-deliver-{name}-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);

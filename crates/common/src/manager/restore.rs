@@ -22,9 +22,9 @@ use std::{
     path::{Path, PathBuf},
 };
 use store::{
-    BlobStore, IterateParams, SUBSPACE_BLOBS, SUBSPACE_COUNTER, SUBSPACE_INBUXA, SUBSPACE_INDEXES,
-    SUBSPACE_PROPERTY, SUBSPACE_QUOTA, SUBSPACE_REGISTRY_PK, SUBSPACE_TELEMETRY_SPAN, Store,
-    U32_LEN,
+    BlobStore, IterateParams, SUBSPACE_BLOBS, SUBSPACE_COUNTER, SUBSPACE_HEARTH_MAIL,
+    SUBSPACE_INDEXES, SUBSPACE_PROPERTY, SUBSPACE_QUOTA, SUBSPACE_REGISTRY_PK,
+    SUBSPACE_TELEMETRY_SPAN, Store, U32_LEN,
     write::{
         AnyClass, AnyKey, BatchBuilder, ValueClass,
         key::{DeserializeBigEndian, is_node_id_key},
@@ -35,11 +35,11 @@ use utils::{UnwrapFailure, failed};
 
 impl Core {
     /// Imports an export into an empty store and returns the subspaces it
-    /// wrote. inbuxa: the caller hands them to [`Core::queue_reindex`].
+    /// wrote. Hearth Mail: the caller hands them to [`Core::queue_reindex`].
     pub async fn restore(&self, src: PathBuf) -> Vec<u8> {
-        // inbuxa: K-C11: an export in S3
+        // Hearth Mail: K-C11: an export in S3
         let src_text = src.to_string_lossy().to_string();
-        if store::inbuxa_transfer::is_s3_url(&src_text) {
+        if store::hearth_mail_transfer::is_s3_url(&src_text) {
             return self.restore_s3(&src_text).await;
         }
 
@@ -62,11 +62,11 @@ impl Core {
         self.restore_sources(sources).await
     }
 
-    /// inbuxa: K-C11: `s3://bucket/prefix/<name>`, or the newest finished
+    /// Hearth Mail: K-C11: `s3://bucket/prefix/<name>`, or the newest finished
     /// export under `s3://bucket/prefix`. An export without its manifest
     /// didn't finish, and is refused.
     async fn restore_s3(&self, url: &str) -> Vec<u8> {
-        use store::inbuxa_transfer::S3Transfer;
+        use store::hearth_mail_transfer::S3Transfer;
         let base =
             S3Transfer::open(url).unwrap_or_else(|err| failed(&format!("Import failed: {err}")));
         let (transfer, manifest) = match base.get(S3_EXPORT_MANIFEST).await {
@@ -133,12 +133,12 @@ impl Core {
         let mut conflicts = Vec::new();
         for path in &paths {
             let subspace = path.subspace();
-            // inbuxa: K-C11: every start writes the fork's own subspace, this
+            // Hearth Mail: K-C11: every start writes the fork's own subspace, this
             // import's too: where the blob store is (W), the permission
             // grants (P), the log files' setting (T). Its records are keyed
             // values, which an import sets over, never duplicates; a store in
             // use still has data in the other subspaces, which are checked.
-            if subspace == SUBSPACE_INBUXA {
+            if subspace == SUBSPACE_HEARTH_MAIL {
                 continue;
             }
             if subspace_has_data(&self.storage.data, subspace).await {
@@ -163,7 +163,7 @@ impl Core {
         imported.sort_unstable();
         imported.dedup();
 
-        // inbuxa: K-C11: the blobs last, into the blob store the imported
+        // Hearth Mail: K-C11: the blobs last, into the blob store the imported
         // settings name. This process started on an empty store, whose
         // blob store is the data store; a server started on the imported
         // one reads blobs from wherever its x:BlobStore says (S3, say), so
@@ -202,7 +202,7 @@ impl Core {
         imported
     }
 
-    /// inbuxa: K-C11: the blob store the store's x:BlobStore names now,
+    /// Hearth Mail: K-C11: the blob store the store's x:BlobStore names now,
     /// after the import wrote it
     async fn imported_blob_store(&self) -> BlobStore {
         use registry::{schema::structs::BlobStore as BlobStoreSetting, types::ObjectImpl};
@@ -233,7 +233,7 @@ impl Core {
         store
     }
 
-    /// inbuxa: an export never carries the full-text index. It is built by
+    /// Hearth Mail: an export never carries the full-text index. It is built by
     /// and for one search backend (the SQL stores index into their own
     /// tables, the key-value stores into a subspace, external engines keep it
     /// themselves), so it would be wrong or unreadable after a move to
@@ -309,11 +309,11 @@ async fn subspace_has_data(store: &Store, subspace: u8) -> bool {
     has_data
 }
 
-/// inbuxa: K-C11: one export file: on disk, or in S3
+/// Hearth Mail: K-C11: one export file: on disk, or in S3
 enum Source {
     File(PathBuf),
     S3 {
-        transfer: store::inbuxa_transfer::S3Transfer,
+        transfer: store::hearth_mail_transfer::S3Transfer,
         name: String,
         /// From the manifest, so the file needn't be opened to know it
         subspace: u8,
@@ -384,7 +384,7 @@ async fn restore_file(store: Store, blob_store: BlobStore, path: &Source) {
                         .try_into()
                         .expect("Failed to deserialize counter/quota"),
                 ) as i64;
-                // inbuxa: the SQL stores add a negative amount with an UPDATE,
+                // Hearth Mail: the SQL stores add a negative amount with an UPDATE,
                 // which does nothing to a row that isn't there yet, so a
                 // negative counter vanished on import. Create the row first.
                 if value < 0 {
@@ -473,7 +473,7 @@ impl KeyValueReader {
         )
     }
 
-    // inbuxa: K-C11: any reader: a file, or a download from S3
+    // Hearth Mail: K-C11: any reader: a file, or a download from S3
     fn from_reader(reader: Box<dyn Read + Send>, path: &str) -> Self {
         let mut file = FrameDecoder::new(BufReader::new(reader));
         let mut buf = [0u8; 1];

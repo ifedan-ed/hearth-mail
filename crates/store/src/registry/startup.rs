@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  */
 
-//! inbuxa: K-S6, K-C5: why a part of the data layer couldn't be used.
+//! Hearth Mail: K-S6, K-C5: why a part of the data layer couldn't be used.
 //!
 //! Each case has its own exit code (from sysexits.h) and its own words on the
 //! error line, after the part's name, so a supervisor, a Kubernetes pre-flight
@@ -263,7 +263,7 @@ mod tests {
             ),
             (
                 Some("28P01"),
-                "db error: FATAL: password authentication failed for user \"inbuxa\"",
+                "db error: FATAL: password authentication failed for user \"Hearth Mail\"",
                 Credentials,
             ),
             (

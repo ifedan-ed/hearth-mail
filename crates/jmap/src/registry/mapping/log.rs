@@ -92,7 +92,7 @@ pub(crate) async fn log_query(
                     false
                 }
             }
-            // inbuxa: the level picked and everything more severe, the way
+            // Hearth Mail: the level picked and everything more severe, the way
             // `journalctl -p` reads a priority
             Property::Level => {
                 if let Some(level) = value
@@ -105,7 +105,7 @@ pub(crate) async fn log_query(
                     false
                 }
             }
-            // inbuxa: a component (`smtp`, `store`) or a whole event id
+            // Hearth Mail: a component (`smtp`, `store`) or a whole event id
             // (`smtp.connection-start`): the events whose id starts with it
             Property::Event => {
                 if let Some(event) = value.as_str().map(|v| v.trim().to_ascii_lowercase())
@@ -192,7 +192,7 @@ pub(crate) async fn log_query(
         })?;
     response.anchor_found = true;
 
-    // inbuxa: the total is only known when the first page reached the end
+    // Hearth Mail: the total is only known when the first page reached the end
     // of the logs; counting them all would mean reading every file on every
     // page. Upstream answered the query cap (5000) as the total, so a
     // two-line log read "of 5000".
@@ -204,7 +204,7 @@ pub(crate) async fn log_query(
     Ok(response)
 }
 
-/// inbuxa: what an x:Log/query asks for besides its anchor and limit.
+/// Hearth Mail: what an x:Log/query asks for besides its anchor and limit.
 #[derive(Debug)]
 pub(crate) struct LogFilter {
     text: Option<String>,
@@ -244,7 +244,7 @@ impl LogFilter {
     }
 }
 
-/// inbuxa: the start of a log line: `<RFC 3339> <LEVEL> <description> (<event id>)`.
+/// Hearth Mail: the start of a log line: `<RFC 3339> <LEVEL> <description> (<event id>)`.
 struct LogHeader<'x> {
     timestamp: i64,
     level: Option<u8>,
@@ -252,7 +252,7 @@ struct LogHeader<'x> {
 }
 
 fn log_header(line: &str) -> Option<LogHeader<'_>> {
-    // inbuxa (#456): a Log tracer writing JSON lines
+    // Hearth Mail (#456): a Log tracer writing JSON lines
     if line.starts_with('{') {
         let entry = serde_json::from_str::<JsonLogHead<'_>>(line).ok()?;
         return Some(LogHeader {
@@ -287,7 +287,7 @@ fn read_log_offsets(
     anchor: u64,
     limit: usize,
 ) -> io::Result<Vec<Id>> {
-    // inbuxa: a limit of 0 asks for no entries, not all of them
+    // Hearth Mail: a limit of 0 asks for no entries, not all of them
     if limit == 0 {
         return Ok(Vec::new());
     }
@@ -333,7 +333,7 @@ fn read_log_offsets(
                 continue;
             }
 
-            // inbuxa: files are read newest first, so the first entry older
+            // Hearth Mail: files are read newest first, so the first entry older
             // than the range ends the search. A line or two out of order at
             // a rotation can be missed; reading every older file for them
             // would cost far more.
@@ -420,7 +420,7 @@ pub(crate) fn read_log_entries(
     Ok(entries)
 }
 
-/// inbuxa (#456): the fields of a JSON log line that a query filters on.
+/// Hearth Mail (#456): the fields of a JSON log line that a query filters on.
 #[derive(serde::Deserialize)]
 struct JsonLogHead<'x> {
     #[serde(borrow)]
@@ -431,7 +431,7 @@ struct JsonLogHead<'x> {
     event: &'x str,
 }
 
-/// inbuxa (#456): a JSON log line, its `data` handed back as a JSON object
+/// Hearth Mail (#456): a JSON log line, its `data` handed back as a JSON object
 /// in `details`, so a reader gets the fields exactly as they were written.
 #[derive(serde::Deserialize)]
 struct JsonLogEntry<'x> {
@@ -697,7 +697,8 @@ mod tests {
 
     #[test]
     fn limit_zero_reads_no_entries() {
-        let dir = std::env::temp_dir().join(format!("inbuxa-log-limit-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hearth-mail-log-limit-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("server.log"),
@@ -713,13 +714,14 @@ mod tests {
         assert_eq!(all.len(), 2);
     }
 
-    // inbuxa (#229): level, component and time range filters
+    // Hearth Mail (#229): level, component and time range filters
     #[test]
     fn filters_by_level_component_and_time() {
-        let dir = std::env::temp_dir().join(format!("inbuxa-log-filter-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hearth-mail-log-filter-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
-            dir.join("inbuxa.log.2026-11-18"),
+            dir.join("hearth-mail.log.2026-11-18"),
             concat!(
                 "2026-11-18T10:00:00Z INFO SMTP connection started (smtp.connection-start) remoteIp = 192.0.2.1\n",
                 "2026-11-18T10:00:01Z WARN Store error (store.data-corruption) details = \"x\"\n",
@@ -760,14 +762,14 @@ mod tests {
         assert_eq!(after, 2);
     }
 
-    // inbuxa (#456): files written as JSON lines are queried and read like
+    // Hearth Mail (#456): files written as JSON lines are queried and read like
     // text ones, and a mix of both (a tracer switched over) reads in order
     #[test]
     fn reads_json_lines() {
-        let dir = std::env::temp_dir().join(format!("inbuxa-log-json-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hearth-mail-log-json-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
-            dir.join("inbuxa.log.2026-11-18"),
+            dir.join("hearth-mail.log.2026-11-18"),
             concat!(
                 "2026-11-18T10:00:00Z INFO SMTP connection started (smtp.connection-start) remoteIp = 192.0.2.1\n",
                 r#"{"timestamp":"2026-11-18T10:00:01Z","level":"warn","event":"store.data-corruption","description":"Data corruption","data":{"details":"a \"quoted\" word, with a comma"}}"#,
@@ -835,7 +837,7 @@ mod tests {
         assert_eq!(entries[2].1.level as u8, 1);
     }
 
-    // inbuxa (#456): what the Log tracer writes as JSON reads back exactly
+    // Hearth Mail (#456): what the Log tracer writes as JSON reads back exactly
     #[test]
     fn json_tracer_output_reads_back() {
         use trc::{Event, EventDetails, EventType, Key, Level, SmtpEvent, Value};
@@ -860,9 +862,9 @@ mod tests {
         let mut line = serde_json::to_string(&trc::serializers::json::JsonLogLine(&event)).unwrap();
         line.push('\n');
 
-        let dir = std::env::temp_dir().join(format!("inbuxa-log-rt-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hearth-mail-log-rt-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("inbuxa.log"), &line).unwrap();
+        std::fs::write(dir.join("hearth-mail.log"), &line).unwrap();
         let ids = read_log_offsets(
             &dir,
             &LogFilter {

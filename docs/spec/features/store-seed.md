@@ -2,13 +2,13 @@
 
 Status: approved direction, 2026-11-18 (John chose "a setup file the server
 reads" over a chart job that drives recovery mode). Kubernetes item K-S8.
-Not a rebuild (SPEC.md §4): inbuxa's own design.
+Not a rebuild (SPEC.md §4): Hearth Mail's own design.
 
 ## Provenance
 
 | Source | Used for |
 |---|---|
-| The Kubernetes recipe's chart work (inbuxa-charts K-C2) | The gap: a chart can name the data store, but nothing declarative creates the registry objects a cluster needs |
+| The Kubernetes recipe's chart work (hearth-mail-charts K-C2) | The gap: a chart can name the data store, but nothing declarative creates the registry objects a cluster needs |
 | This server's `--upgrade-store` (K-S3, `crates/main/src/main.rs`) | The one-shot shape: boot without listeners, do one thing, exit with 0, 1 or 2 |
 | This server's JMAP request handler and `x:*/set` (`crates/jmap`) | How the seed's calls run: the same validation, password hashing and follow-up tasks as the API |
 | RFC 8620 §3.3 and §5.3 | The request body the seed is, and its creation-id references (`#d`) |
@@ -24,7 +24,7 @@ declared rather than clicked through has to put the first objects there: the
 domain, the administrator, the blob store, the coordinator and the cluster
 roles. A Helm chart is that kind of install.
 
-`inbuxa --seed <PATH>` does it. The file is a JMAP request body. The server
+`hearth-mail --seed <PATH>` does it. The file is a JMAP request body. The server
 applies it once, to a new store, and exits.
 
 ## Requirements

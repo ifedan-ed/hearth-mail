@@ -1,4 +1,4 @@
-require ["variables", "include", "vnd.inbuxa.expressions", "reject"];
+require ["variables", "include", "vnd.hearth-mail.expressions", "reject"];
 
 global "score";
 set "awl_factor" "0.5";

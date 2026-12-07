@@ -10,7 +10,7 @@
 //! good. No database is needed: a local listener that never answers plays
 //! the server.
 //!
-//! inbuxa: the same for a database that stops answering while connections
+//! Hearth Mail: the same for a database that stops answering while connections
 //! are already open (a paused container): a query on a checked-out
 //! connection ends within the query limit, the store works again once the
 //! database is back, and /healthz/ready says 503 in between while

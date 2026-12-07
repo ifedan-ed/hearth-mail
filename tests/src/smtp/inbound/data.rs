@@ -309,7 +309,7 @@ async fn data() {
         .send_message("john@doe.org", &["bill@foobar.org"], "invalid", "550 5.7.7")
         .await;
 
-    // inbuxa: a message of more than 65,535 parts can't be stored, so it is
+    // Hearth Mail: a message of more than 65,535 parts can't be stored, so it is
     // refused at DATA
     let mut message =
         String::from("From: bill@doe.org\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n");
@@ -321,7 +321,7 @@ async fn data() {
         .send_message("bill@doe.org", &["mike@test.com"], &message, "552 5.3.4")
         .await;
 
-    // inbuxa: a message whose header fields the parser would leave out, or
+    // Hearth Mail: a message whose header fields the parser would leave out, or
     // with more than 1,000 fields in one part, is refused at DATA
     let mut message = String::from("From: bill@doe.org\r\n");
     for i in 0..1_000 {

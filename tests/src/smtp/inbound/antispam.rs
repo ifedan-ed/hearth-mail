@@ -64,7 +64,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-// inbuxa: its HTTP listener (19048) is shared with the dkim2 and report
+// Hearth Mail: its HTTP listener (19048) is shared with the dkim2 and report
 // tests, which are serial; without this it ran beside them and each got the
 // other's server.
 #[serial_test::serial]
@@ -81,12 +81,12 @@ async fn antispam() {
     admin
         .registry_create_object(SpamSettings {
             score_spam: Float::new(5.0),
-            // inbuxa: the rules carry the scores the expectations are written
+            // Hearth Mail: the rules carry the scores the expectations are written
             // against. Unset, the server uses the rules bundled with it
             // (resources/spam-filter/), the path production takes;
             // SPAM_RULES_URL tests another set.
             spam_filter_rules_url: std::env::var("SPAM_RULES_URL").ok(),
-            // inbuxa: #401, the url tests read QR codes in images
+            // Hearth Mail: #401, the url tests read QR codes in images
             scan_qr_codes: true,
             ..Default::default()
         })
@@ -157,7 +157,7 @@ async fn antispam() {
             status: TaskStatus::now(),
         }))
         .await;
-    // inbuxa: a rules file that can't be read is retried later; don't wait
+    // Hearth Mail: a rules file that can't be read is retried later; don't wait
     // for that retry (SPAM_RULES_URL may name one that isn't there)
     test.wait_for_tasks_skip_not_due().await;
     admin.reload_settings().await;
@@ -241,7 +241,7 @@ async fn antispam() {
             let req = serde_json::from_slice::<ChatCompletionRequest>(req.body.as_ref().unwrap())
                 .unwrap();
             assert_eq!(req.model, "gpt-dummy");
-            // inbuxa: AI-6: the prompt is the system message, the email the last
+            // Hearth Mail: AI-6: the prompt is the system message, the email the last
             assert!(
                 req.messages[0]
                     .content
@@ -710,7 +710,7 @@ async fn antispam() {
         }
     }
 
-    // inbuxa: the similar-recipients check used to compare every pair of To/Cc
+    // Hearth Mail: the similar-recipients check used to compare every pair of To/Cc
     // addresses, so a long To header took time quadratic in its length.
     if filter_test
         .as_ref()
@@ -735,7 +735,7 @@ async fn antispam() {
         assert!(!spam_ctx.result.tags.contains("SORTED_RECIPS"));
         assert!(elapsed < Duration::from_secs(2), "{elapsed:?}");
 
-        // inbuxa: and the Subject used to be searched end to end once or twice
+        // Hearth Mail: and the Subject used to be searched end to end once or twice
         // per recipient, so a long one took time proportional to both
         let subject = format!("for first@example.org {}", "word ".repeat(400_000));
         let message = format!("To: first@example.org, {to}\r\nSubject: {subject}\r\n\r\nTest\r\n");
@@ -751,7 +751,7 @@ async fn antispam() {
         assert!(elapsed < Duration::from_secs(2), "{elapsed:?}");
     }
 
-    // inbuxa: every text and HTML part used to be tokenized in full, one
+    // Hearth Mail: every text and HTML part used to be tokenized in full, one
     // token of a couple of hundred bytes per punctuation mark, so a large
     // message needed gigabytes. The filter now tokenizes at most 25,000
     // tokens of each part (the Subject is one) and 100,000 per message, and

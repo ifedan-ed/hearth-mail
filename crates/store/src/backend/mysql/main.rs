@@ -19,7 +19,7 @@ use mysql_async::{
 
 impl MysqlStore {
     pub async fn open(config: structs::MySqlStore) -> Result<Store, String> {
-        // inbuxa: ST-15: where the primary is, to tell a replica from it
+        // Hearth Mail: ST-15: where the primary is, to tell a replica from it
         let primary_location = (
             config.host.clone(),
             config.port as u16,
@@ -33,7 +33,7 @@ impl MysqlStore {
             .max_allowed_packet(config.max_allowed_packet.map(|v| v as usize))
             .wait_timeout(config.timeout.map(|t| t.as_secs() as usize))
             .client_found_rows(true)
-            // inbuxa: notice a server that went away without closing the
+            // Hearth Mail: notice a server that went away without closing the
             // connection in minutes, not the system default of two hours
             .tcp_keepalive(Some(super::POOL_KEEPALIVE_IDLE))
             .tcp_port(config.port as u16);
@@ -59,7 +59,7 @@ impl MysqlStore {
             PoolOpts::default().with_constraints(PoolConstraints::new(pool_min, pool_max).unwrap()),
         );
 
-        // inbuxa: ST-5 to ST-15: each replica inherits the primary's settings
+        // Hearth Mail: ST-5 to ST-15: each replica inherits the primary's settings
         // except where it is and how to sign in
         let mut replicas = vec![];
         for replica in config.read_replicas {
@@ -109,8 +109,8 @@ impl MysqlStore {
                 SUBSPACE_TASK_QUEUE,
                 SUBSPACE_DELETED_ITEMS,
                 SUBSPACE_SPAM_SAMPLES,
-                crate::SUBSPACE_INBUXA, // inbuxa: masked email
-                // inbuxa: SL-16: the fork's large data, from layout version 3
+                crate::SUBSPACE_HEARTH_MAIL, // Hearth Mail: masked email
+                // Hearth Mail: SL-16: the fork's large data, from layout version 3
                 crate::SUBSPACE_AUDIT,
                 crate::SUBSPACE_JOURNAL,
                 crate::SUBSPACE_HOLDS,
@@ -177,7 +177,7 @@ impl MysqlStore {
                 .map_err(into_error)?;
             }
 
-            // inbuxa: SL-10: in-memory counters keep their expiry in their
+            // Hearth Mail: SL-10: in-memory counters keep their expiry in their
             // row. MySQL has no ADD COLUMN IF NOT EXISTS, so look first, and
             // take "duplicate column" from a node starting at the same time
             // as done.

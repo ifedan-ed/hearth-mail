@@ -5,7 +5,7 @@
  */
 
 //! The admin console's authorization request when Hearth signs it in
-//! (`INBUXA_CONSOLE_SIGNIN=hearth`; the settings and the assertion's
+//! (`HEARTH_MAIL_CONSOLE_SIGNIN=hearth`; the settings and the assertion's
 //! check: common::auth::oauth::hearth_console).
 //!
 //! `GET /login` for a request that is the console's:
@@ -25,7 +25,7 @@
 //! by more than that.
 //!
 //! Every other request to `/login`, and all of them with
-//! `INBUXA_CONSOLE_SIGNIN=own`, get the login page as before.
+//! `HEARTH_MAIL_CONSOLE_SIGNIN=own`, get the login page as before.
 
 use super::auth::{check_code_request, issue_code};
 use common::{
@@ -39,9 +39,9 @@ use common::{
         },
     },
 };
+use hearth_mail_features::audit::{Action, Outcome, Record, Target};
 use http_proto::{HttpRequest, HttpResponse, HttpSessionData, form_urlencoded};
 use hyper::StatusCode;
-use inbuxa_features::audit::{Action, Outcome, Record, Target};
 use registry::schema::enums::Permission;
 use std::sync::Arc;
 use store::{dispatch::lookup::KeyValue, write::now};

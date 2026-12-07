@@ -50,7 +50,7 @@ const PERPETUAL_RETRY_MIN_DELAY: u64 = 3600;
 const PERPETUAL_RETRY_MAX_DELAY: u64 = 21600;
 
 pub fn spawn_task_manager(inner: Arc<Inner>) {
-    // inbuxa: upstream didn't start the task manager on a node whose role
+    // Hearth Mail: upstream didn't start the task manager on a node whose role
     // had no task types at boot, so adding one later did nothing until a
     // restart. It now always runs and reads the role on every scan and
     // before every job (task_enabled), so a role change applies at the next
@@ -59,7 +59,7 @@ pub fn spawn_task_manager(inner: Arc<Inner>) {
 
     trc::event!(TaskManager(TaskManagerEvent::ManagerStarted));
 
-    // inbuxa: keep the leases of running tasks alive, every third of a lock
+    // Hearth Mail: keep the leases of running tasks alive, every third of a lock
     // lifetime, until the node stops
     {
         let inner = inner.clone();
@@ -144,7 +144,7 @@ pub fn spawn_task_manager(inner: Arc<Inner>) {
                         continue;
                     }
 
-                    // Dispatch. inbuxa: on a task of its own, so a panic
+                    // Dispatch. Hearth Mail: on a task of its own, so a panic
                     // releases the batch's locks and leaves this worker
                     // running; a dead worker would keep claiming tasks it
                     // can never run
@@ -184,7 +184,7 @@ pub fn spawn_task_manager(inner: Arc<Inner>) {
 
                     if let Some(TaskDetails { task, info }) = fetch_enabled_task(&server, job).await
                     {
-                        // inbuxa: on a task of its own, as above. A panic counts
+                        // Hearth Mail: on a task of its own, as above. A panic counts
                         // as a failed attempt, so the task backs off like any
                         // other failure and shows why; releasing it to run
                         // again at once let a task that always panics loop,
@@ -267,13 +267,13 @@ pub(crate) trait TaskQueueManager: Sync + Send {
 
 impl TaskQueueManager for Server {
     async fn process_tasks(&self, ipc: &mut TaskManagerIpc) -> Duration {
-        // inbuxa: a node that is stopping has released its locks and claims
+        // Hearth Mail: a node that is stopping has released its locks and claims
         // nothing new
         let task_locks = &self.inner.ipc.task_locks;
         if task_locks.is_stopping() {
             return Duration::from_secs(QUEUE_REFRESH_INTERVAL);
         }
-        // inbuxa: with no task type enabled by this node's role there is
+        // Hearth Mail: with no task type enabled by this node's role there is
         // nothing to claim; a settings reload wakes the manager when that
         // changes
         let roles = &self.core.network.roles;
@@ -318,7 +318,7 @@ impl TaskQueueManager for Server {
                         let task_id = key.deserialize_be_u64(U64_LEN)?;
 
                         if task_due <= now_timestamp {
-                            // inbuxa: a row whose task type can't be read is
+                            // Hearth Mail: a row whose task type can't be read is
                             // set aside, not allowed to end the scan: every
                             // task due after it would wait behind it
                             let Some((task_type_idx, task_type)) = value
@@ -333,7 +333,7 @@ impl TaskQueueManager for Server {
                                 });
                                 return Ok(true);
                             };
-                            // inbuxa: running here under a lease this node
+                            // Hearth Mail: running here under a lease this node
                             // renews; don't hand it to a worker again
                             if task_locks.is_held(task_id) {
                                 return Ok(true);
@@ -430,7 +430,7 @@ impl TaskQueueManager for Server {
             if tx.capacity() > 0 {
                 let id = task_job.id;
                 if !self.try_lock_task(id).await {
-                    // inbuxa: another node holds the task. Look again after a
+                    // Hearth Mail: another node holds the task. Look again after a
                     // short while rather than a full lock lifetime from now:
                     // the holder may have claimed it after this scan began,
                     // or run on a clock ahead of this one, and waiting the
@@ -446,7 +446,7 @@ impl TaskQueueManager for Server {
                         Details = "Error sending task.",
                         CausedBy = trc::location!()
                     );
-                    // inbuxa: nothing will run it here, so don't hold it
+                    // Hearth Mail: nothing will run it here, so don't hold it
                     self.remove_index_lock(id).await;
                 }
             } else {
@@ -464,7 +464,7 @@ impl TaskQueueManager for Server {
                 timestamp.saturating_sub(store::write::now())
             }));
 
-        // inbuxa: wake up when a claim held elsewhere is due to be tried
+        // Hearth Mail: wake up when a claim held elsewhere is due to be tried
         // again, rather than only on the next task or refresh
         ipc.locked
             .values()
@@ -476,7 +476,7 @@ impl TaskQueueManager for Server {
     }
 }
 
-/// inbuxa: whether this node's cluster role lets it run a task type. Upstream
+/// Hearth Mail: whether this node's cluster role lets it run a task type. Upstream
 /// checked the dedicated roles (search indexing, account and store
 /// maintenance, spam training) and let every node with a task manager run
 /// the rest, whatever its taskQueueProcessing setting. Every task type now
@@ -516,8 +516,8 @@ pub fn task_enabled(roles: &ClusterRoles, task_type: TaskType) -> bool {
 }
 
 async fn run_task(server: &Server, task: &mut Task) -> TaskResult {
-    // inbuxa: AU-1.10: registry writes a task makes are the server's own
-    inbuxa_features::audit::scope::system(task.name(), run_task_unscoped(server, task)).await
+    // Hearth Mail: AU-1.10: registry writes a task makes are the server's own
+    hearth_mail_features::audit::scope::system(task.name(), run_task_unscoped(server, task)).await
 }
 
 async fn run_task_unscoped(server: &Server, task: &mut Task) -> TaskResult {
@@ -550,7 +550,7 @@ async fn run_task_unscoped(server: &Server, task: &mut Task) -> TaskResult {
     }
 }
 
-/// inbuxa: reads a claimed task when this node's role still allows its type.
+/// Hearth Mail: reads a claimed task when this node's role still allows its type.
 /// The role may have changed since the task was claimed (a settings reload in
 /// between); the claim is then handed back at once for a node that may run
 /// it, rather than held until the lease runs out.
@@ -570,7 +570,7 @@ async fn fetch_enabled_task(server: &Server, job: TaskJob) -> Option<TaskDetails
 }
 
 /// Reads a claimed task. When it is gone or can't be read, the claim is
-/// released: inbuxa: holding it would block the task, everywhere, until
+/// released: Hearth Mail: holding it would block the task, everywhere, until
 /// the lock expired.
 async fn fetch_task(server: &Server, job: TaskJob) -> Option<TaskDetails> {
     match server
@@ -611,7 +611,7 @@ fn log_worker_panic(err: &tokio::task::JoinError) {
     );
 }
 
-/// inbuxa: an index batch panicked: its locks are released so it runs again,
+/// Hearth Mail: an index batch panicked: its locks are released so it runs again,
 /// here or on another node, and the worker carries on. Other tasks are
 /// recorded as a failed attempt instead (#310).
 async fn worker_failed(server: &Server, ids: &[u64], err: tokio::task::JoinError) {
@@ -743,7 +743,7 @@ async fn update_tasks(
     }
 }
 
-/// inbuxa: how long to wait before trying again to claim a task another node
+/// Hearth Mail: how long to wait before trying again to claim a task another node
 /// holds: a twelfth of the lock lifetime, so five minutes for the one-hour
 /// lock, never more than that and never under a second.
 pub(crate) fn claim_recheck_interval(lock_expiry: u64) -> u64 {
@@ -822,14 +822,14 @@ impl TaskResult {
     }
 }
 
-/// inbuxa: a task queue row whose task type could not be read.
+/// Hearth Mail: a task queue row whose task type could not be read.
 struct UnreadableDueRow {
     due: u64,
     id: u64,
     value: Vec<u8>,
 }
 
-/// inbuxa: logs each unreadable queue row and repairs it from the task it
+/// Hearth Mail: logs each unreadable queue row and repairs it from the task it
 /// schedules. The task row says what the task is, so the queue row is
 /// rewritten with that task's type; a row with no task behind it is removed.
 ///
@@ -961,7 +961,7 @@ fn is_removed_task_type(value: &[u8]) -> bool {
         .is_some_and(|id| (3..=5).contains(&id))
 }
 
-/// inbuxa: the task type a report reschedule meant, when a queue row holds
+/// Hearth Mail: the task type a report reschedule meant, when a queue row holds
 /// an internal report's object type (the value that reschedule wrote).
 fn rescheduled_report_type(value: &[u8]) -> Option<TaskType> {
     let id = u16::from_be_bytes(value.get(..2)?.try_into().ok()?);

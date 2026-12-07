@@ -19,7 +19,7 @@ use crate::{
 
 use super::glob::GlobPattern;
 
-// inbuxa: the most a compiled pattern may take (each of the matcher and its
+// Hearth Mail: the most a compiled pattern may take (each of the matcher and its
 // lazy DFA cache); the default of 10 MiB let every :regex key of a stored
 // script hold that much
 pub(crate) const REGEX_SIZE_LIMIT: usize = 1024 * 1024;
@@ -31,7 +31,7 @@ pub(crate) fn build_regex(expr: &str) -> Result<fancy_regex::Regex, fancy_regex:
         .build()
 }
 
-// inbuxa: patterns built from variables ("${x}") are compiled once per run, not
+// Hearth Mail: patterns built from variables ("${x}") are compiled once per run, not
 // once for every value they are tested against
 const REGEX_CACHE_SIZE: usize = 32;
 

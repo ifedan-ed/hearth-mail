@@ -28,7 +28,7 @@ use std::{
 use trc::DnsEvent;
 use types::id::Id;
 
-/// inbuxa: whether `name` is `zone` itself or a name under it, ignoring case
+/// Hearth Mail: whether `name` is `zone` itself or a name under it, ignoring case
 /// and trailing dots. RFC 2136 updates assert this in hickory, so a name
 /// outside the zone panicked the task instead of failing it (#310).
 pub fn name_in_zone(name: &str, zone: &str) -> bool {
@@ -42,7 +42,7 @@ pub fn name_in_zone(name: &str, zone: &str) -> bool {
         && name[name.len() - zone.len()..].eq_ignore_ascii_case(zone)
 }
 
-/// inbuxa: the name that gets the DNS-01 TXT record for `challenge_name`. A
+/// Hearth Mail: the name that gets the DNS-01 TXT record for `challenge_name`. A
 /// CNAME on the challenge name hands validation to another name, often in a
 /// zone set aside for ACME updates, so the chain is followed (eight hops at
 /// most) and the record is written at its end (#310).
@@ -104,7 +104,7 @@ pub static DNS_RECORDS: std::sync::LazyLock<
 
 impl DnsUpdater {
     pub async fn build(server: DnsServer, core: Arc<Core>) -> Result<Self, String> {
-        // inbuxa: a tenant's provider only reaches public addresses (F3)
+        // Hearth Mail: a tenant's provider only reaches public addresses (F3)
         super::tenant_endpoints::check_tenant_dns_server(&server).await?;
         match server {
             DnsServer::Tsig(server) => Ok(DnsUpdater {
@@ -1209,7 +1209,7 @@ impl DnsUpdater {
             .map_err(|err| format!("Failed to set DNS RRSet: {}", err))
     }
 
-    /// inbuxa: `set_rrset` with the provider's error as it came, so a caller
+    /// Hearth Mail: `set_rrset` with the provider's error as it came, so a caller
     /// can tell a failure that may pass from one that won't.
     pub async fn replace_rrset(
         &self,
@@ -1371,7 +1371,7 @@ impl DnsUpdater {
             .await
     }
 
-    /// inbuxa: where the DNS-01 record for `challenge_name` is written, after
+    /// Hearth Mail: where the DNS-01 record for `challenge_name` is written, after
     /// following any CNAME on it (#310).
     pub async fn challenge_record_name(&self, challenge_name: &str) -> String {
         #[cfg(feature = "test_mode")]

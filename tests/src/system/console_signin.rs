@@ -223,12 +223,12 @@ pub(crate) async fn settings(test: &TestServer, values: &[(&str, Option<&str>)])
     assert!(result.replaced_core, "{:?}", result.errors);
 }
 
-pub(crate) const MODE: &str = "INBUXA_CONSOLE_SIGNIN";
-pub(crate) const ADMIN_URL: &str = "INBUXA_ADMIN_URL";
-pub(crate) const HEARTH_URL: &str = "INBUXA_CONSOLE_HEARTH_URL";
-pub(crate) const KEY_FILE: &str = "INBUXA_CONSOLE_HEARTH_KEY_FILE";
+pub(crate) const MODE: &str = "HEARTH_MAIL_CONSOLE_SIGNIN";
+pub(crate) const ADMIN_URL: &str = "HEARTH_MAIL_ADMIN_URL";
+pub(crate) const HEARTH_URL: &str = "HEARTH_MAIL_CONSOLE_HEARTH_URL";
+pub(crate) const KEY_FILE: &str = "HEARTH_MAIL_CONSOLE_HEARTH_KEY_FILE";
 /// The console's client as the server registers it for its address.
-const CONSOLE_CLIENT: &str = "inbuxa-admin";
+const CONSOLE_CLIENT: &str = "hearth-mail-admin";
 
 #[tokio::test(flavor = "multi_thread")]
 pub async fn console_signin_tests() {
@@ -251,13 +251,13 @@ pub async fn console_signin_tests() {
         .await;
 
     // The console's client, registered for its address as a start with
-    // INBUXA_ADMIN_URL registers it (inbuxa:FrontEnds does the same while
+    // HEARTH_MAIL_ADMIN_URL registers it (hearth-mail:FrontEnds does the same while
     // the server runs), and a phone app's
     let set = test
         .account(ADMIN)
         .jmap_request(
-            &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
-            json!([["inbuxa:FrontEnds/set", {
+            &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"],
+            json!([["hearth-mail:FrontEnds/set", {
                 "accountId": test.account(ADMIN).id_string(),
                 "update": {"singleton": {"adminUrl": CONSOLE}}
             }, "0"]]),
@@ -325,7 +325,7 @@ pub async fn console_signin_tests() {
         answer.location
     );
     for part in [
-        "client_id=inbuxa-admin",
+        "client_id=hearth-mail-admin",
         "code_challenge=E9Melhoa",
         "state=st-1",
         "redirect_uri=https%3A%2F%2Fconsole",

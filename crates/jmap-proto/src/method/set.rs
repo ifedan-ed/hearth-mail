@@ -74,14 +74,14 @@ pub struct SetResponse<T: JmapObject> {
     #[serde(skip_serializing_if = "VecMap::is_empty")]
     pub not_destroyed: VecMap<MaybeInvalid<Id>, SetError<T::Property>>,
 
-    // inbuxa: on a registry write that changes the running settings, whether
+    // Hearth Mail: on a registry write that changes the running settings, whether
     // the server applied it
     #[serde(rename = "x:settingsReload")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub settings_reload: Option<SettingsReload>,
 }
 
-/// inbuxa: the settings reload that followed a registry write.
+/// Hearth Mail: the settings reload that followed a registry write.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct SettingsReload {
     /// The running settings (here and, through the cluster, on every node)

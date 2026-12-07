@@ -17,7 +17,7 @@ pub mod cron;
 pub mod glob;
 pub mod http;
 pub mod map;
-pub mod public_ip; // inbuxa
+pub mod public_ip; // Hearth Mail
 pub mod snowflake;
 pub mod tls;
 pub mod topological;
@@ -448,12 +448,12 @@ pub fn is_valid_domain(domain: &str) -> bool {
         || has_private_suffix(domain, &PRIVATE_TLDS)
 }
 
-// inbuxa: networks that run their own DNS can name their own top-level
-// domains in INBUXA_PRIVATE_TLDS (comma or space separated), which are then
+// Hearth Mail: networks that run their own DNS can name their own top-level
+// domains in HEARTH_MAIL_PRIVATE_TLDS (comma or space separated), which are then
 // accepted alongside the reserved ones above. It is read from the environment
 // because the setup wizard needs it before any configuration exists.
 static PRIVATE_TLDS: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| {
-    std::env::var("INBUXA_PRIVATE_TLDS")
+    std::env::var("HEARTH_MAIL_PRIVATE_TLDS")
         .map(|value| parse_private_tlds(&value))
         .unwrap_or_default()
 });

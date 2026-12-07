@@ -280,7 +280,7 @@ pub async fn test(test: &mut TestServer) {
         .registry_update_object(
             ObjectType::Security,
             Id::singleton(),
-            // inbuxa: five seconds, not one: the checks below make more
+            // Hearth Mail: five seconds, not one: the checks below make more
             // requests before the block is tested, and under load a
             // one-second block ended first
             json!({
@@ -320,7 +320,7 @@ pub async fn test(test: &mut TestServer) {
     )
     .await;
 
-    // inbuxa: an address that sprays again after its block ran out is
+    // Hearth Mail: an address that sprays again after its block ran out is
     // blocked again, although the expired block is still remembered and its
     // record not yet cleaned up
     spray("10.0.0.2", "third").await;
@@ -356,7 +356,7 @@ pub async fn test(test: &mut TestServer) {
     )
     .await;
 
-    // inbuxa: personal-data catalog, D2: the daily clean-up removes the
+    // Hearth Mail: personal-data catalog, D2: the daily clean-up removes the
     // expired block's record, without waiting for settings to reload
     test.server.purge_expired_blocked_ips().await.unwrap();
     assert_eq!(
@@ -438,7 +438,7 @@ pub async fn test(test: &mut TestServer) {
         .await;
     admin.reload_settings().await;
 
-    // inbuxa: behind a proxy the client is the last hop the proxies didn't
+    // Hearth Mail: behind a proxy the client is the last hop the proxies didn't
     // add. A blocked client can't pick another address by putting it first.
     spray("203.0.113.7", "fourth").await;
     validate_password_with_ip(
@@ -470,20 +470,20 @@ pub async fn test(test: &mut TestServer) {
         .await
         .unwrap();
 
-    // inbuxa: personal-data catalog, D1: how long rotated log files are kept.
+    // Hearth Mail: personal-data catalog, D1: how long rotated log files are kept.
     // Unset keeps every file; a value is days; zero is refused; null goes back
-    let using = &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"];
+    let using = &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"];
     let account = admin.id_string().to_string();
     let log_get = || {
         admin.jmap_request(
             using,
-            json!([["inbuxa:LogSettings/get", {"accountId": account, "ids": null}, "0"]]),
+            json!([["hearth-mail:LogSettings/get", {"accountId": account, "ids": null}, "0"]]),
         )
     };
     let log_set = |keep: serde_json::Value| {
         admin.jmap_request(
             using,
-            json!([["inbuxa:LogSettings/set", {"accountId": account,
+            json!([["hearth-mail:LogSettings/set", {"accountId": account,
                 "update": {"singleton": {"keepForDays": keep}}}, "0"]]),
         )
     };
@@ -526,8 +526,8 @@ pub async fn test(test: &mut TestServer) {
     let query = admin
         .jmap_request(
             using,
-            json!([["inbuxa:AuditEvent/query", {"accountId": account,
-                "filter": {"targetKind": "inbuxa:LogSettings"}}, "0"]]),
+            json!([["hearth-mail:AuditEvent/query", {"accountId": account,
+                "filter": {"targetKind": "hearth-mail:LogSettings"}}, "0"]]),
         )
         .await;
     assert!(

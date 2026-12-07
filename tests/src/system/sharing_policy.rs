@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 const USING: &[&str] = &[
     "urn:ietf:params:jmap:core",
     "urn:ietf:params:jmap:mail",
-    "urn:inbuxa:jmap",
+    "urn:hearth-mail:jmap",
 ];
 
 impl Account {
@@ -36,7 +36,7 @@ impl Account {
 
     async fn policy(&self, update: Value) -> Value {
         self.one(
-            "inbuxa:SharingPolicy/set",
+            "hearth-mail:SharingPolicy/set",
             json!({"accountId": self.id_string(), "update": update}),
         )
         .await[1]
@@ -86,7 +86,7 @@ impl Account {
 
     async fn mail_sharing(&self) -> Value {
         self.jmap_session_object().await.0["accounts"][self.id_string()]["accountCapabilities"]
-            ["urn:inbuxa:jmap"]["mailSharing"]
+            ["urn:hearth-mail:jmap"]["mailSharing"]
             .clone()
     }
 }
@@ -99,7 +99,7 @@ pub async fn sharing_policy_tests() {
         .await
         .with_default_listeners()
         .await
-        // inbuxa: these share with accounts they have nothing else to do with
+        // Hearth Mail: these share with accounts they have nothing else to do with
         .with_object(registry::schema::structs::Sharing {
             allow_directory_queries: true,
             ..Default::default()
@@ -214,7 +214,7 @@ pub async fn sharing_policy_tests() {
         .await;
     let response = admin
         .one(
-            "inbuxa:AccountLock/set",
+            "hearth-mail:AccountLock/set",
             json!({"accountId": admin.id_string(), "create": {"o": {"accountId": office.id_string(),
                 "kind": "sharedMailbox",
                 "delegates": [{"accountId": ben.id_string(), "access": "organize"}]}}}),
@@ -276,8 +276,8 @@ pub async fn sharing_policy_tests() {
     // MA-14: every change is in the audit log
     let query = admin
         .one(
-            "inbuxa:AuditEvent/query",
-            json!({"accountId": admin.id_string(), "filter": {"targetKind": "inbuxa:SharingPolicy"}}),
+            "hearth-mail:AuditEvent/query",
+            json!({"accountId": admin.id_string(), "filter": {"targetKind": "hearth-mail:SharingPolicy"}}),
         )
         .await;
     assert!(

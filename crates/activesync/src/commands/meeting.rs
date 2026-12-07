@@ -13,7 +13,7 @@
 //! Nextcloud file an invitation from one of their own people themselves),
 //! that copy is the one answered: [`store_answer`].
 //!
-//! Who tells the organizer is `INBUXA_DAV_SCHEDULING`
+//! Who tells the organizer is `HEARTH_MAIL_DAV_SCHEDULING`
 //! ([`common::dav_bridge::Scheduling`]). With `server` the cloud does, on seeing
 //! the answer written, and nothing is sent from here. With `client`, in
 //! 16.x and when the device asks (`SendResponse`), the server sends the

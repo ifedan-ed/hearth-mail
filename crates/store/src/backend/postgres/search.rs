@@ -50,7 +50,7 @@ impl PostgresStore {
                 let primary_keys = index.primary_keys();
                 let all_fields = index.all_fields();
                 let fields = document.fields;
-                // inbuxa: keyword text (addresses, contact fields, ...) is split into
+                // Hearth Mail: keyword text (addresses, contact fields, ...) is split into
                 // words before it reaches the text parser, see keyword_terms();
                 // language text gets the words inside its URLs, host names and
                 // file names added, see url_terms().
@@ -197,7 +197,7 @@ impl PostgresStore {
         bounded(conn, result, limit)
     }
 
-    /// inbuxa: every document's value of one unsigned field in an account,
+    /// Hearth Mail: every document's value of one unsigned field in an account,
     /// in one round trip. Feeds the message cache's received dates so
     /// sorting by receivedAt needs no query at all.
     pub async fn unsigned_values(
@@ -244,7 +244,7 @@ impl PostgresStore {
         let conn = self.conn_pool.get().await.map_err(into_pool_error)?;
         let limit = self.timeouts.maintenance;
         let result = tokio::time::timeout(limit, async {
-            // inbuxa: prepared, not cached. The index task deletes a batch
+            // Hearth Mail: prepared, not cached. The index task deletes a batch
             // with one `docid = $n` term per document, so each batch shape
             // is new SQL text, and the per-connection statement cache (no
             // limit) kept every one of them for the life of the connection,
@@ -339,7 +339,7 @@ impl PostgresStore {
                                 continue;
                             }
                         } else {
-                            // inbuxa: a query word written as a URL, host,
+                            // Hearth Mail: a query word written as a URL, host,
                             // file or hyphenated word also matches as its word
                             // parts, which url_terms() indexes
                             let parts = match value {
@@ -479,7 +479,7 @@ fn header_words(value: &str) -> Vec<String> {
     SpaceTokenizer::new(value, MAX_TOKEN_LENGTH).collect()
 }
 
-// inbuxa: PostgreSQL's text parser keeps "user@example.com" (and host names,
+// Hearth Mail: PostgreSQL's text parser keeps "user@example.com" (and host names,
 // URLs, file paths, ...) as a single token, so a search for "user" or
 // "example.com" never matched an address. Keyword text is split into words the
 // same way the built-in index splits it (SpaceTokenizer: lowercase runs of
@@ -497,7 +497,7 @@ pub(crate) fn keyword_terms(value: &str) -> String {
     terms
 }
 
-// inbuxa: in language text (subject, body, attachments) PostgreSQL's parser
+// Hearth Mail: in language text (subject, body, attachments) PostgreSQL's parser
 // keeps a URL, a host name, a path or a file name as tokens of its own:
 // "https://x.example/shipping-support/" gives a url, a host and a url_path,
 // "invoice-2024.pdf" a file, so a body search for "shipping" or "invoice"

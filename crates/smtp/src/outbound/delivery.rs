@@ -57,7 +57,7 @@ impl QueuedMessage {
                     message.span_id = server.inner.data.span_id_gen.generate();
                     let span_id = message.span_id;
 
-                    // inbuxa: the subject for delivery history (#228), read
+                    // Hearth Mail: the subject for delivery history (#228), read
                     // only when history is kept; a fresh message comes from
                     // this node's blob cache, and delivery reads it anyway
                     let subject = if !server.tracing_store().is_none() {
@@ -100,7 +100,7 @@ impl QueuedMessage {
                         Size = message.message.size,
                         Total = message.message.recipients.len(),
                     );
-                    // inbuxa: inbuxa-admin #228
+                    // Hearth Mail: hearth-mail-admin #228
                     if let Some(subject) = subject {
                         trc::event!(
                             Queue(trc::QueueEvent::MessageSubject),
@@ -263,10 +263,10 @@ impl QueuedMessage {
                 }
             }
         }
-        // inbuxa: with a relay's sendThrough on, every non-local recipient
+        // Hearth Mail: with a relay's sendThrough on, every non-local recipient
         // goes through a relay, any of them unless its route names some
         // (relay spec, RL-24)
-        static THROUGH_RELAY: RoutingStrategy = RoutingStrategy::InbuxaRelay(Vec::new());
+        static THROUGH_RELAY: RoutingStrategy = RoutingStrategy::HearthMailRelay(Vec::new());
         let senders = &server.inner.data.relay_senders;
         if let Err(err) = senders.load(server.store()).await {
             trc::error!(err.details("Failed to read the relays").span_id(span_id));
@@ -280,7 +280,7 @@ impl QueuedMessage {
             ) && rcpt.retry.due <= now_
                 && rcpt.queue == message.queue_name
             {
-                // inbuxa: waiting on a relay's status, not handed over again
+                // Hearth Mail: waiting on a relay's status, not handed over again
                 if rcpt.flags & RCPT_RELAYED != 0 {
                     relayed_waiting.push(rcpt_idx);
                     continue;
@@ -296,7 +296,7 @@ impl QueuedMessage {
                 let route = if through_relay
                     && !matches!(
                         route,
-                        RoutingStrategy::Local | RoutingStrategy::InbuxaRelay(_)
+                        RoutingStrategy::Local | RoutingStrategy::HearthMailRelay(_)
                     ) {
                     &THROUGH_RELAY
                 } else {
@@ -330,13 +330,13 @@ impl QueuedMessage {
                 Delivery(DeliveryEvent::DomainDeliveryStart),
                 SpanId = message.span_id,
                 Domain = domain.to_string(),
-                // inbuxa: #397: delivery history tells local deliveries from
+                // Hearth Mail: #397: delivery history tells local deliveries from
                 // remote ones by this
                 Type = match route {
                     RoutingStrategy::Local => "local",
                     RoutingStrategy::Mx(_) => "mx",
                     RoutingStrategy::Relay(_) => "relay",
-                    RoutingStrategy::InbuxaRelay(_) => "inbuxa-relay",
+                    RoutingStrategy::HearthMailRelay(_) => "hearth-mail-relay",
                 },
             );
 
@@ -371,8 +371,8 @@ impl QueuedMessage {
                         .await;
                     continue 'next_route;
                 }
-                // inbuxa: handed to an inbuxa Relay (relay spec, RL-24)
-                RoutingStrategy::InbuxaRelay(named) => {
+                // Hearth Mail: handed to an Hearth Mail Relay (relay spec, RL-24)
+                RoutingStrategy::HearthMailRelay(named) => {
                     message
                         .hand_to_relay(
                             named,
@@ -1591,7 +1591,7 @@ impl QueuedMessage {
                         message.set_rcpt_rate_limit(rcpt_idx, retry_at);
                     }
                 }
-                // inbuxa: kept here until the relay reports a final status
+                // Hearth Mail: kept here until the relay reports a final status
                 DeliveryResult::Relayed { relay, rcpt_idx } => {
                     let rcpt = &mut message.message.recipients[rcpt_idx];
                     rcpt.flags |= RCPT_RELAYED;
@@ -1603,7 +1603,7 @@ impl QueuedMessage {
                 }
             }
         }
-        // inbuxa: still waiting on a relay: looked at again later
+        // Hearth Mail: still waiting on a relay: looked at again later
         for rcpt_idx in relayed_waiting {
             message.message.recipients[rcpt_idx].retry.due = now() + RELAYED_RECHECK;
         }

@@ -40,22 +40,4 @@ spec:
     {{- with .Values.networkPolicy.extraEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
-{{- if .Values.admin.enabled }}
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: {{ include "hm.name" . }}-admin
-  labels: {{- include "hm.labels" . | nindent 4 }}
-spec:
-  podSelector:
-    matchLabels: {{- include "hm.labels" . | nindent 6 }}
-      app.kubernetes.io/component: admin
-  policyTypes: [Ingress]
-  ingress:
-    - ports: [{protocol: TCP, port: 8080}]
-      {{- with .Values.networkPolicy.adminFrom }}
-      from: {{- toYaml . | nindent 8 }}
-      {{- end }}
-{{- end }}
 {{- end }}

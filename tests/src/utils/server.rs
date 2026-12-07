@@ -84,7 +84,7 @@ pub struct TestServer {
 pub struct TestServerBuilder {
     bootstrap: Bootstrap,
     temp_dir: TempDir,
-    // inbuxa: the listeners this builder added, so a compat run can tell
+    // Hearth Mail: the listeners this builder added, so a compat run can tell
     // them from the ones that came with a copy of someone else's store.
     own_listeners: Vec<Id>,
     http_listener_port: u16,
@@ -93,7 +93,7 @@ pub struct TestServerBuilder {
     capture_queue: bool,
     capture_reporting: bool,
     disable_services: bool,
-    // inbuxa: the host in the public URL; WebAuthn wants a name, not an IP
+    // Hearth Mail: the host in the public URL; WebAuthn wants a name, not an IP
     public_host: &'static str,
 }
 
@@ -237,7 +237,7 @@ impl TestServerBuilder {
         if protocol == NetworkListenerProtocol::Http {
             self.http_listener_port = port;
         }
-        // inbuxa: with NO_INSERT the store is a copy of a real server's, and
+        // Hearth Mail: with NO_INSERT the store is a copy of a real server's, and
         // that server has listeners of its own. A production one called
         // "jmap" or "imap" would collide with ours on the name, which is the
         // registry's primary key, and every compat test would die here
@@ -290,7 +290,7 @@ impl TestServerBuilder {
         self
     }
 
-    // inbuxa: passkeys need a host name in the public URL
+    // Hearth Mail: passkeys need a host name in the public URL
     pub fn with_public_host(mut self, host: &'static str) -> Self {
         self.public_host = host;
         self
@@ -435,10 +435,10 @@ impl TestServerBuilder {
             .parse_tcp_acceptors(&mut self.bootstrap, inner.clone())
             .await;
 
-        // inbuxa: AU-1.10, as boot does
+        // Hearth Mail: AU-1.10, as boot does
         inner.build_server().install_audit_hook();
 
-        // inbuxa: a compat run opens a copy of a real server's store, which
+        // Hearth Mail: a compat run opens a copy of a real server's store, which
         // carries that server's listeners: 25, 443, 993 and the rest. Nothing
         // here runs as root, so every one of them fails to bind and the run
         // dies before it reads any data. Those are the copy's, not ours, and

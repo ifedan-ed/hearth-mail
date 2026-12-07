@@ -62,7 +62,7 @@ pub struct Session<T: SessionStream> {
     pub in_flight: InFlight,
     pub remote_addr: IpAddr,
     pub session_id: u64,
-    // inbuxa: bounds and orders the operations this session runs
+    // Hearth Mail: bounds and orders the operations this session runs
     pub op_gate: gate::OpGate,
 }
 
@@ -203,7 +203,7 @@ impl<T: SessionStream> SessionData<T> {
             .access_token(self.account_id)
             .await
             .and_then(|inner| {
-                // inbuxa: AL-3: a session opened before its account was
+                // Hearth Mail: AL-3: a session opened before its account was
                 // locked is refused from its next command
                 if inner.is_locked() {
                     return Err(trc::AuthEvent::Failed

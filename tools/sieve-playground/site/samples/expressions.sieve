@@ -1,11 +1,11 @@
-# inbuxa expressions and loops
+# Hearth Mail expressions and loops
 #
-# "vnd.inbuxa.expressions" adds "let" and "eval" with arithmetic,
-# string functions and arrays. "vnd.inbuxa.while" adds loops. Both are
-# inbuxa extensions to Sieve.
+# "vnd.hearth-mail.expressions" adds "let" and "eval" with arithmetic,
+# string functions and arrays. "vnd.hearth-mail.while" adds loops. Both are
+# Hearth Mail extensions to Sieve.
 
 require ["variables", "editheader", "fileinto", "mailbox", "imap4flags",
-         "vnd.inbuxa.expressions", "vnd.inbuxa.while"];
+         "vnd.hearth-mail.expressions", "vnd.hearth-mail.while"];
 
 # Header fields are available as values: the display name of the sender,
 # falling back to the address when the name is empty.

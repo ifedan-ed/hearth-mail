@@ -46,8 +46,8 @@ impl QuotaGet for Server {
         ]);
         let account_id = request.account_id.document_id();
         let account = self.account(account_id).await.caused_by(trc::location!())?;
-        // inbuxa: report the limit the account will really meet, its own
-        // quota or its tenant's remaining space (inbuxa-admin#257)
+        // Hearth Mail: report the limit the account will really meet, its own
+        // quota or its tenant's remaining space (hearth-mail-admin#257)
         let (used, hard_limit) = self
             .effective_disk_quota(&account)
             .await

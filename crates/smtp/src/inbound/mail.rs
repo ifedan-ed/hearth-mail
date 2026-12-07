@@ -65,7 +65,7 @@ impl<T: SessionStream> Session<T> {
                     .then_some(name)
             })
         {
-            // inbuxa: xtext decodes "+0D+0A" to a line break; a value has to
+            // Hearth Mail: xtext decodes "+0D+0A" to a line break; a value has to
             // be printable ASCII (RFC 3461, Section 4)
             trc::event!(
                 Smtp(SmtpEvent::InvalidParameter),
@@ -271,8 +271,8 @@ impl<T: SessionStream> Session<T> {
                         .authenticated_emails()
                         .iter()
                         .any(|e| e == address_lcase)
-                    // inbuxa: ME-11: the sender's own live masks are its addresses too
-                    && !inbuxa_features::masked_email::ops::sends_as(
+                    // Hearth Mail: ME-11: the sender's own live masks are its addresses too
+                    && !hearth_mail_features::masked_email::ops::sends_as(
                         &self.server.core.storage.data,
                         self.server.registry(),
                         self.data.authenticated_as.as_ref().unwrap().account_id,
@@ -280,7 +280,7 @@ impl<T: SessionStream> Session<T> {
                     )
                     .await
                     .unwrap_or(false)
-                    // inbuxa: MA-S, AL-8: a delegate allowed to send as the
+                    // Hearth Mail: MA-S, AL-8: a delegate allowed to send as the
                     // account that owns the address, as JMAP allows
                     && !self.delegate_sends_as(address_lcase).await
                 {

@@ -31,7 +31,7 @@ use store::{LookupStores, registry::bootstrap::Bootstrap, write::now};
 pub struct ReloadResult {
     /// Errors that kept the reload from being applied.
     pub errors: Vec<Error>,
-    /// inbuxa: errors in objects that already failed when the running
+    /// Hearth Mail: errors in objects that already failed when the running
     /// settings were built; logged, but they don't refuse a reload.
     pub known_errors: Vec<Error>,
     pub warnings: Vec<Warning>,
@@ -54,7 +54,7 @@ impl Server {
                         if expires_at > now() {
                             let mut ips = self.inner.data.blocked_ips.write();
                             if let Some(ip) = ip.address.try_to_ip() {
-                                // inbuxa: also when an earlier ban is remembered
+                                // Hearth Mail: also when an earlier ban is remembered
                                 ips.block(IpWithTtl::new(ip, expires_at));
                             } else {
                                 ips.blocked_ip_networks
@@ -121,7 +121,7 @@ impl Server {
                     directories: directory.directories,
                 };
 
-                // inbuxa: upstream swapped the core only when the whole build
+                // Hearth Mail: upstream swapped the core only when the whole build
                 // was free of errors, while boot runs with whatever built. So one
                 // object that failed (a DNS lookup that timed out, say) refused
                 // every later reload, cluster-wide when the reload came from
@@ -155,7 +155,7 @@ impl Server {
                             .await
                             .ok();
 
-                        // inbuxa: the task manager reads the node's role on
+                        // Hearth Mail: the task manager reads the node's role on
                         // every scan; scan now, so a role that gained task
                         // types starts claiming them without waiting out the
                         // refresh interval
@@ -214,7 +214,7 @@ impl From<Bootstrap> for ReloadResult {
     }
 }
 
-// inbuxa: which objects failed to build for the running settings
+// Hearth Mail: which objects failed to build for the running settings
 impl Server {
     /// Records the objects that failed to build for the settings now running.
     pub fn record_build_errors(&self, errors: &[Error]) {
@@ -239,7 +239,7 @@ fn error_object(error: &Error) -> Option<ObjectId> {
     }
 }
 
-// inbuxa: upstream applied a registry write to the running settings only on
+// Hearth Mail: upstream applied a registry write to the running settings only on
 // an explicit x:Action ReloadSettings (Directory and Authentication aside), so
 // a new MtaDeliverySchedule, say, stayed unknown ("Queue strategy not found")
 // until someone reloaded. Writes to objects the settings are built from now
@@ -416,7 +416,7 @@ impl Server {
             return Some(result);
         }
 
-        // inbuxa: #39 joined only writes that queued behind a running
+        // Hearth Mail: #39 joined only writes that queued behind a running
         // reload; requests that arrive tens of milliseconds apart never
         // overlapped one, so each got a reload of its own. The reload now
         // waits until writes settle (WRITE_QUIET after the last one, at
@@ -524,7 +524,7 @@ impl Server {
     }
 }
 
-/// inbuxa: a refused reload's errors in a sentence: the first one, naming its
+/// Hearth Mail: a refused reload's errors in a sentence: the first one, naming its
 /// object, and how many more there are.
 pub fn describe_reload_errors(errors: &[Error]) -> String {
     let mut description = match errors.first() {

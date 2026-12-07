@@ -92,7 +92,7 @@ impl MailboxDestroy for Server {
 
                 let mut deleted_ids = RoaringBitmap::new();
                 let mut thread_ids = RoaringBitmap::new();
-                // inbuxa: UD-1, UD-6a, LH-4: how this account's deletions are kept
+                // Hearth Mail: UD-1, UD-6a, LH-4: how this account's deletions are kept
                 let keeping = self.keeping(account_id).await?;
                 self.archives(
                     account_id,
@@ -122,9 +122,9 @@ impl MailboxDestroy for Server {
                             }
                             deleted_ids.insert(message_id);
                             thread_ids.insert(prev_message_data.inner.thread_id.to_native());
-                            // inbuxa: UD-1, UD-4: a deleted message is noted for archiving
+                            // Hearth Mail: UD-1, UD-4: a deleted message is noted for archiving
                             if keeping.keeps_anything() {
-                                inbuxa_features::undelete::email::note(
+                                hearth_mail_features::undelete::email::note(
                                     &mut batch,
                                     &keeping,
                                     account_id,
@@ -136,7 +136,7 @@ impl MailboxDestroy for Server {
                                         .iter()
                                         .map(|m| m.mailbox_id.to_native())
                                         .collect(),
-                                    inbuxa_features::undelete::email::keywords_to_keep(
+                                    hearth_mail_features::undelete::email::keywords_to_keep(
                                         prev_message_data
                                             .inner
                                             .keywords

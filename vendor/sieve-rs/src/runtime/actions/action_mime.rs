@@ -26,7 +26,7 @@ use mail_builder::headers::message_id::generate_message_id_header;
 impl Replace {
     pub(crate) fn exec(&self, ctx: &mut Context) {
         // Delete children parts
-        // inbuxa: and renumber what is left, so that a foreverypart loop
+        // Hearth Mail: and renumber what is left, so that a foreverypart loop
         // over the message stays in step with its parts
         let part_ids = ctx.find_nested_parts_ids(false);
         ctx.remove_parts(part_ids);
@@ -192,7 +192,7 @@ impl Enclose {
 
         ctx.message_size += ((boundary.len() + 6) * 3) + body.len() + 2;
         ctx.part = 0;
-        // inbuxa: the parts any foreverypart loop was walking are now inside
+        // Hearth Mail: the parts any foreverypart loop was walking are now inside
         // the enclosed message, so those loops end here
         ctx.part_iter = Vec::new().into_iter();
         for (part, part_iter) in &mut ctx.part_iter_stack {

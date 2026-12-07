@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: K-S4: revoking OAuth tokens (RFC 7009).
+//! Hearth Mail: K-S4: revoking OAuth tokens (RFC 7009).
 //!
 //! Tokens are sealed, not stored, so revoking one means remembering it until
 //! it would have expired anyway. Each account keeps one list in the

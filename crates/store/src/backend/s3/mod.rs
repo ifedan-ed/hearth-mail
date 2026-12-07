@@ -96,7 +96,7 @@ impl S3Store {
         })))
     }
 
-    // inbuxa: upstream retried only a 5xx answer, so a dropped connection
+    // Hearth Mail: upstream retried only a 5xx answer, so a dropped connection
     // or a timeout on the way to the object store failed the read or write
     // at once, and its first retry waited a whole second. A transport
     // error and a 429 now retry the same way, and the waits start at

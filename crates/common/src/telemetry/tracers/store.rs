@@ -392,7 +392,7 @@ mod tests {
         assert_eq!(TraceKind::of(&mixed), Some(TraceKind::Remote));
         let relayed = trace(vec![
             event(ATTEMPT, &[]),
-            event(DOMAIN, &[(Key::Type, "inbuxa-relay")]),
+            event(DOMAIN, &[(Key::Type, "hearth-mail-relay")]),
         ]);
         assert_eq!(TraceKind::of(&relayed), Some(TraceKind::Remote));
     }

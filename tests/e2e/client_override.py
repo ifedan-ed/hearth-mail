@@ -3,7 +3,7 @@
 outside bootstrap and recovery mode (contract C-5).
 
 Run it with `python3 tests/e2e/client_override.py` after
-`cargo build -p inbuxa`. Needs Docker. Working state goes under target/e2e.
+`cargo build -p hearth-mail`. Needs Docker. Working state goes under target/e2e.
 
 Administrators hold OAuthClientOverride. Upstream lets it skip the client and
 redirect URI checks everywhere, so a link naming a made-up client and an
@@ -26,14 +26,14 @@ import base64, hashlib, json, os, secrets, shutil, subprocess, sys, time, urllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DIR = f"{ROOT}/target/e2e"
-NAME = "inbuxa-client-override"
+NAME = "hearth-mail-client-override"
 PORT = 18195
 HTTP = f"http://127.0.0.1:{PORT}"
 ADMIN_URL = "http://admin.override.test"
 REDIRECT = f"{ADMIN_URL}/oauth/callback"
 EVIL = "https://evil.example/cb"
 # Another build to check, such as one from before the change.
-BINARY = os.environ.get("INBUXA_BINARY", f"{ROOT}/target/debug/inbuxa")
+BINARY = os.environ.get("HEARTH_MAIL_BINARY", f"{ROOT}/target/debug/hearth-mail")
 
 failures = []
 
@@ -65,16 +65,16 @@ def start(env=None):
             f.write(f"{key}={value}\n")
     os.chmod(env_file, 0o600)
     docker("run", "-d", "--name", NAME, "--user", f"{os.getuid()}:{os.getgid()}",
-           "--entrypoint", "/usr/local/bin/inbuxa",
-           "-v", f"{BINARY}:/usr/local/bin/inbuxa:ro",
-           "-v", f"{DIR}/etc-override:/etc/inbuxa", "-v", f"{DIR}/data-override:/var/lib/inbuxa",
+           "--entrypoint", "/usr/local/bin/hearth-mail",
+           "-v", f"{BINARY}:/usr/local/bin/hearth-mail:ro",
+           "-v", f"{DIR}/etc-override:/etc/hearth-mail", "-v", f"{DIR}/data-override:/var/lib/hearth-mail",
            "-p", f"127.0.0.1:{PORT}:8080",
            # A debug build's workers need more than the default stack.
            "-e", "RUST_MIN_STACK=16777216",
-           # Registers inbuxa-admin, the one client this server knows (C-6).
-           "-e", f"INBUXA_ADMIN_URL={ADMIN_URL}",
+           # Registers hearth-mail-admin, the one client this server knows (C-6).
+           "-e", f"HEARTH_MAIL_ADMIN_URL={ADMIN_URL}",
            "--env-file", env_file,
-           "stalwartlabs/stalwart:v0.16.22", "--config", "/etc/inbuxa/config.json")
+           "stalwartlabs/stalwart:v0.16.22", "--config", "/etc/hearth-mail/config.json")
     for _ in range(120):
         try:
             urllib.request.urlopen(f"{HTTP}/.well-known/jmap", timeout=2)
@@ -110,7 +110,7 @@ def request(path, method="GET", body=None, content_type=None, authorization=None
 
 
 def jmap(user, password, calls):
-    body = json.dumps({"using": ["urn:ietf:params:jmap:core", "urn:inbuxa:jmap:registry"],
+    body = json.dumps({"using": ["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap:registry"],
                        "methodCalls": calls}).encode()
     auth = "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
     status, raw = request("/jmap/", "POST", body, "application/json", auth)
@@ -162,7 +162,7 @@ def main():
 
     # Bootstrap mode: the recovery administrator keeps the bypass.
     recovery = secret_file("override-recovery")
-    start({"INBUXA_RECOVERY_ADMIN": f"admin:{recovery}"})
+    start({"HEARTH_MAIL_RECOVERY_ADMIN": f"admin:{recovery}"})
     got, how = phished("admin", recovery, "setup-wizard", EVIL)
     check(got, f"bootstrap mode: the recovery administrator signs in through an unregistered client ({how})")
 
@@ -179,11 +179,11 @@ def main():
 
     # After setup: no bypass for an administrator.
     restart()
-    got, how = phished(admin, admin_pw, "inbuxa-admin", REDIRECT)
+    got, how = phished(admin, admin_pw, "hearth-mail-admin", REDIRECT)
     check(got, f"the registered client and redirect URI still sign an administrator in ({how})")
     got, how = phished(admin, admin_pw, "evil-client", EVIL)
     check(not got, f"an unregistered client gets nothing for an administrator ({how})")
-    got, how = phished(admin, admin_pw, "inbuxa-admin", EVIL)
+    got, how = phished(admin, admin_pw, "hearth-mail-admin", EVIL)
     check(not got, f"a registered client with a foreign redirect URI gets nothing ({how})")
 
     # Device flow: the administrator approves a code a made-up client asked for.
@@ -204,7 +204,7 @@ def main():
               f"but an administrator's approval can't be exchanged for a token ({status}, {body.get('error')})")
 
     # Recovery mode: the bypass is back, for the recovery administrator.
-    restart({"INBUXA_RECOVERY_MODE": "1", "INBUXA_RECOVERY_ADMIN": f"admin:{recovery}"})
+    restart({"HEARTH_MAIL_RECOVERY_MODE": "1", "HEARTH_MAIL_RECOVERY_ADMIN": f"admin:{recovery}"})
     got, how = phished("admin", recovery, "recovery-tool", EVIL)
     check(got, f"recovery mode: the recovery administrator signs in through an unregistered client ({how})")
 

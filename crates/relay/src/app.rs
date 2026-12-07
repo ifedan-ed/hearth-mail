@@ -13,7 +13,7 @@ use crate::{
     spool::Spool,
     state::{self, Identity, Paths},
 };
-use inbuxa_relay_proto::{
+use hearth_mail_relay_proto::{
     allow::AllowList,
     b64,
     pin::Pin,
@@ -123,8 +123,8 @@ impl App {
             limiter: Mutex::new(Limiter::default()),
             smtp_sessions: AtomicU32::new(0),
             receiving: AtomicU64::new(0),
-            self_upgrade: std::env::var_os("INBUXA_RELAY_CONTAINER").is_none(),
-            release_keys: inbuxa_relay_proto::release::RELEASE_KEYS.to_vec(),
+            self_upgrade: std::env::var_os("HEARTH_MAIL_RELAY_CONTAINER").is_none(),
+            release_keys: hearth_mail_relay_proto::release::RELEASE_KEYS.to_vec(),
             exe: crate::upgrade::current_exe(),
             upgrading: AtomicBool::new(false),
             restart: Notify::new(),
@@ -161,7 +161,7 @@ impl App {
         if ignored.as_deref().is_some_and(|ignored| ignored != list) {
             *ignored = None;
             eprintln!(
-                "inbuxa-relay: the downstream set linkAllowFrom; --link-allow-any no longer applies"
+                "hearth-mail-relay: the downstream set linkAllowFrom; --link-allow-any no longer applies"
             );
         }
     }
@@ -220,7 +220,7 @@ impl App {
 
     pub fn set_error(&self, error: impl Into<String>) {
         let error = error.into();
-        eprintln!("inbuxa-relay: {error}");
+        eprintln!("hearth-mail-relay: {error}");
         *self.last_error.lock().expect("last_error") = Some(error);
         self.relay_changed();
     }
@@ -293,10 +293,10 @@ impl App {
             && !(disk && disk_nearly_full(&self.paths.spool_in(), 5))
     }
 
-    /// Writes `status.json`, for `inbuxa-relay status`.
+    /// Writes `status.json`, for `hearth-mail-relay status`.
     pub fn write_status(&self) {
         if let Err(e) = state::write_json(&self.paths.status(), &self.status()) {
-            eprintln!("inbuxa-relay: could not write status: {e}");
+            eprintln!("hearth-mail-relay: could not write status: {e}");
         }
     }
 }
@@ -402,7 +402,7 @@ impl Limiter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use inbuxa_relay_proto::types::RateLimits;
+    use hearth_mail_relay_proto::types::RateLimits;
 
     #[test]
     fn limits_per_minute_and_open() {

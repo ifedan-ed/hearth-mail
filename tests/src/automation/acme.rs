@@ -291,7 +291,7 @@ pub async fn test(test: &TestServer) {
         task.due_timestamp() as i64
     );
 
-    // inbuxa: renewing while a valid certificate already covers the names
+    // Hearth Mail: renewing while a valid certificate already covers the names
     // (say, one stored by hand before the domain went automatic) schedules
     // the renewal for when it falls due. It used to end the task for good.
     let rescheduled = test
@@ -604,7 +604,7 @@ pub async fn test(test: &TestServer) {
     test.wait_for_tasks_skip_not_due().await;
     assert_one_renewal(account, names_domain_id).await;
 
-    // inbuxa: a renewal created over the API replaces the queued one as well,
+    // Hearth Mail: a renewal created over the API replaces the queued one as well,
     // and only one can be created per domain in a request
     let renewal = || {
         Task::AcmeRenewal(TaskDomainManagement {
@@ -613,7 +613,7 @@ pub async fn test(test: &TestServer) {
         })
     };
     account.registry_create_object(renewal()).await;
-    // inbuxa: the new renewal is due now, so it may run during this listing
+    // Hearth Mail: the new renewal is due now, so it may run during this listing
     // and replace itself under a new id: the listing then reads the old id
     // after it's gone and counts none. Two would mean it didn't replace the
     // queued one; exactly one is checked once the queue settles.
@@ -1012,7 +1012,7 @@ async fn assert_certificates(account: &crate::utils::account::Account, expected:
     assert_eq!(found, expected);
 }
 
-// inbuxa: track_caller, so a failure names the step that failed rather
+// Hearth Mail: track_caller, so a failure names the step that failed rather
 // than this helper
 #[track_caller]
 fn assert_one_renewal(
@@ -1257,11 +1257,11 @@ fn top_issuer_common_name(chain: &str) -> Option<String> {
 async fn relay_certificate(test: &TestServer) {
     println!("Running relay certificate tests...");
     let account = test.account("admin@example.org");
-    let using = ["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"];
+    let using = ["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"];
     let response = account
         .jmap_request(
             &using,
-            json!([["inbuxa:Relay/set", {
+            json!([["hearth-mail:Relay/set", {
                 "accountId": account.id_string(),
                 "create": {"r": {
                     "name": "Edge",
@@ -1282,29 +1282,29 @@ async fn relay_certificate(test: &TestServer) {
 
     // Joined: its link key pinned, as a node does when it joins
     let data = test.server.store();
-    let (mut relay, version) = inbuxa_features::relay::get_versioned(data, relay_id)
+    let (mut relay, version) = hearth_mail_features::relay::get_versioned(data, relay_id)
         .await
         .unwrap()
         .unwrap();
     relay.join.secret = None;
     relay.join.relay_pin = Some([7; 32]);
     assert!(
-        inbuxa_features::relay::replace(data, &relay, version)
+        hearth_mail_features::relay::replace(data, &relay, version)
             .await
             .unwrap()
     );
-    inbuxa_features::relay::changed();
+    hearth_mail_features::relay::changed();
 
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
     let relay = loop {
-        let relay = inbuxa_features::relay::get(data, relay_id)
+        let relay = hearth_mail_features::relay::get(data, relay_id)
             .await
             .unwrap()
             .unwrap();
         if relay.smtp_certificate.is_some() {
             break relay;
         }
-        let order = inbuxa_features::relay::certificate::last_order(data, relay_id)
+        let order = hearth_mail_features::relay::certificate::last_order(data, relay_id)
             .await
             .unwrap();
         assert!(
@@ -1355,7 +1355,7 @@ async fn relay_certificate(test: &TestServer) {
     let response = account
         .jmap_request(
             &using,
-            json!([["inbuxa:Relay/get", {
+            json!([["hearth-mail:Relay/get", {
                 "accountId": account.id_string(),
                 "ids": [&id],
                 "properties": ["certificateNotAfter", "certificateError", "smtpPrivateKey"]
@@ -1367,14 +1367,14 @@ async fn relay_certificate(test: &TestServer) {
     assert!(got["certificateNotAfter"].as_str().is_some(), "{got}");
     assert_eq!(got["certificateError"], serde_json::Value::Null, "{got}");
     assert_eq!(got["smtpPrivateKey"], "****", "{got}");
-    let order = inbuxa_features::relay::certificate::last_order(data, relay_id)
+    let order = hearth_mail_features::relay::certificate::last_order(data, relay_id)
         .await
         .unwrap()
         .unwrap();
-    inbuxa_features::relay::changed();
+    hearth_mail_features::relay::changed();
     tokio::time::sleep(std::time::Duration::from_secs(2)).await;
     assert_eq!(
-        inbuxa_features::relay::certificate::last_order(data, relay_id)
+        hearth_mail_features::relay::certificate::last_order(data, relay_id)
             .await
             .unwrap(),
         Some(order),
@@ -1384,14 +1384,14 @@ async fn relay_certificate(test: &TestServer) {
     account
         .jmap_request(
             &using,
-            json!([["inbuxa:Relay/set", {
+            json!([["hearth-mail:Relay/set", {
                 "accountId": account.id_string(),
                 "destroy": [&id]
             }, "0"]]),
         )
         .await;
     assert_eq!(
-        inbuxa_features::relay::certificate::last_order(data, relay_id)
+        hearth_mail_features::relay::certificate::last_order(data, relay_id)
             .await
             .unwrap(),
         None,

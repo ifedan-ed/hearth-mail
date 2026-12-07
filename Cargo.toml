@@ -38,7 +38,7 @@ members = [
     "tests",
 ]
 
-# inbuxa: the one place the version is set. Every member inherits it, and
+# Hearth Mail: the one place the version is set. Every member inherits it, and
 # brand_version! shows it the way tags and images name it: 27.1.0 is "27.1",
 # 27.1.3 is "27.1.3", 27.1.0-rc.1 is "27.1-rc.1". tools/release/version.py
 # reads and bumps it.
@@ -91,19 +91,19 @@ debug-assertions = false
 overflow-checks = false
 rpath = false
 
-# inbuxa: sieve-rs spells upstream's name into its Sieve extension names
+# Hearth Mail: sieve-rs spells upstream's name into its Sieve extension names
 # (vnd.stalwart.*), which scripts `require` and ManageSieve advertises.
 # vendor/sieve-rs is the published 0.7.3 with those renamed; see its
 # VENDORED.md. Re-vendor when the version in Cargo.lock moves.
 #
-# inbuxa: vendor/calcard is the published 0.3.14 with one work budget shared
+# Hearth Mail: vendor/calcard is the published 0.3.14 with one work budget shared
 # by all the recurrence rules an expansion runs; see its VENDORED.md.
 # Re-vendor when the version in Cargo.lock moves.
 #
-# inbuxa: vendor/mail-parser is the published 0.11.9 with the changes its
+# Hearth Mail: vendor/mail-parser is the published 0.11.9 with the changes its
 # VENDORED.md lists. Re-vendor when the version in Cargo.lock moves.
 #
-# inbuxa: hickory and opentelemetry are upstream's patched branches, vendored
+# Hearth Mail: hickory and opentelemetry are upstream's patched branches, vendored
 # at the commits upstream pins so builds never fetch from upstream's
 # repositories; see vendor/hickory-dns/VENDORED.md and
 # vendor/opentelemetry-rust/VENDORED.md.

@@ -74,7 +74,7 @@ pub async fn test(
         .await;
     imap_jane.assert_read(Type::Tagged, ResponseType::Ok).await;
 
-    // inbuxa: MA-D0: but she can't share the group's mailbox on
+    // Hearth Mail: MA-D0: but she can't share the group's mailbox on
     imap_jane
         .send("SETACL \"Shared Folders/support@example.com/INBOX\" jdoe@example.com lr")
         .await;
@@ -188,7 +188,7 @@ pub async fn test(
     imap_john.send("UID STORE 1 +FLAGS (\\Deleted)").await;
     imap_john.assert_read(Type::Tagged, ResponseType::No).await;
 
-    // inbuxa: the right to modify messages ("w") does not cover \Deleted,
+    // Hearth Mail: the right to modify messages ("w") does not cover \Deleted,
     // which needs the right to remove them ("t"); the other flags in the
     // same STORE still apply
     imap_jane.send("SETACL INBOX jdoe@example.com +w").await;
@@ -220,7 +220,7 @@ pub async fn test(
         .await
         .assert_contains("contents");
 
-    // inbuxa: CLOSE expunges too, so it needs the same rights as EXPUNGE.
+    // Hearth Mail: CLOSE expunges too, so it needs the same rights as EXPUNGE.
     // Without them the mailbox is closed and nothing is removed.
     imap_john.send("CLOSE").await;
     imap_john.assert_read(Type::Tagged, ResponseType::Ok).await;
@@ -409,7 +409,7 @@ pub async fn test(
         .await
         .assert_count("dedup test", 0);
 
-    // inbuxa: Bill has Jane's Inbox selected when she stops sharing it
+    // Hearth Mail: Bill has Jane's Inbox selected when she stops sharing it
     imap_bill
         .send("SELECT \"Shared Folders/jane.smith@example.com/INBOX\"")
         .await;
@@ -434,7 +434,7 @@ pub async fn test(
         .assert_contains("\"jdoe@example.com\" rl")
         .assert_count("foobar@example.com", 0);
 
-    // inbuxa: from then on Bill gets nothing more from the selected mailbox
+    // Hearth Mail: from then on Bill gets nothing more from the selected mailbox
     for command in ["UID FETCH 1:* (PREVIEW)", "UID SEARCH ALL"] {
         imap_bill.send(command).await;
         imap_bill
@@ -460,7 +460,7 @@ pub async fn test(
         .await
         .assert_count("Shared Folders", 3);
 
-    // inbuxa: with directory queries off, SETACL can't reach anyone new, and an
+    // Hearth Mail: with directory queries off, SETACL can't reach anyone new, and an
     // account that exists is refused the same way as one that doesn't
     let admin = test.account("admin");
     let stranger = admin

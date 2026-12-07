@@ -2,14 +2,14 @@
 # SPDX-FileCopyrightText: 2026 Coffey Labs LLC
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# Make the inbuxa relay release keys (relay spec, RL-29):
+# Make the Hearth Mail relay release keys (relay spec, RL-29):
 #
 #   tools/release/new-relay-keys.sh DIR
 #
 # Writes two Ed25519 keys into DIR, which must not exist yet and is made
 # readable by you alone:
 #
-#   ci.pem       goes into the inbuxa-server Actions secret
+#   ci.pem       goes into the hearth-mail-server Actions secret
 #                RELAY_RELEASE_KEY; publish.yml signs every relay binary
 #                with it. Delete this copy once the secret is set.
 #   offline.pem  stays offline (a password manager, or a USB key in a

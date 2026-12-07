@@ -10,7 +10,7 @@
 //! Kept in the in-memory key-value store (the data store's key-value space,
 //! or Redis where one is configured) under [`common::KV_ACTIVESYNC`], with
 //! an expiry, not in a new store layout: nothing changes for the data the
-//! rollback to inbuxa reads (docs/activesync.md, "Device state"). Values are
+//! rollback to Hearth Mail reads (docs/activesync.md, "Device state"). Values are
 //! JSON, read and written whole; a device's state is at most a few hundred
 //! kilobytes (one short id and a byte per message it holds).
 //!

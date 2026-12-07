@@ -69,7 +69,7 @@ use common::{
     hearth::{HearthChannel, auth::SignInProtocol, settings::HearthSettings},
 };
 use directory::Credentials;
-use inbuxa_features::audit::Via;
+use hearth_mail_features::audit::Via;
 use registry::schema::{
     enums::Permission,
     prelude::{ObjectType, Property},
@@ -101,13 +101,13 @@ const ADMIN_STORED: &str = "these_pretzels_are_making_me_thirsty";
 const CLEO: &str = "cleo@example.com";
 const CLEO_STORED: &str = "cleo stored + extra safety";
 /// The admin console's built-in client and where it returns
-const CONSOLE_CLIENT: &str = "inbuxa-admin";
+const CONSOLE_CLIENT: &str = "hearth-mail-admin";
 const CONSOLE: &str = "https://console.example.org";
 const CALLBACK: &str = "https://console.example.org/oauth/callback";
 const APP_REDIRECT: &str = "com.example.app:/cb";
 const PKCE_VERIFIER: &str = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 const PKCE_CHALLENGE: &str = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
-const REGISTRY: &[&str] = &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap:registry"];
+const REGISTRY: &[&str] = &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap:registry"];
 const MAIL: &[&str] = &["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"];
 /// How long the stand-in's yes is remembered in this test.
 const TTL: Duration = Duration::from_secs(2);
@@ -290,7 +290,7 @@ fn install(test: &mut TestServer, channel: Option<Arc<HearthChannel>>) {
 }
 
 /// Gives the server the phone bridge's settings, or takes them away (the
-/// test process has none: its environment sets no INBUXA_DAV_URL). Only
+/// test process has none: its environment sets no HEARTH_MAIL_DAV_URL). Only
 /// the registry's write rule reads them here, so a reload that drops them
 /// again does no harm.
 fn install_bridge(test: &mut TestServer, bridge: Option<DavSettings>) {
@@ -682,8 +682,11 @@ pub async fn hearth_auth_tests() {
     let channel = hearth.channel(TTL);
     install(&mut test, Some(channel.clone()));
     for (settings, named) in [
-        (None, "INBUXA_DAV_URL"),
-        (Some(bridge("app-password")), "INBUXA_DAV_AUTH=passthrough"),
+        (None, "HEARTH_MAIL_DAV_URL"),
+        (
+            Some(bridge("app-password")),
+            "HEARTH_MAIL_DAV_AUTH=passthrough",
+        ),
     ] {
         install_bridge(&mut test, settings);
         let admin = test.account(ADMIN);
@@ -1005,8 +1008,8 @@ pub async fn hearth_auth_tests() {
     let lock = test
         .account(ADMIN)
         .jmap_request(
-            &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
-            json!([["inbuxa:AccountLock/set", {
+            &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"],
+            json!([["hearth-mail:AccountLock/set", {
                 "accountId": test.account(ADMIN).id_string(),
                 "create": {"l": {"accountId": cleo.id_string(), "reason": "test"}}
             }, "0"]]),
@@ -1028,8 +1031,8 @@ pub async fn hearth_auth_tests() {
     let unlock = test
         .account(ADMIN)
         .jmap_request(
-            &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
-            json!([["inbuxa:AccountLock/set", {
+            &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"],
+            json!([["hearth-mail:AccountLock/set", {
                 "accountId": test.account(ADMIN).id_string(),
                 "reason": "Back",
                 "destroy": [cleo.id_string()]
@@ -1121,13 +1124,13 @@ pub async fn hearth_auth_tests() {
 
     // 9b. OAuth on a hearthAuthOnly domain: no token reaches mail, from
     // a stored password or from a token issued before the switch. The
-    // console's client is registered for its address (as INBUXA_ADMIN_URL
+    // console's client is registered for its address (as HEARTH_MAIL_ADMIN_URL
     // does), and an app's, plus one claiming the console's redirect
     let admin = test.account(ADMIN);
     let set = admin
         .jmap_request(
-            &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
-            json!([["inbuxa:FrontEnds/set", {
+            &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"],
+            json!([["hearth-mail:FrontEnds/set", {
                 "accountId": admin.id_string(),
                 "update": {"singleton": {"adminUrl": CONSOLE}}
             }, "0"]]),
@@ -1346,12 +1349,17 @@ pub async fn hearth_auth_tests() {
     }
     hearth.set(Mode::Up);
 
-    // 11. Speed, with the real cache time: 1,000 sign-ins Hearth must be
-    // asked about, the same 1,000 again from the cache, and a stored
-    // password for comparison
+    // 11. Speed: 1,000 sign-ins Hearth must be asked about, the same 1,000
+    // again from the cache, and a stored password for comparison. The
+    // entries are kept for an hour here, not SUCCESS_TTL: a sign-in Hearth
+    // is asked about takes about 250 ms in a debug build (as long as a
+    // stored password's), so on a busy machine the first 1,000 alone can take longer than five
+    // minutes and the earliest entries would run out before they are read
+    // again (seen 2026-12-06: 127 asked again). How long an entry lasts
+    // does not change what a lookup costs; running out is step 5's test.
     install(
         &mut test,
-        Some(hearth.channel(common::hearth::auth::SUCCESS_TTL)),
+        Some(hearth.channel(Duration::from_secs(60 * 60))),
     );
     let server = test.server.clone();
     let secrets = (0..1000).map(|n| format!("speed-{n}")).collect::<Vec<_>>();
@@ -1411,14 +1419,14 @@ async fn with_channel(name: &str) -> (TestServer, Hearth, Arc<HearthChannel>) {
     (test, hearth, channel)
 }
 
-/// Registers the admin console's address (as INBUXA_ADMIN_URL does), so
+/// Registers the admin console's address (as HEARTH_MAIL_ADMIN_URL does), so
 /// its built-in client may sign in at CALLBACK.
 async fn register_console(test: &TestServer) {
     let admin = test.account(ADMIN);
     let set = admin
         .jmap_request(
-            &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
-            json!([["inbuxa:FrontEnds/set", {
+            &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"],
+            json!([["hearth-mail:FrontEnds/set", {
                 "accountId": admin.id_string(),
                 "update": {"singleton": {"adminUrl": CONSOLE}}
             }, "0"]]),
@@ -1754,8 +1762,8 @@ async fn console_administers(test: &TestServer, console: &str, only_domain: Id) 
     );
     let passkey = jmap_bearer_call(
         console,
-        &["urn:ietf:params:jmap:core", "urn:inbuxa:jmap"],
-        "inbuxa:Passkey/set",
+        &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"],
+        "hearth-mail:Passkey/set",
         json!({"accountId": boss_id, "create": {"phone": {"name": "Phone"}}}),
     )
     .await;
@@ -2252,7 +2260,7 @@ pub async fn hearth_auth_tests_waiting_sign_ins_are_capped() {
 }
 
 /// The console's access token from Hearth's signed assertion naming
-/// `acct` (INBUXA_CONSOLE_SIGNIN=hearth), as the console gets it: `None`
+/// `acct` (HEARTH_MAIL_CONSOLE_SIGNIN=hearth), as the console gets it: `None`
 /// when the server issues no code for it.
 async fn hearth_console_token(
     signer: &crate::system::console_signin::Signer,

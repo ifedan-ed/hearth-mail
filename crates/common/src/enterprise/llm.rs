@@ -5,12 +5,12 @@
  */
 
 //! Calling the operator's model (AI spam classification spec, AI-5 to AI-11,
-//! AI-21 to AI-25). The rules live in `inbuxa_features::ai`; this makes the
+//! AI-21 to AI-25). The rules live in `hearth_mail_features::ai`; this makes the
 //! HTTP request. The wire types are the OpenAI-compatible chat completions
 //! shapes local model servers speak.
 
 use crate::Server;
-use inbuxa_features::ai::{
+use hearth_mail_features::ai::{
     gate::{Gate, Refused, Transition},
     limits::{self, AiLimits},
     locality,
@@ -84,7 +84,7 @@ pub struct Call<'x> {
     pub timeout: Duration,
     /// Set for "Explain this" (ai-explain spec, EX-10, EX-14, EX-15).
     pub explain: Option<Explain<'x>>,
-    /// inbuxa: EX-23, set to stream: each piece of the answer is sent here as
+    /// Hearth Mail: EX-23, set to stream: each piece of the answer is sent here as
     /// the model writes it. The call still returns the whole answer.
     pub stream: Option<tokio::sync::mpsc::UnboundedSender<String>>,
 }
@@ -105,7 +105,7 @@ fn kind(model: &AiModel) -> Kind {
     }
 }
 
-/// inbuxa: EX-23, reads a streamed answer, forwarding each piece. A listener
+/// Hearth Mail: EX-23, reads a streamed answer, forwarding each piece. A listener
 /// that has gone away doesn't stop the read: the answer is still wanted, to
 /// be remembered (EX-24).
 async fn read_stream(

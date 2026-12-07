@@ -1,15 +1,15 @@
 # Feature spec: copying blobs ahead of a blob store change
 
-Status: building, 2026-11-10 (inbuxa-server #341). Approved 2026-11-10
+Status: building, 2026-11-10 (hearth-mail-server #341). Approved 2026-11-10
 (PR #354), with the answers under [Settled](#settled). Not a rebuild (SPEC.md
-§4): inbuxa's own design. It extends `features/blob-store-change.md`
+§4): Hearth Mail's own design. It extends `features/blob-store-change.md`
 (BM-1 to BM-10), which it doesn't change except where it says so.
 
 ## Provenance
 
 | Source | Used for |
 |---|---|
-| inbuxa-server #341, after forum topic 238 | The need: on a large store, the copy after a change takes long, and until it ends many reads go to the old store, each first read slower |
+| hearth-mail-server #341, after forum topic 238 | The need: on a large store, the copy after a change takes long, and until it ends many reads go to the old store, each first read slower |
 | The blob store change (`features/blob-store-change.md`, `crates/features/src/blob_move/`, `crates/store/src/write/blob_move.rs`, `crates/common/src/manager/blob_moves.rs`) | The object, where a store is (BM-1), how the old store's settings are kept (`Location.settings`, an `x:BlobStore` value), the copy and its throttle (BM-5) |
 
 Upstream's open code has nothing like it, and nothing here comes from
@@ -33,7 +33,7 @@ written in between.
 
 ## Requirements
 
-- **CA-1.** **Planning.** A create of `inbuxa:BlobStoreChange` with a
+- **CA-1.** **Planning.** A create of `hearth-mail:BlobStoreChange` with a
   `target` (an `x:BlobStore` value, as the blob store setting takes it)
   records a **planned** change: `stage` is `planned`, `from` is where the
   current blob store is and `to` is where the target is (BM-1). The
@@ -100,7 +100,7 @@ written in between.
 
 ## The object
 
-`inbuxa:BlobStoreChange` gains:
+`hearth-mail:BlobStoreChange` gains:
 
 | Property | Type | |
 |---|---|---|
@@ -146,7 +146,7 @@ Approved 2026-11-10 with every recommendation:
 
 - The console: a **Plan a change** form on the Blob Store Changes page
   with the blob store form's fields, **Copy ahead** and **Make it the
-  blob store** on a planned change (inbuxa-admin), and the matching
-  `inbuxa-cli store` commands.
+  blob store** on a planned change (hearth-mail-admin), and the matching
+  `hearth-mail-cli store` commands.
 - Docs: a "Planning a change" section in docs.inbuxa.org's
   `run/store.md`.

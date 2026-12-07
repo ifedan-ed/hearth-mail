@@ -404,7 +404,7 @@ impl Account {
             "urn:ietf:params:jmap:principals",
             "urn:ietf:params:jmap:principals:owner",
             "urn:ietf:params:jmap:mail:share",
-            "urn:inbuxa:jmap:registry"
+            "urn:hearth-mail:jmap:registry"
           ],
           "methodCalls": calls
         });

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: told of every registry write that succeeded, with the object as
+//! Hearth Mail: told of every registry write that succeeded, with the object as
 //! it was and as it is, so the audit log records what the server changed on
 //! its own (audit-hold-lock spec, AU-1.10). The store knows nothing of the
 //! audit log; the server installs the hook once it has one.

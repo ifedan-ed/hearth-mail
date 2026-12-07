@@ -149,7 +149,7 @@ impl From<&ArchivedAclGrant> for AclGrant {
     }
 }
 
-/// inbuxa: whether `new` gives anyone a right that `held` lacks. Only rights
+/// Hearth Mail: whether `new` gives anyone a right that `held` lacks. Only rights
 /// added since `old` count, so a sharee may keep or narrow what the owner
 /// granted, and passes on only the rights it holds itself.
 pub fn grants_beyond(held: &Bitmap<Acl>, new: &[AclGrant], old: &[AclGrant]) -> bool {

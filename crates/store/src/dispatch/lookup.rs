@@ -31,7 +31,7 @@ pub struct KeyValue<T> {
     pub expires: Option<u64>,
 }
 
-/// inbuxa: SL-14. A counter with an expiry keeps it in a marker row next to
+/// Hearth Mail: SL-14. A counter with an expiry keeps it in a marker row next to
 /// it, which the purge reads to find expired counters. Upstream rewrote the
 /// marker on every increment, although the counters that expire (rate limits,
 /// upload quotas) are time buckets whose expiry is the end of the bucket and
@@ -118,7 +118,7 @@ fn counter_marker_op(key: Vec<u8>, expires_at: u64) -> Operation {
     }
 }
 
-/// inbuxa: SL-14: `counter_incr` for a counter with an expiry whose new value
+/// Hearth Mail: SL-14: `counter_incr` for a counter with an expiry whose new value
 /// is wanted, writing the marker only when the store may not have it.
 async fn counter_incr_marked(store: &Store, kv: KeyValue<i64>) -> trc::Result<i64> {
     let now = now();
@@ -180,7 +180,7 @@ impl InMemoryStore {
                 });
                 store.write(batch.build_all()).await.map(|_| ())
             }
-            // inbuxa: ST-23
+            // Hearth Mail: ST-23
             InMemoryStore::Sharded(store) => {
                 let member = store.member(&kv.key);
                 Box::pin(member.key_set(kv)).await
@@ -196,7 +196,7 @@ impl InMemoryStore {
 
     pub async fn counter_incr(&self, kv: KeyValue<i64>, return_value: bool) -> trc::Result<i64> {
         match self {
-            // inbuxa: SL-10: on SQL a counter keeps its expiry in its own row
+            // Hearth Mail: SL-10: on SQL a counter keeps its expiry in its own row
             InMemoryStore::Store(store) if kv.expires.is_some() && store.counters_keep_expiry() => {
                 let expires_at = now() + kv.expires.unwrap_or_default();
                 let mut batch = BatchBuilder::new();
@@ -210,7 +210,7 @@ impl InMemoryStore {
                     .and_then(|r| r.last_counter_id())
                     .map(|value| if return_value { value } else { 0 })
             }
-            // inbuxa: SL-14: a bucketed counter writes its expiry marker once
+            // Hearth Mail: SL-14: a bucketed counter writes its expiry marker once
             InMemoryStore::Store(store) if return_value && kv.value > 0 && kv.expires.is_some() => {
                 counter_incr_marked(store, kv).await
             }
@@ -248,7 +248,7 @@ impl InMemoryStore {
                     store.write(batch.build_all()).await.map(|_| 0)
                 }
             }
-            // inbuxa: ST-23
+            // Hearth Mail: ST-23
             InMemoryStore::Sharded(store) => {
                 let member = store.member(&kv.key);
                 Box::pin(member.counter_incr(kv, return_value)).await
@@ -272,7 +272,7 @@ impl InMemoryStore {
                 });
                 store.write(batch.build_all()).await.map(|_| ())
             }
-            // inbuxa: ST-23
+            // Hearth Mail: ST-23
             InMemoryStore::Sharded(store) => {
                 let key = key.into().into_bytes();
                 Box::pin(store.member(&key).key_delete(key.clone())).await
@@ -296,7 +296,7 @@ impl InMemoryStore {
                 });
                 store.write(batch.build_all()).await.map(|_| ())
             }
-            // inbuxa: ST-23
+            // Hearth Mail: ST-23
             InMemoryStore::Sharded(store) => {
                 let key = key.into().into_bytes();
                 Box::pin(store.member(&key).counter_delete(key.clone())).await
@@ -340,7 +340,7 @@ impl InMemoryStore {
                     )
                     .await
             }
-            // inbuxa: ST-24: every member
+            // Hearth Mail: ST-24: every member
             InMemoryStore::Sharded(store) => {
                 for (index, member) in store.members.iter().enumerate() {
                     Box::pin(member.key_delete_prefix(prefix))
@@ -369,7 +369,7 @@ impl InMemoryStore {
                 )))
                 .await
                 .map(|value| value.and_then(|v| v.into())),
-            // inbuxa: ST-23
+            // Hearth Mail: ST-23
             InMemoryStore::Sharded(store) => {
                 let key = key.into().into_bytes();
                 Box::pin(store.member(&key).key_get::<T>(key.clone())).await
@@ -404,7 +404,7 @@ impl InMemoryStore {
                     )))
                     .await
             }
-            // inbuxa: ST-23
+            // Hearth Mail: ST-23
             InMemoryStore::Sharded(store) => {
                 let key = key.into().into_bytes();
                 Box::pin(store.member(&key).counter_get(key.clone())).await
@@ -426,7 +426,7 @@ impl InMemoryStore {
                 )))
                 .await
                 .map(|value| matches!(value, Some(LookupValue::Value(Empty)))),
-            // inbuxa: ST-23
+            // Hearth Mail: ST-23
             InMemoryStore::Sharded(store) => {
                 let key = key.into().into_bytes();
                 Box::pin(store.member(&key).key_exists(key.clone())).await
@@ -531,7 +531,7 @@ impl InMemoryStore {
                         .caused_by(trc::location!())),
                 }
             }
-            // inbuxa: ST-23: a lock and its release meet on one member
+            // Hearth Mail: ST-23: a lock and its release meet on one member
             InMemoryStore::Sharded(store) => {
                 Box::pin(
                     store
@@ -552,7 +552,7 @@ impl InMemoryStore {
         }
     }
 
-    /// inbuxa: extends a lock this node holds to `duration` seconds from now.
+    /// Hearth Mail: extends a lock this node holds to `duration` seconds from now.
     /// Returns false when the lock is gone or has expired: it may have been
     /// taken by someone else since, so it is left alone.
     pub async fn renew_lock(&self, prefix: u8, key: &[u8], duration: u64) -> trc::Result<bool> {
@@ -661,7 +661,7 @@ impl InMemoryStore {
                     }
                 }
 
-                // inbuxa: SL-12: counters that keep their own expiry
+                // Hearth Mail: SL-12: counters that keep their own expiry
                 store
                     .purge_expired_counters(current_time)
                     .await
@@ -694,7 +694,7 @@ impl InMemoryStore {
                     }
                 }
             }
-            // inbuxa: ST-24: every member
+            // Hearth Mail: ST-24: every member
             InMemoryStore::Sharded(store) => {
                 for (index, member) in store.members.iter().enumerate() {
                     Box::pin(member.purge_in_memory_store())
@@ -721,7 +721,7 @@ impl InMemoryStore {
         match self {
             #[cfg(feature = "redis")]
             InMemoryStore::Redis(_) => true,
-            // inbuxa: ST-3: as its members are
+            // Hearth Mail: ST-3: as its members are
             InMemoryStore::Sharded(store) => store.members.iter().all(|m| m.is_redis()),
             InMemoryStore::Static(_) => false,
             _ => false,

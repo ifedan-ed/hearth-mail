@@ -41,7 +41,7 @@ pub(crate) enum PatchResult<'x> {
     Invalid(SetError<EmailProperty>),
 }
 
-/// inbuxa: the error for a keyword that is not a valid name (RFC 8621
+/// Hearth Mail: the error for a keyword that is not a valid name (RFC 8621
 /// section 4.1.1), which would otherwise reach IMAP clients unescaped
 pub(crate) fn invalid_keyword() -> SetError<EmailProperty> {
     SetError::invalid_properties()

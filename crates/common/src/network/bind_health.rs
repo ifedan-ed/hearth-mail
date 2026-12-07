@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! inbuxa: listeners that can't open (#485).
+//! Hearth Mail: listeners that can't open (#485).
 //!
 //! A listener whose port is taken is retried for a while: after a restart
 //! the old process often still holds it for a few seconds. Any other bind
@@ -17,7 +17,7 @@
 //!   in the console whichever node the console talks to.
 //!
 //! The process stays up: one blocked port shouldn't take every other
-//! protocol down with it. `INBUXA_LISTENER_FAILURE=exit` makes a listener
+//! protocol down with it. `HEARTH_MAIL_LISTENER_FAILURE=exit` makes a listener
 //! that can't open at startup end the process instead (exit code 1), for
 //! setups that would rather have their supervisor restart it. Listeners put
 //! back later by the legacy-protocols switch (LP-5) only ever report.
@@ -30,7 +30,7 @@ use std::{
     time::{Duration, Instant},
 };
 use store::{
-    Deserialize, SUBSPACE_INBUXA, Store, ValueKey,
+    Deserialize, SUBSPACE_HEARTH_MAIL, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use trc::AddContext;
@@ -56,7 +56,7 @@ impl FailureMode {
             "" | "report" => Ok(FailureMode::Report),
             "exit" => Ok(FailureMode::Exit),
             other => Err(format!(
-                "INBUXA_LISTENER_FAILURE is '{other}'; it takes 'report' (the default) or 'exit'"
+                "HEARTH_MAIL_LISTENER_FAILURE is '{other}'; it takes 'report' (the default) or 'exit'"
             )),
         }
     }
@@ -119,7 +119,7 @@ fn status_class(node_id: u16) -> ValueClass {
     let mut key = b"Ol".to_vec();
     key.extend_from_slice(&node_id.to_be_bytes());
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }

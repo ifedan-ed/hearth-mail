@@ -1,4 +1,4 @@
-require ["variables", "include", "vnd.inbuxa.expressions", "reject"];
+require ["variables", "include", "vnd.hearth-mail.expressions", "reject"];
 
 global "score";
 

@@ -124,16 +124,16 @@ pub async fn test(test: &TestServer) {
     println!("Running global id filtering tests...");
     test_global(store.clone()).await;
 
-    // inbuxa: trace documents as the index task builds them
+    // Hearth Mail: trace documents as the index task builds them
     println!("Running trace document tests...");
     test_trace_documents(store.clone()).await;
 
-    // inbuxa: address fields match by full address, local part, domain and
+    // Hearth Mail: address fields match by full address, local part, domain and
     // display name on every backend
     println!("Running address search tests...");
     test_address_search(store.clone()).await;
 
-    // inbuxa: words inside URLs, host names and file names in body text
+    // Hearth Mail: words inside URLs, host names and file names in body text
     // are found on every backend
     println!("Running URL word search tests...");
     test_url_word_search(store.clone()).await;
@@ -848,7 +848,7 @@ async fn test_global(store: SearchStore) {
     );
 }
 
-// inbuxa: MON-16: documents built by the index task from stored traces go
+// Hearth Mail: MON-16: documents built by the index task from stored traces go
 // into every search backend (the SQL backends type etyp and qid as BIGINT)
 // and are found again by queue id and keyword.
 async fn test_trace_documents(store: SearchStore) {
@@ -1023,7 +1023,7 @@ async fn test_trace_documents(store: SearchStore) {
     }
 }
 
-// inbuxa: the message indexer passes each display name and each address of
+// Hearth Mail: the message indexer passes each display name and each address of
 // From/To/Cc/Bcc as keyword text (Language::None). The built-in index splits
 // that text into words, so an address is found by its full form, its local
 // part, its domain or a display-name word; PostgreSQL kept the whole address

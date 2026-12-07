@@ -28,9 +28,9 @@ pub mod rocksdb;
 pub mod s3;
 #[cfg(feature = "sqlite")]
 pub mod sqlite;
-// inbuxa: scale-out storage (sharded stores)
+// Hearth Mail: scale-out storage (sharded stores)
 pub mod scaleout;
-// inbuxa: client-side SQL query limits
+// Hearth Mail: client-side SQL query limits
 #[cfg(any(feature = "postgres", feature = "mysql"))]
 pub mod query_timeout;
 

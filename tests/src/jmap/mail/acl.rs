@@ -403,7 +403,7 @@ pub async fn test(test: &TestServer) {
         .await
         .unwrap();
 
-    // inbuxa: keywords belong to the message, so changing them needs the
+    // Hearth Mail: keywords belong to the message, so changing them needs the
     // right on every mailbox the message is in, not only one of them
     jane_client
         .email_set_mailbox(&email_id_2, &trash_id, true)
@@ -420,7 +420,7 @@ pub async fn test(test: &TestServer) {
         .await
         .unwrap();
 
-    // inbuxa: $deleted also needs the right to remove messages
+    // Hearth Mail: $deleted also needs the right to remove messages
     jane_client
         .mailbox_update_acl(
             &inbox_id,
@@ -769,7 +769,7 @@ pub async fn test(test: &TestServer) {
             .await,
     );
 
-    // inbuxa: MA-D0: a member can't share the group's mailbox on, and isn't
+    // Hearth Mail: MA-D0: a member can't share the group's mailbox on, and isn't
     // told it may. Who is in a group is an administrator's decision.
     assert_forbidden(
         john_client

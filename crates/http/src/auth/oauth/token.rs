@@ -46,7 +46,7 @@ pub trait TokenHandler: Sync + Send {
         session_id: u64,
     ) -> impl Future<Output = trc::Result<HttpResponse>> + Send;
 
-    // inbuxa: K-S4
+    // Hearth Mail: K-S4
     fn handle_token_revoke(
         &self,
         req: &mut HttpRequest,
@@ -242,7 +242,7 @@ impl TokenHandler for Server {
                     .validate_access_token(GrantType::RefreshToken.into(), refresh_token)
                     .await
                 {
-                    // inbuxa: AL-2: a locked account gets no new tokens
+                    // Hearth Mail: AL-2: a locked account gets no new tokens
                     Ok(token_info)
                         if self
                             .access_token(token_info.account_id)
@@ -252,7 +252,7 @@ impl TokenHandler for Server {
                         TokenResponse::error(ErrorType::InvalidGrant)
                     }
                     Ok(token_info) => {
-                        // inbuxa: the refresh token names the client it was
+                        // Hearth Mail: the refresh token names the client it was
                         // issued to (AU-5). Only that client redeems it, and a
                         // confidential one authenticates to do so; naming no
                         // client stands for the token's own. A token from
@@ -359,7 +359,7 @@ impl TokenHandler for Server {
             .map(|response| JsonResponse::new(response).no_cache().into_http_response())
     }
 
-    /// inbuxa: K-S4: RFC 7009. A token that doesn't validate is answered as
+    /// Hearth Mail: K-S4: RFC 7009. A token that doesn't validate is answered as
     /// revoked, as the RFC asks; a valid one is refused from then on, on
     /// every node, until it would have expired. A token issued to a client
     /// is revoked only by that client, with its secret if it has one.
@@ -463,7 +463,7 @@ impl TokenHandler for Server {
                     account_id,
                     account_name,
                     self.core.oauth.oauth_expiry_token,
-                    // inbuxa: AU-5: the token names the client it was issued to
+                    // Hearth Mail: AU-5: the token names the client it was issued to
                     Some(client_id),
                     credential_version.into(),
                 )
@@ -476,7 +476,7 @@ impl TokenHandler for Server {
                     account_id,
                     account_name,
                     self.core.oauth.oauth_expiry_refresh_token,
-                    // inbuxa: AU-5: so a refreshed access token still names it
+                    // Hearth Mail: AU-5: so a refreshed access token still names it
                     Some(client_id),
                     credential_version.into(),
                 )

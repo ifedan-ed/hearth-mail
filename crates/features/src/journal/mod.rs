@@ -13,7 +13,7 @@
 //! - [`entries`]: the built-in journal and its chain (JR-5, JR-6, JR-13).
 //!
 //! Journals are settings, so they're kept in the fork's subspace
-//! (`store::SUBSPACE_INBUXA`), where a configuration export carries them:
+//! (`store::SUBSPACE_HEARTH_MAIL`), where a configuration export carries them:
 //! `J` + `j` + id (u32), as JSON. There are few, so they're read whole. What
 //! they journal has a subspace of its own (`store::SUBSPACE_JOURNAL`; see
 //! [`entries`] and [`archive`]).
@@ -29,7 +29,7 @@ use std::{
     time::{Duration, Instant},
 };
 use store::{
-    Deserialize, IterateParams, SUBSPACE_INBUXA, Serialize, Store, ValueKey,
+    Deserialize, IterateParams, SUBSPACE_HEARTH_MAIL, Serialize, Store, ValueKey,
     write::{AnyClass, BatchBuilder, ValueClass, assert::AssertValue},
 };
 use trc::AddContext;
@@ -262,7 +262,7 @@ fn class(id: u32) -> ValueClass {
     key.push(KIND_JOURNAL);
     key.extend_from_slice(&id.to_be_bytes());
     ValueClass::Any(AnyClass {
-        subspace: SUBSPACE_INBUXA,
+        subspace: SUBSPACE_HEARTH_MAIL,
         key,
     })
 }

@@ -568,7 +568,7 @@ async fn dmarc() {
         .await;
     test.assert_no_events();
 
-    // inbuxa: DKIM signatures that would cost too much to check are ignored:
+    // Hearth Mail: DKIM signatures that would cost too much to check are ignored:
     // more than 128 h= entries, more than 10 signatures, or more than 1,000
     // header fields. Under strict DKIM verification such a message has no
     // passing signature left and is refused.
@@ -583,7 +583,7 @@ async fn dmarc() {
         (0, 9, "250"),
         (0, 10, "550 5.7.20"),
         (996, 0, "250"),
-        // inbuxa: more than 1,000 header fields are now refused before
+        // Hearth Mail: more than 1,000 header fields are now refused before
         // DKIM is checked (MAX_PART_HEADER_FIELDS)
         (997, 0, "552 5.3.4"),
     ] {

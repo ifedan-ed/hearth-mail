@@ -26,7 +26,7 @@ impl<T: SessionStream> Session<T> {
     pub async fn handle_authenticate(&mut self, request: Request<Command>) -> trc::Result<()> {
         let mut args = request.parse_authenticate()?;
 
-        // inbuxa: a bearer token is a credential on its own, so it is never
+        // Hearth Mail: a bearer token is a credential on its own, so it is never
         // asked for or taken on clear text, whatever the plain-text setting
         if !self.is_tls && matches!(args.mechanism, Mechanism::OAuthBearer | Mechanism::XOauth2) {
             return Err(trc::AuthEvent::Error
@@ -80,7 +80,7 @@ impl<T: SessionStream> Session<T> {
     }
 
     pub async fn authenticate(&mut self, credentials: Credentials, tag: String) -> trc::Result<()> {
-        // inbuxa: legacy-protocols LP-6, before the password is looked at
+        // Hearth Mail: legacy-protocols LP-6, before the password is looked at
         self.server
             .refuse_legacy_sign_in(LegacyProtocol::Imap, &credentials)
             .await
@@ -115,7 +115,7 @@ impl<T: SessionStream> Session<T> {
             })
             .and_then(|token| token.assert_has_permission(Permission::ImapAuthenticate))?;
 
-        // inbuxa: legacy-protocols LP-10 for a bearer token that named no
+        // Hearth Mail: legacy-protocols LP-10 for a bearer token that named no
         // account, and LP-15: the sign-in is recorded for the impact panel
         self.server
             .admit_legacy_session(LegacyProtocol::Imap, &access_token)
@@ -141,7 +141,7 @@ impl<T: SessionStream> Session<T> {
                     .map_err(|err| err.id(tag.clone()))?,
             ),
         };
-        // inbuxa: signed in, so the configured request size now applies
+        // Hearth Mail: signed in, so the configured request size now applies
         self.receiver.max_request_size = self.server.core.imap.max_request_size;
         self.write_bytes(
             StatusResponse::ok("Authentication successful")

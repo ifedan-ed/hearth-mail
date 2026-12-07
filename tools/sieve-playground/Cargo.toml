@@ -7,7 +7,7 @@
 
 [package]
 name = "sieve-playground"
-description = "WebAssembly build of the server's Sieve interpreter, for the Sieve playground in inbuxa Admin"
+description = "WebAssembly build of the server's Sieve interpreter, for the Sieve playground in Hearth Mail Admin"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-only"

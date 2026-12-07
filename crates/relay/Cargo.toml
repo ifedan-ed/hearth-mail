@@ -1,19 +1,19 @@
 [package]
-name = "inbuxa-relay"
-description = "inbuxa Relay: a small edge appliance that takes mail in for one downstream inbuxa server and sends its mail on (docs/spec/features/relay.md)"
+name = "hearth-mail-relay"
+description = "Hearth Mail Relay: a small edge appliance that takes mail in for one downstream Hearth Mail server and sends its mail on (docs/spec/features/relay.md)"
 license = "AGPL-3.0-only"
 version.workspace = true
 edition = "2024"
 
 [[bin]]
-name = "inbuxa-relay"
+name = "hearth-mail-relay"
 path = "src/main.rs"
 
-# The footprint rule (RL-30): no inbuxa server crate. Everything here is
+# The footprint rule (RL-30): no Hearth Mail server crate. Everything here is
 # small, and most of it the server already uses.
 [dependencies]
-inbuxa-relay-proto = { path = "../relay-proto" }
-inbuxa-outbound-tls = { path = "../outbound-tls" }
+hearth-mail-relay-proto = { path = "../relay-proto" }
+hearth-mail-outbound-tls = { path = "../outbound-tls" }
 rustls-native-certs = "0.8"
 aws-lc-rs = { version = "1" }
 smtp-proto = { version = "0.2.3" }
@@ -33,7 +33,7 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
 [features]
-# For the server's system tests only: `INBUXA_RELAY_TEST_MX=<port>` sends
+# For the server's system tests only: `HEARTH_MAIL_RELAY_TEST_MX=<port>` sends
 # every domain's mail to 127.0.0.1 on that port. Never in a release.
 test-mx = []
 

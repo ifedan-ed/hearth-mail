@@ -7,7 +7,7 @@
 //! Masked email acceptance tests 1 to 11, from
 //! `docs/spec/features/masked-email.md`, with the additions the spec makes
 //! (ME-9, ME-10, ME-11, `/changes`). Each check names the test number or the
-//! requirement it covers. Test 12 (compat) needs a copy of INBUXA's data.
+//! requirement it covers. Test 12 (compat) needs a copy of Hearth Mail's data.
 
 use crate::utils::{
     account::Account,
@@ -16,7 +16,7 @@ use crate::utils::{
     smtp::SmtpConnection,
 };
 use email::mailbox::{INBOX_ID, TRASH_ID};
-use inbuxa_features::masked_email::data;
+use hearth_mail_features::masked_email::data;
 use jmap_proto::error::set::SetErrorType;
 use registry::schema::{
     enums::StorageQuota,
@@ -407,13 +407,13 @@ pub async fn test(test: &mut TestServer) {
 /// Acceptance test 12 (compat): masks written before the cutover resolve by
 /// their stored address, deliver, and read back unchanged through `x:`.
 ///
-/// INBUXA most likely holds no masks (spec, observed 8), so the masks to
+/// Hearth Mail most likely holds no masks (spec, observed 8), so the masks to
 /// check are made on a copy of its data, through the Enterprise server,
 /// before the copy is opened here:
 ///
-/// - `INBUXA_COMPAT_ADMIN`: `name:password` of a server-level administrator
+/// - `HEARTH_MAIL_COMPAT_ADMIN`: `name:password` of a server-level administrator
 ///   in that data;
-/// - `INBUXA_COMPAT_MASKS`: a JSON file recorded against the Enterprise
+/// - `HEARTH_MAIL_COMPAT_MASKS`: a JSON file recorded against the Enterprise
 ///   server, `[{"id", "accountId", "email", "enabled"}]`;
 ///
 /// and the data itself in place of the test store: run with `NO_INSERT=1`
@@ -423,15 +423,17 @@ pub async fn test(test: &mut TestServer) {
 pub async fn masked_email_compat() {
     use std::str::FromStr;
 
-    let admin = std::env::var("INBUXA_COMPAT_ADMIN").expect("INBUXA_COMPAT_ADMIN");
+    let admin = std::env::var("HEARTH_MAIL_COMPAT_ADMIN").expect("HEARTH_MAIL_COMPAT_ADMIN");
     let masks: Vec<Value> = serde_json::from_slice(
-        &std::fs::read(std::env::var("INBUXA_COMPAT_MASKS").expect("INBUXA_COMPAT_MASKS"))
-            .expect("masks file"),
+        &std::fs::read(
+            std::env::var("HEARTH_MAIL_COMPAT_MASKS").expect("HEARTH_MAIL_COMPAT_MASKS"),
+        )
+        .expect("masks file"),
     )
     .expect("masks JSON");
     assert!(
         std::env::var("NO_INSERT").is_ok(),
-        "NO_INSERT must be set, or the copy of inbuxa's data is wiped"
+        "NO_INSERT must be set, or the copy of Hearth Mail's data is wiped"
     );
 
     let test = TestServerBuilder::new("masked_email_compat")
@@ -449,7 +451,7 @@ pub async fn masked_email_compat() {
         Id::from(u32::MAX),
     );
 
-    admin.assert_authenticates("INBUXA_COMPAT_ADMIN").await;
+    admin.assert_authenticates("HEARTH_MAIL_COMPAT_ADMIN").await;
 
     for mask in masks {
         let id = Id::from_str(mask["id"].as_str().unwrap()).unwrap();
@@ -469,7 +471,7 @@ pub async fn masked_email_compat() {
         assert_eq!(stored["enabled"], enabled, "{id}");
 
         // Resolves by its stored address, to its owner
-        let resolved = inbuxa_features::masked_email::ops::resolve(
+        let resolved = hearth_mail_features::masked_email::ops::resolve(
             &test.server.core.storage.data,
             test.server.registry(),
             email,

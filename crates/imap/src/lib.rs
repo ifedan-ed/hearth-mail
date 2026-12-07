@@ -6,7 +6,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-// inbuxa: composite stores (sharded members, read replicas) nest store
+// Hearth Mail: composite stores (sharded members, read replicas) nest store
 // futures deeply enough to pass rustc's default query depth
 #![recursion_limit = "512"]
 #![warn(clippy::large_futures)]
@@ -29,7 +29,7 @@ pub(crate) static GREETING_WITH_TLS_LOGIN_DISABLED: LazyLock<Vec<u8>> =
 pub(crate) static GREETING_WITHOUT_TLS: LazyLock<Vec<u8>> =
     LazyLock::new(|| build_greeting(false, true, true));
 
-// inbuxa: clear text with no STARTTLS to offer, so no bearer tokens either
+// Hearth Mail: clear text with no STARTTLS to offer, so no bearer tokens either
 pub(crate) static GREETING_CLEAR_TEXT: LazyLock<Vec<u8>> =
     LazyLock::new(|| build_greeting(false, true, false));
 

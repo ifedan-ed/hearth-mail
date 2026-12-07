@@ -49,7 +49,7 @@ use trc::AddContext;
 use types::{blob::BlobId, blob_hash::BlobHash, id::Id};
 use utils::map::vec_map::VecMap;
 
-/// inbuxa: held mail is the review queue's to decide.
+/// Hearth Mail: held mail is the review queue's to decide.
 fn held_refusal() -> SetError<Property> {
     SetError::forbidden().with_description(
         "This message is held for review: release or reject it under Compliance, Held mail.",
@@ -73,9 +73,9 @@ pub(crate) async fn queued_message_set(
     let mut refresh_queue = false;
     'outer: for (id, value) in set.update.drain(..) {
         let queue_id = id.id();
-        // inbuxa: held mail is released or rejected by review, not here
+        // Hearth Mail: held mail is released or rejected by review, not here
         // (dlp-and-mail-flow-rules spec, §2.6)
-        if inbuxa_features::mailflow::held::is_held(set.server.store(), queue_id).await? {
+        if hearth_mail_features::mailflow::held::is_held(set.server.store(), queue_id).await? {
             set.response.not_updated.append(id, held_refusal());
             continue;
         }
@@ -84,7 +84,7 @@ pub(crate) async fn queued_message_set(
             continue;
         };
         let archived_message = archive.to_unarchived::<Message>()?;
-        // inbuxa: MT-5
+        // Hearth Mail: MT-5
         if !tenant_domains
             .as_ref()
             .is_none_or(|domains| tenant_sees_archived(domains, archived_message.inner))
@@ -251,8 +251,8 @@ pub(crate) async fn queued_message_set(
 
     // Process destroy operations
     for id in set.destroy.drain(..) {
-        // inbuxa: §2.6, as above
-        if inbuxa_features::mailflow::held::is_held(set.server.store(), id.id()).await? {
+        // Hearth Mail: §2.6, as above
+        if hearth_mail_features::mailflow::held::is_held(set.server.store(), id.id()).await? {
             set.response.not_destroyed.append(id, held_refusal());
             continue;
         }
@@ -261,7 +261,7 @@ pub(crate) async fn queued_message_set(
             continue;
         };
 
-        // inbuxa: MT-5
+        // Hearth Mail: MT-5
         if tenant_domains
             .as_ref()
             .is_none_or(|domains| tenant_sees(domains, &message.message))
@@ -311,7 +311,7 @@ pub(crate) async fn queued_message_get(
             continue;
         };
         let message_in = message_archive.unarchive::<Message>()?;
-        // inbuxa: MT-5
+        // Hearth Mail: MT-5
         if tenant_domains
             .as_ref()
             .is_none_or(|domains| tenant_sees_archived(domains, message_in))
@@ -436,7 +436,7 @@ pub(crate) async fn queued_message_query(
                         .add_context(|ctx| ctx.ctx(trc::Key::Key, key))?;
 
                     if let Some(due) = message.next_delivery_event(queue_name)
-                        // inbuxa: MT-5
+                        // Hearth Mail: MT-5
                         && tenant_domains
                             .as_ref()
                             .is_none_or(|domains| tenant_sees_archived(domains, message))
@@ -581,13 +581,13 @@ pub(crate) async fn queued_message_query(
     }
 }
 
-// inbuxa: MT-5: a tenant sees mail to its domains, and its own people's sent mail
+// Hearth Mail: MT-5: a tenant sees mail to its domains, and its own people's sent mail
 async fn tenant_domains(server: &Server, tenant_id: u32) -> trc::Result<AHashSet<String>> {
-    inbuxa_features::tenancy::queue::tenant_domains(server.registry(), tenant_id).await
+    hearth_mail_features::tenancy::queue::tenant_domains(server.registry(), tenant_id).await
 }
 
 fn tenant_sees(domains: &AHashSet<String>, message: &Message) -> bool {
-    inbuxa_features::tenancy::queue::sees(
+    hearth_mail_features::tenancy::queue::sees(
         domains,
         message.recipients.iter().map(|rcpt| rcpt.address()),
         &message.return_path,
@@ -596,7 +596,7 @@ fn tenant_sees(domains: &AHashSet<String>, message: &Message) -> bool {
 }
 
 pub(crate) fn tenant_sees_archived(domains: &AHashSet<String>, message: &ArchivedMessage) -> bool {
-    inbuxa_features::tenancy::queue::sees(
+    hearth_mail_features::tenancy::queue::sees(
         domains,
         message.recipients.iter().map(|rcpt| rcpt.address()),
         &message.return_path,

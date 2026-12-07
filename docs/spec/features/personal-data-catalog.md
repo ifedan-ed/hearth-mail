@@ -11,9 +11,9 @@ Written for the record SPEC.md §3 rule 3 asks for. Sources, and nothing else:
 | Source | License | Used for |
 |---|---|---|
 | This repository at `de275ba` (2026-09-28): the code, `resources/schema/schema.json.gz`, `tools/fork/`, `.gitea/workflows/` | AGPL-3.0-only | Every claim in the source map: each row names the code that writes the data |
-| inbuxa-admin (the console) at `8e281e5` | AGPL-3.0-only | How navigation, hand-built pages and visibility work |
+| hearth-mail-admin (the console) at `8e281e5` | AGPL-3.0-only | How navigation, hand-built pages and visibility work |
 | docs.inbuxa.org (the inbuxa.org repository at `6b12467`) | Own | What the documentation says, for "Contradictions" |
-| `inbuxa-drafts/specs/audit-hold-lock.md`, `legacy-protocols.md` | Own | The Compliance pages that already exist, and the permission-rollout notes |
+| `hearth-mail-drafts/specs/audit-hold-lock.md`, `legacy-protocols.md` | Own | The Compliance pages that already exist, and the permission-rollout notes |
 | Regulation (EU) 2016/679 (GDPR), Articles 5, 25, 30 and 32 | Public law | The shape of a record of processing: categories, whose data, where, how long, who receives it |
 
 No Enterprise-only file or snippet was used. Claims were checked by reading the
@@ -95,22 +95,22 @@ or process removes the data on a schedule.
 | Identities | identifier, content (signatures) | holder | `x:Email.maxIdentities` | unbounded | data store | tenant | `jmap/src/identity/set.rs` | collected |
 | Push subscriptions | network (push URL), credential (keys); **EmailPush can carry email properties to the push URL** | holder | client opt-in; `x:Jmap.maxSubscriptions` | expire within 7 days | data store → **external push service** | tenant | `jmap/src/push/set.rs`; `services/src/state_manager/http.rs` | client-driven |
 
-### 2.2 Records kept by inbuxa's own features
+### 2.2 Records kept by Hearth Mail's own features
 
-These live in inbuxa's own key space (`SUBSPACE_INBUXA`) unless noted.
+These live in Hearth Mail's own key space (`SUBSPACE_HEARTH_MAIL`) unless noted.
 `Store::danger_destroy_account` doesn't clear that space, so a row's
 "survives account deletion" note matters.
 
 | Source | Categories | Whose | Controlled by | Retention bound | Where | Scope | Written by | Default |
 |---|---|---|---|---|---|---|---|---|
-| Archived items (undelete) | content, identifier, metadata | holder, correspondent | `x:DataRetention.archiveDeletedItemsFor`; a legal hold forces keeping | each item's `archivedUntil`; **held: year 9999** | registry (data store) + blob store | tenant | `features/src/undelete/records.rs` `insert`, `set_deadline`, `remove_expired`; `undelete/email.rs` `note`; `groupware/src/inbuxa.rs`; `services/.../index.rs` `archive_noted` | **off** |
-| Deleted accounts kept | identifier (name, addresses), **credential (the whole account record, password hashes included)**, metadata | holder | `x:DataRetention.archiveDeletedAccountsFor`; a hold forces keeping | `kept_until`; held: year 9999 | data store | tenant | `jmap/src/inbuxa/deleted_account.rs` `keep`; `features/src/undelete/data.rs` `set_kept_account` | **off** |
+| Archived items (undelete) | content, identifier, metadata | holder, correspondent | `x:DataRetention.archiveDeletedItemsFor`; a legal hold forces keeping | each item's `archivedUntil`; **held: year 9999** | registry (data store) + blob store | tenant | `features/src/undelete/records.rs` `insert`, `set_deadline`, `remove_expired`; `undelete/email.rs` `note`; `groupware/src/hearth-mail.rs`; `services/.../index.rs` `archive_noted` | **off** |
+| Deleted accounts kept | identifier (name, addresses), **credential (the whole account record, password hashes included)**, metadata | holder | `x:DataRetention.archiveDeletedAccountsFor`; a hold forces keeping | `kept_until`; held: year 9999 | data store | tenant | `jmap/src/hearth-mail/deleted_account.rs` `keep`; `features/src/undelete/data.rs` `set_kept_account` | **off** |
 | Legal holds | identifier, content (reference, description, reasons) | administrator, holder | `sysLegalHold*` | **unbounded, by design** | data store | server (scope may name tenants) | `features/src/hold/mod.rs` `create`, `update`, `pin_account`, `keep_moved` | none |
 | Hold exports: records | identifier, content (reason), metadata | administrator | `sysLegalHoldExport` | **unbounded, by design** | data store | server | `hold/mod.rs` `create_export`, `update_export` | none |
-| Hold exports: ZIP | content (everything the hold covers) | holder, correspondent | as above | `x:Jmap.uploadTtl`, then the next blob purge (`blobCleanupSchedule`) | blob store; **leaves when downloaded** | server | `jmap/src/inbuxa/hold_export.rs` `build` → `put_jmap_blob` | 1 h + up to a day |
+| Hold exports: ZIP | content (everything the hold covers) | holder, correspondent | as above | `x:Jmap.uploadTtl`, then the next blob purge (`blobCleanupSchedule`) | blob store; **leaves when downloaded** | server | `jmap/src/hearth-mail/hold_export.rs` `build` → `put_jmap_blob` | 1 h + up to a day |
 | Account locks, delegations | identifier, content (reason), metadata | holder, administrator | `sysAccountLock*` | until the lock is removed; **no removal on account deletion found** | data store | tenant | `features/src/lock/mod.rs` `set`, `remove` | none |
-| Audit log | identifier, **network (sign-in IPs)**, content (setting diffs, secrets redacted; reasons) | administrator, holder (as target), correspondent (e.g. banned IPs) | always on; `inbuxa:AuditSettings.keepForDays` (not a registry setting) | `keepForDays`, minimum 90; records about held accounts kept while held; **kept after account deletion** | data store (hash-chained) | tenant-filterable | `common/src/audit.rs` `audit_append`, `audit_sign_in`, `audit_sign_in_failed`, `audit_foreign_access`, `audit_delegate`; `jmap/src/inbuxa/audit.rs` `recorded`; purge `audit_purge` | **collected, 730 d** |
-| Audit exports | as the audit log | as above | `sysAuditExport` | `x:Jmap.uploadTtl`, then the next blob purge | blob store; leaves when downloaded | server or tenant | `jmap/src/inbuxa/audit_log.rs` `build_export` | 1 h + up to a day |
+| Audit log | identifier, **network (sign-in IPs)**, content (setting diffs, secrets redacted; reasons) | administrator, holder (as target), correspondent (e.g. banned IPs) | always on; `hearth-mail:AuditSettings.keepForDays` (not a registry setting) | `keepForDays`, minimum 90; records about held accounts kept while held; **kept after account deletion** | data store (hash-chained) | tenant-filterable | `common/src/audit.rs` `audit_append`, `audit_sign_in`, `audit_sign_in_failed`, `audit_foreign_access`, `audit_delegate`; `jmap/src/hearth-mail/audit.rs` `recorded`; purge `audit_purge` | **collected, 730 d** |
+| Audit exports | as the audit log | as above | `sysAuditExport` | `x:Jmap.uploadTtl`, then the next blob purge | blob store; leaves when downloaded | server or tenant | `jmap/src/hearth-mail/audit_log.rs` `build_export` | 1 h + up to a day |
 | Masked addresses | identifier, content (description, site), metadata (last message) | holder | `x:Email.maxMaskedAddresses` | the registry object goes with the account; **the address tombstone is kept forever by design**; its `Mm`/`Mc` records aren't cleared on deletion (search found no clearing) | registry + data store | tenant | `features/src/masked_email/ops.rs`; `data.rs` `set_address`, `set_record`, `log_change` | when used (5 max) |
 | Legacy-protocol last use | metadata (one timestamp per account and protocol; no IP) | holder | none | **unbounded; not cleared on account deletion** | data store | tenant | `features/src/security/legacy_use.rs` `record` (from `common/src/network/legacy.rs` `admit_legacy_session`) | **collected** |
 
@@ -134,7 +134,7 @@ These live in inbuxa's own key space (`SUBSPACE_INBUXA`) unless noted.
 | Stored traces (`x:Trace`) | network (IP, EHLO), identifier (envelope addresses, account names), metadata (message-ids, results) | correspondent, holder | `x:TracingStore`; `x:EventTracingLevel` | `x:DataRetention.holdTracesFor` (unset = unbounded) | data store, or a remote PostgreSQL/MySQL/FDB | server (records name accounts) | `common/src/telemetry/tracers/store.rs` `spawn_store_tracer`; purge `purge_spans` | **collected** (first boot inserts `TracingStore::Default` although the struct default is off); 30 d |
 | Trace search index | same keywords, lowercased | as above | `x:Search.indexTelemetry`, `indexTracingFields` | purged with the traces | search store | server | `index.rs` `trace_search_document` | indexed |
 | Stored metrics | none personal (aggregates) | — | `x:MetricsStore`, `x:Metrics` | `holdMetricsFor` | data store | server | `telemetry/metrics/store.rs` | collected, 90 d |
-| Log file | network (**client IP on every in-session line**, from the span), identifier (MAIL FROM, RCPT TO, account names), metadata (message-ids). No subject key exists; bodies only in trace-level raw-I/O events | correspondent, holder, administrator | `x:TracerLog` (`level`, `events`, `path`, `rotate`, `format`: text or JSON lines) | **unbounded: rotated daily, never deleted** | log file (`/var/log/inbuxa`); read back as `x:Log` and fed to Explain | server | `common/src/telemetry/tracers/log.rs` | **collected, info level** |
+| Log file | network (**client IP on every in-session line**, from the span), identifier (MAIL FROM, RCPT TO, account names), metadata (message-ids). No subject key exists; bodies only in trace-level raw-I/O events | correspondent, holder, administrator | `x:TracerLog` (`level`, `events`, `path`, `rotate`, `format`: text or JSON lines) | **unbounded: rotated daily, never deleted** | log file (`/var/log/hearth-mail`); read back as `x:Log` and fed to Explain | server | `common/src/telemetry/tracers/log.rs` | **collected, info level** |
 | Console / journald tracers | as the log file | as above | `x:Tracer` Stdout/Journal | the host's journal policy | stdout / journald (leaves only if the host forwards it) | server | `tracers/stdout.rs`, `journald.rs` | none (recovery mode adds a console tracer) |
 | OpenTelemetry tracer | as the log file, every event and span key | as above | `x:Tracer` OtelHttp/OtelGrpc (`level`, `events`, `endpoint`) | receiver's | **external** | server | `tracers/otel.rs` | none |
 | Webhooks | as the log file; **can include raw SMTP input (message content) and model replies** — see [Findings](#findings) 1 | as above | `x:WebHook` (`events`, `eventsPolicy`, `url`) | receiver's; retried up to `discardAfter` | **external** | server | `telemetry/webhooks/mod.rs` `post_webhook_events` | none |
@@ -161,9 +161,9 @@ These live in inbuxa's own key space (`SUBSPACE_INBUXA`) unless noted.
 | Training samples (`x:SpamTrainingSample`) | content (**the whole message, pinned**), identifier (`from`), content (`subject`) | correspondent, holder | `x:SpamClassifier.model`, `learnSpamFromTraps`, `learnSpamFromRblHits`, `learnHamFromCard`, `learnHamFromReply`; users' Junk moves | `x:SpamClassifier.holdSamplesFor`; **outlives the user deleting the mail** | data + blob store | tenant for users' samples; **server, unattributed, for SMTP autolearn** | `email/src/message/ingest.rs` `add_spam_sample`; `smtp/src/queue/spool.rs` | **collected, 180 d** |
 | Trainer state (`INBUXA_SPAM_TRAIN_DATA`) | metadata (blob hashes with account ids; hashed tokens that include addresses and domains) | correspondent, holder | as above | **unbounded (overwritten on training, never expired)** | blob store | server | `spam-filter/src/modules/classifier.rs` `spam_train` | after 100 + 100 samples |
 | Trained model | hashed weights, not directly personal | — | as above | unbounded | blob store | server | same | same |
-| AI spam classification | content (subject + up to `inbuxa:AiLimits.maxContentBytes` of text) | correspondent | `x:SpamLlm`, `x:AiModel` (`url`), `inbuxa:AiLimits` | the endpoint's; the verdict is written into the stored message | **external endpoint** (local or hosted; a remote URL only warns) | server | `spam-filter/src/analysis/llm.rs`; `common/src/enterprise/llm.rs` | **off** |
+| AI spam classification | content (subject + up to `hearth-mail:AiLimits.maxContentBytes` of text) | correspondent | `x:SpamLlm`, `x:AiModel` (`url`), `hearth-mail:AiLimits` | the endpoint's; the verdict is written into the stored message | **external endpoint** (local or hosted; a remote URL only warns) | server | `spam-filter/src/analysis/llm.rs`; `common/src/enterprise/llm.rs` | **off** |
 | Sieve `llm_prompt` | whatever a script sends | any | `x:AiModel`; `interactAi` | endpoint's | **external** | per account | `enterprise/llm.rs` `sieve_prompt` | no model |
-| Explain | identifier (return path, recipients), network (trace IPs), metadata (remote replies, log details); never contents or raw I/O | correspondent, holder | `inbuxa:AiLimits.explainEnabled`, `explainModelId` | answer cache: memory, per node, 24 h, 1000 answers | **external endpoint** + memory | server | `jmap/src/inbuxa/explanation.rs`; `features/src/ai/explain/memory.rs` | no model |
+| Explain | identifier (return path, recipients), network (trace IPs), metadata (remote replies, log details); never contents or raw I/O | correspondent, holder | `hearth-mail:AiLimits.explainEnabled`, `explainModelId` | answer cache: memory, per node, 24 h, 1000 answers | **external endpoint** + memory | server | `jmap/src/hearth-mail/explanation.rs`; `features/src/ai/explain/memory.rs` | no model |
 | DNSBL lookups | network (client IPs), identifier (domains; **SHA-1 of addresses** to msbl.org), metadata (MD5 of URLs) | correspondent | bundled `x:SpamDnsblServer` rules; `x:SpamDnsblSettings` | receiver's | **external (DNS)** | server | spam-filter DNSBL module | **on: 17 of 18 bundled lists** |
 | Pyzor | content (SHA-1 digest of normalized body) | correspondent | `x:SpamPyzor` | receiver's | **external: `public.pyzor.org`** | server | `spam-filter/src/modules/pyzor.rs` | **on** |
 | URL-shortener expansion | network (fetches links, which can carry per-recipient tracking tokens) | correspondent, holder | bundled redirector list | — | **external (HTTP)** | server | `spam-filter/src/analysis/url.rs` | **on** |
@@ -202,7 +202,7 @@ not a judgment; what to do about each is John's call.
    blocking, and its record is deleted when settings are next loaded, in
    `BlockedIps::parse`; the investigation missed that path.)
 4. **Some records outlive the account.** Deleting an account doesn't clear
-   inbuxa's own key space: legacy-protocol last use, account locks, masked
+   Hearth Mail's own key space: legacy-protocol last use, account locks, masked
    address records and audit records stay (audit records by design).
 5. **A kept deleted account keeps its password hashes** for
    `archiveDeletedAccountsFor`, or indefinitely under a legal hold.
@@ -235,7 +235,7 @@ of truth. What the investigation found:
   changed in 18 commits: the Compliance layout (Audit Log, Legal Holds, Locked
   Accounts), the Local AI and Legacy Protocols pages, the fork's permissions
   (`sysAudit*`, `sysAccountLock*`, `sysLegalHold*`, `sysAiExplain`), always
-  paired with `enums.rs`/`enums_impl.rs` edits marked `// inbuxa:`. Scripted
+  paired with `enums.rs`/`enums_impl.rs` edits marked `// Hearth Mail:`. Scripted
   edits go through `tools/fork/renames.py` (`schema_bytes`), which writes the gz
   with `gzip.compress(compresslevel=9, mtime=0)` and the `.sha256` sidecar as
   unpadded URL-safe base64 of the gz's SHA-256.
@@ -246,14 +246,14 @@ of truth. What the investigation found:
 - **The schema carries 150 objects and 2,102 properties** (316 field
   schemas). About 34 objects hold data about people, roughly 150–180
   properties counting nested structs; about 20 configuration objects carry
-  about 100 credential or contact properties. inbuxa's own objects
-  (`inbuxa:AuditEvent`, `LegalHold`, `HoldExport`, `AccountLock`,
+  about 100 credential or contact properties. Hearth Mail's own objects
+  (`hearth-mail:AuditEvent`, `LegalHold`, `HoldExport`, `AccountLock`,
   `DeletedAccount`, `ProtocolPolicy`, `TenantProtocolPolicy`,
   `Explanation`, `AiLimits`, Fastmail `MaskedEmail`) aren't in the schema
-  at all: they are defined in `crates/jmap-proto/src/object/inbuxa_*.rs`.
+  at all: they are defined in `crates/jmap-proto/src/object/hearth_mail_*.rs`.
 
 So the source of truth for *what exists* is the schema (for registry objects)
-and `jmap-proto` (for inbuxa's own). Neither should carry the catalog:
+and `jmap-proto` (for Hearth Mail's own). Neither should carry the catalog:
 **Decision (Settled 1):** the catalog is a sidecar, and the schema and generated
 code are read, never annotated, by it. The fork's existing hand edits to the
 schema (layout entries, permissions) continue as today for the Compliance
@@ -271,7 +271,7 @@ embeds it (`include_str!`) and parses it at start, as it does the schema.
 - The schema and registry code are upstream's generated output; annotations
   there are overwritten or conflict on every import (SPEC.md §2.2, §2.3).
 - Many sources aren't registry objects: log files, telemetry exporters,
-  inbuxa's key-space records, DNSBL and Pyzor, the in-memory cache. An
+  Hearth Mail's key-space records, DNSBL and Pyzor, the in-memory cache. An
   in-place annotation has nowhere to put them.
 - One file is one diff to review when an import brings new fields, and it is
   what the CI check and the strip report read.
@@ -294,14 +294,14 @@ description = ["content"]
 credentials = ["credential", "network"]   # secrets, allowedIps
 locale = ["metadata"]
 
-# One of inbuxa's own JMAP objects (not in the schema).
-[object."inbuxa:AuditEvent"]
+# One of Hearth Mail's own JMAP objects (not in the schema).
+[object."hearth-mail:AuditEvent"]
 default = "none"
 whose = ["administrator", "holder", "correspondent"]
 where = ["data-store"]
 scope = "tenant"
-retention = { setting = "inbuxa:AuditSettings.keepForDays" }
-[object."inbuxa:AuditEvent".properties]
+retention = { setting = "hearth-mail:AuditSettings.keepForDays" }
+[object."hearth-mail:AuditEvent".properties]
 actor = ["identifier"]
 remoteIp = ["network"]
 changes = ["content"]
@@ -332,7 +332,7 @@ written_by = ["crates/spam-filter/src/modules/dnsbl.rs"]
 
 Rules: `retention` is `unbounded`, `object-life`, `receiver` (it left the
 host), or `{ setting = "<object>.<property>" }`; every setting named is a real
-`x:` or `inbuxa:` property. Every object in the schema and every `inbuxa:`
+`x:` or `Hearth Mail:` property. Every object in the schema and every `Hearth Mail:`
 object has an entry, even if only `default = "none"` (configuration objects
 with nothing personal). The file holds facts only: no wording about legal
 status.
@@ -350,7 +350,7 @@ host as a candidate processor.
 into the `fork-checks` job in `.gitea/workflows/ci.yml`, beside them. It fails
 when:
 
-1. an object in `schema.json.gz` `fields`, or an `inbuxa:` object in
+1. an object in `schema.json.gz` `fields`, or an `Hearth Mail:` object in
    `crates/jmap-proto/src/object/`, has no catalog entry;
 2. a property whose schema format is `emailAddress`, `ipAddress`,
    `ipNetwork`, `secret`/`secretText`, or whose type is `x:SecretKey*` or
@@ -402,7 +402,7 @@ install only (no roles yet), each singleton read and written back whole
 also purged daily (`purge_expired_blocked_ips`). D7 changes the default for
 webhooks created from now on; stored webhooks keep theirs (the registry
 stores every field). **Settled (John, 2026-09-28):** D1 becomes a
-fork-owned log-retention setting, kept in inbuxa's own storage as audit
+fork-owned log-retention setting, kept in Hearth Mail's own storage as audit
 retention is (not a field on `x:TracerLog`, which is also stored inside
 `x:Bootstrap` with fields after it, so a new field would change that
 object's stored format); new installs 30 days, existing servers keep every
@@ -424,16 +424,16 @@ every blocklist as it is.
 | D7 | Webhooks default to `eventsPolicy = include` with no events, and never receive raw-I/O events unless listed by name | A webhook does nothing until events are chosen; closes finding 1 |
 
 Separately, **not defaults but gaps** a later spec should close (listed so
-they aren't lost): clearing inbuxa's own records on account deletion
+they aren't lost): clearing Hearth Mail's own records on account deletion
 (finding 4); an expiry for the spam trainer state; a purge for failed tasks
 (finding 10, once confirmed); removing export blobs when their link expires
 (finding 9).
 
 ## 6. The inventory, over JMAP (Phase 3)
 
-Under `urn:inbuxa:jmap`, read-only.
+Under `urn:hearth-mail:jmap`, read-only.
 
-### `inbuxa:DataInventory/get`
+### `hearth-mail:DataInventory/get`
 
 A singleton, evaluated on request.
 
@@ -490,7 +490,7 @@ are the server's); server-scope sources and `processors` are left out, because
 they describe the whole server. A tenant principal without the permission gets
 `forbidden`.
 
-### `inbuxa:InventorySnapshot/get`, `/query`
+### `hearth-mail:InventorySnapshot/get`, `/query`
 
 A dated copy of the evaluated inventory, taken when a setting the catalog
 references changes (hooked where the audit log already sees registry writes)
@@ -498,7 +498,7 @@ and at most once a day otherwise. `query` filters by `after`/`before`,
 newest first. Fields: `id`, `takenAt`, `trigger` (`setting-changed` with the
 setting, or `daily`), `summary` (counts: sources collected, unbounded,
 leaving the host, processors), and on `get` the full inventory as above.
-Kept for `inbuxa:AuditSettings.keepForDays`, so history is as long as the
+Kept for `hearth-mail:AuditSettings.keepForDays`, so history is as long as the
 audit log's. Same permission and tenant scoping as the inventory.
 
 ### As built (2026-09-28)
@@ -513,12 +513,12 @@ audit log's. Same permission and tenant scoping as the inventory.
   any other configured endpoint counts as leaving it.
 - Objects with nothing personal aren't listed. An object's categories are
   the union of its properties'.
-- `inbuxa:InventorySnapshot` has `get` only: `ids: null` lists every
+- `hearth-mail:InventorySnapshot` has `get` only: `ids: null` lists every
   snapshot kept, newest first, and `inventory` is sent only when asked for
   in `properties` (the `query` above folds into this).
 - A snapshot is recorded only when the evaluated inventory differs from
   the newest one (or there is none): after a registry write to an object
-  the inventory reads, after inbuxa's log, audit or AI settings change, and
+  the inventory reads, after Hearth Mail's log, audit or AI settings change, and
   on the daily clean-up. Snapshots past the audit log's retention go then.
 
 ## 7. The compliance role
@@ -575,7 +575,7 @@ it once, recorded so that deleting it sticks. That step is new code.
 ### Keeping administrators reviewable
 
 What already holds: every administrator's change to the registry and to
-inbuxa's own objects is recorded before it is allowed, under their identity,
+Hearth Mail's own objects is recorded before it is allowed, under their identity,
 with a reason where required; sign-ins by anyone holding `sys*` permissions
 are recorded; records can't be deleted over JMAP; the chain is verifiable;
 changing retention is itself recorded.
@@ -605,7 +605,7 @@ Planned navigation, in order:
 |---|---|---|---|
 | **Overview** | **builds** | hand-built (`CustomComponent/ComplianceOverview`) | `sysComplianceGet` |
 | **Data inventory** | **builds** | hand-built (`CustomComponent/DataInventory`) | `sysComplianceGet` |
-| Retention | later spec | likely hand-built over `x:DataRetention`, `x:SpamClassifier`, `x:TracerLog` and `inbuxa:AuditSettings`, since they're spread across objects | — |
+| Retention | later spec | likely hand-built over `x:DataRetention`, `x:SpamClassifier`, `x:TracerLog` and `hearth-mail:AuditSettings`, since they're spread across objects | — |
 | Legal holds | exists | hand-built | `sysLegalHoldGet` |
 | Audit log | exists | hand-built | `sysAuditGet` |
 | Locked accounts | exists | hand-built | `sysAccountLockGet` |
@@ -674,7 +674,7 @@ John's answers, 2026-09-28, to the questions this spec asked:
    and the tests in §5.
 3. **Server:** `sysComplianceGet`, the Compliance Officer and Tenant
    Compliance Officer roles (with the existing-server step),
-   `inbuxa:DataInventory`, `inbuxa:InventorySnapshot`, and defaults D1–D7
+   `hearth-mail:DataInventory`, `hearth-mail:InventorySnapshot`, and defaults D1–D7
    for new installs; tests with several configurations (defaults, a remote
    store, a hosted AI endpoint, telemetry off), tenant scoping, refusal
    without the permission.

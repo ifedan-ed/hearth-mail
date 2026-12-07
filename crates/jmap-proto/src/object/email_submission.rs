@@ -42,10 +42,10 @@ pub enum EmailSubmissionProperty {
     Displayed,
     DsnBlobIds,
     MdnBlobIds,
-    // inbuxa: DLP (dlp-and-mail-flow-rules spec, §2.5): `{"reason": ...}`
+    // Hearth Mail: DLP (dlp-and-mail-flow-rules spec, §2.5): `{"reason": ...}`
     // to send despite a warning
     DlpOverride,
-    // inbuxa: in a create's response, true when DLP held the message for
+    // Hearth Mail: in a create's response, true when DLP held the message for
     // review (§2.6)
     DlpHeld,
 
@@ -98,8 +98,8 @@ impl Property for EmailSubmissionProperty {
             EmailSubmissionProperty::Id => "id",
             EmailSubmissionProperty::IdentityId => "identityId",
             EmailSubmissionProperty::MdnBlobIds => "mdnBlobIds",
-            EmailSubmissionProperty::DlpOverride => "inbuxa:dlpOverride",
-            EmailSubmissionProperty::DlpHeld => "inbuxa:held",
+            EmailSubmissionProperty::DlpOverride => "hearth-mail:dlpOverride",
+            EmailSubmissionProperty::DlpHeld => "hearth-mail:held",
             EmailSubmissionProperty::SendAt => "sendAt",
             EmailSubmissionProperty::ThreadId => "threadId",
             EmailSubmissionProperty::UndoStatus => "undoStatus",
@@ -191,8 +191,8 @@ impl EmailSubmissionProperty {
             "displayed" => EmailSubmissionProperty::Displayed,
             "dsnBlobIds" => EmailSubmissionProperty::DsnBlobIds,
             "mdnBlobIds" => EmailSubmissionProperty::MdnBlobIds,
-            "inbuxa:dlpOverride" => EmailSubmissionProperty::DlpOverride,
-            "inbuxa:held" => EmailSubmissionProperty::DlpHeld,
+            "hearth-mail:dlpOverride" => EmailSubmissionProperty::DlpOverride,
+            "hearth-mail:held" => EmailSubmissionProperty::DlpHeld,
         )
         .or_else(|| {
             if allow_patch && value.contains('/') {
