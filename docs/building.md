@@ -194,6 +194,15 @@ from here.
     tools/export/public-mirror.sh --push    # check, then mirror
     tools/export/test-public-mirror.sh      # the script's own tests
 
+GitHub Actions (.github/workflows/image.yml), on demand: the server image
+for a host that must not build it, as a docker-save tarball (artifact
+hearth-mail-image), tagged hearth-mail:<12 characters of the Forgejo
+commit given as `revision`:
+
+    gh workflow run image -R ifedan-ed/hearth-mail --ref main -f revision=<forgejo commit>
+    gh run download <run> -R ifedan-ed/hearth-mail -n hearth-mail-image
+    gunzip -c hearth-mail-image.tar.gz | docker load
+
 GitHub Actions (.github/workflows/ci.yml):
 
 - every push and pull request: formatting, the console schema, clippy, the
