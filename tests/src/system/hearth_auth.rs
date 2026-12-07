@@ -1065,6 +1065,18 @@ pub async fn hearth_auth_tests() {
         "{:?}",
         locked.retry_after()
     );
+    // ActiveSync too: 503 with Retry-After, which phones wait out and
+    // retry by themselves, never 401, after which iOS asks for the
+    // password and stops syncing the account (2026-12-07)
+    let eas = HttpRequest::with_credentials(8899, ANN, "hearth-fresh")
+        .send_full(Method::OPTIONS, "/Microsoft-Server-ActiveSync", None, None)
+        .await;
+    assert_eq!(eas.status, 503, "{}", eas.body);
+    assert!(
+        matches!(eas.retry_after(), Some(1..=2)),
+        "{:?}",
+        eas.retry_after()
+    );
     assert!(imap(ANN, ANN_STORED).await.contains(" OK "));
 
     // 8. Hearth down: the same, and stored passwords still work
@@ -1077,9 +1089,14 @@ pub async fn hearth_auth_tests() {
     assert!(imap(ANN, ANN_STORED).await.contains(" OK "));
     assert_eq!(jmap(ANN, ANN_STORED).await.status, 200);
     hearth.set(Mode::Up);
-    // Up again; Ann's login is asked about once the lockout's wait is over
+    // Up again; Ann's login is asked about once the lockout's wait is over,
+    // and the phone's retry of the same request signs in
     tokio::time::sleep(Duration::from_millis(2100)).await;
     assert!(imap(ANN, "hearth-fresh").await.contains(" OK "));
+    let eas = HttpRequest::with_credentials(8899, ANN, "hearth-fresh")
+        .send_full(Method::OPTIONS, "/Microsoft-Server-ActiveSync", None, None)
+        .await;
+    assert_eq!(eas.status, 200, "{}", eas.body);
 
     // 9. hearthAuthOnly on Bob's domain: his stored password is refused
     // from the next sign-in, Hearth's word alone counts, and Ann's domain
