@@ -12,7 +12,7 @@
 //! Elements are written in the order of the specification's examples
 //! ([MS-ASEMAIL] 4.1.2): some clients read them in that order.
 
-use super::flags;
+use super::{body, flags};
 use crate::{
     Ctx,
     error::{Error, Result},
@@ -127,11 +127,13 @@ impl Ctx<'_> {
         options: &BodyOptions,
     ) -> Result<Vec<(String, u8, Element)>> {
         let preference = options.choose();
-        // Read no more of a body than the device takes (plus room to find
-        // a character boundary), unless it wants all of it.
+        // Read no more of a plain body than the device takes (plus room to
+        // find a character boundary), unless it wants all of it. HTML is
+        // read whole: it is cut here, where the cut can keep its markup
+        // whole, and its full size is the size of what is sent.
         let max_bytes = preference
             .truncation
-            .filter(|_| !preference.all_or_none)
+            .filter(|_| !preference.all_or_none && preference.kind == body_type::PLAIN)
             .map_or(0, |size| size.saturating_add(8));
         let mut out = Vec::with_capacity(ids.len());
         for chunk in ids.chunks(self.server.core.jmap.get_max_objects.clamp(1, 100)) {
@@ -168,7 +170,7 @@ impl Ctx<'_> {
 
     /// The `Body` element for the chosen preference.
     async fn body(&self, email: &Value, preference: &BodyPreference) -> Result<Element> {
-        let (kind, text, full_size) = match preference.kind {
+        let (kind, data, full_size) = match preference.kind {
             body_type::MIME => {
                 let blob = email["blobId"]
                     .as_str()
@@ -180,15 +182,12 @@ impl Ctx<'_> {
                     .await?
                     .unwrap_or_default();
                 let size = bytes.len();
-                (
-                    body_type::MIME,
-                    String::from_utf8_lossy(&bytes).into_owned(),
-                    size,
-                )
+                (body_type::MIME, Data::Bytes(bytes), size)
             }
             body_type::HTML if has_type(&email["htmlBody"], "text/html") => {
-                let (text, size) = joined(email, "htmlBody");
-                (body_type::HTML, text, size)
+                let html = html_of(email);
+                let size = html.len();
+                (body_type::HTML, Data::Text(html), size)
             }
             _ => {
                 let (text, size) = joined(email, "textBody");
@@ -196,39 +195,103 @@ impl Ctx<'_> {
                 if has_type(&email["textBody"], "text/html") {
                     let text = mail_parser::decoders::html::html_to_text(&text);
                     let size = text.len();
-                    (body_type::PLAIN, text, size)
+                    (body_type::PLAIN, Data::Text(text), size)
                 } else {
-                    (body_type::PLAIN, text, size)
+                    (body_type::PLAIN, Data::Text(text), size)
                 }
             }
         };
-        let mut body = Element::new(base::BODY)
-            .with(Element::text(base::TYPE, kind.to_string()))
-            .with(Element::text(
-                base::ESTIMATED_DATA_SIZE,
-                full_size.max(text.len()).to_string(),
-            ));
-        let limit = preference.truncation.map(|size| size as usize);
-        match limit {
-            Some(limit) if text.len() > limit || full_size > limit => {
-                body.push(Element::text(base::TRUNCATED, "1"));
-                if !preference.all_or_none {
-                    body.push(Element::text(base::DATA, cut(&text, limit)));
-                }
-            }
-            _ => body.push(Element::text(base::DATA, text)),
-        }
-        if let Some(chars) = preference.preview {
-            let preview: String = email["preview"]
-                .as_str()
-                .unwrap_or_default()
-                .chars()
-                .take(chars as usize)
-                .collect();
-            body.push(Element::text(base::PREVIEW, preview));
-        }
-        Ok(body)
+        Ok(body_element(
+            kind,
+            data,
+            full_size,
+            preference,
+            email["preview"].as_str().unwrap_or_default(),
+        ))
     }
+}
+
+/// A body before it is cut: text, or the bytes of a MIME message (sent as
+/// they are stored, also when they are not UTF-8).
+enum Data {
+    Text(String),
+    Bytes(Vec<u8>),
+}
+
+/// The `Body` element: the body whole, or cut where the device asked
+/// (each type at a place that leaves it readable, see [`super::body`]),
+/// with `Truncated` and the full size.
+fn body_element(
+    kind: u8,
+    data: Data,
+    full_size: usize,
+    preference: &BodyPreference,
+    preview: &str,
+) -> Element {
+    let len = match &data {
+        Data::Text(text) => text.len(),
+        Data::Bytes(bytes) => bytes.len(),
+    };
+    let mut body = Element::new(base::BODY)
+        .with(Element::text(base::TYPE, kind.to_string()))
+        .with(Element::text(
+            base::ESTIMATED_DATA_SIZE,
+            full_size.max(len).to_string(),
+        ));
+    let limit = preference.truncation.map(|size| size as usize);
+    let data = match limit {
+        Some(limit) if len > limit || full_size > limit => {
+            body.push(Element::text(base::TRUNCATED, "1"));
+            if preference.all_or_none {
+                None
+            } else {
+                Some(match data {
+                    Data::Text(text) if kind == body_type::HTML => {
+                        Data::Text(body::cut_html(&text, limit).to_string())
+                    }
+                    Data::Text(text) => Data::Text(cut(&text, limit)),
+                    Data::Bytes(bytes) => Data::Bytes(body::cut_mime(&bytes, limit).to_vec()),
+                })
+            }
+        }
+        _ => Some(data),
+    };
+    match data {
+        Some(Data::Text(text)) => body.push(Element::text(base::DATA, text)),
+        Some(Data::Bytes(bytes)) => body.push(match String::from_utf8(bytes) {
+            Ok(text) => Element::text(base::DATA, text),
+            // 8-bit text in another charset: the bytes as they are, which
+            // the device decodes by the part's own charset.
+            Err(err) => Element::opaque(base::DATA, err.into_bytes()),
+        }),
+        None => {}
+    }
+    if let Some(chars) = preference.preview {
+        let preview: String = preview.chars().take(chars as usize).collect();
+        body.push(Element::text(base::PREVIEW, preview));
+    }
+    body
+}
+
+/// The HTML body of a message as one document: its `htmlBody` parts in
+/// order (pictures among them are sent as attachments, not here), with the
+/// charset declared as the UTF-8 it is sent in.
+fn html_of(email: &Value) -> String {
+    let parts: Vec<body::Part<'_>> = email["htmlBody"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|part| {
+            let value = part["partId"]
+                .as_str()
+                .and_then(|part_id| email["bodyValues"][part_id]["value"].as_str())?;
+            match part["type"].as_str() {
+                Some("text/html") => Some(body::Part::Html(value)),
+                _ => Some(body::Part::Plain(value)),
+            }
+        })
+        .collect();
+    body::utf8_charset(&body::html_document(&parts)).into_owned()
 }
 
 /// Whether a JMAP body part list has a part of `mime`.
@@ -564,6 +627,87 @@ mod tests {
         assert_eq!(attachment.child_str(base::FILE_REFERENCE), Some("e1.b1"));
         assert_eq!(parse_file_reference("e1.b1"), Some(("e1", "b1")));
         assert_eq!(parse_file_reference("e1"), None);
+    }
+
+    #[test]
+    fn bodies_whole_or_cut() {
+        let preference = |kind, truncation, all_or_none| BodyPreference {
+            kind,
+            truncation,
+            all_or_none,
+            preview: None,
+        };
+        // MIME in another charset goes as its bytes, not as replacement
+        // characters.
+        let mime =
+            b"Subject: a\r\nContent-Type: text/plain; charset=windows-1252\r\n\r\ncaf\xe9\r\n"
+                .to_vec();
+        let body = body_element(
+            body_type::MIME,
+            Data::Bytes(mime.clone()),
+            mime.len(),
+            &preference(body_type::MIME, None, false),
+            "",
+        );
+        let data = body.child(base::DATA).expect("data");
+        assert_eq!(data.content, activesync_proto::wbxml::Content::Opaque(mime));
+        assert_eq!(body.child_str(base::TRUNCATED), None);
+        // HTML over the limit: cut where the markup is whole, with the
+        // full size.
+        let html =
+            "<html><head><style>p{margin:0}</style></head><body><p>one two</p></body></html>";
+        let body = body_element(
+            body_type::HTML,
+            Data::Text(html.into()),
+            html.len(),
+            &preference(body_type::HTML, Some(40), false),
+            "",
+        );
+        assert_eq!(body.child_str(base::TRUNCATED), Some("1"));
+        assert_eq!(
+            body.child_str(base::ESTIMATED_DATA_SIZE),
+            Some(html.len().to_string().as_str())
+        );
+        assert_eq!(body.child_str(base::DATA), Some("<html><head>"));
+        // Under the limit: whole and not marked cut.
+        let body = body_element(
+            body_type::HTML,
+            Data::Text(html.into()),
+            html.len(),
+            &preference(body_type::HTML, Some(500), false),
+            "",
+        );
+        assert_eq!(body.child_str(base::DATA), Some(html));
+        assert_eq!(body.child_str(base::TRUNCATED), None);
+        // AllOrNone over the limit: nothing, marked cut.
+        let body = body_element(
+            body_type::HTML,
+            Data::Text(html.into()),
+            html.len(),
+            &preference(body_type::HTML, Some(40), true),
+            "",
+        );
+        assert!(body.child(base::DATA).is_none());
+    }
+
+    #[test]
+    fn html_parts_as_one_document() {
+        let email = json!({
+            "htmlBody": [
+                { "partId": "1", "type": "text/html" },
+                { "partId": "2", "type": "image/png" },
+                { "partId": "3", "type": "text/plain" },
+            ],
+            "bodyValues": {
+                "1": { "value": "<html><head><meta charset=windows-1252></head><body><p>Hi</p></body></html>" },
+                "3": { "value": "Notice <b>" },
+            },
+        });
+        assert_eq!(
+            html_of(&email),
+            "<html><head><meta charset=utf-8></head><body><p>Hi</p>\
+             <div style=\"white-space:pre-wrap\">Notice &lt;b&gt;</div></body></html>"
+        );
     }
 
     #[test]

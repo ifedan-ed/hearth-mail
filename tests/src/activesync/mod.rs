@@ -24,6 +24,7 @@
 //! `ACTIVESYNC_BOB_SECRET`. tools/activesync/test-bridge-nextcloud.sh and
 //! test-bridge-hearth.sh set all of it up.
 
+pub mod bodies;
 pub mod replay;
 pub mod slots;
 pub mod speed;
@@ -115,6 +116,9 @@ pub async fn activesync_tests() {
     } else {
         println!("HEARTH_MAIL_DAV_URL not set: the DAV bridge replay is skipped");
     }
+
+    println!("An Outlook reply chain's bodies as an iPhone fetches them...");
+    bodies::outlook_reply_chain(&test, test.account("bob@example.com")).await;
 
     // An account with a request limit (the replays' have none): waits must
     // not use up its concurrent-request slots. Four slots, the old default,
