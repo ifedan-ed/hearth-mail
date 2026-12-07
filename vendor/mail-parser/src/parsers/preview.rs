@@ -12,6 +12,40 @@ pub fn preview_html<'x>(html: Cow<'_, str>, max_len: usize) -> Cow<'x, str> {
     preview_text(html_to_text(html.as_ref()).into(), max_len)
 }
 
+/// The preview of a text/plain part. A part that is really an HTML
+/// document (some senders label their HTML text/plain) is read as HTML,
+/// so the preview is its words, not its markup.
+pub fn preview_plain<'x>(text: &str, max_len: usize) -> Cow<'x, str> {
+    if looks_like_html(text) {
+        preview_text(html_to_text(text).replace('\r', "").into(), max_len)
+    } else {
+        preview_text(text.replace('\r', "").into(), max_len)
+    }
+}
+
+/// Whether a text/plain body is really an HTML document: it begins with a
+/// doctype or <html>, or holds an <html ...> ... </html> pair. Text that
+/// merely mentions a tag stays text. The same test as Hearth's
+/// (internal/jmap LooksLikeHTML).
+pub fn looks_like_html(text: &str) -> bool {
+    let start = text.trim_start();
+    let head = start.get(..start.len().min(14)).unwrap_or(start).to_ascii_lowercase();
+    if head.starts_with("<!doctype html") || is_html_open(&head) {
+        return true;
+    }
+    let lower = text.to_ascii_lowercase();
+    match lower.match_indices("<html").find(|(at, _)| is_html_open(&lower[*at..])) {
+        Some((at, _)) => lower[at..].contains("</html"),
+        None => false,
+    }
+}
+
+/// "<html" followed by a space or '>' (not "<htmlfoo").
+fn is_html_open(s: &str) -> bool {
+    s.starts_with("<html")
+        && s[5..].chars().next().is_some_and(|c| c == '>' || c.is_ascii_whitespace())
+}
+
 pub fn preview_text<'x>(text: Cow<'_, str>, mut max_len: usize) -> Cow<'x, str> {
     if text.len() > max_len {
         let add_dots = max_len > 6;
@@ -97,6 +131,21 @@ pub fn truncate_html<'x>(html: Cow<'_, str>, mut max_len: usize) -> Cow<'x, str>
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn html_in_plain_part() {
+        use super::{looks_like_html, preview_plain};
+        let doc = "\r\n<!DOCTYPE html><html><head><style>* { box-sizing: border-box; }</style></head><body><p>Please ignore our email from Friday.</p></body></html>";
+        assert!(looks_like_html(doc));
+        assert!(looks_like_html("Forwarded:\n<HTML lang=\"en\"><body>x</body></html>"));
+        assert!(!looks_like_html("Use <b> for bold.\n<html> starts a page."));
+        assert!(!looks_like_html("<htmlish> text"));
+        assert!(!looks_like_html(""));
+        let preview = preview_plain(doc, 256);
+        assert!(preview.contains("Please ignore our email from Friday."), "{preview}");
+        assert!(!preview.contains('<') && !preview.contains("box-sizing"), "{preview}");
+        assert_eq!(preview_plain("Hello,\r\nsee you.", 256), "Hello,\nsee you.");
+    }
+
     #[test]
     fn text_preview() {
         let text_1 = concat!(
