@@ -20,8 +20,9 @@ use jmap_proto::{
 };
 use jmap_tools::{Key, Map, Value};
 use mail_parser::{
-    HeaderName, MessageParser, MimeHeaders, PartType, decoders::html::html_to_text,
-    parsers::preview::preview_text,
+    HeaderName, MessageParser, MimeHeaders, PartType,
+    decoders::html::html_to_text,
+    parsers::preview::{preview_plain, preview_text},
 };
 use std::future::Future;
 use utils::{chained_bytes::ChainedBytes, map::vec_map::VecMap};
@@ -169,8 +170,7 @@ impl EmailParse for Server {
                                 .map(|part| &part.body)
                             {
                                 Some(PartType::Text(text)) => {
-                                    preview_text(text.replace('\r', "").into(), PREVIEW_LENGTH)
-                                        .into()
+                                    preview_plain(text, PREVIEW_LENGTH).into()
                                 }
                                 Some(PartType::Html(html)) => preview_text(
                                     html_to_text(html).replace('\r', "").into(),

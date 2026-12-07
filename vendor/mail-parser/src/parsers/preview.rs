@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: Apache-2.0 OR MIT
+ *
+ * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
 use std::borrow::Cow;
@@ -10,6 +12,41 @@ use crate::decoders::html::html_to_text;
 
 pub fn preview_html<'x>(html: Cow<'_, str>, max_len: usize) -> Cow<'x, str> {
     preview_text(html_to_text(html.as_ref()).into(), max_len)
+}
+
+/// The preview of a text/plain part. A part that is really an HTML
+/// document (some senders label their HTML text/plain) is read as HTML,
+/// so the preview is its words, not its markup.
+pub fn preview_plain<'x>(text: &str, max_len: usize) -> Cow<'x, str> {
+    if looks_like_html(text) {
+        preview_text(html_to_text(text).replace('\r', "").into(), max_len)
+    } else {
+        preview_text(text.replace('\r', "").into(), max_len)
+    }
+}
+
+/// Whether a text/plain body is really an HTML document: it begins with a
+/// doctype or <html>, or holds an <html ...> ... </html> pair. Text that
+/// merely mentions a tag stays text. The same test as Hearth's
+/// (internal/jmap LooksLikeHTML). Tested in crates/email
+/// (`html_in_plain_part_previews_as_words`).
+pub fn looks_like_html(text: &str) -> bool {
+    let start = text.trim_start();
+    let head = start.get(..start.len().min(14)).unwrap_or(start).to_ascii_lowercase();
+    if head.starts_with("<!doctype html") || is_html_open(&head) {
+        return true;
+    }
+    let lower = text.to_ascii_lowercase();
+    match lower.match_indices("<html").find(|(at, _)| is_html_open(&lower[*at..])) {
+        Some((at, _)) => lower[at..].contains("</html"),
+        None => false,
+    }
+}
+
+/// "<html" followed by a space or '>' (not "<htmlfoo").
+fn is_html_open(s: &str) -> bool {
+    s.starts_with("<html")
+        && s[5..].chars().next().is_some_and(|c| c == '>' || c.is_ascii_whitespace())
 }
 
 pub fn preview_text<'x>(text: Cow<'_, str>, mut max_len: usize) -> Cow<'x, str> {
