@@ -266,8 +266,11 @@ Environment settings added by Hearth Mail:
     lockout holds the sign-in back, the mail program is told to try again
     later (IMAP `[UNAVAILABLE]`, SMTP 454, HTTP 503) and nobody is signed
     in; this is logged as `auth.hearth-unavailable`. A lockout is answered
-    here for that login and network until its wait ends (at most an hour),
-    without asking Hearth again.
+    here for that login, password and network until its wait ends (at most
+    an hour), without asking Hearth again; any other password is asked, so
+    a right one is never shut out by a wrong one's wait.
+  - The DAV bridge's requests name the phone's address in
+    `X-Forwarded-For`, for a cloud that trusts this server as a proxy.
   - A domain's "Hearth App Passwords Only" switch (`hearthAuthOnly` on
     `x:Domain`, off by default) refuses the passwords stored here for mail
     programs in that domain, so only Hearth's answer counts. It applies
