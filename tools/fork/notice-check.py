@@ -8,10 +8,14 @@ Fail when an upstream file the fork changed doesn't say so (AGPL section 5(a)).
     tools/fork/notice-check.py --fix    # add the notice where it's missing
 
 The AGPL asks a modified work to carry a prominent notice that it was
-modified, with a date. Every upstream file this fork changes carries one
-beneath upstream's own notice:
+modified. Every upstream file this fork changes carries one beneath
+upstream's own notice. Hearth Mail's changes say:
 
-     * Modified by Coffey Labs in 2026 for INBUXA.
+     * Modified for Hearth Mail.
+
+inbuxa's notice (`Modified by Coffey Labs in 2026 for INBUXA.`), on the
+files inbuxa changed before Hearth Mail was cut from it, stays as it is and
+counts too: such a file needs no second line.
 
 "Changed" is measured against the newest stripped snapshot this tree has
 merged, a commit on the `upstream` branch (docs/spec/SPEC.md §2.2a), so the
@@ -25,14 +29,15 @@ the fork wrote carry their own copyright and need nothing. Files with no
 comment header at all (README, manifests) are covered by the README's prose.
 """
 import argparse
-import datetime
 import re
 import subprocess
 import sys
 
 HEADER_LINES = 15
 UPSTREAM_HOLDER = re.compile(r'SPDX-FileCopyrightText:.*Stalwart Labs')
-NOTICE = re.compile(r'Modified by Coffey Labs in \d{4}')
+# Hearth Mail's own notice, or inbuxa's on the files it changed first.
+NOTICE = re.compile(r'Modified for Hearth Mail\.|Modified by Coffey Labs in \d{4}')
+NOTICE_LINE = 'Modified for Hearth Mail.'
 LICENSE_LINE = re.compile(r'^(\s*(?:\*|//|#)\s*)SPDX-License-Identifier:.*$')
 
 
@@ -68,8 +73,7 @@ def add_notice(path):
         if m:
             prefix = m.group(1)
             blank = prefix.rstrip()
-            year = datetime.date.today().year
-            lines[n + 1:n + 1] = [blank, f'{prefix}Modified by Coffey Labs in {year} for INBUXA.']
+            lines[n + 1:n + 1] = [blank, f'{prefix}{NOTICE_LINE}']
             open(path, 'w', encoding='utf-8').write('\n'.join(lines))
             return True
     return False
@@ -97,7 +101,7 @@ def main():
         print(f'{len(missing)} upstream file(s) changed against {ref} without the modification notice:\n')
         for p in missing:
             print(f'  {p}')
-        print('\nAdd "Modified by Coffey Labs in <year> for INBUXA." under the license line, '
+        print(f'\nAdd "{NOTICE_LINE}" under the license line, '
               'or run tools/fork/notice-check.py --fix.')
         return 1
     print(f'notice check: clean ({checked} changed upstream file(s), all marked; against {ref}).')
