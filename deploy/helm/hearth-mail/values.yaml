@@ -171,7 +171,7 @@ networkPolicy:
   httpFrom: []
   # More egress rules for the server, as NetworkPolicyEgressRule, e.g. a
   # Hearth in the cluster on plain http (hearth.url, its internal listener,
-  # often 8081; dav.url and console.hearth.url on its main port), an OTLP
-  # collector, or a mailbox migration's IMAP source (993) while one runs.
+  # often 8081; dav.url and console.hearth.url on its main port) or an OTLP
+  # collector.
   extraEgress: []
 

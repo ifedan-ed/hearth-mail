@@ -105,8 +105,10 @@ pub enum Via {
     /// made and vouched for (docs/integration.md, section 6). Its session
     /// reaches mail only.
     HearthAppPassword,
-    /// A migration's run, acting for the administrator who started it
-    /// (migrations spec, MG-10).
+    /// A migration's run, acting for the administrator who started it.
+    /// Migrations into this server were removed on 2026-12-07; nothing
+    /// writes this any more, and it stays so audit records from before
+    /// still read.
     Migration {
         id: u32,
     },

@@ -61,8 +61,6 @@ pub enum MethodObject {
     ProtocolPolicy,
     // Hearth Mail: DLP and mail flow rules
     MailRule,
-    // Hearth Mail: migrations into this server
-    Migration,
     // Hearth Mail: checking the store's blobs
     StoreCheck,
     // Hearth Mail: a snapshot of the store
@@ -123,7 +121,6 @@ impl MethodObject {
             | MethodObject::LegalHold
             | MethodObject::HoldExport
             | MethodObject::MailRule
-            | MethodObject::Migration
             | MethodObject::StoreCheck
             | MethodObject::StoreSnapshot
             | MethodObject::BlobStoreChange
@@ -281,8 +278,6 @@ impl MethodName {
             (MethodFunction::Set, MethodObject::LegalHold) => "hearth-mail:LegalHold/set",
             (MethodFunction::Get, MethodObject::MailRule) => "hearth-mail:MailRule/get",
             (MethodFunction::Set, MethodObject::MailRule) => "hearth-mail:MailRule/set",
-            (MethodFunction::Get, MethodObject::Migration) => "hearth-mail:Migration/get",
-            (MethodFunction::Set, MethodObject::Migration) => "hearth-mail:Migration/set",
             (MethodFunction::Get, MethodObject::StoreCheck) => "hearth-mail:StoreCheck/get",
             (MethodFunction::Set, MethodObject::StoreCheck) => "hearth-mail:StoreCheck/set",
             (MethodFunction::Get, MethodObject::StoreSnapshot) => "hearth-mail:StoreSnapshot/get",
@@ -465,8 +460,6 @@ impl MethodName {
             "hearth-mail:LegalHold/set" => (MethodObject::LegalHold, MethodFunction::Set),
             "hearth-mail:MailRule/get" => (MethodObject::MailRule, MethodFunction::Get),
             "hearth-mail:MailRule/set" => (MethodObject::MailRule, MethodFunction::Set),
-            "hearth-mail:Migration/get" => (MethodObject::Migration, MethodFunction::Get),
-            "hearth-mail:Migration/set" => (MethodObject::Migration, MethodFunction::Set),
             "hearth-mail:StoreCheck/get" => (MethodObject::StoreCheck, MethodFunction::Get),
             "hearth-mail:StoreCheck/set" => (MethodObject::StoreCheck, MethodFunction::Set),
             "hearth-mail:StoreSnapshot/get" => (MethodObject::StoreSnapshot, MethodFunction::Get),
@@ -569,7 +562,6 @@ impl Display for MethodObject {
             MethodObject::AccountLock => "hearth-mail:AccountLock",
             MethodObject::LegalHold => "hearth-mail:LegalHold",
             MethodObject::MailRule => "hearth-mail:MailRule",
-            MethodObject::Migration => "hearth-mail:Migration",
             MethodObject::StoreCheck => "hearth-mail:StoreCheck",
             MethodObject::StoreSnapshot => "hearth-mail:StoreSnapshot",
             MethodObject::BlobStoreChange => "hearth-mail:BlobStoreChange",
