@@ -16,7 +16,10 @@ use common::storage::index::ObjectIndexBuilder;
 use mail_parser::{
     PartType,
     decoders::html::html_to_text,
-    parsers::{fields::thread::thread_name, preview::preview_text},
+    parsers::{
+        fields::thread::thread_name,
+        preview::{preview_plain, preview_text},
+    },
 };
 use store::{
     Serialize,
@@ -122,8 +125,7 @@ impl IndexMessage for BatchBuilder {
             match &part.body {
                 mail_parser::PartType::Text(text) => {
                     if part_id == preview_part_id {
-                        preview =
-                            preview_text(text.replace('\r', "").into(), PREVIEW_LENGTH).into();
+                        preview = preview_plain(text, PREVIEW_LENGTH).into();
                     }
 
                     if !message.text_body.contains(&part_id)
