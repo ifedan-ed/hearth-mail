@@ -67,6 +67,8 @@ pub async fn outlook_reply_chain(test: &TestServer, account: &Account) {
     )
     .await;
     assert_eq!(res.status(), 200, "FolderSync");
+    // Each fetch's future owns what it uses, so the closure runs again.
+    let inbox = inbox.as_str();
     let fetch = |options: String| {
         let (http, id) = (http.clone(), id.clone());
         async move {
