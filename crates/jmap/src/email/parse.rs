@@ -20,7 +20,8 @@ use jmap_proto::{
 };
 use jmap_tools::{Key, Map, Value};
 use mail_parser::{
-    HeaderName, MessageParser, MimeHeaders, PartType, decoders::html::html_to_text,
+    HeaderName, MessageParser, MimeHeaders, PartType,
+    decoders::html::html_to_text,
     parsers::preview::{preview_plain, preview_text},
 };
 use std::future::Future;
