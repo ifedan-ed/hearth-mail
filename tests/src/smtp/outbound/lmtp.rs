@@ -3,6 +3,8 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  *
+ * Modified for Hearth Mail.
+ *
  * Modified by Hearth Mail in 2026: later expiries, for slow runners.
  */
 

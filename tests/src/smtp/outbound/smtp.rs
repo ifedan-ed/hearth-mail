@@ -3,6 +3,8 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  *
+ * Modified for Hearth Mail.
+ *
  * Modified by Hearth Mail in 2026: schedules with room for slow runners, and
  * the smuggling step waits for its own delivery to end.
  */

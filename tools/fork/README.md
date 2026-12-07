@@ -56,8 +56,9 @@ under the reason it stays.
 ## notice-check.py
 
 Fails when an upstream file the fork changed doesn't carry the AGPL 5(a)
-notice, `Modified by Coffey Labs in <year> for INBUXA.`, under upstream's
-license line. "Changed" means it differs from the newest `upstream` snapshot
+notice, `Modified for Hearth Mail.`, under upstream's license line
+(inbuxa's `Modified by Coffey Labs in <year> for INBUXA.`, on the files it
+changed first, stays and counts). "Changed" means it differs from the newest `upstream` snapshot
 in the checked-out history (found by its "Import upstream v…" subject, so CI
 needs a full clone), so the list comes from the diff, not from memory. A
 branch merging a new release is checked against that release, and other
