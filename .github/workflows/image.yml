@@ -1,0 +1,73 @@
+# The Hearth Mail server image, built on GitHub Actions and handed back as
+# a docker-save tarball (artifact hearth-mail-image), for a host that
+# loads it (`docker load`) instead of building: the server image is a
+# fat-LTO release link that the live server must not run.
+#
+# On demand only (workflow_dispatch). `revision` is the commit on Forgejo
+# the mirror's commit was made from (the mirror's ids differ): it goes into
+# the binary as HEARTH_MAIL_REVISION (/.well-known/source) and names the
+# image, hearth-mail:<first 12 characters>, as ci/build-image.sh does.
+#
+# The same steps as ci/build-image.sh: the release binary in the pinned
+# toolchain (ci/builder.Dockerfile's image) with upstream's store
+# features, then ci/image.Dockerfile lays the image out around it.
+name: image
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: "The Forgejo commit this mirror commit was made from (full id)"
+        required: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  binary:
+    runs-on: ubuntu-24.04
+    container:
+      image: docker.io/library/rust:1.100.0-trixie@sha256:223cc32ddca8f3ee90c436dbc94b6b5f052ea7f9653c5201e9612f08ad7d21b8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: apt-get update -q && apt-get install -yq --no-install-recommends clang libclang-19-dev cmake python3
+      - uses: Swatinem/rust-cache@v2
+      - name: Release binary
+        env:
+          HEARTH_MAIL_REVISION: ${{ inputs.revision }}
+        run: |
+          cargo build --release --locked -p hearth-mail --no-default-features \
+            --features "sqlite postgres mysql rocks s3 redis azure nats"
+          mkdir -p dist && cp target/release/hearth-mail dist/hearth-mail
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hearth-mail-binary
+          path: dist/hearth-mail
+          retention-days: 1
+
+  image:
+    needs: binary
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: hearth-mail-binary
+          path: dist
+      - name: Image
+        run: |
+          rev="${{ inputs.revision }}"
+          tag="hearth-mail:${rev:0:12}"
+          docker build -q --build-arg REVISION="$rev" -t "$tag" -f ci/image.Dockerfile dist
+          docker run --rm --entrypoint /usr/local/bin/hearth-mail "$tag" --version || true
+          docker save "$tag" | gzip -1 > hearth-mail-image.tar.gz
+          echo "$tag" > hearth-mail-image.tag
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hearth-mail-image
+          path: |
+            hearth-mail-image.tar.gz
+            hearth-mail-image.tag
+          retention-days: 3
