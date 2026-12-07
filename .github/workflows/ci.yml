@@ -38,6 +38,31 @@ jobs:
       - name: Helm chart render checks
         run: tools/hearth/test-helm-render.sh
 
+  activesync:
+    # Branch eas-body-ci only (never merged): the activesync integration
+    # suite on PostgreSQL, for the body changes of branch eas-body.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    container:
+      image: docker.io/library/rust:1.100.0-trixie@sha256:223cc32ddca8f3ee90c436dbc94b6b5f052ea7f9653c5201e9612f08ad7d21b8
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: stalwart
+          POSTGRES_PASSWORD: stalwart
+          POSTGRES_DB: stalwart
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: apt-get update -q && apt-get install -yq --no-install-recommends clang libclang-19-dev cmake python3
+      - uses: Swatinem/rust-cache@v2
+      - name: The activesync suite on PostgreSQL
+        env:
+          STORE: PostgreSql
+          TEST_POSTGRES_HOST: postgres
+        run: cargo test -p tests --locked activesync -- --test-threads=1 --nocapture
+
   check:
     runs-on: ubuntu-24.04
     container:
