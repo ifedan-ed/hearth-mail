@@ -136,6 +136,9 @@ pub struct DavClient {
     /// Basic auth, encoded once rather than on every request.
     authorization: HeaderValue,
     limits: Limits,
+    /// `X-Forwarded-For` with the address of the device this client acts
+    /// for ([`DavClient::for_client`]); none for the server's own calls.
+    forwarded_for: Option<HeaderValue>,
 }
 
 impl fmt::Debug for DavClient {
@@ -237,7 +240,19 @@ impl DavClient {
             base,
             authorization,
             limits,
+            forwarded_for: None,
         })
+    }
+
+    /// This client acting for a device at `ip` (the ActiveSync bridge, for
+    /// the phone it serves): each request says so in `X-Forwarded-For`, so
+    /// a cloud that trusts this server's address as a proxy (Hearth's
+    /// TRUSTED_PROXIES) counts wrong passwords against the phone's network
+    /// and shows the phone's address as the password's last use, not this
+    /// server's. A cloud that does not trust it ignores the header.
+    pub fn for_client(mut self, ip: std::net::IpAddr) -> Self {
+        self.forwarded_for = HeaderValue::from_str(&ip.to_string()).ok();
+        self
     }
 
     /// The DAV root this client was made for.
@@ -252,9 +267,14 @@ impl DavClient {
 
     /// A request with the credentials attached.
     pub(crate) fn request(&self, method: Method, url: &Url) -> RequestBuilder {
-        self.http
+        let request = self
+            .http
             .request(method, url.clone())
-            .header(header::AUTHORIZATION, self.authorization.clone())
+            .header(header::AUTHORIZATION, self.authorization.clone());
+        match &self.forwarded_for {
+            Some(ip) => request.header("X-Forwarded-For", ip.clone()),
+            None => request,
+        }
     }
 
     /// A PROPFIND or REPORT with an XML body and a Depth header.
