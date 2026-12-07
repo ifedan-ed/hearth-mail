@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: Apache-2.0 OR MIT
+ *
+ * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
 use std::borrow::Cow;
@@ -26,7 +28,8 @@ pub fn preview_plain<'x>(text: &str, max_len: usize) -> Cow<'x, str> {
 /// Whether a text/plain body is really an HTML document: it begins with a
 /// doctype or <html>, or holds an <html ...> ... </html> pair. Text that
 /// merely mentions a tag stays text. The same test as Hearth's
-/// (internal/jmap LooksLikeHTML).
+/// (internal/jmap LooksLikeHTML). Tested in crates/email
+/// (`html_in_plain_part_previews_as_words`).
 pub fn looks_like_html(text: &str) -> bool {
     let start = text.trim_start();
     let head = start.get(..start.len().min(14)).unwrap_or(start).to_ascii_lowercase();
@@ -131,21 +134,6 @@ pub fn truncate_html<'x>(html: Cow<'_, str>, mut max_len: usize) -> Cow<'x, str>
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn html_in_plain_part() {
-        use super::{looks_like_html, preview_plain};
-        let doc = "\r\n<!DOCTYPE html><html><head><style>* { box-sizing: border-box; }</style></head><body><p>Please ignore our email from Friday.</p></body></html>";
-        assert!(looks_like_html(doc));
-        assert!(looks_like_html("Forwarded:\n<HTML lang=\"en\"><body>x</body></html>"));
-        assert!(!looks_like_html("Use <b> for bold.\n<html> starts a page."));
-        assert!(!looks_like_html("<htmlish> text"));
-        assert!(!looks_like_html(""));
-        let preview = preview_plain(doc, 256);
-        assert!(preview.contains("Please ignore our email from Friday."), "{preview}");
-        assert!(!preview.contains('<') && !preview.contains("box-sizing"), "{preview}");
-        assert_eq!(preview_plain("Hello,\r\nsee you.", 256), "Hello,\nsee you.");
-    }
-
     #[test]
     fn text_preview() {
         let text_1 = concat!(
