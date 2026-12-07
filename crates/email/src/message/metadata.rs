@@ -1610,13 +1610,21 @@ mod tests {
         use mail_parser::parsers::preview::{looks_like_html, preview_plain};
         let doc = "\r\n<!DOCTYPE html><html><head><style>* { box-sizing: border-box; }</style></head><body><p>Please ignore our email from Friday.</p></body></html>";
         assert!(looks_like_html(doc));
-        assert!(looks_like_html("Forwarded:\n<HTML lang=\"en\"><body>x</body></html>"));
+        assert!(looks_like_html(
+            "Forwarded:\n<HTML lang=\"en\"><body>x</body></html>"
+        ));
         assert!(!looks_like_html("Use <b> for bold.\n<html> starts a page."));
         assert!(!looks_like_html("<htmlish> text"));
         assert!(!looks_like_html(""));
         let preview = preview_plain(doc, 256);
-        assert!(preview.contains("Please ignore our email from Friday."), "{preview}");
-        assert!(!preview.contains('<') && !preview.contains("box-sizing"), "{preview}");
+        assert!(
+            preview.contains("Please ignore our email from Friday."),
+            "{preview}"
+        );
+        assert!(
+            !preview.contains('<') && !preview.contains("box-sizing"),
+            "{preview}"
+        );
         assert_eq!(preview_plain("Hello,\r\nsee you.", 256), "Hello,\nsee you.");
     }
 }
