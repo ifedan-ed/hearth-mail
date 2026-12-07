@@ -69,7 +69,8 @@
 //! - Hearth's lockout (429) and a Hearth that can't be asked are a
 //!   temporary failure (`AuthEvent::HearthUnavailable`): the mail program
 //!   is told to try again and keeps its password. A lockout is kept here
-//!   for the wait Hearth named and answered without asking Hearth again,
+//!   for the wait Hearth named, for that login and password from that
+//!   network, and answered without asking Hearth again,
 //!   and is never counted here (Hearth counted it). A Hearth that can't be
 //!   asked (unreachable, too slow, a 5xx) isn't the person's doing and
 //!   never counts, not even after a stored password was refused in step 1:
