@@ -537,21 +537,6 @@ impl<'de> Visitor<'de> for CallVisitor {
                     return Err(de::Error::invalid_length(1, &self));
                 }
             },
-            // Hearth Mail: migrations into this server
-            (MethodFunction::Get, MethodObject::Migration) => match seq.next_element() {
-                Ok(Some(value)) => RequestMethod::Get(GetRequestMethod::Migration(value)),
-                Err(err) => RequestMethod::invalid(err),
-                Ok(None) => {
-                    return Err(de::Error::invalid_length(1, &self));
-                }
-            },
-            (MethodFunction::Set, MethodObject::Migration) => match seq.next_element() {
-                Ok(Some(value)) => RequestMethod::Set(SetRequestMethod::Migration(value)),
-                Err(err) => RequestMethod::invalid(err),
-                Ok(None) => {
-                    return Err(de::Error::invalid_length(1, &self));
-                }
-            },
             // Hearth Mail: checking the store's blobs
             (MethodFunction::Get, MethodObject::StoreCheck) => match seq.next_element() {
                 Ok(Some(value)) => RequestMethod::Get(GetRequestMethod::StoreCheck(value)),

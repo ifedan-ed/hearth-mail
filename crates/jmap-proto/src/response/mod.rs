@@ -86,7 +86,6 @@ pub enum GetResponseMethod {
     AccountLock(GetResponse<crate::object::hearth_mail_account_lock::AccountLock>),
     LegalHold(GetResponse<crate::object::hearth_mail_legal_hold::LegalHold>),
     MailRule(GetResponse<crate::object::hearth_mail_mail_rule::MailRule>),
-    Migration(GetResponse<crate::object::hearth_mail_migration::Migration>),
     StoreCheck(GetResponse<crate::object::hearth_mail_store_check::StoreCheck>),
     StoreSnapshot(GetResponse<crate::object::hearth_mail_store_snapshot::StoreSnapshot>),
     BlobStoreChange(GetResponse<crate::object::hearth_mail_blob_store_change::BlobStoreChange>),
@@ -143,7 +142,6 @@ pub enum SetResponseMethod {
     AccountLock(Box<SetResponse<crate::object::hearth_mail_account_lock::AccountLock>>),
     LegalHold(Box<SetResponse<crate::object::hearth_mail_legal_hold::LegalHold>>),
     MailRule(Box<SetResponse<crate::object::hearth_mail_mail_rule::MailRule>>),
-    Migration(Box<SetResponse<crate::object::hearth_mail_migration::Migration>>),
     StoreCheck(Box<SetResponse<crate::object::hearth_mail_store_check::StoreCheck>>),
     StoreSnapshot(Box<SetResponse<crate::object::hearth_mail_store_snapshot::StoreSnapshot>>),
     BlobStoreChange(
@@ -910,19 +908,6 @@ impl<'x> From<GetResponse<crate::object::hearth_mail_mail_rule::MailRule>> for R
 impl<'x> From<SetResponse<crate::object::hearth_mail_mail_rule::MailRule>> for ResponseMethod<'x> {
     fn from(value: SetResponse<crate::object::hearth_mail_mail_rule::MailRule>) -> Self {
         ResponseMethod::Set(SetResponseMethod::MailRule(Box::new(value)))
-    }
-}
-
-// Hearth Mail: migrations into this server
-impl<'x> From<GetResponse<crate::object::hearth_mail_migration::Migration>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::hearth_mail_migration::Migration>) -> Self {
-        ResponseMethod::Get(GetResponseMethod::Migration(value))
-    }
-}
-
-impl<'x> From<SetResponse<crate::object::hearth_mail_migration::Migration>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::hearth_mail_migration::Migration>) -> Self {
-        ResponseMethod::Set(SetResponseMethod::Migration(Box::new(value)))
     }
 }
 

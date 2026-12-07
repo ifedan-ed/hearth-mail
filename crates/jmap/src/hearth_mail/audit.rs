@@ -502,29 +502,6 @@ async fn fork_current(server: &Server, object: &str, id: &MaybeInvalid<Id>) -> O
             }
             MaybeInvalid::Invalid(_) => None,
         },
-        // A migration's answers and where it is; it holds no secret
-        "hearth-mail:Migration" => match id {
-            MaybeInvalid::Value(id) => {
-                hearth_mail_features::migration::get(data, u32::try_from(id.id()).ok()?)
-                    .await
-                    .ok()?
-                    .map(|m| {
-                        serde_json::json!({
-                            "name": if m.description.is_empty() {
-                                format!("Migration {}", m.id)
-                            } else {
-                                m.description.clone()
-                            },
-                            "sourceKind": m.source_kind.as_str(),
-                            "source": m.source,
-                            "accounts": m.accounts.len(),
-                            "createAccounts": m.create_accounts,
-                            "status": m.status.as_str(),
-                        })
-                    })
-            }
-            MaybeInvalid::Invalid(_) => None,
-        },
         // A store check: what kind, and how it stands (store-check spec, SV-9)
         // A change of blob store: where from and to, and how it stands;
         // never the old store's settings (blob-store-change spec, BM-9)

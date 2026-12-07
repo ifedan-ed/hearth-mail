@@ -65,6 +65,8 @@ pub const OWNERS: &[(u8, Owner)] = &[
             compared: b"h",
         },
     ),
+    // Migrations into this server were removed on 2026-12-07: nothing
+    // writes under 'I' any more, and what a store kept there stays unread.
     (b'I', Owner::Stays("migrations")),
     (
         b'J',

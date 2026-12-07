@@ -215,8 +215,18 @@ async fn is_new_install(server: &Server) -> trc::Result<bool> {
 }
 
 /// Hearth Mail: the spam filter's trainer and model blobs, under the names they
-/// had before the fork renamed them (SPEC §2.4), paired with the current ones.
-const RENAMED_SPAM_BLOBS: [(&[u8], &[u8]); 2] = [
+/// had before (inbuxa's until 2026-12-07, upstream Stalwart's before the
+/// fork, SPEC §2.4), paired with the current ones. The newer names first:
+/// a store with both keeps the newer model.
+const RENAMED_SPAM_BLOBS: [(&[u8], &[u8]); 4] = [
+    (
+        b"INBUXA_SPAM_TRAIN_DATA.lz4",
+        common::manager::SPAM_TRAINER_KEY,
+    ),
+    (
+        b"INBUXA_SPAM_CLASSIFIER_MODEL.lz4",
+        common::manager::SPAM_CLASSIFIER_KEY,
+    ),
     (
         b"STALWART_SPAM_TRAIN_DATA.lz4",
         common::manager::SPAM_TRAINER_KEY,

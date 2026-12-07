@@ -1700,8 +1700,8 @@ pub enum Permission {
     SysRelayUpdate = 691,
     SysRelayQueueGet = 692,
     SysRelayQueueUpdate = 693,
-    // Hearth Mail: migrations into this server
-    SysMigrationRun = 694,
+    // 694: SysMigrationRun, removed with migrations into this server
+    // (2026-12-07); the number stays unused.
     // Hearth Mail: checking the store's blobs
     SysStoreCheck = 695,
     // Hearth Mail: a snapshot of the store, without stopping the server

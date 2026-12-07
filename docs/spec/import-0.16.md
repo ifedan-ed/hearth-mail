@@ -8,7 +8,7 @@ a migration source like any other server. What Hearth Mail keeps is the ability 
 read one Stalwart format, frozen at **0.16.27**, the last release it imported.
 That format is defined here and checked on every release candidate. Stalwart
 1.0 changed its own layout and isn't read by this route. It needs a converter
-of its own (hearth-mail-migrate, planned).
+of its own (none is planned).
 
 This replaces "the store format is upstream's and unchanged" in `SPEC.md` §1
 and `migration.md`. Hearth Mail still opens a 0.16.27 store in place today,

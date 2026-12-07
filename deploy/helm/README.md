@@ -66,8 +66,8 @@ senders retry for the few seconds in between. It is one replica by design:
 - Nothing of the server's state is on the pod's disk. With PostgreSQL for
   everything, the queue, certificates, DKIM keys, Sieve scripts and task
   locks are in the database, so the pod can move to another node freely.
-  The 1Gi claim on /var/lib/hearth-mail is for a mailbox migration's work
-  folder only.
+  The 1Gi claim on /var/lib/hearth-mail is the server's working folder
+  only.
 - Two servers need a cluster coordinator (NATS, Redis, Kafka or Zenoh) so
   they share work and notifications. The chart sets none up and our tests
   do not cover one. Blobs in PostgreSQL are already shared, so storage is
@@ -144,8 +144,7 @@ wrong database peer would cut the server off from its store. With
   peers; policies see the database pod's own port).
 - `networkPolicy.extraEgress` adds egress rules: a Hearth in the cluster
   on plain http (the channel to Hearth's internal listener, `hearth.url`;
-  the DAV bridge; the console sign-in), an OTLP collector, or a
-  migration's IMAP source.
+  the DAV bridge; the console sign-in) or an OTLP collector.
 
 ## DNS
 

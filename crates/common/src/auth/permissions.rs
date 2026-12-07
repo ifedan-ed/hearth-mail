@@ -411,11 +411,6 @@ impl Default for DefaultPermissions {
                 | Permission::SysRelayQueueUpdate => {
                     default.superuser.push(permission);
                 }
-                // Hearth Mail: migrations spec, MG-10: a migration writes into
-                // the whole server, so only its administrators run one
-                Permission::SysMigrationRun => {
-                    default.superuser.push(permission);
-                }
                 // Hearth Mail: store-check spec, SV-9: a check reads every
                 // account's data, so only the server's administrators run one
                 Permission::SysStoreCheck => {

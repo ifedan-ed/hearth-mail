@@ -116,8 +116,6 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysDlpPolicyGet
                     }
                 }
-                // Hearth Mail: migrations into this server (MG-10)
-                GetRequestMethod::Migration(_) => Permission::SysMigrationRun,
                 // Hearth Mail: store-check spec, SV-9
                 GetRequestMethod::StoreCheck(_) => Permission::SysStoreCheck,
                 // Hearth Mail: store-snapshot spec, SN-8
@@ -311,14 +309,6 @@ impl JmapAuthorization for AccessToken {
                                 .details("You are not authorized to change mail rules"))
                         }
                     }
-                    // Hearth Mail: migrations into this server (MG-10)
-                    SetRequestMethod::Migration(s) => validate_set(
-                        s,
-                        self,
-                        Permission::SysMigrationRun,
-                        Permission::SysMigrationRun,
-                        Permission::SysMigrationRun,
-                    ),
                     // Hearth Mail: store-check spec, SV-9
                     SetRequestMethod::StoreCheck(s) => validate_set(
                         s,
@@ -566,7 +556,6 @@ impl JmapAuthorization for AccessToken {
                 | MethodObject::LegalHold
                 | MethodObject::HoldExport
                 | MethodObject::MailRule
-                | MethodObject::Migration
                 | MethodObject::StoreCheck
                 | MethodObject::StoreSnapshot
                 | MethodObject::BlobStoreChange
