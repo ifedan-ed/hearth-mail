@@ -165,13 +165,17 @@ pub fn is_dav_folder(id: &str) -> bool {
 
 impl Ctx<'_> {
     /// A client for the cloud, or `None` when this device has no way in.
+    /// It acts for the phone: its requests carry the phone's address
+    /// (`DavClient::for_client`), so Hearth counts and records the phone,
+    /// not this server.
     pub async fn dav_client(&self) -> Result<Option<DavClient>> {
         Ok(bridge::client(
             self.server,
             self.account_id(),
             self.basic.as_ref().map(|(u, p)| (u.as_str(), p.as_str())),
         )
-        .await?)
+        .await?
+        .map(|client| client.for_client(self.session.remote_ip)))
     }
 
     /// The cloud's folders, added to `folders`. A cloud that can't be

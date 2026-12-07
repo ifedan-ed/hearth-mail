@@ -247,6 +247,11 @@ of Hearth's docs/mail-integration.md has it:
   and the last setting is left out.
 - The phone's password is a Hearth app password of the Mail scope: Hearth
   Mail checks it with Hearth for mail and passes it on for the rest.
+- Each request the bridge makes for a phone says the phone's address in
+  `X-Forwarded-For` (dav-client `for_client`). Hearth trusts it only from
+  the shared network (its TRUSTED_PROXIES lists that subnet), and then
+  counts a wrong password against the phone's network and shows the
+  phone, not this server, as the password's last use (2026-12-07).
 - Hearth is the one scheduling agent: it sends meeting invitations and
   answers, Hearth Mail's bridge sends none.
 - Hearth lists the folders; Hearth Mail makes nothing there. Hearth syncs

@@ -817,3 +817,26 @@ async fn requests_are_counted() {
     // Other tests of this binary send requests meanwhile: at least ours.
     assert!(dav_client::requests_sent() - before >= 3);
 }
+
+/// A client acting for a device (the ActiveSync bridge, for a phone) says
+/// the device's address in `X-Forwarded-For` on every request, so a cloud
+/// that trusts this server counts and records the phone; without
+/// `for_client` no such header is sent.
+#[tokio::test]
+async fn a_client_acting_for_a_device_names_its_address() {
+    let server = StandIn::start(|_| Answer::new(401, "")).await;
+    let _ = client(&server)
+        .for_client("2001:db8:15:5a32::4".parse().unwrap())
+        .discover()
+        .await;
+    let _ = client(&server).discover().await;
+    // Discovery stops at the 401: one request from each client.
+    let requests = server.requests();
+    assert_eq!(requests.len(), 2, "{} requests", requests.len());
+    assert_signed_in(&requests[0]);
+    assert_eq!(
+        requests[0].header("x-forwarded-for"),
+        Some("2001:db8:15:5a32::4")
+    );
+    assert_eq!(requests[1].header("x-forwarded-for"), None);
+}
