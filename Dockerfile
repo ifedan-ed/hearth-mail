@@ -41,25 +41,6 @@ ENV HEARTH_MAIL_REVISION=${HEARTH_MAIL_REVISION}
 RUN RUSTFLAGS="$(cat /flags.txt)" cargo auditable build --target "$(cat /target.txt)" --release -p hearth-mail --no-default-features --features "sqlite postgres mysql rocks s3 redis azure nats"
 RUN mv "/build/target/$(cat /target.txt)/release" "/output"
 
-# Hearth Mail: migrations spec, MG-4: the hearth-mail-migrate the server runs, a
-# release pinned by its checksums
-FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/debian:trixie-slim AS migrate
-ARG TARGETPLATFORM
-ARG MIGRATE_VERSION=27.1-rc.16
-ARG MIGRATE_SHA256_AMD64=8ba07fe60ab0acc8d7c8d7b7ba14fbbe7173955777fbfeee93c2d0d73ae22160
-ARG MIGRATE_SHA256_ARM64=09956b8bed4b982825c196152cda8fe75ac845ed788bb14c9f5495abb1d9a081
-RUN export DEBIAN_FRONTEND=noninteractive && \
-    apt-get update && \
-    apt-get install -yq --no-install-recommends ca-certificates curl && \
-    case "${TARGETPLATFORM}" in \
-    "linux/arm64") arch=arm64 sum="${MIGRATE_SHA256_ARM64}" ;; \
-    "linux/amd64") arch=amd64 sum="${MIGRATE_SHA256_AMD64}" ;; \
-    *) exit 1 ;; \
-    esac && \
-    curl -fsSL -o /migrate.tar.gz "https://github.com/inbuxa/inbuxa-migrate/releases/download/v${MIGRATE_VERSION}/inbuxa-migrate-linux-${arch}.tar.gz" && \
-    echo "${sum}  /migrate.tar.gz" | sha256sum -c - && \
-    mkdir /migrate && tar -xzf /migrate.tar.gz -C /migrate
-
 FROM mirror.gcr.io/library/debian:trixie-slim
 RUN export DEBIAN_FRONTEND=noninteractive && \
     apt-get update && \
@@ -70,9 +51,6 @@ RUN export DEBIAN_FRONTEND=noninteractive && \
     mkdir -p /etc/hearth-mail /var/lib/hearth-mail && \
     chown hearth-mail:hearth-mail /etc/hearth-mail /var/lib/hearth-mail
 COPY --from=builder --chmod=0755 /output/hearth-mail /usr/local/bin/hearth-mail
-COPY --from=migrate --chmod=0755 /migrate/inbuxa-migrate /usr/local/bin/hearth-mail-migrate
-COPY --from=migrate /migrate/LICENSES /usr/share/doc/hearth-mail-migrate/LICENSES
-COPY --from=migrate /migrate/README.md /usr/share/doc/hearth-mail-migrate/README.md
 # Hearth Mail: K-S1: no file capability on the binary. One would make exec fail
 # where every capability is dropped (Kubernetes' restricted pods). Docker
 # lets an unprivileged user bind ports below 1024 on its own networks

@@ -24,6 +24,9 @@ use registry::{
 const OLD_CLIENT_ID: &str = "stalwart-webui";
 const OLD_TRAINER_KEY: &[u8] = b"STALWART_SPAM_TRAIN_DATA.lz4";
 const OLD_CLASSIFIER_KEY: &[u8] = b"STALWART_SPAM_CLASSIFIER_MODEL.lz4";
+/// The keys under inbuxa's name, until 2026-12-07.
+const INBUXA_TRAINER_KEY: &[u8] = b"INBUXA_SPAM_TRAIN_DATA.lz4";
+const INBUXA_CLASSIFIER_KEY: &[u8] = b"INBUXA_SPAM_CLASSIFIER_MODEL.lz4";
 
 #[tokio::test(flavor = "multi_thread")]
 async fn renamed_identifiers() {
@@ -127,4 +130,39 @@ async fn renamed_identifiers() {
             .as_deref(),
         Some(&b"trainer"[..])
     );
+
+    // A model under inbuxa's keys moves too; with both old names present
+    // (a store that went through both renames), inbuxa's newer one wins.
+    for key in [SPAM_TRAINER_KEY, SPAM_CLASSIFIER_KEY] {
+        blobs.delete_blob(key).await.unwrap();
+    }
+    for (key, data) in [
+        (INBUXA_TRAINER_KEY, &b"inbuxa trainer"[..]),
+        (INBUXA_CLASSIFIER_KEY, &b"inbuxa classifier"[..]),
+        (OLD_TRAINER_KEY, &b"older trainer"[..]),
+        (OLD_CLASSIFIER_KEY, &b"older classifier"[..]),
+    ] {
+        blobs
+            .put_blob(key, data, CompressionAlgo::None)
+            .await
+            .unwrap();
+    }
+    migration::try_migrate(&test.server).await.unwrap();
+    for (new, data) in [
+        (SPAM_TRAINER_KEY, &b"inbuxa trainer"[..]),
+        (SPAM_CLASSIFIER_KEY, &b"inbuxa classifier"[..]),
+    ] {
+        assert_eq!(
+            blobs.get_blob(new, 0..usize::MAX).await.unwrap().as_deref(),
+            Some(data)
+        );
+    }
+    for old in [
+        INBUXA_TRAINER_KEY,
+        INBUXA_CLASSIFIER_KEY,
+        OLD_TRAINER_KEY,
+        OLD_CLASSIFIER_KEY,
+    ] {
+        assert_eq!(blobs.get_blob(old, 0..usize::MAX).await.unwrap(), None);
+    }
 }

@@ -117,7 +117,6 @@ pub enum GetRequestMethod {
     AccountLock(Box<GetRequest<crate::object::hearth_mail_account_lock::AccountLock>>),
     LegalHold(Box<GetRequest<crate::object::hearth_mail_legal_hold::LegalHold>>),
     MailRule(Box<GetRequest<crate::object::hearth_mail_mail_rule::MailRule>>),
-    Migration(Box<GetRequest<crate::object::hearth_mail_migration::Migration>>),
     StoreCheck(Box<GetRequest<crate::object::hearth_mail_store_check::StoreCheck>>),
     StoreSnapshot(Box<GetRequest<crate::object::hearth_mail_store_snapshot::StoreSnapshot>>),
     BlobStoreChange(Box<GetRequest<crate::object::hearth_mail_blob_store_change::BlobStoreChange>>),
@@ -178,7 +177,6 @@ pub enum SetRequestMethod<'x> {
     AccountLock(Box<SetRequest<'x, crate::object::hearth_mail_account_lock::AccountLock>>),
     LegalHold(Box<SetRequest<'x, crate::object::hearth_mail_legal_hold::LegalHold>>),
     MailRule(Box<SetRequest<'x, crate::object::hearth_mail_mail_rule::MailRule>>),
-    Migration(Box<SetRequest<'x, crate::object::hearth_mail_migration::Migration>>),
     StoreCheck(Box<SetRequest<'x, crate::object::hearth_mail_store_check::StoreCheck>>),
     StoreSnapshot(Box<SetRequest<'x, crate::object::hearth_mail_store_snapshot::StoreSnapshot>>),
     BlobStoreChange(

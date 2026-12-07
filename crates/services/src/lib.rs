@@ -29,7 +29,6 @@ pub mod hearth_mail_certificate_files; // Hearth Mail: certificates renewed in t
 pub mod hearth_mail_deliverability; // Hearth Mail: the deliverability check
 pub mod hearth_mail_lock_expiry;
 pub mod hearth_mail_log_retention; // Hearth Mail: personal-data catalog, D1
-pub mod hearth_mail_migrations; // Hearth Mail: migrations into this server
 pub mod hearth_mail_relay_certificates; // Hearth Mail: Hearth Mail Relays' certificates
 pub mod hearth_mail_relay_link; // Hearth Mail: links to Hearth Mail Relays
 pub mod hearth_mail_scheduled_reports; // Hearth Mail: scheduled reports and the weekly digest
@@ -88,9 +87,6 @@ impl SpawnServices for IpcReceivers {
 
             // Hearth Mail: deliverability spec, DL-14: each node checks itself daily
             hearth_mail_deliverability::spawn_deliverability(inner.clone());
-
-            // Hearth Mail: migrations spec, MG-11: a run this node had stopped with it
-            hearth_mail_migrations::spawn_migrations(inner.clone());
 
             // Hearth Mail: store-check spec, SV-8: a check this node ran stopped with it
             hearth_mail_store_check::spawn_store_checks(inner.clone());

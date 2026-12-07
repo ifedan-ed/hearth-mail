@@ -318,23 +318,6 @@ retention = "object-life"
 [object."hearth-mail:StoreSnapshot".properties]
 createdBy = ["identifier"]
 
-[object."hearth-mail:Migration"]
-file = "hearth_mail_migration.rs"
-default = "none"
-whose = ["holder", "administrator"]
-where = ["data-store", "blob-store", "memory"]
-scope = "server"
-retention = "object-life"
-[object."hearth-mail:Migration".properties]
-description = ["content"]
-source = ["network", "identifier"]
-accounts = ["identifier"]
-failures = ["identifier", "content"]
-createdBy = ["identifier"]
-reportBlobId = ["identifier", "metadata"]
-passwordsBlobId = ["credential"]
-secret = ["credential"]
-
 [object."hearth-mail:DeletedAccount"]
 file = "hearth_mail_deleted_account.rs"
 default = "none"
@@ -447,18 +430,6 @@ scope = "tenant"
 retention = "receiver"
 leaves_host = false
 written_by = ["crates/services/src/hearth_mail_scheduled_reports.rs"]
-
-# A migration's work directory on the node that runs it: an archive per
-# account, which is a full copy of the mailbox, logs and the report. Gone
-# when the migration is closed (migrations spec, MG-14).
-[source."migration-work-directory"]
-categories = ["content", "identifier", "contact", "metadata", "credential"]
-whose = ["holder", "correspondent", "administrator"]
-where = ["data-directory"]
-scope = "server"
-retention = "object-life"
-leaves_host = false
-written_by = ["crates/services/src/hearth_mail_migrations.rs"]
 
 # A store snapshot: a copy of the whole data store, and of a filesystem
 # blob store's files, under snapshots/ in the RocksDB directory. The latest

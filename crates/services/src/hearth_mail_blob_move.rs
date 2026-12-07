@@ -754,7 +754,7 @@ mod tests {
     fn keys_are_named_by_hash_or_as_is() {
         let hash = BlobHash::generate(b"hello");
         assert_eq!(key_name(hash.as_slice()), hash.to_hex());
-        assert_eq!(key_name(SPAM_TRAINER_KEY), "INBUXA_SPAM_TRAIN_DATA.lz4");
+        assert_eq!(key_name(SPAM_TRAINER_KEY), "HEARTH_MAIL_SPAM_TRAIN_DATA.lz4");
     }
 
     #[test]

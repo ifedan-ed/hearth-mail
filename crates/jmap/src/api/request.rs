@@ -268,9 +268,6 @@ impl RequestHandler for Server {
                                     SetResponseMethod::MailRule(set_response) => {
                                         set_response.update_created_ids(&mut response);
                                     }
-                                    SetResponseMethod::Migration(set_response) => {
-                                        set_response.update_created_ids(&mut response);
-                                    }
                                     SetResponseMethod::StoreCheck(set_response) => {
                                         set_response.update_created_ids(&mut response);
                                     }
@@ -535,13 +532,6 @@ impl RequestHandler for Server {
                 GetRequestMethod::MailRule(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
                     crate::hearth_mail::mail_rule::get(self, access_token, *req)
-                        .await?
-                        .into()
-                }
-                // Hearth Mail: migrations into this server
-                GetRequestMethod::Migration(mut req) => {
-                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::hearth_mail::migration::get(self, access_token, *req)
                         .await?
                         .into()
                 }
@@ -1094,22 +1084,6 @@ impl RequestHandler for Server {
                         reason,
                         *req,
                         |req| Box::pin(crate::hearth_mail::mail_rule::set(self, access_token, req)),
-                    )
-                    .await?
-                    .into()
-                }
-                SetRequestMethod::Migration(mut req) => {
-                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    let reason = req.arguments.reason.clone();
-                    crate::hearth_mail::audit::recorded(
-                        self,
-                        access_token,
-                        session,
-                        &method_name.obj.to_string(),
-                        None,
-                        reason,
-                        *req,
-                        |req| Box::pin(crate::hearth_mail::migration::set(self, access_token, req)),
                     )
                     .await?
                     .into()
