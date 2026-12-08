@@ -668,7 +668,7 @@ mod tests {
             body.child_str(base::ESTIMATED_DATA_SIZE),
             Some(html.len().to_string().as_str())
         );
-        assert_eq!(body.child_str(base::DATA), Some("<html><head>"));
+        assert_eq!(body.child_str(base::DATA), Some("<html><head><style>p{margin:0}</style>"));
         // Under the limit: whole and not marked cut.
         let body = body_element(
             body_type::HTML,
