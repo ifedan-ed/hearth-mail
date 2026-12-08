@@ -66,6 +66,16 @@ One ActiveSync command is one in-process JMAP request (several method
 calls with back-references), so there is no extra round trip; the cost is
 building and reading the JSON, measured in step 4.
 
+Bodies go as the device asks ([MS-ASAIRS] `BodyPreference`). MIME is
+the stored message byte for byte. HTML is the sender's own document,
+unchanged except its charset declaration, which says UTF-8 as the text
+is sent in; a message whose HTML is in several parts (a disclaimer a
+gateway added as its own part) goes as one document with the later
+parts in its body. A device's `TruncationSize` cuts MIME only before a
+part delimiter (whole parts, the HTML complete when it fits) and HTML
+only where its markup is closed, never inside a tag, a comment or a
+style sheet; `EstimatedDataSize` is the size of the whole body sent.
+
 A folder's first sync (and GetItemEstimate before it) lists the folder
 with `Email/query`, filtered and sorted by receipt date. With PostgreSQL
 or MySQL as the search store (as when it is the data store) the message
@@ -281,6 +291,9 @@ follow-up.
   (headers, user agents, the order of commands at setup); each file names
   its source. They are not captures from real devices: none were
   available.
+- Bodies: an Outlook reply chain
+  (tests/resources/activesync/outlook-reply-chain.eml) fetched as MIME
+  and as HTML, whole and cut (tests/src/activesync/bodies.rs).
 - Integration: the replays run against a test server (the `tests` crate),
   and with the bridge on against a throwaway Hearth (hearth.txt) and a
   throwaway Nextcloud (nextcloud.txt), end to end: folders, items of each

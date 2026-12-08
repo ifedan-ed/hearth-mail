@@ -15,6 +15,7 @@
 //! messages that changed; the whole folder is listed only on the first sync
 //! and when the server can't say what changed (the state is too old).
 
+pub mod body;
 pub mod item;
 
 use crate::{
