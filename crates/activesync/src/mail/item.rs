@@ -25,6 +25,7 @@ use activesync_proto::wbxml::{
 use jmap::blob::download::BlobDownload;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::borrow::Cow;
 use types::blob::BlobId;
 
 /// Body types ([MS-ASAIRS] 2.2.2.22.1).
@@ -181,6 +182,13 @@ impl Ctx<'_> {
                     .blob_download(&blob, self.token)
                     .await?
                     .unwrap_or_default();
+                // The stored message, but for an HTML part that would pile
+                // its blocks up on the device ([`body::repaired_mime`]).
+                let repaired = match body::repaired_mime(&bytes) {
+                    Cow::Owned(repaired) => Some(repaired),
+                    Cow::Borrowed(_) => None,
+                };
+                let bytes = repaired.unwrap_or(bytes);
                 let size = bytes.len();
                 (body_type::MIME, Data::Bytes(bytes), size)
             }
@@ -275,7 +283,11 @@ fn body_element(
 
 /// The HTML body of a message as one document: its `htmlBody` parts in
 /// order (pictures among them are sent as attachments, not here), with the
-/// charset declared as the UTF-8 it is sent in.
+/// charset declared as the UTF-8 it is sent in and a doctype, so the
+/// device lays it out in standards mode ([`body::standards_mode`]); a
+/// document written without one also loses the window-high `html, div`
+/// heights, for a device that shows it inside a quirks-mode page of its
+/// own ([`body::without_window_heights`]).
 fn html_of(email: &Value) -> String {
     let parts: Vec<body::Part<'_>> = email["htmlBody"]
         .as_array()
@@ -291,7 +303,12 @@ fn html_of(email: &Value) -> String {
             }
         })
         .collect();
-    body::utf8_charset(&body::html_document(&parts)).into_owned()
+    let document = body::html_document(&parts);
+    let document = body::utf8_charset(&document);
+    // Heights first: the doctype added next would hide that the document
+    // was written for quirks mode.
+    let document = body::without_window_heights(&document);
+    body::standards_mode(&document).into_owned()
 }
 
 /// Whether a JMAP body part list has a part of `mime`.
@@ -708,7 +725,7 @@ mod tests {
         });
         assert_eq!(
             html_of(&email),
-            "<html><head><meta charset=utf-8></head><body><p>Hi</p>\
+            "<!DOCTYPE html>\r\n<html><head><meta charset=utf-8></head><body><p>Hi</p>\
              <div style=\"white-space:pre-wrap\">Notice &lt;b&gt;</div></body></html>"
         );
     }

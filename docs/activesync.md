@@ -67,9 +67,22 @@ calls with back-references), so there is no extra round trip; the cost is
 building and reading the JSON, measured in step 4.
 
 Bodies go as the device asks ([MS-ASAIRS] `BodyPreference`). MIME is
-the stored message byte for byte. HTML is the sender's own document,
+the stored message byte for byte, but for an HTML part written without
+a doctype that carries the `html, div {height:100%}` rule described
+below: that part goes with the height commented out and a doctype in
+front, in its own transfer encoding and charset, and its headers, the
+other parts and the boundaries stay as stored. iPhone Mail lists a
+folder as 500 bytes of plain text and fetches a whole message as MIME
+(`MIMESupport` 2), rendering the HTML part itself, so this is the body
+it shows. HTML is the sender's own document,
 unchanged except its charset declaration, which says UTF-8 as the text
-is sent in; a message whose HTML is in several parts (a disclaimer a
+is sent in, and a `<!DOCTYPE html>` in front when it has none, so phones
+lay it out in standards mode as web mail does (in quirks mode a quoted
+newsletter's `div {height:100%}` made every block one window tall and
+ran them over each other on iPhone Mail). Such a document, written
+without a doctype, also goes with the `height:100%` of its `html, div`
+rules commented out, in case a phone shows it inside a quirks-mode page
+of its own; nothing else in the style sheets changes. A message whose HTML is in several parts (a disclaimer a
 gateway added as its own part) goes as one document with the later
 parts in its body. A device's `TruncationSize` cuts MIME only before a
 part delimiter (whole parts, the HTML complete when it fits) and HTML
@@ -293,7 +306,15 @@ follow-up.
   available.
 - Bodies: an Outlook reply chain
   (tests/resources/activesync/outlook-reply-chain.eml) fetched as MIME
-  and as HTML, whole and cut (tests/src/activesync/bodies.rs).
+  and as HTML, whole and cut (tests/src/activesync/bodies.rs); an
+  Exchange Online reply with a signature table, a small-print footer,
+  quoted messages and pictures by Content-ID
+  (tests/resources/activesync/outlook-clinic-reply.eml) listed by Sync
+  as a new iPhone lists the Inbox, as MIME, as HTML, with both named and
+  with a small limit; a web-mail reply quoting a newsletter that sets
+  `html, div {height:100% !important}`
+  (tests/resources/activesync/owa-reply-quoted-notice.eml) sent as HTML
+  with a doctype and as MIME with its HTML part repaired.
 - Integration: the replays run against a test server (the `tests` crate),
   and with the bridge on against a throwaway Hearth (hearth.txt) and a
   throwaway Nextcloud (nextcloud.txt), end to end: folders, items of each
