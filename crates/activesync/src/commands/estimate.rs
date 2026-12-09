@@ -97,6 +97,8 @@ async fn estimate(
         .await?
         .zip(key.parse::<u32>().ok())
         .and_then(|(collection, key)| collection.at_key(key))
+        // Items in an older format: Sync answers this key Status 3 too.
+        .filter(|state| !state.is_outdated())
     else {
         return Ok((status::BAD_SYNC_KEY, None));
     };

@@ -89,6 +89,17 @@ part delimiter (whole parts, the HTML complete when it fits) and HTML
 only where its markup is closed, never inside a tag, a comment or a
 style sheet; `EstimatedDataSize` is the size of the whole body sent.
 
+A message's `ConversationId` is 16 bytes, as Exchange's: the first half
+of SHA-256 over `<account id>/<thread id>`. JMAP numbers threads per
+account, so a thread id alone repeats across accounts, and iPhone Mail,
+which groups conversations across all its accounts by this value, showed
+unrelated mail of several accounts as one conversation while the thread
+id itself was sent. The same message has the same id in Sync, Search and
+ItemOperations. `ConversationIndex` is not sent: in ActiveSync it is the
+first message's send time plus one 5-byte level per reply in the
+message's ancestry ([MS-ASCON] 2.2.2.4), and a JMAP thread does not
+record reply depth, so a value built from it would misplace replies.
+
 A folder's first sync (and GetItemEstimate before it) lists the folder
 with `Email/query`, filtered and sorted by receipt date. With PostgreSQL
 or MySQL as the search store (as when it is the data store) the message
@@ -223,6 +234,15 @@ the start (status 3 or 9, as the specification provides). The previous
 key's state is kept until the device uses the new one, so a device that
 lost a response repeats the request and gets the same answer.
 
+A mail folder's state records the item format its messages were sent in
+(`MAIL_ITEM_FORMAT`, crates/activesync/src/commands/sync.rs). When a
+change must replace what devices already hold (the format is raised;
+1 is the unique `ConversationId`), a folder synced under an older format
+is answered status 3 on its next Sync, and Ping names it so that Sync
+comes at once. The device starts the folder again from key 0, which
+saves today's format, and downloads its window anew: once per device and
+folder. Calendars, contacts and the folder list are not touched.
+
 ### Push
 
 Ping (MS-ASCMD 2.2.1.13) waits on the server's push manager for mail, the
@@ -315,6 +335,12 @@ follow-up.
   `html, div {height:100% !important}`
   (tests/resources/activesync/owa-reply-quoted-notice.eml) sent as HTML
   with a doctype and as MIME with its HTML part repaired.
+- Conversations (tests/src/activesync/conversations.rs): two new
+  accounts whose first threads have equal ids get different 16-byte
+  `ConversationId`s, the same in Sync and ItemOperations; a folder whose
+  state is made older than the item format gets Ping's notice, status 3
+  once, the message again from key 0 with the same id, then normal
+  syncs.
 - Integration: the replays run against a test server (the `tests` crate),
   and with the bridge on against a throwaway Hearth (hearth.txt) and a
   throwaway Nextcloud (nextcloud.txt), end to end: folders, items of each
