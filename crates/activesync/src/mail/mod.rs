@@ -16,6 +16,7 @@
 //! and when the server can't say what changed (the state is too old).
 
 pub mod body;
+pub mod conversation;
 pub mod item;
 
 use crate::{
