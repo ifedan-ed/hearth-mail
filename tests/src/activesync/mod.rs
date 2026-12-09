@@ -25,6 +25,7 @@
 //! test-bridge-hearth.sh set all of it up.
 
 pub mod bodies;
+pub mod conversations;
 pub mod replay;
 pub mod slots;
 pub mod speed;
@@ -122,6 +123,30 @@ pub async fn activesync_tests() {
     println!("An Outlook reply with pictures and a quoted newsletter as an iPhone lists them...");
     bodies::outlook_clinic_reply(test.account("bob@example.com")).await;
 
+    // Two new accounts on one phone: their first threads have equal ids.
+    for (name, description) in [
+        ("dee@example.com", "Dee Dalton"),
+        ("eve@example.com", "Eve Easton"),
+    ] {
+        let account = admin
+            .create_user_account(
+                name,
+                "conversation secret + extra safety",
+                description,
+                &[],
+                vec![],
+            )
+            .await;
+        test.insert_account(account);
+    }
+    println!("ConversationIds apart across accounts, and the one re-download...");
+    conversations::ids_apart_and_one_redownload(
+        &test,
+        test.account("dee@example.com"),
+        test.account("eve@example.com"),
+    )
+    .await;
+
     // An account with a request limit (the replays' have none): waits must
     // not use up its concurrent-request slots. Four slots, the old default,
     // so six waits are more than it has (there is no cap by default now).
@@ -154,7 +179,13 @@ pub async fn activesync_tests() {
         .key_delete_prefix(&[common::KV_ACTIVESYNC])
         .await
         .expect("state removed");
-    for user in ["ann@example.com", "bob@example.com", "cat@example.com"] {
+    for user in [
+        "ann@example.com",
+        "bob@example.com",
+        "cat@example.com",
+        "dee@example.com",
+        "eve@example.com",
+    ] {
         test.destroy_all_mailboxes(test.account(user)).await;
     }
     if test.is_reset() {
