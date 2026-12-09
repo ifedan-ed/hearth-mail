@@ -48,8 +48,8 @@ pub async fn ids_apart_and_one_redownload(test: &TestServer, dee: &Account, eve:
         .build()
         .expect("client");
     let device = "ApplCONVERSE1";
-    let dee_side = list(&http, dee, device).await;
-    let eve_side = list(&http, eve, device).await;
+    let dee_side = list(test, &http, dee, device).await;
+    let eve_side = list(test, &http, eve, device).await;
 
     // The case the phone got wrong: equal JMAP thread ids in two accounts.
     assert_eq!(
@@ -159,7 +159,12 @@ fn login(account: &Account) -> Login {
 }
 
 /// Imports the made-up message and lists the Inbox as a new device does.
-async fn list(http: &reqwest::Client, account: &Account, device: &str) -> Listed {
+async fn list(
+    test: &TestServer,
+    http: &reqwest::Client,
+    account: &Account,
+    device: &str,
+) -> Listed {
     let client = account.jmap_client().await;
     let inbox = client
         .mailbox_query(
@@ -177,6 +182,8 @@ async fn list(http: &reqwest::Client, account: &Account, device: &str) -> Listed
         .expect("import");
     let email_id = email.id().expect("an id").to_string();
     let thread_id = email.thread_id().expect("a thread").to_string();
+    // A new device's first listing reads the search index on RocksDB.
+    test.wait_for_tasks_skip_not_due().await;
 
     let login = login(account);
     let res = post(
