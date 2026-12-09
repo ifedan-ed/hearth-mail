@@ -38,6 +38,111 @@ jobs:
       - name: Helm chart render checks
         run: tools/hearth/test-helm-render.sh
 
+  activesync:
+    # Branch eas-mime-repair-ci only (never merged): the activesync suite on
+    # PostgreSQL with its bodies written out, then rendered in WebKit.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    container:
+      image: docker.io/library/rust:1.100.0-trixie@sha256:223cc32ddca8f3ee90c436dbc94b6b5f052ea7f9653c5201e9612f08ad7d21b8
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: stalwart
+          POSTGRES_PASSWORD: stalwart
+          POSTGRES_DB: stalwart
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: apt-get update -q && apt-get install -yq --no-install-recommends clang libclang-19-dev cmake python3
+      - uses: Swatinem/rust-cache@v2
+      - name: The activesync suite on PostgreSQL
+        env:
+          STORE: PostgreSql
+          TEST_POSTGRES_HOST: postgres
+          HEARTH_MAIL_BODY_DUMP: /tmp/bodies
+        run: cargo test -p tests --locked activesync -- --test-threads=1 --nocapture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bodies
+          path: /tmp/bodies
+
+  quick-render:
+    # Branch eas-mime-repair-ci only: the pages in .github/bodies/quick in
+    # WebKit at an iPhone's size, without the suite.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: WebKit
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.57.0
+          npx playwright install --with-deps webkit
+      - name: Render
+        run: |
+          cp .github/bodies/render.mjs /tmp/pw/
+          node /tmp/pw/render.mjs "$PWD/.github/bodies/quick" "$PWD/quick-shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quick-rendered
+          path: quick-shots
+
+  ios-render:
+    # Branch eas-mime-repair-ci only: the bodies the suite fetched for the
+    # made-up quoted-newsletter message, in Safari on an iPhone simulator (iOS WebKit).
+    needs: activesync
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bodies
+          path: dump
+      - name: Pages
+        run: python3 .github/bodies/ios/pages.py dump ios-pages tests/resources/activesync/owa-reply-quoted-notice.eml
+      - name: Safari on the simulator
+        run: .github/bodies/ios/safari.sh "$PWD/ios-pages" "$PWD/ios-shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-rendered
+          path: ios-shots
+
+  render:
+    needs: activesync
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bodies
+          path: dump
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: WebKit
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.57.0
+          npx playwright install --with-deps webkit
+      - name: Render
+        run: |
+          python3 .github/bodies/prepare.py dump pages
+          cp .github/bodies/render.mjs /tmp/pw/
+          node /tmp/pw/render.mjs "$PWD/pages" "$PWD/shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rendered
+          path: |
+            pages
+            shots
+
   check:
     runs-on: ubuntu-24.04
     container:
