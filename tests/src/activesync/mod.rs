@@ -121,7 +121,7 @@ pub async fn activesync_tests() {
     println!("An Outlook reply chain's bodies as an iPhone fetches them...");
     bodies::outlook_reply_chain(&test, test.account("bob@example.com")).await;
     println!("An Outlook reply with pictures and a quoted newsletter as an iPhone lists them...");
-    bodies::outlook_clinic_reply(test.account("bob@example.com")).await;
+    bodies::outlook_clinic_reply(&test, test.account("bob@example.com")).await;
 
     // Two new accounts on one phone: their first threads have equal ids.
     for (name, description) in [
