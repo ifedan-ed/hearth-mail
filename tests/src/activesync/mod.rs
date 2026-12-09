@@ -119,6 +119,8 @@ pub async fn activesync_tests() {
 
     println!("An Outlook reply chain's bodies as an iPhone fetches them...");
     bodies::outlook_reply_chain(&test, test.account("bob@example.com")).await;
+    println!("An Outlook reply with pictures and a quoted newsletter as an iPhone lists them...");
+    bodies::outlook_clinic_reply(test.account("bob@example.com")).await;
 
     // An account with a request limit (the replays' have none): waits must
     // not use up its concurrent-request slots. Four slots, the old default,

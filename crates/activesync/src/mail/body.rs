@@ -13,6 +13,8 @@
 //! conditional comments, VML and styles all reach the device untouched,
 //! as they reach it over IMAP.
 
+use base64::Engine;
+use mail_parser::{MessageParser, MimeHeaders};
 use std::borrow::Cow;
 
 /// One displayable part of a message, in the order of its `htmlBody`.
@@ -157,6 +159,121 @@ pub fn utf8_charset(html: &str) -> Cow<'_, str> {
     }
 }
 
+/// The doctype that puts a browser engine in standards mode.
+const DOCTYPE: &str = "<!DOCTYPE html>\r\n";
+
+/// The document with a doctype in front when it has none, so a device lays
+/// it out in standards mode, as web mail does (Hearth's reading frame is a
+/// `<!doctype html>` page). Without one WebKit uses quirks mode, where a
+/// percentage height resolves against the window: Outlook on the web
+/// writes no doctype, and when it quotes a newsletter it keeps the
+/// newsletter's `html, div {height:100%!important}` among the reply's
+/// styles, so every `<div>` of the message became one window tall and
+/// the longer blocks ran over the ones below them (iPhone Mail,
+/// 2026-12-07). In standards mode those heights fall back to auto and the
+/// blocks stack.
+pub fn standards_mode(html: &str) -> Cow<'_, str> {
+    if has_doctype(html) {
+        Cow::Borrowed(html)
+    } else {
+        let mut out = String::with_capacity(DOCTYPE.len() + html.len());
+        out.push_str(DOCTYPE);
+        out.push_str(html);
+        Cow::Owned(out)
+    }
+}
+
+/// Whether the document starts with a doctype (after white space or a
+/// byte order mark).
+fn has_doctype(html: &str) -> bool {
+    html.trim_start_matches(['\u{feff}', ' ', '\t', '\r', '\n'])
+        .get(..9)
+        .is_some_and(|head| head.eq_ignore_ascii_case("<!doctype"))
+}
+
+/// A document without a doctype with the `height:100%` of its style
+/// sheets' `html, div` rules commented out. That rule, from newsletters
+/// Outlook on the web quotes, is what stacks a reply's blocks on top of
+/// each other in quirks mode ([`standards_mode`]); this is for a device
+/// that shows the body inside a page of its own, where the doctype sent
+/// in front does not count and the page's own mode decides. Only that
+/// rule's selector (`html, div` or `div, html`, in any case and spacing)
+/// is touched, only its `height` declarations of 100%, and only in a
+/// document that would otherwise be read in quirks mode: a sender who
+/// wrote a doctype gets the style sheet as written.
+pub fn without_window_heights(html: &str) -> Cow<'_, str> {
+    if has_doctype(html) {
+        return Cow::Borrowed(html);
+    }
+    let bytes = html.as_bytes();
+    // The byte ranges of the declarations to comment out.
+    let mut found: Vec<(usize, usize)> = Vec::new();
+    let mut from = 0;
+    while let Some(at) = find_ci(bytes, b"<style", from) {
+        let Some(sheet_start) = tag_end(bytes, at) else {
+            break;
+        };
+        let sheet_end = find_ci(bytes, b"</style", sheet_start).unwrap_or(html.len());
+        window_heights(html, sheet_start, sheet_end, &mut found);
+        from = sheet_end;
+    }
+    if found.is_empty() {
+        return Cow::Borrowed(html);
+    }
+    let mut out = String::with_capacity(html.len() + found.len() * 4);
+    let mut copied = 0;
+    for (start, end) in found {
+        out.push_str(&html[copied..start]);
+        out.push_str("/*");
+        out.push_str(&html[start..end]);
+        out.push_str("*/");
+        copied = end;
+    }
+    out.push_str(&html[copied..]);
+    Cow::Owned(out)
+}
+
+/// The `height: 100%` declarations of the `html, div` rules in the style
+/// sheet `html[start..end]`, added to `found` as byte ranges.
+fn window_heights(html: &str, start: usize, end: usize, found: &mut Vec<(usize, usize)>) {
+    let sheet = &html[start..end];
+    let mut rule_start = 0;
+    while let Some(open) = sheet[rule_start..].find('{').map(|at| rule_start + at) {
+        let Some(close) = sheet[open..].find('}').map(|at| open + at) else {
+            break;
+        };
+        // The selector, without the `<!--`/`-->` that hide a sheet from
+        // old clients and without CSS comments before it.
+        let selector = sheet[rule_start..open]
+            .rsplit("*/")
+            .next()
+            .unwrap_or_default()
+            .replace("<!--", "")
+            .replace("-->", "");
+        let mut names: Vec<String> = selector
+            .split(',')
+            .map(|name| name.trim().to_ascii_lowercase())
+            .collect();
+        names.sort();
+        if names == ["div", "html"] {
+            let mut at = open + 1;
+            for declaration in sheet[open + 1..close].split(';') {
+                let is_window_height = declaration.split_once(':').is_some_and(|(name, value)| {
+                    name.trim().eq_ignore_ascii_case("height")
+                        && value.trim_start().starts_with("100%")
+                });
+                if is_window_height && !declaration.contains("*/") {
+                    let lead = declaration.len() - declaration.trim_start().len();
+                    let text = declaration.trim();
+                    found.push((start + at + lead, start + at + lead + text.len()));
+                }
+                at += declaration.len() + 1;
+            }
+        }
+        rule_start = close + 1;
+    }
+}
+
 /// HTML cut to at most `limit` bytes where the cut leaves whole markup: at
 /// the end of a tag, after a comment (Outlook's `<!--[if gte mso 9]>`
 /// blocks are comments) or after a `<style>`, `<script>`, `<title>` or
@@ -198,6 +315,149 @@ pub fn cut_html(html: &str, limit: usize) -> &str {
         }
     }
     &html[..safe]
+}
+
+/// A MIME message with its HTML parts that stack their blocks in quirks
+/// mode repaired, everything else byte for byte. iPhone Mail fetches a
+/// whole message as MIME (`BodyPreference` 4 with `MIMESupport` 2; the
+/// Inbox is listed as 500 bytes of plain text) and renders the HTML part
+/// itself, without a doctype, so a quoted newsletter's `html, div
+/// {height:100%}` piles the reply's blocks on top of each other whatever
+/// server it came from (2026-12-08). A `text/html` part that has no
+/// doctype and carries that rule ([`without_window_heights`]) goes with
+/// the rule's height commented out and a doctype in front
+/// ([`standards_mode`]), in its own transfer encoding and charset; its
+/// headers, every other part and the boundaries are not touched. A
+/// message that needs nothing, or that can't be read, comes back as it is.
+pub fn repaired_mime(mime: &[u8]) -> Cow<'_, [u8]> {
+    let Some(message) = MessageParser::default().parse(mime) else {
+        return Cow::Borrowed(mime);
+    };
+    let mut edits: Vec<(usize, usize, Vec<u8>)> = Vec::new();
+    // Shown parts only: an HTML file attached is the sender's file.
+    let shown = message.parts.iter().filter(|part| {
+        part.is_text_html()
+            && !part
+                .content_disposition()
+                .is_some_and(|disposition| disposition.is_attachment())
+    });
+    for part in shown {
+        // The edits are ASCII, made on the bytes of the part's own charset;
+        // only charsets in which ASCII is ASCII can be edited that way.
+        let charset = part
+            .content_type()
+            .and_then(|ct| ct.attribute("charset"))
+            .unwrap_or("us-ascii")
+            .to_ascii_lowercase();
+        if ["utf-16", "utf-32", "ucs", "utf-7"]
+            .iter()
+            .any(|wide| charset.starts_with(wide))
+        {
+            continue;
+        }
+        let (start, end) = (
+            part.raw_body_offset() as usize,
+            part.raw_end_offset() as usize,
+        );
+        let Some(raw) = mime.get(start..end) else {
+            continue;
+        };
+        let content = raw.trim_ascii_end();
+        let encoding = part
+            .content_transfer_encoding()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let decoded = match encoding.as_str() {
+            "quoted-printable" => {
+                mail_parser::decoders::quoted_printable::quoted_printable_decode(content)
+            }
+            "base64" => mail_parser::decoders::base64::base64_decode(content),
+            _ => Some(content.to_vec()),
+        };
+        let Some(decoded) = decoded else {
+            continue;
+        };
+        // Each byte as the character of the same number, so the edits
+        // below find their ASCII and every other byte comes back as it was.
+        let text: String = decoded.iter().map(|&byte| char::from(byte)).collect();
+        let Cow::Owned(repaired) = without_window_heights(&text) else {
+            continue;
+        };
+        let repaired: Vec<u8> = standards_mode(&repaired)
+            .chars()
+            .map(|ch| u8::try_from(u32::from(ch)).unwrap_or(b'?'))
+            .collect();
+        let mut body = match encoding.as_str() {
+            "quoted-printable" => quoted_printable(&repaired),
+            "base64" => base64_lines(&repaired),
+            _ => repaired,
+        };
+        // The line ends after the content, before the boundary, as they were.
+        body.extend_from_slice(&raw[content.len()..]);
+        edits.push((start, end, body));
+    }
+    if edits.is_empty() {
+        return Cow::Borrowed(mime);
+    }
+    let mut out = Vec::with_capacity(mime.len() + 64);
+    let mut copied = 0;
+    for (start, end, body) in edits {
+        out.extend_from_slice(&mime[copied..start]);
+        out.extend_from_slice(&body);
+        copied = end;
+    }
+    out.extend_from_slice(&mime[copied..]);
+    Cow::Owned(out)
+}
+
+/// `bytes` in quoted-printable (RFC 2045 6.7): line ends as CRLF, lines of
+/// at most 76 characters with soft breaks, `=`, controls, bytes above 126
+/// and white space before a line end encoded.
+fn quoted_printable(bytes: &[u8]) -> Vec<u8> {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut out = Vec::with_capacity(bytes.len() + bytes.len() / 8);
+    let mut column = 0;
+    let mut lines = bytes.split(|&byte| byte == b'\n').peekable();
+    while let Some(line) = lines.next() {
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        for (at, &byte) in line.iter().enumerate() {
+            let last = at + 1 == line.len();
+            let literal =
+                matches!(byte, 33..=60 | 62..=126) || (matches!(byte, b' ' | b'\t') && !last);
+            let width = if literal { 1 } else { 3 };
+            // Room for a soft break's `=` (or the last character itself).
+            if column + width > if last { 76 } else { 75 } {
+                out.extend_from_slice(b"=\r\n");
+                column = 0;
+            }
+            if literal {
+                out.push(byte);
+            } else {
+                out.push(b'=');
+                out.push(HEX[usize::from(byte >> 4)]);
+                out.push(HEX[usize::from(byte & 15)]);
+            }
+            column += width;
+        }
+        if lines.peek().is_some() {
+            out.extend_from_slice(b"\r\n");
+            column = 0;
+        }
+    }
+    out
+}
+
+/// `bytes` in base64, in lines of 76 characters ending in CRLF.
+fn base64_lines(bytes: &[u8]) -> Vec<u8> {
+    let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
+    let mut out = Vec::with_capacity(encoded.len() + encoded.len() / 38);
+    for (at, line) in encoded.as_bytes().chunks(76).enumerate() {
+        if at > 0 {
+            out.extend_from_slice(b"\r\n");
+        }
+        out.extend_from_slice(line);
+    }
+    out
 }
 
 /// A MIME message cut to at most `limit` bytes before a part boundary, so
@@ -448,6 +708,204 @@ mod tests {
             r#"<META charset='utf-8'><p>x</p>"#
         );
         assert_eq!(utf8_charset("<p>charset=x</p>"), "<p>charset=x</p>");
+    }
+
+    #[test]
+    fn a_document_without_a_doctype_gets_one() {
+        let html = &chain_parts()[0].1;
+        assert!(!html.contains("<!DOCTYPE"));
+        let sent = standards_mode(html);
+        assert_eq!(
+            sent.strip_prefix("<!DOCTYPE html>\r\n"),
+            Some(html.as_str())
+        );
+        // One already there, in any case and after white space, stays the
+        // only one.
+        for html in [
+            "<!doctype html><p>x</p>",
+            "\r\n <!DocType HTML PUBLIC \"x\"><p>x</p>",
+        ] {
+            assert!(matches!(standards_mode(html), Cow::Borrowed(_)), "{html}");
+        }
+        assert_eq!(standards_mode(""), "<!DOCTYPE html>\r\n");
+    }
+
+    #[test]
+    fn window_heights_go_only_without_a_doctype() {
+        let sheet = "<style><!--\r\nhtml, div\r\n\t{height:100%!important;\r\n\tmargin:0;\r\n\twidth:100%!important}\r\n.x_a\r\n\t{height:100%}\r\n--></style>";
+        let html = format!("<html><head></head><body><p>x</p>{sheet}<div>y</div></body></html>");
+        let sent = without_window_heights(&html);
+        assert_eq!(
+            sent,
+            html.replace("{height:100%!important;", "{/*height:100%!important*/;")
+        );
+        // Another selector's height, min-height and line-height stay.
+        for kept in [
+            "<style>div {height:100%}</style>",
+            "<style>html, div {min-height:100%; line-height:100%}</style>",
+            "<style>html, div, p {height:100%}</style>",
+            "<style>html, div {height:50%}</style>",
+        ] {
+            assert!(
+                matches!(without_window_heights(kept), Cow::Borrowed(_)),
+                "{kept}"
+            );
+        }
+        // Spelled otherwise, in any order: the same rule.
+        assert_eq!(
+            without_window_heights("<style>/* x */ DIV ,Html{ height : 100% }</style>"),
+            "<style>/* x */ DIV ,Html{ /*height : 100%*/ }</style>"
+        );
+        // With a doctype the sender's sheet is read in standards mode, where
+        // the rule does no harm: left as written.
+        let standards = format!("<!DOCTYPE html>{html}");
+        assert!(matches!(
+            without_window_heights(&standards),
+            Cow::Borrowed(_)
+        ));
+        // Unclosed sheets and rules end the search without a change.
+        assert!(matches!(
+            without_window_heights("<style>html, div {height:100%"),
+            Cow::Borrowed(_)
+        ));
+    }
+
+    /// A web-mail reply, made up, that quotes a newsletter with its
+    /// `html, div {height:100% !important}`, quoted-printable in
+    /// Windows-1252.
+    const NOTICE: &[u8] =
+        include_bytes!("../../../../tests/resources/activesync/owa-reply-quoted-notice.eml");
+
+    /// The shown HTML part of a message, decoded, and where its body is.
+    fn html_part(mime: &[u8]) -> (String, usize, usize) {
+        let message = MessageParser::default().parse(mime).expect("parses");
+        let part = message
+            .parts
+            .iter()
+            .find(|part| part.is_text_html())
+            .expect("an HTML part");
+        (
+            part.text_contents().expect("text").to_string(),
+            part.raw_body_offset() as usize,
+            part.raw_end_offset() as usize,
+        )
+    }
+
+    #[test]
+    fn mime_html_that_piles_up_is_repaired_and_nothing_else() {
+        let sent = repaired_mime(NOTICE);
+        assert!(matches!(sent, Cow::Owned(_)));
+        let (before, start, end) = html_part(NOTICE);
+        let (after, new_start, new_end) = html_part(&sent);
+        assert_eq!(
+            after,
+            format!(
+                "<!DOCTYPE html>\r\n{}",
+                before.replace(
+                    "html, div {height:100% !important;",
+                    "html, div {/*height:100% !important*/;"
+                )
+            )
+        );
+        // Headers, the plain part and the boundaries: byte for byte.
+        assert_eq!(new_start, start);
+        assert_eq!(&sent[..start], &NOTICE[..start]);
+        assert_eq!(&sent[new_end..], &NOTICE[end..]);
+        // Still quoted-printable, in lines a mail program takes.
+        let body = std::str::from_utf8(&sent[new_start..new_end]).expect("ASCII");
+        assert!(body.split("\r\n").all(|line| line.len() <= 76));
+        // Already repaired: nothing more to do.
+        assert!(matches!(repaired_mime(&sent), Cow::Borrowed(_)));
+    }
+
+    #[test]
+    fn mime_without_the_rule_is_sent_as_stored() {
+        assert!(matches!(repaired_mime(CHAIN), Cow::Borrowed(_)));
+        let clinic: &[u8] =
+            include_bytes!("../../../../tests/resources/activesync/outlook-clinic-reply.eml");
+        assert!(matches!(repaired_mime(clinic), Cow::Borrowed(_)));
+        assert!(matches!(repaired_mime(b"not a message"), Cow::Borrowed(_)));
+        // With a doctype the sender's sheet stands.
+        let html = "<!DOCTYPE html><style>html, div {height:100%}</style><div>x</div>";
+        let message = format!("Content-Type: text/html\r\n\r\n{html}\r\n");
+        assert!(matches!(
+            repaired_mime(message.as_bytes()),
+            Cow::Borrowed(_)
+        ));
+        // An attached HTML file is the sender's file.
+        let attached = "Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\
+             Content-Type: text/plain\r\n\r\nhi\r\n--b\r\nContent-Type: text/html\r\n\
+             Content-Disposition: attachment; filename=a.html\r\n\r\n\
+             <style>html, div {height:100%}</style>\r\n--b--\r\n";
+        assert!(matches!(
+            repaired_mime(attached.as_bytes()),
+            Cow::Borrowed(_)
+        ));
+    }
+
+    #[test]
+    fn mime_html_in_base64_and_8bit_is_repaired_in_its_encoding() {
+        let html = "<style>html, div {height:100%!important}</style><div>caf\u{e9}</div>";
+        let head: &[u8] =
+            b"Content-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n";
+        let message = [
+            head,
+            base64_lines(html.as_bytes()).as_slice(),
+            b"\r\n".as_slice(),
+        ]
+        .concat();
+        let sent = repaired_mime(&message);
+        assert!(sent.starts_with(head));
+        assert_eq!(
+            html_part(&sent).0,
+            "<!DOCTYPE html>\r\n<style>html, div {/*height:100%!important*/}</style>\
+             <div>caf\u{e9}</div>"
+        );
+        // 8-bit Latin-1: the byte that is not ASCII stays that byte.
+        let head: &[u8] = b"Content-Type: text/html; charset=iso-8859-1\r\n\r\n";
+        let message = [
+            head,
+            b"<style>html, div {height:100%}</style><div>caf\xe9</div>\r\n".as_slice(),
+        ]
+        .concat();
+        let expected = [
+            head,
+            b"<!DOCTYPE html>\r\n<style>html, div {/*height:100%*/}</style><div>caf\xe9</div>\r\n"
+                .as_slice(),
+        ]
+        .concat();
+        assert_eq!(repaired_mime(&message).as_ref(), expected.as_slice());
+    }
+
+    #[test]
+    fn quoted_printable_comes_back_the_same() {
+        let mut text = Vec::new();
+        for line in 0..40u8 {
+            // Every byte value but the line ends, in lines up to 274 long.
+            text.extend(
+                (0..=line.wrapping_mul(7))
+                    .map(|i| i.wrapping_mul(31).wrapping_add(line))
+                    .map(|byte| {
+                        if matches!(byte, b'\r' | b'\n') {
+                            b'x'
+                        } else {
+                            byte
+                        }
+                    }),
+            );
+            text.extend_from_slice(if line % 3 == 0 { b"  \r\n" } else { b"=\r\n" });
+        }
+        text.extend_from_slice(&[b'x'; 300]);
+        let encoded = quoted_printable(&text);
+        let body = std::str::from_utf8(&encoded).expect("ASCII");
+        assert!(body.split("\r\n").all(|line| line.len() <= 76), "{body}");
+        assert!(
+            body.split("\r\n")
+                .all(|line| !line.ends_with(' ') && !line.ends_with('\t'))
+        );
+        let decoded = mail_parser::decoders::quoted_printable::quoted_printable_decode(&encoded)
+            .expect("decodes");
+        assert_eq!(decoded, text);
     }
 
     #[test]
