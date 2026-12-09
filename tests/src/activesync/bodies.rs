@@ -483,7 +483,7 @@ pub async fn outlook_clinic_reply(account: &Account) {
     assert!(
         std::str::from_utf8(self::data(body))
             .expect("UTF-8")
-            .starts_with("Lorem ipsum dolor sit amet,")
+            .starts_with("Hi Sam,")
     );
     client.email_destroy(&id).await.expect("removed");
 }
