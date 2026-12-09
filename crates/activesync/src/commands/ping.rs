@@ -168,6 +168,12 @@ async fn changed_folders(
             continue;
         };
         let mut state = collection.data;
+        // Items in an older format: the folder's next Sync is answered
+        // Status 3, so the device is sent there now, not at the next mail.
+        if state.is_outdated() {
+            changed.push(id.clone());
+            continue;
+        }
         if state.mail.state.is_empty() {
             continue;
         }

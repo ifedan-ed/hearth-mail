@@ -51,13 +51,50 @@ pub mod status {
 const DEFAULT_WINDOW: usize = 100;
 const MAX_WINDOW: usize = 512;
 
+/// The way mail items are rendered for devices, as a number. Raised when a
+/// change must replace the copies devices already hold, not only the ones
+/// sent from now on (an item's own fields are never sent again unless it
+/// changes). A mail folder synced under an older number is answered
+/// Status 3 (invalid sync key) once, the way ActiveSync tells a device to
+/// list a folder again: the device drops its copies of that folder, starts
+/// at key 0 and downloads its sync window anew ([MS-ASCMD] 2.2.3.177.17).
+/// Calendars, contacts and the folder list are not affected.
+///
+/// 1 (2026-12-09): `ConversationId` unique across accounts
+/// ([`crate::mail::conversation`]); before it, a thread id repeated by
+/// several accounts on one phone joined their mail into one conversation.
+pub const MAIL_ITEM_FORMAT: u32 = 1;
+
 /// A mail folder's state on a device: what it holds and the options it
 /// synced with (a device may leave them out of later requests).
-#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct MailFolder {
     pub mail: MailState,
     pub filter_type: u64,
     pub body: BodyOptions,
+    /// The [`MAIL_ITEM_FORMAT`] the device's items were sent in; state
+    /// saved before the number existed reads as 0.
+    #[serde(default)]
+    pub format: u32,
+}
+
+impl MailFolder {
+    /// A folder the device starts from key 0: nothing held yet, items in
+    /// today's format.
+    fn new() -> Self {
+        MailFolder {
+            mail: MailState::default(),
+            filter_type: 0,
+            body: BodyOptions::default(),
+            format: MAIL_ITEM_FORMAT,
+        }
+    }
+
+    /// Whether the device's copies were sent in an older format and must
+    /// be replaced (Sync answers Status 3, Ping reports the folder).
+    pub fn is_outdated(&self) -> bool {
+        self.format < MAIL_ITEM_FORMAT
+    }
 }
 
 /// One collection of a request.
@@ -337,7 +374,7 @@ fn apply_options(folder: &mut MailFolder, options: &Element) {
 async fn sync_mail(ctx: &Ctx<'_>, request: &Request<'_>, mailbox: &str) -> Result<Answer> {
     if request.key == "0" {
         // A fresh start: remember the options, list nothing yet.
-        let mut folder = MailFolder::default();
+        let mut folder = MailFolder::new();
         if let Some(options) = request.options {
             apply_options(&mut folder, options);
         }
@@ -367,6 +404,12 @@ async fn sync_mail(ctx: &Ctx<'_>, request: &Request<'_>, mailbox: &str) -> Resul
     let Some(before) = collection.at_key(key) else {
         return Ok(failed(request, status::BAD_SYNC_KEY));
     };
+    if before.is_outdated() {
+        // Its items are in an older format: the device lists the folder
+        // again from key 0, which saves today's format, so this answer
+        // comes once per folder and device.
+        return Ok(failed(request, status::BAD_SYNC_KEY));
+    }
     let mut folder = before.clone();
     if let Some(options) = request.options {
         let filter_before = folder.filter_type;
@@ -614,4 +657,36 @@ fn limit_status(limit: u64) -> Reply {
             .with(Element::text(sync::STATUS, status::BAD_WAIT))
             .with(Element::text(sync::LIMIT, limit.to_string())),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAIL_ITEM_FORMAT, MailFolder};
+    use crate::state::Collection;
+
+    #[test]
+    fn state_from_before_the_format_number_is_outdated_once() {
+        // A folder's state as saved before `format` existed.
+        let old = r#"{"key":4,"data":{"mail":{"state":"s1","have":{"e1":1},"pending":[]},
+            "filter_type":3,"body":{"preferences":[],"mime_support":2}},"previous":null}"#;
+        let saved: Collection<MailFolder> = serde_json::from_str(old).expect("old state reads");
+        let held = saved.at_key(4).expect("the device's key");
+        assert_eq!(held.format, 0);
+        assert!(held.is_outdated());
+        // Key 0 starts the folder in today's format, and so it stays as the
+        // keys move on: no second Status 3.
+        let mut fresh = Collection {
+            key: 1,
+            data: MailFolder::new(),
+            previous: None,
+        };
+        assert_eq!(fresh.data.format, MAIL_ITEM_FORMAT);
+        let next = fresh.data.clone();
+        fresh.advance(1, fresh.data.clone(), next);
+        let read: Collection<MailFolder> =
+            serde_json::from_str(&serde_json::to_string(&fresh).expect("saves"))
+                .expect("reads back");
+        assert!(!read.at_key(2).expect("key 2").is_outdated());
+        assert!(!read.at_key(1).expect("key 1, kept").is_outdated());
+    }
 }

@@ -212,7 +212,7 @@ fn data(body: &Element) -> &[u8] {
 ///
 /// With `HEARTH_MAIL_BODY_DUMP` set to a folder, each body is also written
 /// there (`<name>.html`, `<name>.eml`) for a look in a browser engine.
-pub async fn outlook_clinic_reply(account: &Account) {
+pub async fn outlook_clinic_reply(test: &TestServer, account: &Account) {
     const MESSAGE: &[u8] = include_bytes!("../../resources/activesync/outlook-clinic-reply.eml");
     const LOGO: &str = "image001.png@01DB4A2E.5F3C1B20";
     let client = account.jmap_client().await;
@@ -231,6 +231,8 @@ pub async fn outlook_clinic_reply(account: &Account) {
         .await
         .expect("import");
     let id = email.id().expect("an id").to_string();
+    // A new device's first listing reads the search index on RocksDB.
+    test.wait_for_tasks_skip_not_due().await;
 
     let login = Login {
         port: account.http_listener_port,
@@ -403,6 +405,7 @@ pub async fn outlook_clinic_reply(account: &Account) {
         .await
         .expect("import");
     let id = email.id().expect("an id").to_string();
+    test.wait_for_tasks_skip_not_due().await;
     let data = list(
         "ApplNOTICE1",
         "<airsyncbase:BodyPreference><airsyncbase:Type>2</airsyncbase:Type></airsyncbase:BodyPreference>",

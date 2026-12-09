@@ -12,7 +12,7 @@
 //! Elements are written in the order of the specification's examples
 //! ([MS-ASEMAIL] 4.1.2): some clients read them in that order.
 
-use super::{body, flags};
+use super::{body, conversation::Conversations, flags};
 use crate::{
     Ctx,
     error::{Error, Result},
@@ -136,6 +136,7 @@ impl Ctx<'_> {
             .truncation
             .filter(|_| !preference.all_or_none && preference.kind == body_type::PLAIN)
             .map_or(0, |size| size.saturating_add(8));
+        let conversations = Conversations::of_account(self.account_id());
         let mut out = Vec::with_capacity(ids.len());
         for chunk in ids.chunks(self.server.core.jmap.get_max_objects.clamp(1, 100)) {
             let mut answers = self
@@ -160,7 +161,7 @@ impl Ctx<'_> {
                 out.push((
                     id.to_string(),
                     super::flags_of(&email["keywords"]),
-                    application_data(email, body),
+                    application_data(email, body, &conversations),
                 ));
             }
         }
@@ -429,7 +430,7 @@ pub fn flag_elements(bits: u8) -> [Element; 2] {
 }
 
 /// A message as `ApplicationData`.
-fn application_data(message: &Value, body: Element) -> Element {
+fn application_data(message: &Value, body: Element, conversations: &Conversations) -> Element {
     let bits = super::flags_of(&message["keywords"]);
     let [read, flag] = flag_elements(bits);
     let subject = message["subject"].as_str().unwrap_or_default();
@@ -503,7 +504,7 @@ fn application_data(message: &Value, body: Element) -> Element {
     if let Some(thread) = message["threadId"].as_str() {
         data.push(Element::opaque(
             email2::CONVERSATION_ID,
-            thread.as_bytes().to_vec(),
+            conversations.id(thread).to_vec(),
         ));
     }
     if bits & flags::FORWARDED != 0 {
@@ -612,7 +613,7 @@ mod tests {
             "header:X-Priority:asText": " 1 (Highest)",
         });
         let body = Element::new(base::BODY);
-        let data = application_data(&message, body);
+        let data = application_data(&message, body, &Conversations::of_account(1));
         assert_eq!(
             data.child_str(email::TO),
             Some("\"Device User\" <someone1@example.com>, x@example.com")
@@ -637,6 +638,14 @@ mod tests {
             Some("2")
         );
         assert_eq!(data.child_str(base::NATIVE_BODY_TYPE), Some("2"));
+        // The thread's id for this account, not the JMAP thread id itself.
+        let conversation = data.child(email2::CONVERSATION_ID).expect("ConversationId");
+        assert_eq!(
+            conversation.content,
+            activesync_proto::wbxml::Content::Opaque(
+                Conversations::of_account(1).id("t1").to_vec()
+            )
+        );
         let attachment = data
             .child(base::ATTACHMENTS)
             .and_then(|a| a.child(base::ATTACHMENT))
