@@ -18552,8 +18552,8 @@ impl Pickle for Domain {
         if stream.version() >= 5 {
             this.published_records = Pickle::unpickle(stream)?;
         }
-        // Hearth Mail: stored from version 6; a domain saved before keeps
-        // accepting its stored passwords
+        // Hearth Mail: stored from version 6; a domain saved before reads
+        // as on, as every domain is since every sign-in goes through Hearth
         if stream.version() >= 6 {
             this.hearth_auth_only = Pickle::unpickle(stream)?;
         }
