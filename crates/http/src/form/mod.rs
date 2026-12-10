@@ -6,9 +6,6 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-use http_proto::{HttpRequest, request::fetch_body};
-use hyper::header::CONTENT_TYPE;
-use utils::map::vec_map::VecMap;
 use chrono::Utc;
 use common::{
     KV_RATE_LIMIT_CONTACT, Server,
@@ -20,7 +17,9 @@ use email::message::delivery::{
     IngestMessage, IngestRecipient, LocalDeliveryStatus, MailDelivery, VerifiedSender,
 };
 use http_proto::*;
+use http_proto::{HttpRequest, request::fetch_body};
 use hyper::StatusCode;
+use hyper::header::CONTENT_TYPE;
 use mail_auth::common::cache::NoCache;
 use mail_builder::{
     MessageBuilder,
@@ -34,6 +33,7 @@ use serde_json::json;
 use std::{borrow::Cow, fmt::Write, future::Future};
 use store::write::BatchBuilder;
 use trc::AddContext;
+use utils::map::vec_map::VecMap;
 
 pub trait FormHandler: Sync + Send {
     fn handle_contact_form(

@@ -118,7 +118,6 @@ async fn destroy_account(server: &Server, task: &TaskDestroyAccount) -> trc::Res
     )
     .await?;
 
-
     // Remove archived items
     let mut batch = BatchBuilder::new();
     let ids = server

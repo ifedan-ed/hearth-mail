@@ -552,8 +552,7 @@ impl JmapAuthorization for AccessToken {
                 | MethodObject::JournalVerification
                 | MethodObject::ProtocolPolicy
                 | MethodObject::TenantProtocolPolicy
-                | MethodObject::SharingPolicy
-                 => Permission::JmapEmailChanges,
+                | MethodObject::SharingPolicy => Permission::JmapEmailChanges,
                 // Hearth Mail: x:MaskedEmail/changes reads what /get reads
                 MethodObject::Registry(object_type) => object_type.get_permission(),
             },

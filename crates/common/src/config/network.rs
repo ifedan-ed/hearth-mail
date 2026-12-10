@@ -11,8 +11,7 @@ use crate::{
     expr::if_block::{BootstrapExprExt, IfBlock},
     network::{
         autoconfig::pacc::{
-            Authentication, Configuration, HttpServer, Info, Logo, Protocols,
-            Provider, TextServer,
+            Authentication, Configuration, HttpServer, Info, Logo, Protocols, Provider, TextServer,
         },
         security::Security,
     },
@@ -429,7 +428,6 @@ impl Http {
                 .filter_map(|origin| hyper::header::HeaderValue::from_str(&origin).ok())
                 .collect()
         };
-
 
         // Hearth Mail: which peers may say who the client is. A list replaces the
         // default; an entry that isn't an address or network is left out.

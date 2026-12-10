@@ -14,11 +14,9 @@ use jmap_client::{
     client::{Client, Credentials},
     mailbox::{self},
 };
-use registry::{
-    schema::{
-        prelude::{ObjectType, Property},
-        structs::{Action, Http, Jmap},
-    },
+use registry::schema::{
+    prelude::{ObjectType, Property},
+    structs::{Action, Http, Jmap},
 };
 use serde_json::json;
 use std::{sync::Arc, time::Duration};

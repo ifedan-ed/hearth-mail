@@ -574,11 +574,20 @@ const REMOVED_SETTINGS: &[(&str, &str)] = &[
     ),
     ("CONSOLE_SIGNIN", "there is no admin console sign-in"),
     ("CONSOLE_HEARTH_URL", "there is no admin console sign-in"),
-    ("CONSOLE_HEARTH_KEY_FILE", "there is no admin console sign-in"),
+    (
+        "CONSOLE_HEARTH_KEY_FILE",
+        "there is no admin console sign-in",
+    ),
     ("ADMIN_URL", "there is no admin console"),
     ("WEBMAIL_URL", "the server registers no web mail client"),
-    ("WEBMAIL_CLIENT_SECRET", "the server registers no web mail client"),
-    ("WEBMAIL_CLIENT_SECRET_FILE", "the server registers no web mail client"),
+    (
+        "WEBMAIL_CLIENT_SECRET",
+        "the server registers no web mail client",
+    ),
+    (
+        "WEBMAIL_CLIENT_SECRET_FILE",
+        "the server registers no web mail client",
+    ),
 ];
 
 /// The first removed setting the environment still sets, as the message

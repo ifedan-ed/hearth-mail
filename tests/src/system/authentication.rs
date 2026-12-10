@@ -242,7 +242,9 @@ pub async fn test(test: &TestServer) {
     validate_token_with_ip(&api_key_secret, "10.0.0.2", false).await;
 
     // Destroy the API key, then verify it no longer works
-    let response = user.registry_destroy(ObjectType::ApiKey, [api_key_id]).await;
+    let response = user
+        .registry_destroy(ObjectType::ApiKey, [api_key_id])
+        .await;
     assert_eq!(
         vec![api_key_id],
         response.destroyed_ids().collect::<Vec<_>>()
@@ -294,7 +296,9 @@ async fn add_stored_credential(test: &TestServer, id: Id, credential: Credential
     let new: Object = Account::User(user).into();
     test.server
         .registry()
-        .write(store::registry::write::RegistryWrite::update(id, &new, &old))
+        .write(store::registry::write::RegistryWrite::update(
+            id, &new, &old,
+        ))
         .await
         .unwrap();
 }

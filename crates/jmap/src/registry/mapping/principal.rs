@@ -185,7 +185,8 @@ pub async fn validate_account(
 
             // Validate credentials
             for (index, credential) in account.credentials.values_mut().enumerate() {
-                if let Err(err) = validate_credential_creation(server, credential, index > 0).await?
+                if let Err(err) =
+                    validate_credential_creation(server, credential, index > 0).await?
                 {
                     return Ok(Err(err));
                 }

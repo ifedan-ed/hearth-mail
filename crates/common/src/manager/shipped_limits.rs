@@ -56,8 +56,7 @@ use registry::{
         enums::MtaInboundThrottleKey,
         prelude::{Object, ObjectType},
         structs::{
-            Domain, Email, Expression, Http, Jmap, MtaInboundThrottle, MtaStageData, Rate,
-            Security,
+            Domain, Email, Expression, Http, Jmap, MtaInboundThrottle, MtaStageData, Rate, Security,
         },
     },
     types::{duration::Duration, map::Map},
@@ -177,7 +176,9 @@ pub(crate) async fn switch_on_hearth_only(bp: &mut Bootstrap) -> trc::Result<()>
         if !matches!(result, RegistryWriteResult::Success(_)) {
             return Err(failed("a domain", result));
         }
-        moved(&format!("domain {name}: hearthAuthOnly on (every sign-in through Hearth)"));
+        moved(&format!(
+            "domain {name}: hearthAuthOnly on (every sign-in through Hearth)"
+        ));
     }
     mark_run(bp, HEARTH_ONLY_DONE_KEY).await
 }

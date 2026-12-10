@@ -42,7 +42,11 @@ pub fn set_enabled(enabled: bool) {
 /// Hearth's answer for `login` and `secret`: valid for the account the
 /// login is an address of when `secret` matches its stored password,
 /// refused otherwise.
-pub(crate) async fn verdict(server: &Server, login: &Username, secret: &str) -> trc::Result<Verdict> {
+pub(crate) async fn verdict(
+    server: &Server,
+    login: &Username,
+    secret: &str,
+) -> trc::Result<Verdict> {
     let Some(account_id) = server.account_id_from_email(login.address(), false).await? else {
         return Ok(Verdict::Refused);
     };

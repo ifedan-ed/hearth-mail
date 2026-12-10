@@ -41,12 +41,12 @@ impl<T: SessionStream> Session<T> {
                         })?;
 
                     let credentials = Credentials::decode_sasl_challenge_plain(&challenge)
-                    .ok_or_else(|| {
-                        trc::AuthEvent::Error
-                            .into_err()
-                            .details("Invalid SASL challenge.")
-                            .id(args.tag.clone())
-                    })?;
+                        .ok_or_else(|| {
+                            trc::AuthEvent::Error
+                                .into_err()
+                                .details("Invalid SASL challenge.")
+                                .id(args.tag.clone())
+                        })?;
 
                     self.authenticate(credentials, args.tag).await
                 } else {

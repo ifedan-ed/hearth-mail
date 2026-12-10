@@ -35,13 +35,7 @@ pub(crate) static GREETING_WITHOUT_TLS_LOGIN_DISABLED: LazyLock<Vec<u8>> =
 fn build_greeting(offer_tls: bool, allow_auth: bool) -> Vec<u8> {
     StatusResponse::ok(SERVER_GREETING)
         .with_code(ResponseCode::Capability {
-            capabilities: Capability::all_capabilities(
-                false,
-                offer_tls,
-                allow_auth,
-                0,
-                0,
-            ),
+            capabilities: Capability::all_capabilities(false, offer_tls, allow_auth, 0, 0),
         })
         .into_bytes()
 }
