@@ -91,23 +91,9 @@ spec:
             # domain, and the node keeps one name across pods.
             - {name: HEARTH_MAIL_HOSTNAME, value: {{ .Values.hostname | quote }}}
             - {name: HEARTH_MAIL_PUBLIC_URL, value: {{ .Values.publicUrl | quote }}}
-            {{- with .Values.adminUrl }}
-            - {name: HEARTH_MAIL_ADMIN_URL, value: {{ . | quote }}}
-            {{- end }}
-            - {name: HEARTH_MAIL_CONSOLE_SIGNIN, value: {{ .Values.console.signIn | quote }}}
-            {{- if eq .Values.console.signIn "hearth" }}
-            - {name: HEARTH_MAIL_CONSOLE_HEARTH_URL, value: {{ .Values.console.hearth.url | quote }}}
-            - {name: HEARTH_MAIL_CONSOLE_HEARTH_KEY_FILE, value: /run/secrets/hearth-console/{{ .Values.console.hearth.publicKeySecret.key }}}
-            {{- end }}
             - {name: HEARTH_MAIL_ACTIVESYNC, value: {{ .Values.activesync | quote }}}
-            {{- with .Values.httpBasicAuth }}
-            - {name: HEARTH_MAIL_HTTP_BASIC_AUTH, value: {{ . | quote }}}
-            {{- end }}
             {{- if .Values.dav.url }}
             - {name: HEARTH_MAIL_DAV_URL, value: {{ .Values.dav.url | quote }}}
-            - {name: HEARTH_MAIL_DAV_AUTH, value: {{ .Values.dav.auth | quote }}}
-            - {name: HEARTH_MAIL_DAV_SCHEDULING, value: {{ .Values.dav.scheduling | quote }}}
-            - {name: HEARTH_MAIL_DAV_MISSING_FOLDERS, value: {{ .Values.dav.missingFolders | quote }}}
             - {name: HEARTH_MAIL_DAV_PRIVATE_NETWORK, value: {{ .Values.dav.privateNetwork | quote }}}
             {{- end }}
             {{- if .Values.recovery.enabled }}
@@ -120,10 +106,8 @@ spec:
               valueFrom: {secretKeyRef: {name: {{ .Values.metrics.secret.name | quote }}, key: {{ .Values.metrics.secret.usernameKey | quote }}}}
             - {name: HEARTH_MAIL_METRICS_PROMETHEUS_SECRET_FILE, value: /run/secrets/metrics/{{ .Values.metrics.secret.passwordKey }}}
             {{- end }}
-            {{- if .Values.hearth.url }}
             - {name: HEARTH_MAIL_HEARTH_URL, value: {{ .Values.hearth.url | quote }}}
             - {name: HEARTH_MAIL_HEARTH_KEY_FILE, value: /run/secrets/hearth/{{ .Values.hearth.keySecret.key }}}
-            {{- end }}
           ports:
             - {name: smtp, containerPort: 25}
             - {name: submissions, containerPort: 465}
@@ -157,15 +141,10 @@ spec:
             {{- if .Values.recovery.enabled }}
             - {name: recovery, mountPath: /run/secrets/recovery, readOnly: true}
             {{- end }}
-            {{- if eq .Values.console.signIn "hearth" }}
-            - {name: hearth-console, mountPath: /run/secrets/hearth-console, readOnly: true}
-            {{- end }}
             {{- if .Values.metrics.enabled }}
             - {name: metrics, mountPath: /run/secrets/metrics, readOnly: true}
             {{- end }}
-            {{- if .Values.hearth.url }}
             - {name: hearth, mountPath: /run/secrets/hearth, readOnly: true}
-            {{- end }}
       volumes:
         - name: config
           configMap: {name: {{ include "hm.name" . }}}
@@ -180,17 +159,11 @@ spec:
         - name: recovery
           secret: {secretName: {{ required "recovery.adminSecret.name" .Values.recovery.adminSecret.name }}}
         {{- end }}
-        {{- if eq .Values.console.signIn "hearth" }}
-        - name: hearth-console
-          secret: {secretName: {{ required "console.hearth.publicKeySecret.name" .Values.console.hearth.publicKeySecret.name }}}
-        {{- end }}
         {{- if .Values.metrics.enabled }}
         - name: metrics
           secret:
             secretName: {{ .Values.metrics.secret.name }}
             items: [{key: {{ .Values.metrics.secret.passwordKey }}, path: {{ .Values.metrics.secret.passwordKey }}}]
         {{- end }}
-        {{- if .Values.hearth.url }}
         - name: hearth
-          secret: {secretName: {{ required "hearth.keySecret.name" .Values.hearth.keySecret.name }}}
-        {{- end }}
+          secret: {secretName: {{ .Values.hearth.keySecret.name }}}

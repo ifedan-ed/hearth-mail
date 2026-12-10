@@ -44,8 +44,8 @@ use registry::{
         enums::{EventPolicy, NetworkListenerProtocol, TracingLevel},
         prelude::{Object, ObjectType, SocketAddr},
         structs::{
-            Authentication, Certificate, Domain, NetworkListener, PublicText, SecretKeyFile,
-            SecretText, SystemSettings, Tracer, TracerStdout,
+            Certificate, Domain, NetworkListener, PublicText, SecretKeyFile, SecretText,
+            SystemSettings, Tracer, TracerStdout,
         },
     },
     types::{EnumImpl, datetime::UTCDateTime, map::Map},
@@ -63,7 +63,7 @@ use smtp::{
 use std::{collections::VecDeque, path::PathBuf, str::FromStr, sync::Arc};
 use store::{
     RegistryStore, Store, ValueKey,
-    registry::{RegistryQuery, bootstrap::Bootstrap, write::RegistryWrite},
+    registry::{bootstrap::Bootstrap, write::RegistryWrite},
     write::{AlignedBytes, Archive, now},
 };
 use tokio::sync::{mpsc, watch};
@@ -290,12 +290,6 @@ impl TestServerBuilder {
         self
     }
 
-    // Hearth Mail: passkeys need a host name in the public URL
-    pub fn with_public_host(mut self, host: &'static str) -> Self {
-        self.public_host = host;
-        self
-    }
-
     pub async fn insert_object(&self, object: impl Into<Object>) -> Id {
         self.bootstrap
             .registry
@@ -376,30 +370,6 @@ impl TestServerBuilder {
         if init_store {
             // Add safe defaults if missing
             self.bootstrap.insert_safe_defaults().await;
-
-            // Add directory
-            if let Some(directory_id) = self
-                .bootstrap
-                .registry
-                .query::<Vec<Id>>(RegistryQuery::new(ObjectType::Directory))
-                .await
-                .unwrap()
-                .first()
-            {
-                let mut auth = self
-                    .bootstrap
-                    .registry
-                    .object::<Authentication>(Id::singleton())
-                    .await
-                    .unwrap()
-                    .unwrap();
-                auth.directory_id = Some(*directory_id);
-                self.bootstrap
-                    .registry
-                    .write(RegistryWrite::insert(&auth.into()))
-                    .await
-                    .unwrap();
-            }
         }
 
         // Parse storage
