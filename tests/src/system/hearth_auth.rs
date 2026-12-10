@@ -58,6 +58,7 @@ use crate::{
     utils::{
         http::HttpRequest,
         imap::{ImapConnection, Type},
+        jmap::JmapUtils,
         server::{TestServer, TestServerBuilder},
     },
 };
