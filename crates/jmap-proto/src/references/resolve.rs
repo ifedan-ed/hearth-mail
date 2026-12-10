@@ -63,7 +63,6 @@ impl Response<'_> {
                 GetRequestMethod::SecurityAcceptance(request) => {
                     request.resolve_references(self)?
                 }
-                GetRequestMethod::Passkey(request) => request.resolve_references(self)?,
                 GetRequestMethod::DeliverabilityReport(request) => {
                     request.resolve_references(self)?
                 }
@@ -84,7 +83,6 @@ impl Response<'_> {
                     request.resolve_references(self)?
                 }
                 GetRequestMethod::SharingPolicy(request) => request.resolve_references(self)?,
-                GetRequestMethod::FrontEnds(request) => request.resolve_references(self)?,
                 GetRequestMethod::Principal(request) => request.resolve_references(self)?,
                 GetRequestMethod::Quota(request) => request.resolve_references(self)?,
                 GetRequestMethod::Blob(request) => request.resolve_references(self)?,
@@ -159,7 +157,6 @@ impl Response<'_> {
                 SetRequestMethod::SecurityAcceptance(request) => {
                     request.resolve_references(self, 1, false)?
                 }
-                SetRequestMethod::Passkey(request) => request.resolve_references(self, 1, false)?,
                 SetRequestMethod::DeliverabilityReport(request) => {
                     request.resolve_references(self, 1, false)?
                 }
@@ -195,9 +192,6 @@ impl Response<'_> {
                     request.resolve_references(self, 1, false)?
                 }
                 SetRequestMethod::SharingPolicy(request) => {
-                    request.resolve_references(self, 1, false)?
-                }
-                SetRequestMethod::FrontEnds(request) => {
                     request.resolve_references(self, 1, false)?
                 }
                 SetRequestMethod::ShareNotification(request) => {

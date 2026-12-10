@@ -31,14 +31,9 @@
 //!   cloud since the last such line (`*`: any number; it is printed).
 //!   The requests of `!dav-put` and `!dav-get-as` are the test's own and
 //!   don't count.
-//! - `!reply-sent <subject>`: whether the server itself mailed the answer
-//!   to an invitation (a copy is in Sent): it must have with
-//!   `HEARTH_MAIL_DAV_SCHEDULING=client` and must not have with `server`,
-//!   where the cloud sends it.
+//! - `!reply-sent <subject>`: the server itself must not have mailed the
+//!   answer to an invitation (no copy in Sent): the cloud sends it.
 //! - `!autodiscover json|pox|soap`, then `contains <text>` lines.
-//! - `!setup[/<path>]`, then `contains <text>` and `lacks <text>` lines:
-//!   the setup page, or one of its signed-in answers (the text may be in
-//!   the content type).
 //! - `>>> <Command> [Param=Value ...]`, then `? Name: value` headers, then
 //!   the request body as XML (or nothing).
 //! - `<<< <status> [empty]`, then `? Name: value` headers expected (the value
@@ -161,42 +156,10 @@ pub async fn run(file: &str, script: &str, test: &TestServer, account: &Account)
                 .await
                 .iter()
                 .any(|sent| sent.ends_with(&format!(": {}", subject.trim())));
-            let scheduling = std::env::var("HEARTH_MAIL_DAV_SCHEDULING").unwrap_or_default();
-            match scheduling.as_str() {
-                "client" => assert!(by_server, "{at}: the server sent no answer for {subject}"),
-                "server" => assert!(
-                    !by_server,
-                    "{at}: the server sent an answer for {subject}; the cloud sends it"
-                ),
-                other => panic!("{at}: HEARTH_MAIL_DAV_SCHEDULING is {other:?}"),
-            }
-        } else if let Some(path) = line.strip_prefix("!setup") {
-            // GET /setup<path>, signed in except for the page itself.
-            let (wanted, unwanted) = read_checks(&lines, &mut i);
-            let mut request = http.get(format!("{base}/setup{}", path.trim()));
-            if !path.trim().is_empty() {
-                request = request.basic_auth(account.name(), Some(account.secret()));
-            }
-            let response = request.send().await.expect("setup");
-            let content_type = response
-                .headers()
-                .get("content-type")
-                .and_then(|v| v.to_str().ok())
-                .unwrap_or_default()
-                .to_string();
-            let body = response.text().await.expect("text");
-            for text in wanted {
-                assert!(
-                    body.contains(&text) || content_type.contains(&text),
-                    "{at}: /setup{path} lacks {text:?}:\n{body}"
-                );
-            }
-            for text in unwanted {
-                assert!(
-                    !body.contains(&text),
-                    "{at}: /setup{path} has {text:?}:\n{body}"
-                );
-            }
+            assert!(
+                !by_server,
+                "{at}: the server sent an answer for {subject}; the cloud sends it"
+            );
         } else if let Some(dialect) = line.strip_prefix("!autodiscover ") {
             let mut wanted = Vec::new();
             while i < lines.len() && lines[i].trim_start().starts_with("contains ") {

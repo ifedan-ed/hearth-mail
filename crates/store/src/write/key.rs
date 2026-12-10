@@ -474,7 +474,9 @@ const REG_ACCOUNT: u16 = ObjectType::Account as u16;
 const REG_DOMAIN: u16 = ObjectType::Domain as u16;
 const REG_TENANT: u16 = ObjectType::Tenant as u16;
 const REG_ROLE: u16 = ObjectType::Role as u16;
-const REG_OAUTH_CLIENT: u16 = ObjectType::OAuthClient as u16;
+// Hearth Mail: x:OAuthClient's number (78), removed with the OAuth sign-in
+// on 2026-12-10; rows a store still holds keep their place
+const REG_OAUTH_CLIENT: u16 = 78;
 const REG_MAILING_LIST: u16 = ObjectType::MailingList as u16;
 const REG_MASKED_EMAIL: u16 = ObjectType::MaskedEmail as u16;
 const REG_PUBLIC_KEY: u16 = ObjectType::PublicKey as u16;

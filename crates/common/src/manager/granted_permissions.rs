@@ -75,23 +75,11 @@ const ADMIN_GRANTS: &[Permission] = &[
     Permission::SysStoreCheck,
     Permission::SysStoreSnapshot,
     Permission::SysBlobStoreChange,
-    // passkeys spec, PK-16: administrators remove them for recovery
-    Permission::SysPasskeyGet,
-    Permission::SysPasskeyCreate,
-    Permission::SysPasskeyUpdate,
-    Permission::SysPasskeyDestroy,
 ];
 
-/// Granted to the default user role: managing one's own passkeys (passkeys
-/// spec, PK-14). Without this an upgraded install's users, administrators
-/// included, can't list or add a passkey, and nobody can grant it by hand:
-/// you can't grant a permission you don't hold (#478).
-const USER_GRANTS: &[Permission] = &[
-    Permission::SysPasskeyGet,
-    Permission::SysPasskeyCreate,
-    Permission::SysPasskeyUpdate,
-    Permission::SysPasskeyDestroy,
-];
+/// Granted to the default user role: none since passkeys went
+/// (2026-12-10), the only grant it had (passkeys spec, PK-14).
+const USER_GRANTS: &[Permission] = &[];
 
 /// Granted to the server-level Compliance Officer role once it exists:
 /// seeing DLP rules and reviewing held mail (dlp-and-mail-flow-rules spec,
@@ -121,11 +109,6 @@ const TENANT_GRANTS: &[Permission] = &[
     Permission::SysDeliverabilityGet,
     Permission::SysScheduledReportGet,
     Permission::SysScheduledReportUpdate,
-    // passkeys spec, PK-16: the tenant's administrators remove them for recovery
-    Permission::SysPasskeyGet,
-    Permission::SysPasskeyCreate,
-    Permission::SysPasskeyUpdate,
-    Permission::SysPasskeyDestroy,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -327,12 +310,12 @@ mod tests {
 
     #[test]
     fn audiences_record_apart() {
-        let key = |a| match granted_key(Permission::SysPasskeyGet, a) {
+        let key = |a| match granted_key(Permission::SysAuditGet, a) {
             ValueClass::Any(k) => k.key,
             _ => panic!(),
         };
-        assert_eq!(key(Audience::Admin), b"PgsysPasskeyGet");
-        assert_eq!(key(Audience::User), b"Pguser:sysPasskeyGet");
+        assert_eq!(key(Audience::Admin), b"PgsysAuditGet");
+        assert_eq!(key(Audience::User), b"Pguser:sysAuditGet");
         assert_ne!(key(Audience::User), key(Audience::Tenant));
     }
 }

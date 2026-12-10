@@ -11,7 +11,7 @@ use crate::{
     expr::if_block::{BootstrapExprExt, IfBlock},
     network::{
         autoconfig::pacc::{
-            Authentication, Configuration, HttpServer, Info, Logo, OAuthPublic, Protocols,
+            Authentication, Configuration, HttpServer, Info, Logo, Protocols,
             Provider, TextServer,
         },
         security::Security,
@@ -54,15 +54,9 @@ pub struct NetworkInfo {
     /// Hearth Mail: the document once per combination of legacy protocols off,
     /// indexed by `LegacyOff::index` (legacy-protocols LP-7, one switch per
     /// protocol); index 0 is the full document.
-    pub pacc: Vec<Pacc>,
+    pub pacc: Vec<String>,
     pub mxs: Vec<MailExchanger>,
     pub services: VecMap<ServiceProtocol, Service>,
-}
-
-#[derive(Clone)]
-pub struct Pacc {
-    pub prefix: String,
-    pub suffix: String,
 }
 
 #[derive(Clone)]
@@ -84,10 +78,6 @@ pub struct Http {
     /// `forwarded`.
     pub forwarded_header: ForwardedHeader,
     pub redirect_root: Option<String>,
-    /// Hearth Mail: HTTP Basic accepted on JMAP, the API and the user OAuth
-    /// endpoints too, which otherwise take a token only (contract C-23). True
-    /// in bootstrap and recovery mode, or with `HEARTH_MAIL_HTTP_BASIC_AUTH=all`.
-    pub basic_auth_everywhere: bool,
 }
 
 #[derive(Clone)]
@@ -203,13 +193,12 @@ impl Network {
             has_acme_tls_challenge = true;
         }
 
-        const SPLIT_HERE: &str = "$$__SPLIT_HERE__$$";
+        // Hearth Mail: password sign-in only (a Hearth app password); the
+        // OAuth sign-in went on 2026-12-10, so no issuer is offered
         let mut pacc = Configuration {
             protocols: Protocols::default(),
             authentication: Some(Authentication {
-                oauth_public: Some(OAuthPublic {
-                    issuer: SPLIT_HERE.to_string(),
-                }),
+                oauth_public: None,
                 password: true,
             }),
             info: Info {
@@ -321,16 +310,6 @@ impl Network {
             }
         }
 
-        let split = |pacc: &Configuration| {
-            serde_json::to_string(pacc)
-                .unwrap_or_default()
-                .rsplit_once(SPLIT_HERE)
-                .map(|(prefix, suffix)| Pacc {
-                    prefix: prefix.to_string(),
-                    suffix: suffix.to_string(),
-                })
-                .unwrap()
-        };
         // Hearth Mail: legacy-protocols LP-7, one document per combination of
         // protocols off, bits as `LegacyOff::index`: IMAP, POP3, ManageSieve,
         // submission.
@@ -349,7 +328,7 @@ impl Network {
                 if off & 8 != 0 {
                     pacc.protocols.smtp = None;
                 }
-                split(&pacc)
+                serde_json::to_string(&pacc).unwrap_or_default()
             })
             .collect();
         let mut network = Network {
@@ -445,39 +424,12 @@ impl Http {
         let cors_origins = if use_permissive_cors {
             Vec::new()
         } else {
-            let stored = hearth_mail_features::security::front_ends::get(&bp.data_store)
-                .await
-                .unwrap_or_default();
-            crate::manager::first_party::front_end_origins(&stored)
+            extra_cors_origins()
                 .into_iter()
                 .filter_map(|origin| hyper::header::HeaderValue::from_str(&origin).ok())
                 .collect()
         };
 
-        // Hearth Mail: JMAP and API sign-in is a token unless the operator says
-        // otherwise (contract C-23). The integration suites sign in with
-        // passwords over JMAP and the API, so test builds accept Basic
-        // everywhere.
-        #[cfg(feature = "test_mode")]
-        let basic_auth_everywhere = true;
-
-        #[cfg(not(feature = "test_mode"))]
-        let basic_auth_everywhere = bp.registry.is_recovery_mode()
-            || bp.registry.is_bootstrap_mode()
-            || match types::branding::env_var("HTTP_BASIC_AUTH") {
-                Ok(value) if value.trim().eq_ignore_ascii_case("all") => true,
-                Ok(value) if value.trim().is_empty() => false,
-                Ok(value) => {
-                    bp.build_warning(
-                        ObjectType::Http.singleton(),
-                        format!(
-                            "HEARTH_MAIL_HTTP_BASIC_AUTH is {value:?}; expected \"all\" or nothing. JMAP and the API take a token only."
-                        ),
-                    );
-                    false
-                }
-                Err(_) => false,
-            };
 
         // Hearth Mail: which peers may say who the client is. A list replaces the
         // default; an entry that isn't an address or network is left out.
@@ -605,7 +557,6 @@ impl Http {
             trusted_proxies,
             forwarded_header,
             redirect_root: http.redirect_root,
-            basic_auth_everywhere,
         }
     }
 }
@@ -752,4 +703,35 @@ mod tests {
             assert_eq!(parse_env_bool(neither), None, "{neither:?}");
         }
     }
+}
+
+/// Hearth Mail: the origins allowed to make cross-origin requests (contract
+/// C-14): `HEARTH_MAIL_CORS_EXTRA_ORIGINS`, comma-separated, each reduced to
+/// its scheme, host and (when not the default) port.
+fn extra_cors_origins() -> Vec<String> {
+    let mut origins = types::branding::env_var("CORS_EXTRA_ORIGINS")
+        .map(|extra| extra.split(',').filter_map(origin_of).collect::<Vec<_>>())
+        .unwrap_or_default();
+    origins.sort();
+    origins.dedup();
+    origins
+}
+
+/// An URL's origin (`scheme://host[:port]`), for http and https only.
+pub fn origin_of(url: &str) -> Option<String> {
+    let uri = url.trim().parse::<hyper::Uri>().ok()?;
+    let scheme = uri.scheme_str()?.to_ascii_lowercase();
+    let default_port = match scheme.as_str() {
+        "https" => 443,
+        "http" => 80,
+        _ => return None,
+    };
+    let host = uri.host()?.to_ascii_lowercase();
+    if host.is_empty() {
+        return None;
+    }
+    Some(match uri.port_u16() {
+        Some(port) if port != default_port => format!("{scheme}://{host}:{port}"),
+        _ => format!("{scheme}://{host}"),
+    })
 }

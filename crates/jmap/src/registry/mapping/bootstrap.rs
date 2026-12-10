@@ -11,7 +11,7 @@ use crate::registry::{
     set::map_write_error,
 };
 use common::{
-    DATABASE_SCHEMA_VERSION, Server, config::storage::Storage,
+    DATABASE_SCHEMA_VERSION, Server, auth::credential::ApiKey, config::storage::Storage,
     network::acme::account::acme_create_account, psl,
 };
 use directory::core::secret::hash_secret;
@@ -20,7 +20,6 @@ use jmap_proto::{
     request::MaybeInvalid,
 };
 use jmap_tools::{JsonPointer, JsonPointerItem, Key};
-use rand::{RngExt, distr::Alphanumeric, rng};
 use registry::{
     jmap::{IntoValue, JmapValue, JsonPointerPatch, RegistryJsonPatch},
     schema::{
@@ -28,14 +27,14 @@ use registry::{
         prelude::{Object, Property},
         structs::{
             Account, AcmeProvider, BlobStore, Bootstrap, CertificateManagement,
-            CertificateManagementProperties, Credential, DataStore, Directory, DirectoryBootstrap,
-            DkimManagement, DkimManagementProperties, DnsManagement, DnsManagementProperties,
-            DnsServer, DnsServerBootstrap, Domain, InMemoryStore, PasswordCredential, RocksDbStore,
-            SearchStore, SystemSettings, Task, TaskDnsManagement, TaskDomainManagement, TaskStatus,
-            Tracer, TracerLog, UserAccount, UserRoles,
+            CertificateManagementProperties, Credential, DataStore, DkimManagement,
+            DkimManagementProperties, DnsManagement, DnsManagementProperties, DnsServer,
+            DnsServerBootstrap, Domain, InMemoryStore, RocksDbStore, SearchStore,
+            SecondaryCredential, SystemSettings, Task, TaskDnsManagement, TaskDomainManagement,
+            TaskStatus, Tracer, TracerLog, UserAccount, UserRoles,
         },
     },
-    types::{ObjectImpl, list::List, map::Map},
+    types::{ObjectImpl, datetime::UTCDateTime, list::List, map::Map},
 };
 use std::time::Duration;
 use store::{
@@ -122,15 +121,6 @@ pub(crate) async fn bootstrap_set(
                 SetError::new(SetErrorType::ValidationFailed)
                     .with_validation_errors(validation_errors),
             );
-            break;
-        }
-
-        // Hearth Mail: http-directory-services-13: a directory made at setup is a
-        // new one, and names its audience
-        if let Some(directory) = map_directory(&bootstrap.directory)
-            && let Err(err) = crate::hearth_mail::oidc_directory::validate(&directory, None)
-        {
-            set.response.not_updated.append(id, err);
             break;
         }
 
@@ -267,10 +257,6 @@ pub(crate) async fn bootstrap_set(
                 Some(bootstrap.in_memory_store.clone().into()),
             ),
             (
-                Property::Directory,
-                map_directory(&bootstrap.directory).map(Into::into),
-            ),
-            (
                 Property::DnsServer,
                 map_dns_server(&bootstrap.dns_server).map(Into::into),
             ),
@@ -334,22 +320,8 @@ pub(crate) async fn bootstrap_set(
             }
         }
 
-        // Write directory and dns server to registry
-        let mut directory_id = None;
+        // Write the dns server to registry
         let mut dns_server_id = None;
-        if let Some(directory) = map_directory(&bootstrap.directory) {
-            match write_object(&registry, &directory.into()).await {
-                Ok(id) => {
-                    directory_id = Some(id);
-                }
-                Err(err) => {
-                    set.response
-                        .not_updated
-                        .append(id, err.with_property(Property::Directory));
-                    break 'outer;
-                }
-            }
-        }
         if let Some(dns_server) = map_dns_server(&bootstrap.dns_server) {
             match write_object(&registry, &dns_server.into()).await {
                 Ok(id) => {
@@ -434,7 +406,6 @@ pub(crate) async fn bootstrap_set(
             } else {
                 DnsManagement::Manual
             },
-            directory_id,
             ..Default::default()
         };
         let domain_id = match write_object(&registry, &domain.into()).await {
@@ -494,58 +465,83 @@ pub(crate) async fn bootstrap_set(
             }
         }
 
-        // Create admin account
-        let mut response = None;
-        if directory_id.is_none() {
-            let secret = rng()
-                .sample_iter(Alphanumeric)
-                .take(16)
-                .map(char::from)
-                .collect::<String>();
-            let account = Account::User(UserAccount {
-                name: "admin".to_string(),
-                domain_id,
-                credentials: List::from_iter([Credential::Password(PasswordCredential {
-                    credential_id: Id::new(0),
-                    secret: hash_secret(
-                        set.server.core.network.security.password_hash_algorithm,
-                        secret.clone().into_bytes(),
-                    )
-                    .await
-                    .unwrap_or_default(),
-                    ..Default::default()
-                })]),
-                roles: UserRoles::Admin,
-                description: "System administrator".to_string().into(),
-                ..Default::default()
-            });
-            match write_object(&registry, &account.into()).await {
-                Ok(_) => {
-                    response = Some(JmapValue::Object(jmap_tools::Map::from_iter([
-                        (
-                            Key::Property(Property::Username),
-                            JmapValue::Str(format!("admin@{domain_name}").into()),
-                        ),
-                        (
-                            Key::Property(Property::Secret),
-                            JmapValue::Str(secret.into()),
-                        ),
-                    ])));
-                }
-                Err(err) => {
-                    set.response
-                        .not_updated
-                        .append(id, err.with_property(Property::DefaultDomain));
-                    break 'outer;
-                }
+        // Create the administrator account and its API key. Hearth Mail:
+        // the key is the way in to the management API (every mailbox signs
+        // in through Hearth, and no password here signs anyone in); it is
+        // answered once, as `secret`
+        let response = match create_admin(&registry, domain_id, &domain_name, set.server).await {
+            Ok(response) => Some(response),
+            Err(err) => {
+                set.response
+                    .not_updated
+                    .append(id, err.with_property(Property::DefaultDomain));
+                break 'outer;
             }
-        }
+        };
 
         set.response.updated.append(id, response);
         break;
     }
 
     Ok(set)
+}
+
+/// The administrator account bootstrap makes, with an API key of its own;
+/// answers the account's address (`username`) and the key (`secret`).
+async fn create_admin(
+    registry: &RegistryStore,
+    domain_id: Id,
+    domain_name: &str,
+    server: &Server,
+) -> Result<JmapValue<'static>, SetError<Property>> {
+    let account = UserAccount {
+        name: "admin".to_string(),
+        domain_id,
+        roles: UserRoles::Admin,
+        description: "System administrator".to_string().into(),
+        ..Default::default()
+    };
+    let account_id = write_object(registry, &Account::User(account.clone()).into()).await?;
+    let key = ApiKey::new(account_id.document_id(), 1);
+    let secret = hash_secret(
+        server.core.network.security.password_hash_algorithm,
+        key.secret.to_vec(),
+    )
+    .await
+    .map_err(|err| SetError::invalid_properties().with_description(err.to_string()))?;
+    let with_key = UserAccount {
+        credentials: List::from_iter([Credential::ApiKey(SecondaryCredential {
+            credential_id: Id::new(1),
+            description: "Bootstrap".to_string(),
+            secret,
+            created_at: UTCDateTime::now(),
+            ..Default::default()
+        })]),
+        ..account.clone()
+    };
+    let (new, old) = (
+        Object::from(Account::User(with_key)),
+        Object::from(Account::User(account)),
+    );
+    match registry
+        .write(RegistryWrite::update(account_id, &new, &old))
+        .await
+    {
+        Ok(RegistryWriteResult::Success(_)) => {}
+        Ok(err) => return Err(map_write_error(err)),
+        Err(err) => {
+            let details = format!("Failed to save settings: {err}");
+            trc::error!(err.caused_by(trc::location!()));
+            return Err(SetError::invalid_properties().with_description(details));
+        }
+    }
+    Ok(JmapValue::Object(jmap_tools::Map::from_iter([
+        (
+            Key::Property(Property::Username),
+            JmapValue::Str(format!("admin@{domain_name}").into()),
+        ),
+        (Key::Property(Property::Secret), JmapValue::Str(key.build().into())),
+    ])))
 }
 
 async fn write_object(registry: &RegistryStore, object: &Object) -> Result<Id, SetError<Property>> {
@@ -557,15 +553,6 @@ async fn write_object(registry: &RegistryStore, object: &Object) -> Result<Id, S
             trc::error!(err.caused_by(trc::location!()));
             Err(SetError::invalid_properties().with_description(details))
         }
-    }
-}
-
-fn map_directory(directory: &DirectoryBootstrap) -> Option<Directory> {
-    match directory {
-        DirectoryBootstrap::Internal => None,
-        DirectoryBootstrap::Ldap(ldap_directory) => Directory::Ldap(ldap_directory.clone()).into(),
-        DirectoryBootstrap::Sql(sql_directory) => Directory::Sql(sql_directory.clone()).into(),
-        DirectoryBootstrap::Oidc(oidc_directory) => Directory::Oidc(oidc_directory.clone()).into(),
     }
 }
 
@@ -687,7 +674,6 @@ fn build_default_bootstrap(server: &Server) -> Bootstrap {
         blob_store: BlobStore::Default,
         search_store: SearchStore::Default,
         in_memory_store: InMemoryStore::Default,
-        directory: DirectoryBootstrap::Internal,
         tracer: Tracer::Log(TracerLog {
             path: "/var/log/hearth-mail/".to_string(),
             prefix: "hearth-mail".to_string(),

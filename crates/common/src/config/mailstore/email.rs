@@ -116,7 +116,6 @@ impl EmailConfig {
             (StorageQuota::MaxEmailIdentities, email.max_identities),
             (StorageQuota::MaxEmailSubmissions, email.max_submissions),
             (StorageQuota::MaxMaskedAddresses, email.max_masked_addresses),
-            (StorageQuota::MaxAppPasswords, auth.max_app_passwords),
             (StorageQuota::MaxApiKeys, auth.max_api_keys),
             (StorageQuota::MaxPublicKeys, email.max_public_keys),
             (StorageQuota::MaxPushSubscriptions, jmap.max_subscriptions),

@@ -13,7 +13,7 @@
 //! endpoint, `Protocol=ActiveSync` gives the ActiveSync address for
 //! domains this server serves (docs/activesync.md).
 
-use crate::{Server, manager::application::Resource};
+use crate::{Server, manager::resource::Resource};
 use utils::url_params::UrlParams;
 
 impl Server {

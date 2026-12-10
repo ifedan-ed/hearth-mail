@@ -385,7 +385,6 @@ async fn sign_in(
                 Credentials::Basic {
                     username: user.into(),
                     secret: pass.into(),
-                    mfa_token: None,
                 },
                 0,
                 ip.parse::<IpAddr>().unwrap(),
@@ -530,7 +529,6 @@ async fn page_sign_in(
                 Credentials::Basic {
                     username: user.into(),
                     secret: pass.into(),
-                    mfa_token: None,
                 },
                 0,
                 "127.0.0.1".parse::<IpAddr>().unwrap(),

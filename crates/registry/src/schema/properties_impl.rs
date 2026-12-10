@@ -15,7 +15,6 @@ impl EnumImpl for ObjectType {
         hashify::tiny_map! {
             value.as_bytes(),
             b"Account" => ObjectType::Account,
-            b"AccountPassword" => ObjectType::AccountPassword,
             b"AccountSettings" => ObjectType::AccountSettings,
             b"AcmeProvider" => ObjectType::AcmeProvider,
             b"Action" => ObjectType::Action,
@@ -23,8 +22,6 @@ impl EnumImpl for ObjectType {
             b"Alert" => ObjectType::Alert,
             b"AllowedIp" => ObjectType::AllowedIp,
             b"ApiKey" => ObjectType::ApiKey,
-            b"AppPassword" => ObjectType::AppPassword,
-            b"Application" => ObjectType::Application,
             b"ArchivedItem" => ObjectType::ArchivedItem,
             b"ArfExternalReport" => ObjectType::ArfExternalReport,
             b"Asn" => ObjectType::Asn,
@@ -39,7 +36,6 @@ impl EnumImpl for ObjectType {
             b"Coordinator" => ObjectType::Coordinator,
             b"DataRetention" => ObjectType::DataRetention,
             b"DataStore" => ObjectType::DataStore,
-            b"Directory" => ObjectType::Directory,
             b"DkimReportSettings" => ObjectType::DkimReportSettings,
             b"DkimSignature" => ObjectType::DkimSignature,
             b"DmarcExternalReport" => ObjectType::DmarcExternalReport,
@@ -87,8 +83,6 @@ impl EnumImpl for ObjectType {
             b"MtaTlsStrategy" => ObjectType::MtaTlsStrategy,
             b"MtaVirtualQueue" => ObjectType::MtaVirtualQueue,
             b"NetworkListener" => ObjectType::NetworkListener,
-            b"OAuthClient" => ObjectType::OAuthClient,
-            b"OidcProvider" => ObjectType::OidcProvider,
             b"PublicKey" => ObjectType::PublicKey,
             b"QueuedMessage" => ObjectType::QueuedMessage,
             b"ReportSettings" => ObjectType::ReportSettings,
@@ -131,7 +125,6 @@ impl EnumImpl for ObjectType {
     fn as_str(&self) -> &'static str {
         match self {
             ObjectType::Account => "Account",
-            ObjectType::AccountPassword => "AccountPassword",
             ObjectType::AccountSettings => "AccountSettings",
             ObjectType::AcmeProvider => "AcmeProvider",
             ObjectType::Action => "Action",
@@ -139,8 +132,6 @@ impl EnumImpl for ObjectType {
             ObjectType::Alert => "Alert",
             ObjectType::AllowedIp => "AllowedIp",
             ObjectType::ApiKey => "ApiKey",
-            ObjectType::AppPassword => "AppPassword",
-            ObjectType::Application => "Application",
             ObjectType::ArchivedItem => "ArchivedItem",
             ObjectType::ArfExternalReport => "ArfExternalReport",
             ObjectType::Asn => "Asn",
@@ -155,7 +146,6 @@ impl EnumImpl for ObjectType {
             ObjectType::Coordinator => "Coordinator",
             ObjectType::DataRetention => "DataRetention",
             ObjectType::DataStore => "DataStore",
-            ObjectType::Directory => "Directory",
             ObjectType::DkimReportSettings => "DkimReportSettings",
             ObjectType::DkimSignature => "DkimSignature",
             ObjectType::DmarcExternalReport => "DmarcExternalReport",
@@ -203,8 +193,6 @@ impl EnumImpl for ObjectType {
             ObjectType::MtaTlsStrategy => "MtaTlsStrategy",
             ObjectType::MtaVirtualQueue => "MtaVirtualQueue",
             ObjectType::NetworkListener => "NetworkListener",
-            ObjectType::OAuthClient => "OAuthClient",
-            ObjectType::OidcProvider => "OidcProvider",
             ObjectType::PublicKey => "PublicKey",
             ObjectType::QueuedMessage => "QueuedMessage",
             ObjectType::ReportSettings => "ReportSettings",
@@ -251,7 +239,6 @@ impl EnumImpl for ObjectType {
     fn from_id(id: u16) -> Option<Self> {
         match id {
             0 => Some(ObjectType::Account),
-            1 => Some(ObjectType::AccountPassword),
             2 => Some(ObjectType::AccountSettings),
             3 => Some(ObjectType::AcmeProvider),
             4 => Some(ObjectType::Action),
@@ -259,8 +246,6 @@ impl EnumImpl for ObjectType {
             7 => Some(ObjectType::Alert),
             8 => Some(ObjectType::AllowedIp),
             9 => Some(ObjectType::ApiKey),
-            10 => Some(ObjectType::AppPassword),
-            11 => Some(ObjectType::Application),
             12 => Some(ObjectType::ArchivedItem),
             13 => Some(ObjectType::ArfExternalReport),
             14 => Some(ObjectType::Asn),
@@ -275,7 +260,6 @@ impl EnumImpl for ObjectType {
             26 => Some(ObjectType::Coordinator),
             27 => Some(ObjectType::DataRetention),
             28 => Some(ObjectType::DataStore),
-            29 => Some(ObjectType::Directory),
             30 => Some(ObjectType::DkimReportSettings),
             31 => Some(ObjectType::DkimSignature),
             32 => Some(ObjectType::DmarcExternalReport),
@@ -323,8 +307,6 @@ impl EnumImpl for ObjectType {
             75 => Some(ObjectType::MtaTlsStrategy),
             76 => Some(ObjectType::MtaVirtualQueue),
             77 => Some(ObjectType::NetworkListener),
-            78 => Some(ObjectType::OAuthClient),
-            79 => Some(ObjectType::OidcProvider),
             80 => Some(ObjectType::PublicKey),
             81 => Some(ObjectType::QueuedMessage),
             82 => Some(ObjectType::ReportSettings),
@@ -3300,7 +3282,6 @@ impl ObjectType {
     pub fn flags(&self) -> u64 {
         match self {
             ObjectType::Account => Account::FLAGS,
-            ObjectType::AccountPassword => AccountPassword::FLAGS,
             ObjectType::AccountSettings => AccountSettings::FLAGS,
             ObjectType::AcmeProvider => AcmeProvider::FLAGS,
             ObjectType::Action => Action::FLAGS,
@@ -3308,8 +3289,6 @@ impl ObjectType {
             ObjectType::Alert => Alert::FLAGS,
             ObjectType::AllowedIp => AllowedIp::FLAGS,
             ObjectType::ApiKey => ApiKey::FLAGS,
-            ObjectType::AppPassword => AppPassword::FLAGS,
-            ObjectType::Application => Application::FLAGS,
             ObjectType::ArchivedItem => ArchivedItem::FLAGS,
             ObjectType::ArfExternalReport => ArfExternalReport::FLAGS,
             ObjectType::Asn => Asn::FLAGS,
@@ -3324,7 +3303,6 @@ impl ObjectType {
             ObjectType::Coordinator => Coordinator::FLAGS,
             ObjectType::DataRetention => DataRetention::FLAGS,
             ObjectType::DataStore => DataStore::FLAGS,
-            ObjectType::Directory => Directory::FLAGS,
             ObjectType::DkimReportSettings => DkimReportSettings::FLAGS,
             ObjectType::DkimSignature => DkimSignature::FLAGS,
             ObjectType::DmarcExternalReport => DmarcExternalReport::FLAGS,
@@ -3372,8 +3350,6 @@ impl ObjectType {
             ObjectType::MtaTlsStrategy => MtaTlsStrategy::FLAGS,
             ObjectType::MtaVirtualQueue => MtaVirtualQueue::FLAGS,
             ObjectType::NetworkListener => NetworkListener::FLAGS,
-            ObjectType::OAuthClient => OAuthClient::FLAGS,
-            ObjectType::OidcProvider => OidcProvider::FLAGS,
             ObjectType::PublicKey => PublicKey::FLAGS,
             ObjectType::QueuedMessage => QueuedMessage::FLAGS,
             ObjectType::ReportSettings => ReportSettings::FLAGS,
@@ -3489,11 +3465,6 @@ impl ObjectType {
                 IndexSchemaType::Unique,
                 IndexSchemaValueType::Keyword,
             )],
-            ObjectType::Directory => vec![IndexSchema::new(
-                Property::MemberTenantId,
-                IndexSchemaType::Search,
-                IndexSchemaValueType::Id,
-            )],
             ObjectType::DkimSignature => vec![
                 IndexSchema::new(
                     Property::DomainId,
@@ -3590,23 +3561,6 @@ impl ObjectType {
                 IndexSchemaType::Unique,
                 IndexSchemaValueType::Keyword,
             )],
-            ObjectType::OAuthClient => vec![
-                IndexSchema::new(
-                    Property::Text,
-                    IndexSchemaType::Search,
-                    IndexSchemaValueType::Text,
-                ),
-                IndexSchema::new(
-                    Property::ClientId,
-                    IndexSchemaType::Unique,
-                    IndexSchemaValueType::Keyword,
-                ),
-                IndexSchema::new(
-                    Property::MemberTenantId,
-                    IndexSchemaType::Search,
-                    IndexSchemaValueType::Id,
-                ),
-            ],
             ObjectType::PublicKey => vec![IndexSchema::new(
                 Property::AccountId,
                 IndexSchemaType::Search,
@@ -3671,7 +3625,6 @@ impl ObjectType {
     pub fn get_permission(&self) -> Permission {
         match self {
             ObjectType::Account => Permission::SysAccountGet,
-            ObjectType::AccountPassword => Permission::SysAccountPasswordGet,
             ObjectType::AccountSettings => Permission::SysAccountSettingsGet,
             ObjectType::AcmeProvider => Permission::SysAcmeProviderGet,
             ObjectType::Action => Permission::SysActionGet,
@@ -3679,8 +3632,6 @@ impl ObjectType {
             ObjectType::Alert => Permission::SysAlertGet,
             ObjectType::AllowedIp => Permission::SysAllowedIpGet,
             ObjectType::ApiKey => Permission::SysApiKeyGet,
-            ObjectType::AppPassword => Permission::SysAppPasswordGet,
-            ObjectType::Application => Permission::SysApplicationGet,
             ObjectType::ArchivedItem => Permission::SysArchivedItemGet,
             ObjectType::ArfExternalReport => Permission::SysArfExternalReportGet,
             ObjectType::Asn => Permission::SysAsnGet,
@@ -3695,7 +3646,6 @@ impl ObjectType {
             ObjectType::Coordinator => Permission::SysCoordinatorGet,
             ObjectType::DataRetention => Permission::SysDataRetentionGet,
             ObjectType::DataStore => Permission::SysDataStoreGet,
-            ObjectType::Directory => Permission::SysDirectoryGet,
             ObjectType::DkimReportSettings => Permission::SysDkimReportSettingsGet,
             ObjectType::DkimSignature => Permission::SysDkimSignatureGet,
             ObjectType::DmarcExternalReport => Permission::SysDmarcExternalReportGet,
@@ -3743,8 +3693,6 @@ impl ObjectType {
             ObjectType::MtaTlsStrategy => Permission::SysMtaTlsStrategyGet,
             ObjectType::MtaVirtualQueue => Permission::SysMtaVirtualQueueGet,
             ObjectType::NetworkListener => Permission::SysNetworkListenerGet,
-            ObjectType::OAuthClient => Permission::SysOAuthClientGet,
-            ObjectType::OidcProvider => Permission::SysOidcProviderGet,
             ObjectType::PublicKey => Permission::SysPublicKeyGet,
             ObjectType::QueuedMessage => Permission::SysQueuedMessageGet,
             ObjectType::ReportSettings => Permission::SysReportSettingsGet,
@@ -3793,15 +3741,12 @@ impl ObjectType {
             ObjectType::Alert => Permission::SysAlertQuery,
             ObjectType::AllowedIp => Permission::SysAllowedIpQuery,
             ObjectType::ApiKey => Permission::SysApiKeyQuery,
-            ObjectType::AppPassword => Permission::SysAppPasswordQuery,
-            ObjectType::Application => Permission::SysApplicationQuery,
             ObjectType::ArchivedItem => Permission::SysArchivedItemQuery,
             ObjectType::ArfExternalReport => Permission::SysArfExternalReportQuery,
             ObjectType::BlockedIp => Permission::SysBlockedIpQuery,
             ObjectType::Certificate => Permission::SysCertificateQuery,
             ObjectType::ClusterNode => Permission::SysClusterNodeQuery,
             ObjectType::ClusterRole => Permission::SysClusterRoleQuery,
-            ObjectType::Directory => Permission::SysDirectoryQuery,
             ObjectType::DkimSignature => Permission::SysDkimSignatureQuery,
             ObjectType::DmarcExternalReport => Permission::SysDmarcExternalReportQuery,
             ObjectType::DmarcInternalReport => Permission::SysDmarcInternalReportQuery,
@@ -3826,7 +3771,6 @@ impl ObjectType {
             ObjectType::MtaTlsStrategy => Permission::SysMtaTlsStrategyQuery,
             ObjectType::MtaVirtualQueue => Permission::SysMtaVirtualQueueQuery,
             ObjectType::NetworkListener => Permission::SysNetworkListenerQuery,
-            ObjectType::OAuthClient => Permission::SysOAuthClientQuery,
             ObjectType::PublicKey => Permission::SysPublicKeyQuery,
             ObjectType::QueuedMessage => Permission::SysQueuedMessageQuery,
             ObjectType::Role => Permission::SysRoleQuery,
@@ -3855,11 +3799,6 @@ impl ObjectType {
                 Permission::SysAccountCreate,
                 Permission::SysAccountUpdate,
                 Permission::SysAccountDestroy,
-            ],
-            ObjectType::AccountPassword => [
-                Permission::SysAccountPasswordUpdate,
-                Permission::SysAccountPasswordUpdate,
-                Permission::SysAccountPasswordUpdate,
             ],
             ObjectType::AccountSettings => [
                 Permission::SysAccountSettingsUpdate,
@@ -3895,16 +3834,6 @@ impl ObjectType {
                 Permission::SysApiKeyCreate,
                 Permission::SysApiKeyUpdate,
                 Permission::SysApiKeyDestroy,
-            ],
-            ObjectType::AppPassword => [
-                Permission::SysAppPasswordCreate,
-                Permission::SysAppPasswordUpdate,
-                Permission::SysAppPasswordDestroy,
-            ],
-            ObjectType::Application => [
-                Permission::SysApplicationCreate,
-                Permission::SysApplicationUpdate,
-                Permission::SysApplicationDestroy,
             ],
             ObjectType::ArchivedItem => [
                 Permission::SysArchivedItemCreate,
@@ -3975,11 +3904,6 @@ impl ObjectType {
                 Permission::SysDataStoreUpdate,
                 Permission::SysDataStoreUpdate,
                 Permission::SysDataStoreUpdate,
-            ],
-            ObjectType::Directory => [
-                Permission::SysDirectoryCreate,
-                Permission::SysDirectoryUpdate,
-                Permission::SysDirectoryDestroy,
             ],
             ObjectType::DkimReportSettings => [
                 Permission::SysDkimReportSettingsUpdate,
@@ -4216,16 +4140,6 @@ impl ObjectType {
                 Permission::SysNetworkListenerUpdate,
                 Permission::SysNetworkListenerDestroy,
             ],
-            ObjectType::OAuthClient => [
-                Permission::SysOAuthClientCreate,
-                Permission::SysOAuthClientUpdate,
-                Permission::SysOAuthClientDestroy,
-            ],
-            ObjectType::OidcProvider => [
-                Permission::SysOidcProviderUpdate,
-                Permission::SysOidcProviderUpdate,
-                Permission::SysOidcProviderUpdate,
-            ],
             ObjectType::PublicKey => [
                 Permission::SysPublicKeyCreate,
                 Permission::SysPublicKeyUpdate,
@@ -4417,9 +4331,6 @@ impl ObjectInner {
             ObjectInner::Account(Account::Group(obj)) => obj.member_tenant_id,
             ObjectInner::AcmeProvider(obj) => obj.member_tenant_id,
             ObjectInner::ArfExternalReport(obj) => obj.member_tenant_id,
-            ObjectInner::Directory(Directory::Ldap(obj)) => obj.member_tenant_id,
-            ObjectInner::Directory(Directory::Sql(obj)) => obj.member_tenant_id,
-            ObjectInner::Directory(Directory::Oidc(obj)) => obj.member_tenant_id,
             ObjectInner::DkimSignature(DkimSignature::Dkim1Ed25519Sha256(obj)) => {
                 obj.member_tenant_id
             }
@@ -4501,7 +4412,6 @@ impl ObjectInner {
             ObjectInner::DnsServer(DnsServer::PowerDns(obj)) => obj.member_tenant_id,
             ObjectInner::Domain(obj) => obj.member_tenant_id,
             ObjectInner::MailingList(obj) => obj.member_tenant_id,
-            ObjectInner::OAuthClient(obj) => obj.member_tenant_id,
             ObjectInner::Role(obj) => obj.member_tenant_id,
             ObjectInner::TlsExternalReport(obj) => obj.member_tenant_id,
             _ => None,
@@ -4514,9 +4424,6 @@ impl ObjectInner {
             ObjectInner::Account(Account::Group(obj)) => obj.member_tenant_id = Some(id),
             ObjectInner::AcmeProvider(obj) => obj.member_tenant_id = Some(id),
             ObjectInner::ArfExternalReport(obj) => obj.member_tenant_id = Some(id),
-            ObjectInner::Directory(Directory::Ldap(obj)) => obj.member_tenant_id = Some(id),
-            ObjectInner::Directory(Directory::Sql(obj)) => obj.member_tenant_id = Some(id),
-            ObjectInner::Directory(Directory::Oidc(obj)) => obj.member_tenant_id = Some(id),
             ObjectInner::DkimSignature(DkimSignature::Dkim1Ed25519Sha256(obj)) => {
                 obj.member_tenant_id = Some(id)
             }
@@ -4604,7 +4511,6 @@ impl ObjectInner {
             ObjectInner::DnsServer(DnsServer::PowerDns(obj)) => obj.member_tenant_id = Some(id),
             ObjectInner::Domain(obj) => obj.member_tenant_id = Some(id),
             ObjectInner::MailingList(obj) => obj.member_tenant_id = Some(id),
-            ObjectInner::OAuthClient(obj) => obj.member_tenant_id = Some(id),
             ObjectInner::Role(obj) => obj.member_tenant_id = Some(id),
             ObjectInner::TlsExternalReport(obj) => obj.member_tenant_id = Some(id),
             _ => {}
@@ -4648,7 +4554,6 @@ impl ObjectInner {
     pub fn to_pickled_vec(&self) -> Vec<u8> {
         match &self {
             ObjectInner::Account(obj) => obj.to_pickled_vec(),
-            ObjectInner::AccountPassword(obj) => obj.to_pickled_vec(),
             ObjectInner::AccountSettings(obj) => obj.to_pickled_vec(),
             ObjectInner::AcmeProvider(obj) => obj.to_pickled_vec(),
             ObjectInner::Action(obj) => obj.to_pickled_vec(),
@@ -4656,8 +4561,6 @@ impl ObjectInner {
             ObjectInner::Alert(obj) => obj.to_pickled_vec(),
             ObjectInner::AllowedIp(obj) => obj.to_pickled_vec(),
             ObjectInner::ApiKey(obj) => obj.to_pickled_vec(),
-            ObjectInner::AppPassword(obj) => obj.to_pickled_vec(),
-            ObjectInner::Application(obj) => obj.to_pickled_vec(),
             ObjectInner::ArchivedItem(obj) => obj.to_pickled_vec(),
             ObjectInner::ArfExternalReport(obj) => obj.to_pickled_vec(),
             ObjectInner::Asn(obj) => obj.to_pickled_vec(),
@@ -4672,7 +4575,6 @@ impl ObjectInner {
             ObjectInner::Coordinator(obj) => obj.to_pickled_vec(),
             ObjectInner::DataRetention(obj) => obj.to_pickled_vec(),
             ObjectInner::DataStore(obj) => obj.to_pickled_vec(),
-            ObjectInner::Directory(obj) => obj.to_pickled_vec(),
             ObjectInner::DkimReportSettings(obj) => obj.to_pickled_vec(),
             ObjectInner::DkimSignature(obj) => obj.to_pickled_vec(),
             ObjectInner::DmarcExternalReport(obj) => obj.to_pickled_vec(),
@@ -4720,8 +4622,6 @@ impl ObjectInner {
             ObjectInner::MtaTlsStrategy(obj) => obj.to_pickled_vec(),
             ObjectInner::MtaVirtualQueue(obj) => obj.to_pickled_vec(),
             ObjectInner::NetworkListener(obj) => obj.to_pickled_vec(),
-            ObjectInner::OAuthClient(obj) => obj.to_pickled_vec(),
-            ObjectInner::OidcProvider(obj) => obj.to_pickled_vec(),
             ObjectInner::PublicKey(obj) => obj.to_pickled_vec(),
             ObjectInner::QueuedMessage(obj) => obj.to_pickled_vec(),
             ObjectInner::ReportSettings(obj) => obj.to_pickled_vec(),
@@ -4767,9 +4667,6 @@ impl ObjectInner {
     ) -> Option<Self> {
         match object {
             ObjectType::Account => Pickle::unpickle(stream).map(ObjectInner::Account),
-            ObjectType::AccountPassword => {
-                Pickle::unpickle(stream).map(ObjectInner::AccountPassword)
-            }
             ObjectType::AccountSettings => {
                 Pickle::unpickle(stream).map(ObjectInner::AccountSettings)
             }
@@ -4779,8 +4676,6 @@ impl ObjectInner {
             ObjectType::Alert => Pickle::unpickle(stream).map(ObjectInner::Alert),
             ObjectType::AllowedIp => Pickle::unpickle(stream).map(ObjectInner::AllowedIp),
             ObjectType::ApiKey => Pickle::unpickle(stream).map(ObjectInner::ApiKey),
-            ObjectType::AppPassword => Pickle::unpickle(stream).map(ObjectInner::AppPassword),
-            ObjectType::Application => Pickle::unpickle(stream).map(ObjectInner::Application),
             ObjectType::ArchivedItem => Pickle::unpickle(stream).map(ObjectInner::ArchivedItem),
             ObjectType::ArfExternalReport => {
                 Pickle::unpickle(stream).map(ObjectInner::ArfExternalReport)
@@ -4797,7 +4692,6 @@ impl ObjectInner {
             ObjectType::Coordinator => Pickle::unpickle(stream).map(ObjectInner::Coordinator),
             ObjectType::DataRetention => Pickle::unpickle(stream).map(ObjectInner::DataRetention),
             ObjectType::DataStore => Pickle::unpickle(stream).map(ObjectInner::DataStore),
-            ObjectType::Directory => Pickle::unpickle(stream).map(ObjectInner::Directory),
             ObjectType::DkimReportSettings => {
                 Pickle::unpickle(stream).map(ObjectInner::DkimReportSettings)
             }
@@ -4879,8 +4773,6 @@ impl ObjectInner {
             ObjectType::NetworkListener => {
                 Pickle::unpickle(stream).map(ObjectInner::NetworkListener)
             }
-            ObjectType::OAuthClient => Pickle::unpickle(stream).map(ObjectInner::OAuthClient),
-            ObjectType::OidcProvider => Pickle::unpickle(stream).map(ObjectInner::OidcProvider),
             ObjectType::PublicKey => Pickle::unpickle(stream).map(ObjectInner::PublicKey),
             ObjectType::QueuedMessage => Pickle::unpickle(stream).map(ObjectInner::QueuedMessage),
             ObjectType::ReportSettings => Pickle::unpickle(stream).map(ObjectInner::ReportSettings),
@@ -4950,9 +4842,6 @@ impl ObjectInner {
     {
         match object {
             ObjectType::Account => Account::deserialize(deserializer).map(ObjectInner::Account),
-            ObjectType::AccountPassword => {
-                AccountPassword::deserialize(deserializer).map(ObjectInner::AccountPassword)
-            }
             ObjectType::AccountSettings => {
                 AccountSettings::deserialize(deserializer).map(ObjectInner::AccountSettings)
             }
@@ -4966,12 +4855,6 @@ impl ObjectInner {
                 AllowedIp::deserialize(deserializer).map(ObjectInner::AllowedIp)
             }
             ObjectType::ApiKey => ApiKey::deserialize(deserializer).map(ObjectInner::ApiKey),
-            ObjectType::AppPassword => {
-                AppPassword::deserialize(deserializer).map(ObjectInner::AppPassword)
-            }
-            ObjectType::Application => {
-                Application::deserialize(deserializer).map(ObjectInner::Application)
-            }
             ObjectType::ArchivedItem => {
                 ArchivedItem::deserialize(deserializer).map(ObjectInner::ArchivedItem)
             }
@@ -5009,9 +4892,6 @@ impl ObjectInner {
             }
             ObjectType::DataStore => {
                 DataStore::deserialize(deserializer).map(ObjectInner::DataStore)
-            }
-            ObjectType::Directory => {
-                Directory::deserialize(deserializer).map(ObjectInner::Directory)
             }
             ObjectType::DkimReportSettings => {
                 DkimReportSettings::deserialize(deserializer).map(ObjectInner::DkimReportSettings)
@@ -5127,12 +5007,6 @@ impl ObjectInner {
             }
             ObjectType::NetworkListener => {
                 NetworkListener::deserialize(deserializer).map(ObjectInner::NetworkListener)
-            }
-            ObjectType::OAuthClient => {
-                OAuthClient::deserialize(deserializer).map(ObjectInner::OAuthClient)
-            }
-            ObjectType::OidcProvider => {
-                OidcProvider::deserialize(deserializer).map(ObjectInner::OidcProvider)
             }
             ObjectType::PublicKey => {
                 PublicKey::deserialize(deserializer).map(ObjectInner::PublicKey)
@@ -5257,7 +5131,6 @@ impl Object {
     pub fn flags(&self) -> u64 {
         match &self.inner {
             ObjectInner::Account(_) => Account::FLAGS,
-            ObjectInner::AccountPassword(_) => AccountPassword::FLAGS,
             ObjectInner::AccountSettings(_) => AccountSettings::FLAGS,
             ObjectInner::AcmeProvider(_) => AcmeProvider::FLAGS,
             ObjectInner::Action(_) => Action::FLAGS,
@@ -5265,8 +5138,6 @@ impl Object {
             ObjectInner::Alert(_) => Alert::FLAGS,
             ObjectInner::AllowedIp(_) => AllowedIp::FLAGS,
             ObjectInner::ApiKey(_) => ApiKey::FLAGS,
-            ObjectInner::AppPassword(_) => AppPassword::FLAGS,
-            ObjectInner::Application(_) => Application::FLAGS,
             ObjectInner::ArchivedItem(_) => ArchivedItem::FLAGS,
             ObjectInner::ArfExternalReport(_) => ArfExternalReport::FLAGS,
             ObjectInner::Asn(_) => Asn::FLAGS,
@@ -5281,7 +5152,6 @@ impl Object {
             ObjectInner::Coordinator(_) => Coordinator::FLAGS,
             ObjectInner::DataRetention(_) => DataRetention::FLAGS,
             ObjectInner::DataStore(_) => DataStore::FLAGS,
-            ObjectInner::Directory(_) => Directory::FLAGS,
             ObjectInner::DkimReportSettings(_) => DkimReportSettings::FLAGS,
             ObjectInner::DkimSignature(_) => DkimSignature::FLAGS,
             ObjectInner::DmarcExternalReport(_) => DmarcExternalReport::FLAGS,
@@ -5329,8 +5199,6 @@ impl Object {
             ObjectInner::MtaTlsStrategy(_) => MtaTlsStrategy::FLAGS,
             ObjectInner::MtaVirtualQueue(_) => MtaVirtualQueue::FLAGS,
             ObjectInner::NetworkListener(_) => NetworkListener::FLAGS,
-            ObjectInner::OAuthClient(_) => OAuthClient::FLAGS,
-            ObjectInner::OidcProvider(_) => OidcProvider::FLAGS,
             ObjectInner::PublicKey(_) => PublicKey::FLAGS,
             ObjectInner::QueuedMessage(_) => QueuedMessage::FLAGS,
             ObjectInner::ReportSettings(_) => ReportSettings::FLAGS,
@@ -5373,7 +5241,6 @@ impl Object {
     pub fn object_type(&self) -> ObjectType {
         match &self.inner {
             ObjectInner::Account(_) => ObjectType::Account,
-            ObjectInner::AccountPassword(_) => ObjectType::AccountPassword,
             ObjectInner::AccountSettings(_) => ObjectType::AccountSettings,
             ObjectInner::AcmeProvider(_) => ObjectType::AcmeProvider,
             ObjectInner::Action(_) => ObjectType::Action,
@@ -5381,8 +5248,6 @@ impl Object {
             ObjectInner::Alert(_) => ObjectType::Alert,
             ObjectInner::AllowedIp(_) => ObjectType::AllowedIp,
             ObjectInner::ApiKey(_) => ObjectType::ApiKey,
-            ObjectInner::AppPassword(_) => ObjectType::AppPassword,
-            ObjectInner::Application(_) => ObjectType::Application,
             ObjectInner::ArchivedItem(_) => ObjectType::ArchivedItem,
             ObjectInner::ArfExternalReport(_) => ObjectType::ArfExternalReport,
             ObjectInner::Asn(_) => ObjectType::Asn,
@@ -5397,7 +5262,6 @@ impl Object {
             ObjectInner::Coordinator(_) => ObjectType::Coordinator,
             ObjectInner::DataRetention(_) => ObjectType::DataRetention,
             ObjectInner::DataStore(_) => ObjectType::DataStore,
-            ObjectInner::Directory(_) => ObjectType::Directory,
             ObjectInner::DkimReportSettings(_) => ObjectType::DkimReportSettings,
             ObjectInner::DkimSignature(_) => ObjectType::DkimSignature,
             ObjectInner::DmarcExternalReport(_) => ObjectType::DmarcExternalReport,
@@ -5445,8 +5309,6 @@ impl Object {
             ObjectInner::MtaTlsStrategy(_) => ObjectType::MtaTlsStrategy,
             ObjectInner::MtaVirtualQueue(_) => ObjectType::MtaVirtualQueue,
             ObjectInner::NetworkListener(_) => ObjectType::NetworkListener,
-            ObjectInner::OAuthClient(_) => ObjectType::OAuthClient,
-            ObjectInner::OidcProvider(_) => ObjectType::OidcProvider,
             ObjectInner::PublicKey(_) => ObjectType::PublicKey,
             ObjectInner::QueuedMessage(_) => ObjectType::QueuedMessage,
             ObjectInner::ReportSettings(_) => ObjectType::ReportSettings,
@@ -5495,7 +5357,6 @@ impl Object {
             ObjectInner::BlobStore(obj) => Some(obj.object_type().as_str()),
             ObjectInner::Coordinator(obj) => Some(obj.object_type().as_str()),
             ObjectInner::DataStore(obj) => Some(obj.object_type().as_str()),
-            ObjectInner::Directory(obj) => Some(obj.object_type().as_str()),
             ObjectInner::DkimSignature(obj) => Some(obj.object_type().as_str()),
             ObjectInner::DnsResolver(obj) => Some(obj.object_type().as_str()),
             ObjectInner::DnsServer(obj) => Some(obj.object_type().as_str()),
@@ -5518,7 +5379,6 @@ impl Object {
     pub fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
         match &self.inner {
             ObjectInner::Account(obj) => obj.validate(errors),
-            ObjectInner::AccountPassword(obj) => obj.validate(errors),
             ObjectInner::AccountSettings(obj) => obj.validate(errors),
             ObjectInner::AcmeProvider(obj) => obj.validate(errors),
             ObjectInner::Action(obj) => obj.validate(errors),
@@ -5526,8 +5386,6 @@ impl Object {
             ObjectInner::Alert(obj) => obj.validate(errors),
             ObjectInner::AllowedIp(obj) => obj.validate(errors),
             ObjectInner::ApiKey(obj) => obj.validate(errors),
-            ObjectInner::AppPassword(obj) => obj.validate(errors),
-            ObjectInner::Application(obj) => obj.validate(errors),
             ObjectInner::ArchivedItem(obj) => obj.validate(errors),
             ObjectInner::ArfExternalReport(obj) => obj.validate(errors),
             ObjectInner::Asn(obj) => obj.validate(errors),
@@ -5542,7 +5400,6 @@ impl Object {
             ObjectInner::Coordinator(obj) => obj.validate(errors),
             ObjectInner::DataRetention(obj) => obj.validate(errors),
             ObjectInner::DataStore(obj) => obj.validate(errors),
-            ObjectInner::Directory(obj) => obj.validate(errors),
             ObjectInner::DkimReportSettings(obj) => obj.validate(errors),
             ObjectInner::DkimSignature(obj) => obj.validate(errors),
             ObjectInner::DmarcExternalReport(obj) => obj.validate(errors),
@@ -5590,8 +5447,6 @@ impl Object {
             ObjectInner::MtaTlsStrategy(obj) => obj.validate(errors),
             ObjectInner::MtaVirtualQueue(obj) => obj.validate(errors),
             ObjectInner::NetworkListener(obj) => obj.validate(errors),
-            ObjectInner::OAuthClient(obj) => obj.validate(errors),
-            ObjectInner::OidcProvider(obj) => obj.validate(errors),
             ObjectInner::PublicKey(obj) => obj.validate(errors),
             ObjectInner::QueuedMessage(obj) => obj.validate(errors),
             ObjectInner::ReportSettings(obj) => obj.validate(errors),
@@ -5634,7 +5489,6 @@ impl Object {
     pub fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
         match &self.inner {
             ObjectInner::Account(obj) => obj.index(i),
-            ObjectInner::AccountPassword(obj) => obj.index(i),
             ObjectInner::AccountSettings(obj) => obj.index(i),
             ObjectInner::AcmeProvider(obj) => obj.index(i),
             ObjectInner::Action(obj) => obj.index(i),
@@ -5642,8 +5496,6 @@ impl Object {
             ObjectInner::Alert(obj) => obj.index(i),
             ObjectInner::AllowedIp(obj) => obj.index(i),
             ObjectInner::ApiKey(obj) => obj.index(i),
-            ObjectInner::AppPassword(obj) => obj.index(i),
-            ObjectInner::Application(obj) => obj.index(i),
             ObjectInner::ArchivedItem(obj) => obj.index(i),
             ObjectInner::ArfExternalReport(obj) => obj.index(i),
             ObjectInner::Asn(obj) => obj.index(i),
@@ -5658,7 +5510,6 @@ impl Object {
             ObjectInner::Coordinator(obj) => obj.index(i),
             ObjectInner::DataRetention(obj) => obj.index(i),
             ObjectInner::DataStore(obj) => obj.index(i),
-            ObjectInner::Directory(obj) => obj.index(i),
             ObjectInner::DkimReportSettings(obj) => obj.index(i),
             ObjectInner::DkimSignature(obj) => obj.index(i),
             ObjectInner::DmarcExternalReport(obj) => obj.index(i),
@@ -5706,8 +5557,6 @@ impl Object {
             ObjectInner::MtaTlsStrategy(obj) => obj.index(i),
             ObjectInner::MtaVirtualQueue(obj) => obj.index(i),
             ObjectInner::NetworkListener(obj) => obj.index(i),
-            ObjectInner::OAuthClient(obj) => obj.index(i),
-            ObjectInner::OidcProvider(obj) => obj.index(i),
             ObjectInner::PublicKey(obj) => obj.index(i),
             ObjectInner::QueuedMessage(obj) => obj.index(i),
             ObjectInner::ReportSettings(obj) => obj.index(i),
@@ -5754,7 +5603,6 @@ impl Object {
     ) -> PatchResult<'x> {
         match &mut self.inner {
             ObjectInner::Account(obj) => obj.patch(pointer, value),
-            ObjectInner::AccountPassword(obj) => obj.patch(pointer, value),
             ObjectInner::AccountSettings(obj) => obj.patch(pointer, value),
             ObjectInner::AcmeProvider(obj) => obj.patch(pointer, value),
             ObjectInner::Action(obj) => obj.patch(pointer, value),
@@ -5762,8 +5610,6 @@ impl Object {
             ObjectInner::Alert(obj) => obj.patch(pointer, value),
             ObjectInner::AllowedIp(obj) => obj.patch(pointer, value),
             ObjectInner::ApiKey(obj) => obj.patch(pointer, value),
-            ObjectInner::AppPassword(obj) => obj.patch(pointer, value),
-            ObjectInner::Application(obj) => obj.patch(pointer, value),
             ObjectInner::ArchivedItem(obj) => obj.patch(pointer, value),
             ObjectInner::ArfExternalReport(obj) => obj.patch(pointer, value),
             ObjectInner::Asn(obj) => obj.patch(pointer, value),
@@ -5778,7 +5624,6 @@ impl Object {
             ObjectInner::Coordinator(obj) => obj.patch(pointer, value),
             ObjectInner::DataRetention(obj) => obj.patch(pointer, value),
             ObjectInner::DataStore(obj) => obj.patch(pointer, value),
-            ObjectInner::Directory(obj) => obj.patch(pointer, value),
             ObjectInner::DkimReportSettings(obj) => obj.patch(pointer, value),
             ObjectInner::DkimSignature(obj) => obj.patch(pointer, value),
             ObjectInner::DmarcExternalReport(obj) => obj.patch(pointer, value),
@@ -5826,8 +5671,6 @@ impl Object {
             ObjectInner::MtaTlsStrategy(obj) => obj.patch(pointer, value),
             ObjectInner::MtaVirtualQueue(obj) => obj.patch(pointer, value),
             ObjectInner::NetworkListener(obj) => obj.patch(pointer, value),
-            ObjectInner::OAuthClient(obj) => obj.patch(pointer, value),
-            ObjectInner::OidcProvider(obj) => obj.patch(pointer, value),
             ObjectInner::PublicKey(obj) => obj.patch(pointer, value),
             ObjectInner::QueuedMessage(obj) => obj.patch(pointer, value),
             ObjectInner::ReportSettings(obj) => obj.patch(pointer, value),
@@ -5872,7 +5715,6 @@ impl IntoValue for Object {
     fn into_value(self) -> JmapValue<'static> {
         match self.inner {
             ObjectInner::Account(obj) => obj.into_value(),
-            ObjectInner::AccountPassword(obj) => obj.into_value(),
             ObjectInner::AccountSettings(obj) => obj.into_value(),
             ObjectInner::AcmeProvider(obj) => obj.into_value(),
             ObjectInner::Action(obj) => obj.into_value(),
@@ -5880,8 +5722,6 @@ impl IntoValue for Object {
             ObjectInner::Alert(obj) => obj.into_value(),
             ObjectInner::AllowedIp(obj) => obj.into_value(),
             ObjectInner::ApiKey(obj) => obj.into_value(),
-            ObjectInner::AppPassword(obj) => obj.into_value(),
-            ObjectInner::Application(obj) => obj.into_value(),
             ObjectInner::ArchivedItem(obj) => obj.into_value(),
             ObjectInner::ArfExternalReport(obj) => obj.into_value(),
             ObjectInner::Asn(obj) => obj.into_value(),
@@ -5896,7 +5736,6 @@ impl IntoValue for Object {
             ObjectInner::Coordinator(obj) => obj.into_value(),
             ObjectInner::DataRetention(obj) => obj.into_value(),
             ObjectInner::DataStore(obj) => obj.into_value(),
-            ObjectInner::Directory(obj) => obj.into_value(),
             ObjectInner::DkimReportSettings(obj) => obj.into_value(),
             ObjectInner::DkimSignature(obj) => obj.into_value(),
             ObjectInner::DmarcExternalReport(obj) => obj.into_value(),
@@ -5944,8 +5783,6 @@ impl IntoValue for Object {
             ObjectInner::MtaTlsStrategy(obj) => obj.into_value(),
             ObjectInner::MtaVirtualQueue(obj) => obj.into_value(),
             ObjectInner::NetworkListener(obj) => obj.into_value(),
-            ObjectInner::OAuthClient(obj) => obj.into_value(),
-            ObjectInner::OidcProvider(obj) => obj.into_value(),
             ObjectInner::PublicKey(obj) => obj.into_value(),
             ObjectInner::QueuedMessage(obj) => obj.into_value(),
             ObjectInner::ReportSettings(obj) => obj.into_value(),
@@ -5990,7 +5827,6 @@ impl From<ObjectType> for ObjectInner {
     fn from(obj: ObjectType) -> Self {
         match obj {
             ObjectType::Account => ObjectInner::Account(Default::default()),
-            ObjectType::AccountPassword => ObjectInner::AccountPassword(Default::default()),
             ObjectType::AccountSettings => ObjectInner::AccountSettings(Default::default()),
             ObjectType::AcmeProvider => ObjectInner::AcmeProvider(Default::default()),
             ObjectType::Action => ObjectInner::Action(Default::default()),
@@ -5998,8 +5834,6 @@ impl From<ObjectType> for ObjectInner {
             ObjectType::Alert => ObjectInner::Alert(Default::default()),
             ObjectType::AllowedIp => ObjectInner::AllowedIp(Default::default()),
             ObjectType::ApiKey => ObjectInner::ApiKey(Default::default()),
-            ObjectType::AppPassword => ObjectInner::AppPassword(Default::default()),
-            ObjectType::Application => ObjectInner::Application(Default::default()),
             ObjectType::ArchivedItem => ObjectInner::ArchivedItem(Default::default()),
             ObjectType::ArfExternalReport => ObjectInner::ArfExternalReport(Default::default()),
             ObjectType::Asn => ObjectInner::Asn(Default::default()),
@@ -6014,7 +5848,6 @@ impl From<ObjectType> for ObjectInner {
             ObjectType::Coordinator => ObjectInner::Coordinator(Default::default()),
             ObjectType::DataRetention => ObjectInner::DataRetention(Default::default()),
             ObjectType::DataStore => ObjectInner::DataStore(Default::default()),
-            ObjectType::Directory => ObjectInner::Directory(Default::default()),
             ObjectType::DkimReportSettings => ObjectInner::DkimReportSettings(Default::default()),
             ObjectType::DkimSignature => ObjectInner::DkimSignature(Default::default()),
             ObjectType::DmarcExternalReport => ObjectInner::DmarcExternalReport(Default::default()),
@@ -6066,8 +5899,6 @@ impl From<ObjectType> for ObjectInner {
             ObjectType::MtaTlsStrategy => ObjectInner::MtaTlsStrategy(Default::default()),
             ObjectType::MtaVirtualQueue => ObjectInner::MtaVirtualQueue(Default::default()),
             ObjectType::NetworkListener => ObjectInner::NetworkListener(Default::default()),
-            ObjectType::OAuthClient => ObjectInner::OAuthClient(Default::default()),
-            ObjectType::OidcProvider => ObjectInner::OidcProvider(Default::default()),
             ObjectType::PublicKey => ObjectInner::PublicKey(Default::default()),
             ObjectType::QueuedMessage => ObjectInner::QueuedMessage(Default::default()),
             ObjectType::ReportSettings => ObjectInner::ReportSettings(Default::default()),
@@ -6122,21 +5953,6 @@ impl From<Object> for Account {
     fn from(obj: Object) -> Self {
         match obj.inner {
             ObjectInner::Account(obj) => obj,
-            _ => unreachable!(),
-        }
-    }
-}
-
-impl From<AccountPassword> for ObjectInner {
-    fn from(value: AccountPassword) -> Self {
-        ObjectInner::AccountPassword(value)
-    }
-}
-
-impl From<Object> for AccountPassword {
-    fn from(obj: Object) -> Self {
-        match obj.inner {
-            ObjectInner::AccountPassword(obj) => obj,
             _ => unreachable!(),
         }
     }
@@ -6242,36 +6058,6 @@ impl From<Object> for ApiKey {
     fn from(obj: Object) -> Self {
         match obj.inner {
             ObjectInner::ApiKey(obj) => obj,
-            _ => unreachable!(),
-        }
-    }
-}
-
-impl From<AppPassword> for ObjectInner {
-    fn from(value: AppPassword) -> Self {
-        ObjectInner::AppPassword(value)
-    }
-}
-
-impl From<Object> for AppPassword {
-    fn from(obj: Object) -> Self {
-        match obj.inner {
-            ObjectInner::AppPassword(obj) => obj,
-            _ => unreachable!(),
-        }
-    }
-}
-
-impl From<Application> for ObjectInner {
-    fn from(value: Application) -> Self {
-        ObjectInner::Application(value)
-    }
-}
-
-impl From<Object> for Application {
-    fn from(obj: Object) -> Self {
-        match obj.inner {
-            ObjectInner::Application(obj) => obj,
             _ => unreachable!(),
         }
     }
@@ -6482,21 +6268,6 @@ impl From<Object> for DataStore {
     fn from(obj: Object) -> Self {
         match obj.inner {
             ObjectInner::DataStore(obj) => obj,
-            _ => unreachable!(),
-        }
-    }
-}
-
-impl From<Directory> for ObjectInner {
-    fn from(value: Directory) -> Self {
-        ObjectInner::Directory(value)
-    }
-}
-
-impl From<Object> for Directory {
-    fn from(obj: Object) -> Self {
-        match obj.inner {
-            ObjectInner::Directory(obj) => obj,
             _ => unreachable!(),
         }
     }
@@ -7202,36 +6973,6 @@ impl From<Object> for NetworkListener {
     fn from(obj: Object) -> Self {
         match obj.inner {
             ObjectInner::NetworkListener(obj) => obj,
-            _ => unreachable!(),
-        }
-    }
-}
-
-impl From<OAuthClient> for ObjectInner {
-    fn from(value: OAuthClient) -> Self {
-        ObjectInner::OAuthClient(value)
-    }
-}
-
-impl From<Object> for OAuthClient {
-    fn from(obj: Object) -> Self {
-        match obj.inner {
-            ObjectInner::OAuthClient(obj) => obj,
-            _ => unreachable!(),
-        }
-    }
-}
-
-impl From<OidcProvider> for ObjectInner {
-    fn from(value: OidcProvider) -> Self {
-        ObjectInner::OidcProvider(value)
-    }
-}
-
-impl From<Object> for OidcProvider {
-    fn from(obj: Object) -> Self {
-        match obj.inner {
-            ObjectInner::OidcProvider(obj) => obj,
             _ => unreachable!(),
         }
     }

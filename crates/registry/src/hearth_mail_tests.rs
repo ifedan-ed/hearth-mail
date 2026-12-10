@@ -9,29 +9,15 @@
 use crate::{
     pickle::{Pickle, PickledStream},
     schema::{
-        enums::{LogFormat, MtaRouteType, OidcOpaqueTokens},
+        enums::{LogFormat, MtaRouteType},
         prelude::{ObjectImpl, ObjectInner, ObjectType},
         structs::{
-            Authentication, Bootstrap, Directory, DirectoryBootstrap, Domain, Enterprise, MtaRoute,
-            MtaRouteCommon, MtaRouteHearthMailRelay, OidcDirectory, SpamSettings, Tenant, Tracer,
-            TracerLog,
+            Authentication, Bootstrap, Domain, Enterprise, MtaRoute, MtaRouteCommon,
+            MtaRouteHearthMailRelay, SpamSettings, Tenant, Tracer, TracerLog,
         },
     },
     types::{EnumImpl, map::Map},
 };
-
-/// An OIDC directory as it was stored before the opaque-token fields.
-fn pickle_without_opaque_tokens(directory: &OidcDirectory, out: &mut Vec<u8>) {
-    directory.description.pickle(out);
-    directory.issuer_url.pickle(out);
-    directory.require_audience.pickle(out);
-    directory.require_scopes.pickle(out);
-    directory.claim_username.pickle(out);
-    directory.username_domain.pickle(out);
-    directory.claim_name.pickle(out);
-    directory.claim_groups.pickle(out);
-    directory.member_tenant_id.pickle(out);
-}
 
 /// A tracer as it was stored before a Log tracer had a format (#456).
 fn pickle_tracer_before_format(tracer: &Tracer, out: &mut Vec<u8>) {
@@ -55,83 +41,6 @@ fn pickle_tracer_before_format(tracer: &Tracer, out: &mut Vec<u8>) {
 
 fn read(object: ObjectType, bytes: &[u8]) -> ObjectInner {
     ObjectInner::unpickle(object, &mut PickledStream::new(bytes).unwrap()).unwrap()
-}
-
-// http-directory-services-13: a directory saved before the opaque-token
-// policy existed keeps today's behavior (userinfo); a new one starts unset
-#[test]
-fn oidc_directories_saved_before_the_opaque_token_policy_keep_userinfo() {
-    let saved = OidcDirectory {
-        description: "Keycloak".to_string(),
-        issuer_url: "https://sso.example.org/realms/example".to_string(),
-        require_audience: Some("hearth_mail".to_string()),
-        ..Default::default()
-    };
-    let as_read = OidcDirectory {
-        opaque_tokens: Some(OidcOpaqueTokens::Userinfo),
-        ..saved.clone()
-    };
-
-    // x:Directory, version 0
-    let mut bytes = vec![0u8];
-    2u16.pickle(&mut bytes);
-    pickle_without_opaque_tokens(&saved, &mut bytes);
-    assert_eq!(
-        read(ObjectType::Directory, &bytes),
-        ObjectInner::Directory(Directory::Oidc(as_read.clone()))
-    );
-
-    // x:Bootstrap, version 1, where more fields follow the directory
-    let bootstrap = Bootstrap {
-        server_hostname: "mx.example.org".to_string(),
-        directory: DirectoryBootstrap::Oidc(saved.clone()),
-        ..Default::default()
-    };
-    let mut bytes = vec![1u8];
-    bootstrap.server_hostname.pickle(&mut bytes);
-    bootstrap.default_domain.pickle(&mut bytes);
-    bootstrap.request_tls_certificate.pickle(&mut bytes);
-    bootstrap.generate_dkim_keys.pickle(&mut bytes);
-    bootstrap.data_store.pickle(&mut bytes);
-    bootstrap.blob_store.pickle(&mut bytes);
-    bootstrap.search_store.pickle(&mut bytes);
-    bootstrap.in_memory_store.pickle(&mut bytes);
-    3u16.pickle(&mut bytes);
-    pickle_without_opaque_tokens(&saved, &mut bytes);
-    pickle_tracer_before_format(&bootstrap.tracer, &mut bytes);
-    bootstrap.dns_server.pickle(&mut bytes);
-    assert_eq!(
-        read(ObjectType::Bootstrap, &bytes),
-        ObjectInner::Bootstrap(Bootstrap {
-            directory: DirectoryBootstrap::Oidc(as_read),
-            ..bootstrap.clone()
-        })
-    );
-
-    // Saved now, unset or not, both read back as they were
-    for directory in [
-        saved.clone(),
-        OidcDirectory {
-            opaque_tokens: Some(OidcOpaqueTokens::Introspection),
-            introspection_url: Some("https://sso.example.org/introspect".to_string()),
-            introspection_client_id: Some("hearth_mail".to_string()),
-            ..saved.clone()
-        },
-    ] {
-        let bootstrap = Bootstrap {
-            directory: DirectoryBootstrap::Oidc(directory.clone()),
-            ..bootstrap.clone()
-        };
-        let directory = Directory::Oidc(directory);
-        assert_eq!(
-            read(ObjectType::Directory, &directory.to_pickled_vec()),
-            ObjectInner::Directory(directory)
-        );
-        assert_eq!(
-            read(ObjectType::Bootstrap, &bootstrap.to_pickled_vec()),
-            ObjectInner::Bootstrap(bootstrap)
-        );
-    }
 }
 
 // Relay spec, RL-24: the hearthMailRelay route is a fourth route type, stored
@@ -226,26 +135,27 @@ fn domains_saved_before_verification_trust_their_names() {
     );
 }
 
-/// Hearth Mail: the switch a domain saved before version 6 lacks, as it
-/// pickles when off.
+/// Hearth Mail: hearthAuthOnly, which a domain saved before version 6
+/// lacks, as it pickles at its default (on).
 fn hearth_auth_only_tail() -> Vec<u8> {
     let mut tail = Vec::new();
-    false.pickle(&mut tail);
+    true.pickle(&mut tail);
     tail
 }
 
-// Hearth Mail: a domain saved before hearthAuthOnly existed (version 5, as
-// the builds before this one wrote it) reads back with the switch off, so
-// its stored passwords keep working; saved now, with the switch as set
+// Hearth Mail: hearthAuthOnly is always on (every sign-in through Hearth,
+// 2026-12-10): a domain saved before it existed (version 5) reads back
+// with it on, and so does a new one; the way back, a build that knows
+// version 5, reads the fields it knows and stops
 #[test]
-fn domains_saved_before_hearth_auth_only_keep_their_passwords() {
+fn domains_read_back_with_hearth_auth_only_on() {
     let domain = Domain {
         name: "example.org".to_string(),
         unverified_names: Map::new(vec!["example.net".to_string()]),
         verification_token: Some("abc".to_string()),
         ..Default::default()
     };
-    assert!(!domain.hearth_auth_only);
+    assert!(domain.hearth_auth_only);
     assert_eq!(
         read(
             ObjectType::Domain,
@@ -253,27 +163,17 @@ fn domains_saved_before_hearth_auth_only_keep_their_passwords() {
         ),
         ObjectInner::Domain(domain.clone())
     );
-    let domain = Domain {
-        hearth_auth_only: true,
-        ..domain
-    };
     let saved = domain.to_pickled_vec();
     assert_eq!(saved[0], 6);
     assert_eq!(
         read(ObjectType::Domain, &saved),
         ObjectInner::Domain(domain.clone())
     );
-    // The way back: a build that knows version 5 reads the fields it
-    // knows and stops; what it reads is the domain without the switch.
-    // (Its reader is the same code with the last step left out.)
     let mut as_version_5 = saved.clone();
     as_version_5[0] = 5;
     assert_eq!(
         read(ObjectType::Domain, &as_version_5),
-        ObjectInner::Domain(Domain {
-            hearth_auth_only: false,
-            ..domain
-        })
+        ObjectInner::Domain(domain)
     );
 }
 
@@ -360,9 +260,9 @@ fn logos_saved_before_dark_mode_read_back_without_a_dark_logo() {
     );
 }
 
-// #456: Log tracers saved before the format setting read back as text, in a
-// tracer of their own and in the bootstrap, where more fields follow the
-// tracer; saved now, a JSON one reads back as JSON
+// #456: Log tracers saved before the format setting read back as text;
+// saved now, a JSON one reads back as JSON, in a tracer of its own and in
+// the bootstrap
 #[test]
 fn log_tracers_saved_before_the_format_read_back_as_text() {
     let log = TracerLog {
@@ -382,28 +282,14 @@ fn log_tracers_saved_before_the_format_read_back_as_text() {
         ObjectInner::Tracer(tracer.clone())
     );
 
-    // x:Bootstrap, version 2
+    // (x:Bootstrap's own old versions held the directory choice before the
+    // tracer; bootstrap mode keeps it in a store of its own, never read by a
+    // later version)
     let bootstrap = Bootstrap {
         server_hostname: "mx.example.org".to_string(),
         tracer: tracer.clone(),
         ..Default::default()
     };
-    let mut bytes = vec![2u8];
-    bootstrap.server_hostname.pickle(&mut bytes);
-    bootstrap.default_domain.pickle(&mut bytes);
-    bootstrap.request_tls_certificate.pickle(&mut bytes);
-    bootstrap.generate_dkim_keys.pickle(&mut bytes);
-    bootstrap.data_store.pickle(&mut bytes);
-    bootstrap.blob_store.pickle(&mut bytes);
-    bootstrap.search_store.pickle(&mut bytes);
-    bootstrap.in_memory_store.pickle(&mut bytes);
-    bootstrap.directory.pickle(&mut bytes);
-    pickle_tracer_before_format(&bootstrap.tracer, &mut bytes);
-    bootstrap.dns_server.pickle(&mut bytes);
-    assert_eq!(
-        read(ObjectType::Bootstrap, &bytes),
-        ObjectInner::Bootstrap(bootstrap.clone())
-    );
 
     // Saved now
     let tracer = Tracer::Log(TracerLog {

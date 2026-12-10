@@ -65,7 +65,6 @@ pub enum EmailCache {
 pub struct DomainCache {
     pub names: Box<[Box<str>]>,
     pub id: u32,
-    pub id_directory: Option<u32>,
     pub id_tenant: Option<u32>,
     pub catch_all: Option<Box<str>>,
     pub sub_addressing_custom: Option<Box<IfBlock>>,
@@ -74,13 +73,9 @@ pub struct DomainCache {
 
 pub const DOMAIN_FLAG_RELAY: u8 = 1;
 pub const DOMAIN_FLAG_SUB_ADDRESSING: u8 = 1 << 1;
-// Hearth Mail: SCIM-15, SCIM-58
-pub const DOMAIN_FLAG_SCIM: u8 = 1 << 2;
+// 1 << 2: SCIM's authority over a domain, removed with SCIM (2026-12-10)
 // Hearth Mail: MT-24: a tenant added the domain and hasn't proven it owns its name
 pub const DOMAIN_FLAG_UNVERIFIED: u8 = 1 << 3;
-// Hearth Mail: mail programs sign in to the domain's accounts with a Hearth
-// app password only (x:Domain.hearthAuthOnly)
-pub const DOMAIN_FLAG_HEARTH_AUTH_ONLY: u8 = 1 << 4;
 
 #[derive(Debug, Clone, Default)]
 pub struct AccountCache {
@@ -172,12 +167,10 @@ pub struct AccessTokenInner {
     pub(crate) shared_mailbox: bool,
     // Hearth Mail: AL-5: locked accounts handed to this one
     pub(crate) delegations: Box<[Delegation]>,
-    // Hearth Mail: K-S4: this account's revoked OAuth tokens, sorted (RFC 7009)
-    pub(crate) revoked_tokens: Box<[u128]>,
-    // Hearth Mail: the server's live list of Hearth-checked accounts, which
-    // impersonation and fetch-any-blob never reach (auth::hearth); None for
-    // tokens not built from an account (the recovery administrator's)
-    pub(crate) hearth_checked: Option<hearth::HearthCheckedSet>,
+    // Hearth Mail: the recovery administrator's token, the one that
+    // impersonation and fetch-any-blob let into mailboxes
+    // (`AccessToken::is_mail_barred`)
+    pub(crate) recovery: bool,
 }
 
 /// Hearth Mail: a locked account this one may open, and how (AL-5, AL-6).
@@ -377,22 +370,11 @@ impl DomainCache {
         self.names.first().map(|s| s.as_ref()).unwrap_or_default()
     }
 
-    // Hearth Mail: SCIM-15, SCIM-58
-    pub fn allows_scim(&self) -> bool {
-        self.flags & DOMAIN_FLAG_SCIM != 0
-    }
-
     // Hearth Mail: MT-24: whether the domain's own name is proven. An unproven
     // domain receives no mail, gives its accounts no addresses to send as
     // and signs nothing; its unproven aliases are left out of `names`.
     pub fn is_verified(&self) -> bool {
         self.flags & DOMAIN_FLAG_UNVERIFIED == 0
-    }
-
-    // Hearth Mail: whether the passwords stored here are refused for mail
-    // programs, so that only Hearth's answer signs them in
-    pub fn is_hearth_auth_only(&self) -> bool {
-        self.flags & DOMAIN_FLAG_HEARTH_AUTH_ONLY != 0
     }
 
     // Hearth Mail: MT-24: whether mail for `name` is this domain's: a proven

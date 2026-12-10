@@ -283,9 +283,6 @@ impl RequestHandler for Server {
                                     SetResponseMethod::RelayMessage(set_response) => {
                                         set_response.update_created_ids(&mut response);
                                     }
-                                    SetResponseMethod::Passkey(set_response) => {
-                                        set_response.update_created_ids(&mut response);
-                                    }
                                     SetResponseMethod::SecurityAcceptance(set_response) => {
                                         set_response.update_created_ids(&mut response);
                                     }
@@ -329,9 +326,6 @@ impl RequestHandler for Server {
                                         set_response.update_created_ids(&mut response);
                                     }
                                     SetResponseMethod::SharingPolicy(set_response) => {
-                                        set_response.update_created_ids(&mut response);
-                                    }
-                                    SetResponseMethod::FrontEnds(set_response) => {
                                         set_response.update_created_ids(&mut response);
                                     }
                                     SetResponseMethod::ShareNotification(set_response) => {
@@ -570,14 +564,6 @@ impl RequestHandler for Server {
                         .await?
                         .into()
                 }
-                // Hearth Mail: accepted security to-do items
-                // Hearth Mail: passkeys
-                GetRequestMethod::Passkey(mut req) => {
-                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::hearth_mail::passkey::get(self, access_token, *req)
-                        .await?
-                        .into()
-                }
                 GetRequestMethod::SecurityAcceptance(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
                     crate::hearth_mail::security_acceptance::get(self, access_token, *req)
@@ -660,13 +646,6 @@ impl RequestHandler for Server {
                 GetRequestMethod::SharingPolicy(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
                     crate::hearth_mail::sharing_policy::get(self, access_token, *req)
-                        .await?
-                        .into()
-                }
-                // Hearth Mail: hearth-mail:FrontEnds/get (C-4, where the front ends are)
-                GetRequestMethod::FrontEnds(mut req) => {
-                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::hearth_mail::front_ends::get(self, access_token, *req)
                         .await?
                         .into()
                 }
@@ -1192,22 +1171,6 @@ impl RequestHandler for Server {
                     .await?
                     .into()
                 }
-                // Hearth Mail: passkeys spec, PK-17: every change is audited
-                SetRequestMethod::Passkey(mut req) => {
-                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    crate::hearth_mail::audit::recorded(
-                        self,
-                        access_token,
-                        session,
-                        &method_name.obj.to_string(),
-                        None,
-                        None,
-                        *req,
-                        |req| Box::pin(crate::hearth_mail::passkey::set(self, access_token, req)),
-                    )
-                    .await?
-                    .into()
-                }
                 // Hearth Mail: SS-26, every acceptance made or removed is in the
                 // audit log
                 SetRequestMethod::SecurityAcceptance(mut req) => {
@@ -1447,25 +1410,6 @@ impl RequestHandler for Server {
                                 access_token,
                                 req,
                             ))
-                        },
-                    )
-                    .await?
-                    .into()
-                }
-                // Hearth Mail: hearth-mail:FrontEnds/set (C-4, where the front ends are)
-                SetRequestMethod::FrontEnds(mut req) => {
-                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
-                    // Hearth Mail: AU-1.2, AU-3
-                    crate::hearth_mail::audit::recorded(
-                        self,
-                        access_token,
-                        session,
-                        &method_name.obj.to_string(),
-                        None,
-                        None,
-                        *req,
-                        |req| {
-                            Box::pin(crate::hearth_mail::front_ends::set(self, access_token, req))
                         },
                     )
                     .await?

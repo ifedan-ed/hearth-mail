@@ -16,15 +16,6 @@
 
 @device ApplDAVTEST0001 iPhone Apple-iPhone16C2/2201.170 16.1 plain
 
-# The throwaway cloud is on a private network (http://hearth:8080, with
-# HEARTH_MAIL_DAV_PRIVATE_NETWORK=true): an address phones can't use, so the
-# profile carries mail only. (A public https cloud is in it: the profile's
-# unit test.)
-!setup/apple.mobileconfig
-contains <string>com.apple.mail.managed</string>
-lacks com.apple.caldav.account
-lacks com.apple.carddav.account
-
 # A new Hearth account lists "Personal" (events and to-dos, the default of
 # both), a to-do list "Inbox" and "Contacts", and no Notes folder. The first
 # of each class is the device's default folder, and nothing is made: two

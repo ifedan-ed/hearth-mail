@@ -26,7 +26,6 @@ pub mod hearth_mail_deliverability_report; // Hearth Mail: the deliverability ch
 pub mod hearth_mail_deliverability_settings; // Hearth Mail: the deliverability check
 pub mod hearth_mail_dlp_settings; // Hearth Mail: DLP settings
 pub mod hearth_mail_explanation; // Hearth Mail: "Explain this" with the local model
-pub mod hearth_mail_front_ends; // Hearth Mail: C-4, where the front ends are
 pub mod hearth_mail_held_message; // Hearth Mail: mail held for review
 pub mod hearth_mail_hold_export; // Hearth Mail: legal hold exports
 pub mod hearth_mail_inventory_snapshot; // Hearth Mail: personal-data catalog
@@ -35,7 +34,6 @@ pub mod hearth_mail_journal_entry; // Hearth Mail: journaling, search and export
 pub mod hearth_mail_legal_hold; // Hearth Mail: legal hold
 pub mod hearth_mail_log_settings; // Hearth Mail: personal-data catalog, D1
 pub mod hearth_mail_mail_rule; // Hearth Mail: DLP and mail flow rules
-pub mod hearth_mail_passkey; // Hearth Mail: passkeys
 pub mod hearth_mail_protocol_policy; // Hearth Mail: legacy protocols off
 pub mod hearth_mail_relay; // Hearth Mail: Hearth Mail Relay
 pub mod hearth_mail_relay_message; // Hearth Mail: a relay's queues

@@ -24,10 +24,6 @@ use types::id::Id;
 #[derive(Debug, Default)]
 pub struct CacheInvalidationBuilder {
     changes: AHashSet<CacheInvalidation>,
-    /// Hearth Mail: domains whose `hearthAuthOnly` was switched (either
-    /// way). Their accounts' sessions are dropped (`invalidate_caches`),
-    /// which needs the registry, so only the ids are noted here.
-    hearth_switched_domains: AHashSet<u32>,
     /// Hearth Mail: accounts whose groups changed. Their push subscriptions
     /// (JMAP event streams and WebSockets, IMAP IDLE, ActiveSync Ping) were
     /// opened for the groups they had then and are ended, so a person who
@@ -36,18 +32,11 @@ pub struct CacheInvalidationBuilder {
     /// accounts a subscription covers (its own and its groups, never shares
     /// or delegations), so other token changes leave the streams open.
     push_ends: AHashSet<u32>,
-    /// Hearth Mail: an account was made, changed or removed: the
-    /// Hearth-checked accounts are read again when any domain has
-    /// hearthAuthOnly on (a new address there is a new one to protect)
-    hearth_recount: bool,
 }
 
 impl CacheInvalidationBuilder {
     pub fn process_update(&mut self, id: Id, current_object: &Object, new_object: &Object) {
         let id = id.document_id();
-        if matches!(&new_object.inner, ObjectInner::Account(_)) {
-            self.hearth_recount = true;
-        }
         match (&current_object.inner, &new_object.inner) {
             (
                 ObjectInner::Account(Account::User(current)),
@@ -140,25 +129,10 @@ impl CacheInvalidationBuilder {
                     || (current.sub_addressing != new.sub_addressing)
                     || (current.allow_relaying != new.allow_relaying)
                     || (current.is_enabled != new.is_enabled)
-                    // Hearth Mail: SCIM-60, the flag is cached as DOMAIN_FLAG_SCIM,
-                    // so turning SCIM's authority on or off has to take effect
-                    // without a restart
-                    || (current.allow_scim_provisioning != new.allow_scim_provisioning)
                     // Hearth Mail: MT-24, a name proven or put back to unproven
                     || (current.unverified_names != new.unverified_names)
-                    // Hearth Mail: cached as DOMAIN_FLAG_HEARTH_AUTH_ONLY; the
-                    // switch must apply to the next sign-in, not the next start
-                    || (current.hearth_auth_only != new.hearth_auth_only)
                 {
                     self.invalidate(CacheInvalidation::Domain(id));
-                }
-
-                // Hearth Mail: the switch decides what a session of the
-                // domain's accounts may be (a stored password's HTTP sign-in
-                // opens mail or not), and the HTTP sign-in cache would keep
-                // one made before the switch for up to an hour
-                if current.hearth_auth_only != new.hearth_auth_only {
-                    self.hearth_switched_domains.insert(id);
                 }
 
                 if (current.name != new.name)
@@ -223,9 +197,6 @@ impl CacheInvalidationBuilder {
     }
 
     pub fn process_delete(&mut self, id: Id, object: &Object) {
-        if matches!(&object.inner, ObjectInner::Account(_)) {
-            self.hearth_recount = true;
-        }
         let id = id.document_id();
         match &object.inner {
             ObjectInner::Account(account) => {
@@ -260,9 +231,6 @@ impl CacheInvalidationBuilder {
     }
 
     pub fn process_create(&mut self, object: &Object) {
-        if matches!(&object.inner, ObjectInner::Account(_)) {
-            self.hearth_recount = true;
-        }
         if matches!(&object.inner, ObjectInner::Domain(_)) {
             self.invalidate(CacheInvalidation::DomainNegative);
         }
@@ -308,12 +276,8 @@ impl Server {
         let CacheInvalidationBuilder {
             changes,
             push_ends,
-            hearth_switched_domains,
-            hearth_recount,
         } = changes;
-        let result = self
-            .invalidate_cached(changes, hearth_switched_domains, hearth_recount)
-            .await;
+        let result = self.invalidate_cached(changes).await;
 
         // Hearth Mail: a failure above may leave an old token cached for
         // some of these accounts, so a client that reconnects below could
@@ -341,46 +305,10 @@ impl Server {
     }
 
     /// Drops the changed objects from the caches here and on every node,
-    /// with what depends on them (a role's holders, a tenant's people, and
-    /// the accounts of a domain whose hearthAuthOnly was switched).
-    async fn invalidate_cached(
-        &self,
-        mut changes: AHashSet<CacheInvalidation>,
-        hearth_switched_domains: AHashSet<u32>,
-        hearth_recount: bool,
-    ) -> trc::Result<()> {
-        // Hearth Mail: an account changed while a domain has hearthAuthOnly
-        // on: every node reads the Hearth-checked accounts again
-        // (invalidate_local_caches). DomainNegative is how the other nodes
-        // are told, as the change carries no account id; it only empties
-        // the cache of unknown domain names
-        if hearth_recount && !self.inner.cache.hearth_checked.load().domains.is_empty() {
-            changes.insert(CacheInvalidation::DomainNegative);
-        }
-        if changes.is_empty() && hearth_switched_domains.is_empty() {
+    /// with what depends on them (a role's holders, a tenant's people).
+    async fn invalidate_cached(&self, mut changes: AHashSet<CacheInvalidation>) -> trc::Result<()> {
+        if changes.is_empty() {
             return Ok(());
-        }
-
-        // Hearth Mail: hearthAuthOnly switched on a domain: every account
-        // the switch's one rule covers through it (its own address or an
-        // alias there, auth::hearth) has its cached sessions dropped (the
-        // HTTP sign-in cache with its access token), so the next request
-        // signs in again under the new rule. The accounts are the objects
-        // that name the domain (an account's own domain and its aliases'
-        // are links to it); other nodes are told through the ordinary
-        // AccessToken invalidation below. IMAP, POP3 and ManageSieve
-        // connections already open are not touched: they last until they
-        // close (docs/integration.md)
-        for domain_id in &hearth_switched_domains {
-            for linked in self
-                .registry()
-                .linked_objects(ObjectId::new(ObjectType::Domain, (*domain_id).into()))
-                .await?
-            {
-                if linked.object() == ObjectType::Account {
-                    changes.insert(CacheInvalidation::AccessToken(linked.id().document_id()));
-                }
-            }
         }
 
         // Invalidate objects linking roles
@@ -487,8 +415,8 @@ impl Server {
         let cache = &self.inner.cache;
         let mut negative_emails: AHashSet<(u32, u32)> = AHashSet::new();
         // The HTTP sign-ins to drop, collected so the cache is walked once
-        // however many accounts change (a whole domain's, when its
-        // hearthAuthOnly is switched)
+        // however many accounts change (a whole tenant's, or a role's
+        // holders)
         let mut http_auth_accounts: AHashSet<u32> = AHashSet::new();
 
         for change in changes {
@@ -571,29 +499,6 @@ impl Server {
             cache.emails_negative.retain(|key| {
                 !negative_emails.contains(&(key.domain_id, hash_local_part(&key.local_part)))
             });
-        }
-
-        // Hearth Mail: the Hearth-checked accounts, which impersonation never
-        // reaches (auth::hearth), read again after a domain changed (its
-        // switch may have flipped) or an account did (it may have an
-        // address on a switched domain now). Here, so it runs on every node
-        // the change reaches. A failure keeps the last list and is logged
-        let domains = changes.iter().any(|change| {
-            matches!(
-                change,
-                CacheInvalidation::Domain(_) | CacheInvalidation::DomainNegative
-            )
-        });
-        let accounts = changes
-            .iter()
-            .any(|change| matches!(change, CacheInvalidation::Account(_)));
-        if (domains || accounts)
-            && let Err(err) = self.refresh_hearth_checked(domains).await
-        {
-            trc::error!(
-                err.details("The Hearth-checked accounts could not be read again")
-                    .caused_by(trc::location!())
-            );
         }
     }
 }

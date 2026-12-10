@@ -773,7 +773,6 @@ async fn direct_sign_in(
             directory::Credentials::Basic {
                 username: username.into(),
                 secret: password.into(),
-                mfa_token: None,
             },
             0,
             ip.parse().unwrap(),

@@ -18,17 +18,6 @@ pub enum Account {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct AccountPassword {
-    #[serde(rename = "secret")]
-    pub secret: Option<String>,
-    #[serde(rename = "currentSecret")]
-    pub current_secret: Option<String>,
-    #[serde(rename = "otpAuth")]
-    pub otp_auth: OtpAuth,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
 pub struct AccountSettings {
     #[serde(rename = "description")]
     pub description: Option<String>,
@@ -72,7 +61,6 @@ pub enum Action {
     ReloadTlsCertificates,
     ReloadLookupStores,
     ReloadBlockedIps,
-    UpdateApps,
     TroubleshootDmarc(DmarcTroubleshoot),
     ClassifySpam(SpamClassify),
     InvalidateCaches,
@@ -181,42 +169,6 @@ pub struct ApiKey {
     pub permissions: CredentialPermissions,
     #[serde(rename = "allowedIps")]
     pub allowed_ips: Map<IpAddrOrMask>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct AppPassword {
-    #[serde(rename = "description")]
-    pub description: String,
-    #[serde(rename = "secret")]
-    pub secret: String,
-    #[serde(rename = "createdAt")]
-    pub created_at: UTCDateTime,
-    #[serde(rename = "expiresAt")]
-    pub expires_at: Option<UTCDateTime>,
-    #[serde(rename = "permissions")]
-    pub permissions: CredentialPermissions,
-    #[serde(rename = "allowedIps")]
-    pub allowed_ips: Map<IpAddrOrMask>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Application {
-    #[serde(rename = "enabled")]
-    pub enabled: bool,
-    #[serde(rename = "description")]
-    pub description: String,
-    #[serde(rename = "resourceUrl")]
-    pub resource_url: String,
-    #[serde(rename = "urlPrefix")]
-    pub url_prefix: Map<String>,
-    #[serde(rename = "autoUpdateFrequency")]
-    pub auto_update_frequency: Duration,
-    #[serde(rename = "unpackDirectory")]
-    pub unpack_directory: Option<String>,
-    #[serde(rename = "oauthClientId")]
-    pub oauth_client_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -391,7 +343,9 @@ pub struct AsnResource {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Authentication {
-    #[serde(rename = "directoryId")]
+    // Hearth Mail: unread since external directories went (2026-12-10);
+    // keeps its pickled slot, and is no longer on the wire
+    #[serde(rename = "directoryId", skip)]
     pub directory_id: Option<Id>,
     #[serde(rename = "defaultUserRoleIds")]
     pub default_user_role_ids: Map<Id>,
@@ -411,16 +365,19 @@ pub struct Authentication {
     pub password_min_strength: PasswordStrength,
     #[serde(rename = "passwordDefaultExpiry")]
     pub password_default_expiry: Option<Duration>,
-    #[serde(rename = "maxAppPasswords")]
+    // Hearth Mail: unread since app passwords made here went (2026-12-10);
+    // keeps its pickled slot and is off the wire
+    #[serde(rename = "maxAppPasswords", skip)]
     pub max_app_passwords: Option<u64>,
     #[serde(rename = "maxApiKeys")]
     pub max_api_keys: Option<u64>,
-    // Hearth Mail: passkeys spec, the settings
-    #[serde(rename = "passkeysAllowed")]
+    // Hearth Mail: the passkey settings, unread since passkeys went
+    // (2026-12-10); they keep their pickled slots and are off the wire
+    #[serde(rename = "passkeysAllowed", skip)]
     pub passkeys_allowed: bool,
-    #[serde(rename = "passkeyRpId")]
+    #[serde(rename = "passkeyRpId", skip)]
     pub passkey_rp_id: Option<String>,
-    #[serde(rename = "maxPasskeys")]
+    #[serde(rename = "maxPasskeys", skip)]
     pub max_passkeys: u64,
 }
 
@@ -499,8 +456,6 @@ pub struct Bootstrap {
     pub search_store: SearchStore,
     #[serde(rename = "inMemoryStore")]
     pub in_memory_store: InMemoryStore,
-    #[serde(rename = "directory")]
-    pub directory: DirectoryBootstrap,
     #[serde(rename = "tracer")]
     pub tracer: Tracer,
     #[serde(rename = "dnsServer")]
@@ -796,23 +751,6 @@ pub struct DeliveryError {
     pub response_enhanced: Option<String>,
     #[serde(rename = "responseMessage")]
     pub response_message: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "@type")]
-pub enum Directory {
-    Ldap(LdapDirectory),
-    Sql(SqlDirectory),
-    Oidc(OidcDirectory),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "@type")]
-pub enum DirectoryBootstrap {
-    Internal,
-    Ldap(LdapDirectory),
-    Sql(SqlDirectory),
-    Oidc(OidcDirectory),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -2628,8 +2566,9 @@ pub struct Domain {
     // Hearth Mail: branding BT-27
     #[serde(rename = "logoDark")]
     pub logo_dark: Option<String>,
-    // Hearth Mail: passkeys spec: an off switch for this level's accounts
-    #[serde(rename = "passkeysAllowed")]
+    // Hearth Mail: passkeys' off switch, unread since passkeys went
+    // (2026-12-10); keeps its pickled slot and is off the wire
+    #[serde(rename = "passkeysAllowed", skip)]
     pub passkeys_allowed: bool,
     // Hearth Mail: MT-24: names a tenant added that nobody has proven it owns
     // yet, and the token its TXT records must carry
@@ -2650,7 +2589,9 @@ pub struct Domain {
     pub dns_management: DnsManagement,
     #[serde(rename = "memberTenantId")]
     pub member_tenant_id: Option<Id>,
-    #[serde(rename = "directoryId")]
+    // Hearth Mail: unread since external directories went (2026-12-10);
+    // keeps its pickled slot, and is no longer on the wire
+    #[serde(rename = "directoryId", skip)]
     pub directory_id: Option<Id>,
     #[serde(rename = "catchAllAddress")]
     pub catch_all_address: Option<String>,
@@ -2660,11 +2601,13 @@ pub struct Domain {
     pub allow_relaying: bool,
     #[serde(rename = "reportAddressUri")]
     pub report_address_uri: Option<String>,
-    #[serde(rename = "allowScimProvisioning")]
+    // Hearth Mail: unread since SCIM went (2026-12-10); keeps its pickled
+    // slot and is off the wire
+    #[serde(rename = "allowScimProvisioning", skip)]
     pub allow_scim_provisioning: bool,
-    // Hearth Mail: mail programs sign in to this domain's accounts with a
-    // Hearth app password only; the passwords stored here are refused
-    // (docs/integration.md, section 6)
+    // Hearth Mail: always true (decisions.md, 2026-12-10): every mailbox
+    // signs in with a Hearth app password. The server never reads it; it
+    // stays for Hearth, which reads it, and keeps its slot
     #[serde(rename = "hearthAuthOnly")]
     pub hearth_auth_only: bool,
 }
@@ -3174,61 +3117,6 @@ pub struct KafkaCoordinator {
     pub timeout_message: Duration,
     #[serde(rename = "timeoutSession")]
     pub timeout_session: Duration,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct LdapDirectory {
-    #[serde(rename = "description")]
-    pub description: String,
-    #[serde(rename = "url")]
-    pub url: String,
-    #[serde(rename = "timeout")]
-    pub timeout: Duration,
-    #[serde(rename = "allowInvalidCerts")]
-    pub allow_invalid_certs: bool,
-    #[serde(rename = "useTls")]
-    pub use_tls: bool,
-    #[serde(rename = "baseDn")]
-    pub base_dn: String,
-    #[serde(rename = "bindDn")]
-    pub bind_dn: Option<String>,
-    #[serde(rename = "bindSecret")]
-    pub bind_secret: SecretKeyOptional,
-    #[serde(rename = "bindAuthentication")]
-    pub bind_authentication: bool,
-    #[serde(rename = "filterLogin")]
-    pub filter_login: String,
-    #[serde(rename = "filterMailbox")]
-    pub filter_mailbox: String,
-    #[serde(rename = "filterMemberOf")]
-    pub filter_member_of: Option<String>,
-    #[serde(rename = "attrClass")]
-    pub attr_class: Map<String>,
-    #[serde(rename = "attrDescription")]
-    pub attr_description: Map<String>,
-    #[serde(rename = "attrEmail")]
-    pub attr_email: Map<String>,
-    #[serde(rename = "attrEmailAlias")]
-    pub attr_email_alias: Map<String>,
-    #[serde(rename = "attrMemberOf")]
-    pub attr_member_of: Map<String>,
-    #[serde(rename = "attrSecret")]
-    pub attr_secret: Map<String>,
-    #[serde(rename = "attrSecretChanged")]
-    pub attr_secret_changed: Map<String>,
-    #[serde(rename = "groupClass")]
-    pub group_class: String,
-    #[serde(rename = "poolMaxConnections")]
-    pub pool_max_connections: u64,
-    #[serde(rename = "poolTimeoutCreate")]
-    pub pool_timeout_create: Duration,
-    #[serde(rename = "poolTimeoutRecycle")]
-    pub pool_timeout_recycle: Duration,
-    #[serde(rename = "poolTimeoutWait")]
-    pub pool_timeout_wait: Duration,
-    #[serde(rename = "memberTenantId")]
-    pub member_tenant_id: Option<Id>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -4018,99 +3906,6 @@ pub struct NetworkListener {
     pub tls_timeout: Option<Duration>,
     #[serde(rename = "maxConnections")]
     pub max_connections: Option<u64>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct OAuthClient {
-    #[serde(rename = "clientId")]
-    pub client_id: String,
-    #[serde(rename = "description")]
-    pub description: Option<String>,
-    #[serde(rename = "contacts")]
-    pub contacts: Map<String>,
-    #[serde(rename = "secret")]
-    pub secret: Option<String>,
-    #[serde(rename = "createdAt")]
-    pub created_at: UTCDateTime,
-    #[serde(rename = "expiresAt")]
-    pub expires_at: Option<UTCDateTime>,
-    #[serde(rename = "memberTenantId")]
-    pub member_tenant_id: Option<Id>,
-    #[serde(rename = "redirectUris")]
-    pub redirect_uris: Map<String>,
-    #[serde(rename = "logo")]
-    pub logo: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct OidcDirectory {
-    #[serde(rename = "description")]
-    pub description: String,
-    #[serde(rename = "issuerUrl")]
-    pub issuer_url: String,
-    #[serde(rename = "requireAudience")]
-    pub require_audience: Option<String>,
-    #[serde(rename = "requireScopes")]
-    pub require_scopes: Map<String>,
-    #[serde(rename = "claimUsername")]
-    pub claim_username: String,
-    #[serde(rename = "usernameDomain")]
-    pub username_domain: Option<String>,
-    #[serde(rename = "claimName")]
-    pub claim_name: Option<String>,
-    #[serde(rename = "claimGroups")]
-    pub claim_groups: Option<String>,
-    #[serde(rename = "memberTenantId")]
-    pub member_tenant_id: Option<Id>,
-    // Hearth Mail: http-directory-services-13
-    #[serde(rename = "opaqueTokens")]
-    pub opaque_tokens: Option<OidcOpaqueTokens>,
-    #[serde(rename = "introspectionUrl")]
-    pub introspection_url: Option<String>,
-    #[serde(rename = "introspectionClientId")]
-    pub introspection_client_id: Option<String>,
-    #[serde(rename = "introspectionClientSecret")]
-    pub introspection_client_secret: SecretKeyOptional,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct OidcProvider {
-    #[serde(rename = "authCodeMaxAttempts")]
-    pub auth_code_max_attempts: u64,
-    #[serde(rename = "anonymousClientRegistration")]
-    pub anonymous_client_registration: bool,
-    #[serde(rename = "requireClientRegistration")]
-    pub require_client_registration: bool,
-    #[serde(rename = "authCodeExpiry")]
-    pub auth_code_expiry: Duration,
-    #[serde(rename = "refreshTokenExpiry")]
-    pub refresh_token_expiry: Duration,
-    #[serde(rename = "refreshTokenRenewal")]
-    pub refresh_token_renewal: Duration,
-    #[serde(rename = "accessTokenExpiry")]
-    pub access_token_expiry: Duration,
-    #[serde(rename = "userCodeExpiry")]
-    pub user_code_expiry: Duration,
-    #[serde(rename = "idTokenExpiry")]
-    pub id_token_expiry: Duration,
-    #[serde(rename = "encryptionKey")]
-    pub encryption_key: SecretKey,
-    #[serde(rename = "signatureAlgorithm")]
-    pub signature_algorithm: JwtSignatureAlgorithm,
-    #[serde(rename = "signatureKey")]
-    pub signature_key: SecretText,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct OtpAuth {
-    #[serde(rename = "otpCode")]
-    pub otp_code: Option<String>,
-    #[serde(rename = "otpUrl")]
-    pub otp_url: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -5354,42 +5149,6 @@ pub struct SpfReportSettings {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "@type")]
-pub enum SqlAuthStore {
-    Default,
-    PostgreSql(PostgreSqlStore),
-    MySql(MySqlStore),
-    Sqlite(SqliteStore),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct SqlDirectory {
-    #[serde(rename = "description")]
-    pub description: String,
-    #[serde(rename = "store")]
-    pub store: SqlAuthStore,
-    #[serde(rename = "columnEmail")]
-    pub column_email: String,
-    #[serde(rename = "columnSecret")]
-    pub column_secret: String,
-    #[serde(rename = "columnClass")]
-    pub column_class: Option<String>,
-    #[serde(rename = "columnDescription")]
-    pub column_description: Option<String>,
-    #[serde(rename = "queryLogin")]
-    pub query_login: String,
-    #[serde(rename = "queryRecipient")]
-    pub query_recipient: String,
-    #[serde(rename = "queryMemberOf")]
-    pub query_member_of: Option<String>,
-    #[serde(rename = "queryEmailAliases")]
-    pub query_email_aliases: Option<String>,
-    #[serde(rename = "memberTenantId")]
-    pub member_tenant_id: Option<Id>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SqliteStore {
     #[serde(rename = "path")]
@@ -5721,8 +5480,9 @@ pub struct Tenant {
     // Hearth Mail: branding BT-27
     #[serde(rename = "logoDark")]
     pub logo_dark: Option<String>,
-    // Hearth Mail: passkeys spec: an off switch for this level's accounts
-    #[serde(rename = "passkeysAllowed")]
+    // Hearth Mail: passkeys' off switch, unread since passkeys went
+    // (2026-12-10); keeps its pickled slot and is off the wire
+    #[serde(rename = "passkeysAllowed", skip)]
     pub passkeys_allowed: bool,
     #[serde(rename = "roles")]
     pub roles: Roles,

@@ -24,7 +24,6 @@ use crate::{
     network::RcptResolution,
 };
 use ahash::AHashSet;
-use directory::Recipient;
 use mail_auth::IpLookupStrategy;
 use registry::schema::enums::ExpressionVariable;
 use sieve::Sieve;
@@ -98,78 +97,13 @@ impl Server {
             }
         }
 
-        // Obtain external directory, if configured
-        let directory = self
-            .get_directory_for_cached_domain(&domain)
-            .filter(|directory| directory.can_lookup_recipients());
-        // Hearth Mail: #364: why the directory had no answer, logged only if the
-        // address ends up refused (a mailing list or catch-all may still take it)
-        let mut directory_miss: Option<(&'static str, String)> = None;
-        if let Some(directory) = directory {
-            let is_subaddressed = local_part.as_ref() != local_part_orig;
-            let address = if is_subaddressed {
-                Cow::Owned(format!("{local_part}@{domain_part}"))
-            } else {
-                Cow::Borrowed(rcpt)
-            };
-            match directory.recipient(address.as_ref()).await? {
-                // Hearth Mail: DIR-6: an answer for another directory's domain is no answer
-                Recipient::Account(account)
-                    if self
-                        .assert_directory_serves(directory, &account.email)
-                        .await
-                        .is_err() =>
-                {
-                    directory_miss = Some((
-                        "The directory answered with an account on a domain it doesn't serve",
-                        account.email,
-                    ));
-                }
-                Recipient::Group(group)
-                    if self
-                        .assert_directory_serves(directory, &group.email)
-                        .await
-                        .is_err() =>
-                {
-                    directory_miss = Some((
-                        "The directory answered with a group on a domain it doesn't serve",
-                        group.email,
-                    ));
-                }
-                Recipient::Account(account) => {
-                    Box::pin(self.synchronize_account(account)).await?;
-                    return Ok(if is_subaddressed {
-                        RcptResolution::Rewrite(address.into_owned())
-                    } else {
-                        RcptResolution::Accept
-                    });
-                }
-                Recipient::Group(group) => {
-                    Box::pin(self.synchronize_group(group)).await?;
-                    return Ok(if is_subaddressed {
-                        RcptResolution::Rewrite(address.into_owned())
-                    } else {
-                        RcptResolution::Accept
-                    });
-                }
-                Recipient::Invalid => {
-                    directory_miss = Some((
-                        "The directory found no entry for the address",
-                        directory
-                            .recipient_query(address.as_ref())
-                            .unwrap_or_default(),
-                    ));
-                }
-            }
-        }
-
         // Try resolving address from registry
         if let Some(address_type) = self
             .rcpt_id_from_parts(local_part.as_ref(), domain.id)
             .await?
         {
             match address_type {
-                EmailCache::Account(id) if directory.is_none() => {
+                EmailCache::Account(id) => {
                     if self.try_account(id).await?.is_some() {
                         return if local_part.as_ref() == local_part_orig {
                             Ok(RcptResolution::Accept)
@@ -218,16 +152,6 @@ impl Server {
         if domain.flags & DOMAIN_FLAG_RELAY != 0 {
             Ok(RcptResolution::Accept)
         } else {
-            if let Some((reason, details)) = directory_miss {
-                trc::event!(
-                    Smtp(trc::SmtpEvent::DirectoryNoAnswer),
-                    SpanId = session_id,
-                    To = rcpt.to_string(),
-                    Domain = domain_part.to_string(),
-                    Reason = reason,
-                    Details = details,
-                );
-            }
             Ok(RcptResolution::UnknownRecipient)
         }
     }

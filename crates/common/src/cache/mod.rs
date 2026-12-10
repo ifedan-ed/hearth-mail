@@ -11,7 +11,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::sync::{Semaphore, SemaphorePermit};
 use utils::cache::CacheItemWeight;
 
-pub mod directory;
 pub mod invalidate;
 pub mod principals;
 pub mod reload;

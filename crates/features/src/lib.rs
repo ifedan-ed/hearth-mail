@@ -28,7 +28,6 @@ pub mod journal;
 pub mod lock;
 pub mod mailflow;
 pub mod masked_email;
-pub mod passkey; // Hearth Mail: passkeys (not a rebuild)
 pub mod privacy;
 pub mod relay; // Hearth Mail: the downstream side of Hearth Mail Relay (not a rebuild)
 pub mod scheduled_reports; // Hearth Mail: scheduled reports and the weekly digest (not a rebuild)

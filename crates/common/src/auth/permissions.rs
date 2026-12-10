@@ -204,33 +204,12 @@ impl AccessToken {
         &self,
         mut requested_permissions: Permissions,
     ) -> Result<(), Vec<Permission>> {
-        // Hearth Mail: an administrator's admin console on a hearthAuthOnly
-        // domain has a cut-down scope (no mail, no impersonation, no
-        // credentials for itself: auth::hearth). What it may grant to
-        // other accounts, or require of an account it changes, is judged
-        // by the account's own permissions less the ones that read others'
-        // mail (hearth_console_grant_ceiling), so the console still
-        // creates and changes ordinary accounts. This widens nothing the
-        // session itself can do (has_permission still reads the scope),
-        // no session in any other scope is judged so, and the ceiling is
-        // never above what the account holds
-        let console = crate::auth::hearth::is_hearth_console_session(self);
-        if console {
-            // Never the permissions that read others' mail
-            // (HEARTH_CONSOLE_UNGRANTABLE): through a second account they
-            // were a way to mail around the switch
-            requested_permissions.difference(&crate::auth::hearth::hearth_console_grant_ceiling(
-                self.account_permissions(),
-            ));
-        } else {
-            requested_permissions.difference(self.permissions_bits());
-        }
+        requested_permissions.difference(self.permissions_bits());
         // Hearth Mail: journaling, JR-18: whoever sets up journals may give
         // others (or, through a role, themselves) the reading of them,
         // which administrators don't hold by default; the role change is
-        // in the audit log. Hearth Mail: not from a console session on a
-        // hearthAuthOnly domain (reading journals is reading mail)
-        if !console && self.has_permission(Permission::SysJournalUpdate) {
+        // in the audit log
+        if self.has_permission(Permission::SysJournalUpdate) {
             requested_permissions.clear(Permission::SysJournalSearch as usize);
             requested_permissions.clear(Permission::SysJournalExport as usize);
         }

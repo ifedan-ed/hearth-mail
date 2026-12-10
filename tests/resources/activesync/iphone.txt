@@ -12,17 +12,6 @@
 
 @device ApplF17ABCDE1234 iPhone Apple-iPhone16C2/2201.170 16.1 plain
 
-# The one-tap setup page and its profile.
-!setup
-contains <title>Set up mail</title>
-!setup/account
-contains "cloudLink":false
-!setup/apple.mobileconfig
-contains application/x-apple-aspen-config
-contains <string>com.apple.mail.managed</string>
-contains <key>EmailAddress</key><string>ann@example.com</string>
-contains <key>IncomingMailServerPortNumber</key><integer>993</integer>
-
 >>> OPTIONS
 <<< 200
 ? MS-ASProtocolVersions: 16.1

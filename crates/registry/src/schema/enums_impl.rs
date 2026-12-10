@@ -180,7 +180,6 @@ impl EnumImpl for ActionType {
             b"ReloadTlsCertificates" => ActionType::ReloadTlsCertificates,
             b"ReloadLookupStores" => ActionType::ReloadLookupStores,
             b"ReloadBlockedIps" => ActionType::ReloadBlockedIps,
-            b"UpdateApps" => ActionType::UpdateApps,
             b"TroubleshootDmarc" => ActionType::TroubleshootDmarc,
             b"ClassifySpam" => ActionType::ClassifySpam,
             b"InvalidateCaches" => ActionType::InvalidateCaches,
@@ -196,7 +195,6 @@ impl EnumImpl for ActionType {
             ActionType::ReloadTlsCertificates => "ReloadTlsCertificates",
             ActionType::ReloadLookupStores => "ReloadLookupStores",
             ActionType::ReloadBlockedIps => "ReloadBlockedIps",
-            ActionType::UpdateApps => "UpdateApps",
             ActionType::TroubleshootDmarc => "TroubleshootDmarc",
             ActionType::ClassifySpam => "ClassifySpam",
             ActionType::InvalidateCaches => "InvalidateCaches",
@@ -216,7 +214,6 @@ impl EnumImpl for ActionType {
             1 => Some(ActionType::ReloadTlsCertificates),
             2 => Some(ActionType::ReloadLookupStores),
             3 => Some(ActionType::ReloadBlockedIps),
-            4 => Some(ActionType::UpdateApps),
             5 => Some(ActionType::TroubleshootDmarc),
             6 => Some(ActionType::ClassifySpam),
             7 => Some(ActionType::InvalidateCaches),
@@ -1732,115 +1729,6 @@ impl serde::Serialize for DeliveryErrorType {
 }
 
 impl<'de> serde::Deserialize<'de> for DeliveryErrorType {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        let s = Cow::<str>::deserialize(deserializer)?;
-        Self::parse(&s).ok_or_else(|| serde::de::Error::unknown_variant(&s, &[]))
-    }
-}
-
-impl EnumImpl for DirectoryBootstrapType {
-    fn parse(value: &str) -> Option<Self> {
-        hashify::tiny_map! {
-            value.as_bytes(),
-            b"Internal" => DirectoryBootstrapType::Internal,
-            b"Ldap" => DirectoryBootstrapType::Ldap,
-            b"Sql" => DirectoryBootstrapType::Sql,
-            b"Oidc" => DirectoryBootstrapType::Oidc,
-        }
-    }
-
-    fn as_str(&self) -> &'static str {
-        match self {
-            DirectoryBootstrapType::Internal => "Internal",
-            DirectoryBootstrapType::Ldap => "Ldap",
-            DirectoryBootstrapType::Sql => "Sql",
-            DirectoryBootstrapType::Oidc => "Oidc",
-        }
-    }
-
-    fn to_id(&self) -> u16 {
-        *self as u16
-    }
-
-    fn from_id(id: u16) -> Option<Self> {
-        match id {
-            0 => Some(DirectoryBootstrapType::Internal),
-            1 => Some(DirectoryBootstrapType::Ldap),
-            2 => Some(DirectoryBootstrapType::Sql),
-            3 => Some(DirectoryBootstrapType::Oidc),
-            _ => None,
-        }
-    }
-
-    const COUNT: usize = 4;
-}
-
-impl serde::Serialize for DirectoryBootstrapType {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_str(self.as_str())
-    }
-}
-
-impl<'de> serde::Deserialize<'de> for DirectoryBootstrapType {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        let s = Cow::<str>::deserialize(deserializer)?;
-        Self::parse(&s).ok_or_else(|| serde::de::Error::unknown_variant(&s, &[]))
-    }
-}
-
-impl EnumImpl for DirectoryType {
-    fn parse(value: &str) -> Option<Self> {
-        hashify::tiny_map! {
-            value.as_bytes(),
-            b"Ldap" => DirectoryType::Ldap,
-            b"Sql" => DirectoryType::Sql,
-            b"Oidc" => DirectoryType::Oidc,
-        }
-    }
-
-    fn as_str(&self) -> &'static str {
-        match self {
-            DirectoryType::Ldap => "Ldap",
-            DirectoryType::Sql => "Sql",
-            DirectoryType::Oidc => "Oidc",
-        }
-    }
-
-    fn to_id(&self) -> u16 {
-        *self as u16
-    }
-
-    fn from_id(id: u16) -> Option<Self> {
-        match id {
-            0 => Some(DirectoryType::Ldap),
-            1 => Some(DirectoryType::Sql),
-            2 => Some(DirectoryType::Oidc),
-            _ => None,
-        }
-    }
-
-    const COUNT: usize = 3;
-}
-
-impl serde::Serialize for DirectoryType {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_str(self.as_str())
-    }
-}
-
-impl<'de> serde::Deserialize<'de> for DirectoryType {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
@@ -4415,83 +4303,6 @@ impl<'de> serde::Deserialize<'de> for JokerAuthType {
     }
 }
 
-impl EnumImpl for JwtSignatureAlgorithm {
-    fn parse(value: &str) -> Option<Self> {
-        hashify::tiny_map! {
-            value.as_bytes(),
-            b"es256" => JwtSignatureAlgorithm::Es256,
-            b"es384" => JwtSignatureAlgorithm::Es384,
-            b"ps256" => JwtSignatureAlgorithm::Ps256,
-            b"ps384" => JwtSignatureAlgorithm::Ps384,
-            b"ps512" => JwtSignatureAlgorithm::Ps512,
-            b"rs256" => JwtSignatureAlgorithm::Rs256,
-            b"rs384" => JwtSignatureAlgorithm::Rs384,
-            b"rs512" => JwtSignatureAlgorithm::Rs512,
-            b"hs256" => JwtSignatureAlgorithm::Hs256,
-            b"hs384" => JwtSignatureAlgorithm::Hs384,
-            b"hs512" => JwtSignatureAlgorithm::Hs512,
-        }
-    }
-
-    fn as_str(&self) -> &'static str {
-        match self {
-            JwtSignatureAlgorithm::Es256 => "es256",
-            JwtSignatureAlgorithm::Es384 => "es384",
-            JwtSignatureAlgorithm::Ps256 => "ps256",
-            JwtSignatureAlgorithm::Ps384 => "ps384",
-            JwtSignatureAlgorithm::Ps512 => "ps512",
-            JwtSignatureAlgorithm::Rs256 => "rs256",
-            JwtSignatureAlgorithm::Rs384 => "rs384",
-            JwtSignatureAlgorithm::Rs512 => "rs512",
-            JwtSignatureAlgorithm::Hs256 => "hs256",
-            JwtSignatureAlgorithm::Hs384 => "hs384",
-            JwtSignatureAlgorithm::Hs512 => "hs512",
-        }
-    }
-
-    fn to_id(&self) -> u16 {
-        *self as u16
-    }
-
-    fn from_id(id: u16) -> Option<Self> {
-        match id {
-            0 => Some(JwtSignatureAlgorithm::Es256),
-            1 => Some(JwtSignatureAlgorithm::Es384),
-            2 => Some(JwtSignatureAlgorithm::Ps256),
-            3 => Some(JwtSignatureAlgorithm::Ps384),
-            4 => Some(JwtSignatureAlgorithm::Ps512),
-            5 => Some(JwtSignatureAlgorithm::Rs256),
-            6 => Some(JwtSignatureAlgorithm::Rs384),
-            7 => Some(JwtSignatureAlgorithm::Rs512),
-            8 => Some(JwtSignatureAlgorithm::Hs256),
-            9 => Some(JwtSignatureAlgorithm::Hs384),
-            10 => Some(JwtSignatureAlgorithm::Hs512),
-            _ => None,
-        }
-    }
-
-    const COUNT: usize = 11;
-}
-
-impl serde::Serialize for JwtSignatureAlgorithm {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_str(self.as_str())
-    }
-}
-
-impl<'de> serde::Deserialize<'de> for JwtSignatureAlgorithm {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        let s = Cow::<str>::deserialize(deserializer)?;
-        Self::parse(&s).ok_or_else(|| serde::de::Error::unknown_variant(&s, &[]))
-    }
-}
-
 impl EnumImpl for Locale {
     fn parse(value: &str) -> Option<Self> {
         hashify::map! {
@@ -6717,59 +6528,6 @@ impl<'de> serde::Deserialize<'de> for NetworkListenerProtocol {
     }
 }
 
-impl EnumImpl for OidcOpaqueTokens {
-    fn parse(value: &str) -> Option<Self> {
-        hashify::tiny_map! {
-            value.as_bytes(),
-            b"reject" => OidcOpaqueTokens::Reject,
-            b"userinfo" => OidcOpaqueTokens::Userinfo,
-            b"introspection" => OidcOpaqueTokens::Introspection,
-        }
-    }
-
-    fn as_str(&self) -> &'static str {
-        match self {
-            OidcOpaqueTokens::Reject => "reject",
-            OidcOpaqueTokens::Userinfo => "userinfo",
-            OidcOpaqueTokens::Introspection => "introspection",
-        }
-    }
-
-    fn to_id(&self) -> u16 {
-        *self as u16
-    }
-
-    fn from_id(id: u16) -> Option<Self> {
-        match id {
-            0 => Some(OidcOpaqueTokens::Reject),
-            1 => Some(OidcOpaqueTokens::Userinfo),
-            2 => Some(OidcOpaqueTokens::Introspection),
-            _ => None,
-        }
-    }
-
-    const COUNT: usize = 3;
-}
-
-impl serde::Serialize for OidcOpaqueTokens {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_str(self.as_str())
-    }
-}
-
-impl<'de> serde::Deserialize<'de> for OidcOpaqueTokens {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        let s = Cow::<str>::deserialize(deserializer)?;
-        Self::parse(&s).ok_or_else(|| serde::de::Error::unknown_variant(&s, &[]))
-    }
-}
-
 impl EnumImpl for OvhEndpoint {
     fn parse(value: &str) -> Option<Self> {
         hashify::tiny_map! {
@@ -7074,12 +6832,9 @@ impl EnumImpl for Permission {
             b"sieveRenameScript" => Permission::SieveRenameScript,
             b"sieveCheckScript" => Permission::SieveCheckScript,
             b"sieveHaveSpace" => Permission::SieveHaveSpace,
-            b"oAuthClientRegistration" => Permission::OAuthClientRegistration,
-            b"oAuthClientOverride" => Permission::OAuthClientOverride,
             b"liveTracing" => Permission::LiveTracing,
             b"liveMetrics" => Permission::LiveMetrics,
             b"liveDeliveryTest" => Permission::LiveDeliveryTest,
-            b"scimAccess" => Permission::ScimAccess,
             b"sysAiExplain" => Permission::SysAiExplain,
             b"sysAuditGet" => Permission::SysAuditGet,
             b"sysAuditExport" => Permission::SysAuditExport,
@@ -7116,17 +6871,11 @@ impl EnumImpl for Permission {
             b"sysStoreCheck" => Permission::SysStoreCheck,
             b"sysStoreSnapshot" => Permission::SysStoreSnapshot,
             b"sysBlobStoreChange" => Permission::SysBlobStoreChange,
-            b"sysPasskeyGet" => Permission::SysPasskeyGet,
-            b"sysPasskeyCreate" => Permission::SysPasskeyCreate,
-            b"sysPasskeyUpdate" => Permission::SysPasskeyUpdate,
-            b"sysPasskeyDestroy" => Permission::SysPasskeyDestroy,
             b"sysAccountGet" => Permission::SysAccountGet,
             b"sysAccountCreate" => Permission::SysAccountCreate,
             b"sysAccountUpdate" => Permission::SysAccountUpdate,
             b"sysAccountDestroy" => Permission::SysAccountDestroy,
             b"sysAccountQuery" => Permission::SysAccountQuery,
-            b"sysAccountPasswordGet" => Permission::SysAccountPasswordGet,
-            b"sysAccountPasswordUpdate" => Permission::SysAccountPasswordUpdate,
             b"sysAccountSettingsGet" => Permission::SysAccountSettingsGet,
             b"sysAccountSettingsUpdate" => Permission::SysAccountSettingsUpdate,
             b"sysAcmeProviderGet" => Permission::SysAcmeProviderGet,
@@ -7138,7 +6887,6 @@ impl EnumImpl for Permission {
             b"actionReloadTlsCertificates" => Permission::ActionReloadTlsCertificates,
             b"actionReloadLookupStores" => Permission::ActionReloadLookupStores,
             b"actionReloadBlockedIps" => Permission::ActionReloadBlockedIps,
-            b"actionUpdateApps" => Permission::ActionUpdateApps,
             b"actionTroubleshootDmarc" => Permission::ActionTroubleshootDmarc,
             b"actionClassifySpam" => Permission::ActionClassifySpam,
             b"actionInvalidateCaches" => Permission::ActionInvalidateCaches,
@@ -7170,16 +6918,6 @@ impl EnumImpl for Permission {
             b"sysApiKeyUpdate" => Permission::SysApiKeyUpdate,
             b"sysApiKeyDestroy" => Permission::SysApiKeyDestroy,
             b"sysApiKeyQuery" => Permission::SysApiKeyQuery,
-            b"sysAppPasswordGet" => Permission::SysAppPasswordGet,
-            b"sysAppPasswordCreate" => Permission::SysAppPasswordCreate,
-            b"sysAppPasswordUpdate" => Permission::SysAppPasswordUpdate,
-            b"sysAppPasswordDestroy" => Permission::SysAppPasswordDestroy,
-            b"sysAppPasswordQuery" => Permission::SysAppPasswordQuery,
-            b"sysApplicationGet" => Permission::SysApplicationGet,
-            b"sysApplicationCreate" => Permission::SysApplicationCreate,
-            b"sysApplicationUpdate" => Permission::SysApplicationUpdate,
-            b"sysApplicationDestroy" => Permission::SysApplicationDestroy,
-            b"sysApplicationQuery" => Permission::SysApplicationQuery,
             b"sysArchivedItemGet" => Permission::SysArchivedItemGet,
             b"sysArchivedItemCreate" => Permission::SysArchivedItemCreate,
             b"sysArchivedItemUpdate" => Permission::SysArchivedItemUpdate,
@@ -7226,11 +6964,6 @@ impl EnumImpl for Permission {
             b"sysDataRetentionUpdate" => Permission::SysDataRetentionUpdate,
             b"sysDataStoreGet" => Permission::SysDataStoreGet,
             b"sysDataStoreUpdate" => Permission::SysDataStoreUpdate,
-            b"sysDirectoryGet" => Permission::SysDirectoryGet,
-            b"sysDirectoryCreate" => Permission::SysDirectoryCreate,
-            b"sysDirectoryUpdate" => Permission::SysDirectoryUpdate,
-            b"sysDirectoryDestroy" => Permission::SysDirectoryDestroy,
-            b"sysDirectoryQuery" => Permission::SysDirectoryQuery,
             b"sysDkimReportSettingsGet" => Permission::SysDkimReportSettingsGet,
             b"sysDkimReportSettingsUpdate" => Permission::SysDkimReportSettingsUpdate,
             b"sysDkimSignatureGet" => Permission::SysDkimSignatureGet,
@@ -7397,13 +7130,6 @@ impl EnumImpl for Permission {
             b"sysNetworkListenerUpdate" => Permission::SysNetworkListenerUpdate,
             b"sysNetworkListenerDestroy" => Permission::SysNetworkListenerDestroy,
             b"sysNetworkListenerQuery" => Permission::SysNetworkListenerQuery,
-            b"sysOAuthClientGet" => Permission::SysOAuthClientGet,
-            b"sysOAuthClientCreate" => Permission::SysOAuthClientCreate,
-            b"sysOAuthClientUpdate" => Permission::SysOAuthClientUpdate,
-            b"sysOAuthClientDestroy" => Permission::SysOAuthClientDestroy,
-            b"sysOAuthClientQuery" => Permission::SysOAuthClientQuery,
-            b"sysOidcProviderGet" => Permission::SysOidcProviderGet,
-            b"sysOidcProviderUpdate" => Permission::SysOidcProviderUpdate,
             b"sysPublicKeyGet" => Permission::SysPublicKeyGet,
             b"sysPublicKeyCreate" => Permission::SysPublicKeyCreate,
             b"sysPublicKeyUpdate" => Permission::SysPublicKeyUpdate,
@@ -7673,12 +7399,9 @@ impl EnumImpl for Permission {
             Permission::SieveRenameScript => "sieveRenameScript",
             Permission::SieveCheckScript => "sieveCheckScript",
             Permission::SieveHaveSpace => "sieveHaveSpace",
-            Permission::OAuthClientRegistration => "oAuthClientRegistration",
-            Permission::OAuthClientOverride => "oAuthClientOverride",
             Permission::LiveTracing => "liveTracing",
             Permission::LiveMetrics => "liveMetrics",
             Permission::LiveDeliveryTest => "liveDeliveryTest",
-            Permission::ScimAccess => "scimAccess",
             Permission::SysAiExplain => "sysAiExplain",
             Permission::SysAuditGet => "sysAuditGet",
             Permission::SysAuditExport => "sysAuditExport",
@@ -7715,17 +7438,11 @@ impl EnumImpl for Permission {
             Permission::SysStoreCheck => "sysStoreCheck",
             Permission::SysStoreSnapshot => "sysStoreSnapshot",
             Permission::SysBlobStoreChange => "sysBlobStoreChange",
-            Permission::SysPasskeyGet => "sysPasskeyGet",
-            Permission::SysPasskeyCreate => "sysPasskeyCreate",
-            Permission::SysPasskeyUpdate => "sysPasskeyUpdate",
-            Permission::SysPasskeyDestroy => "sysPasskeyDestroy",
             Permission::SysAccountGet => "sysAccountGet",
             Permission::SysAccountCreate => "sysAccountCreate",
             Permission::SysAccountUpdate => "sysAccountUpdate",
             Permission::SysAccountDestroy => "sysAccountDestroy",
             Permission::SysAccountQuery => "sysAccountQuery",
-            Permission::SysAccountPasswordGet => "sysAccountPasswordGet",
-            Permission::SysAccountPasswordUpdate => "sysAccountPasswordUpdate",
             Permission::SysAccountSettingsGet => "sysAccountSettingsGet",
             Permission::SysAccountSettingsUpdate => "sysAccountSettingsUpdate",
             Permission::SysAcmeProviderGet => "sysAcmeProviderGet",
@@ -7737,7 +7454,6 @@ impl EnumImpl for Permission {
             Permission::ActionReloadTlsCertificates => "actionReloadTlsCertificates",
             Permission::ActionReloadLookupStores => "actionReloadLookupStores",
             Permission::ActionReloadBlockedIps => "actionReloadBlockedIps",
-            Permission::ActionUpdateApps => "actionUpdateApps",
             Permission::ActionTroubleshootDmarc => "actionTroubleshootDmarc",
             Permission::ActionClassifySpam => "actionClassifySpam",
             Permission::ActionInvalidateCaches => "actionInvalidateCaches",
@@ -7769,16 +7485,6 @@ impl EnumImpl for Permission {
             Permission::SysApiKeyUpdate => "sysApiKeyUpdate",
             Permission::SysApiKeyDestroy => "sysApiKeyDestroy",
             Permission::SysApiKeyQuery => "sysApiKeyQuery",
-            Permission::SysAppPasswordGet => "sysAppPasswordGet",
-            Permission::SysAppPasswordCreate => "sysAppPasswordCreate",
-            Permission::SysAppPasswordUpdate => "sysAppPasswordUpdate",
-            Permission::SysAppPasswordDestroy => "sysAppPasswordDestroy",
-            Permission::SysAppPasswordQuery => "sysAppPasswordQuery",
-            Permission::SysApplicationGet => "sysApplicationGet",
-            Permission::SysApplicationCreate => "sysApplicationCreate",
-            Permission::SysApplicationUpdate => "sysApplicationUpdate",
-            Permission::SysApplicationDestroy => "sysApplicationDestroy",
-            Permission::SysApplicationQuery => "sysApplicationQuery",
             Permission::SysArchivedItemGet => "sysArchivedItemGet",
             Permission::SysArchivedItemCreate => "sysArchivedItemCreate",
             Permission::SysArchivedItemUpdate => "sysArchivedItemUpdate",
@@ -7825,11 +7531,6 @@ impl EnumImpl for Permission {
             Permission::SysDataRetentionUpdate => "sysDataRetentionUpdate",
             Permission::SysDataStoreGet => "sysDataStoreGet",
             Permission::SysDataStoreUpdate => "sysDataStoreUpdate",
-            Permission::SysDirectoryGet => "sysDirectoryGet",
-            Permission::SysDirectoryCreate => "sysDirectoryCreate",
-            Permission::SysDirectoryUpdate => "sysDirectoryUpdate",
-            Permission::SysDirectoryDestroy => "sysDirectoryDestroy",
-            Permission::SysDirectoryQuery => "sysDirectoryQuery",
             Permission::SysDkimReportSettingsGet => "sysDkimReportSettingsGet",
             Permission::SysDkimReportSettingsUpdate => "sysDkimReportSettingsUpdate",
             Permission::SysDkimSignatureGet => "sysDkimSignatureGet",
@@ -7996,13 +7697,6 @@ impl EnumImpl for Permission {
             Permission::SysNetworkListenerUpdate => "sysNetworkListenerUpdate",
             Permission::SysNetworkListenerDestroy => "sysNetworkListenerDestroy",
             Permission::SysNetworkListenerQuery => "sysNetworkListenerQuery",
-            Permission::SysOAuthClientGet => "sysOAuthClientGet",
-            Permission::SysOAuthClientCreate => "sysOAuthClientCreate",
-            Permission::SysOAuthClientUpdate => "sysOAuthClientUpdate",
-            Permission::SysOAuthClientDestroy => "sysOAuthClientDestroy",
-            Permission::SysOAuthClientQuery => "sysOAuthClientQuery",
-            Permission::SysOidcProviderGet => "sysOidcProviderGet",
-            Permission::SysOidcProviderUpdate => "sysOidcProviderUpdate",
             Permission::SysPublicKeyGet => "sysPublicKeyGet",
             Permission::SysPublicKeyCreate => "sysPublicKeyCreate",
             Permission::SysPublicKeyUpdate => "sysPublicKeyUpdate",
@@ -8275,12 +7969,9 @@ impl EnumImpl for Permission {
             169 => Some(Permission::SieveRenameScript),
             170 => Some(Permission::SieveCheckScript),
             171 => Some(Permission::SieveHaveSpace),
-            214 => Some(Permission::OAuthClientRegistration),
-            215 => Some(Permission::OAuthClientOverride),
             216 => Some(Permission::LiveTracing),
             217 => Some(Permission::LiveMetrics),
             218 => Some(Permission::LiveDeliveryTest),
-            660 => Some(Permission::ScimAccess),
             661 => Some(Permission::SysAiExplain),
             662 => Some(Permission::SysAuditGet),
             663 => Some(Permission::SysAuditExport),
@@ -8317,17 +8008,11 @@ impl EnumImpl for Permission {
             695 => Some(Permission::SysStoreCheck),
             696 => Some(Permission::SysStoreSnapshot),
             697 => Some(Permission::SysBlobStoreChange),
-            698 => Some(Permission::SysPasskeyGet),
-            699 => Some(Permission::SysPasskeyCreate),
-            700 => Some(Permission::SysPasskeyUpdate),
-            701 => Some(Permission::SysPasskeyDestroy),
             219 => Some(Permission::SysAccountGet),
             220 => Some(Permission::SysAccountCreate),
             221 => Some(Permission::SysAccountUpdate),
             222 => Some(Permission::SysAccountDestroy),
             223 => Some(Permission::SysAccountQuery),
-            224 => Some(Permission::SysAccountPasswordGet),
-            225 => Some(Permission::SysAccountPasswordUpdate),
             226 => Some(Permission::SysAccountSettingsGet),
             227 => Some(Permission::SysAccountSettingsUpdate),
             228 => Some(Permission::SysAcmeProviderGet),
@@ -8339,7 +8024,6 @@ impl EnumImpl for Permission {
             234 => Some(Permission::ActionReloadTlsCertificates),
             235 => Some(Permission::ActionReloadLookupStores),
             236 => Some(Permission::ActionReloadBlockedIps),
-            237 => Some(Permission::ActionUpdateApps),
             238 => Some(Permission::ActionTroubleshootDmarc),
             239 => Some(Permission::ActionClassifySpam),
             240 => Some(Permission::ActionInvalidateCaches),
@@ -8371,16 +8055,6 @@ impl EnumImpl for Permission {
             268 => Some(Permission::SysApiKeyUpdate),
             269 => Some(Permission::SysApiKeyDestroy),
             270 => Some(Permission::SysApiKeyQuery),
-            271 => Some(Permission::SysAppPasswordGet),
-            272 => Some(Permission::SysAppPasswordCreate),
-            273 => Some(Permission::SysAppPasswordUpdate),
-            274 => Some(Permission::SysAppPasswordDestroy),
-            275 => Some(Permission::SysAppPasswordQuery),
-            276 => Some(Permission::SysApplicationGet),
-            277 => Some(Permission::SysApplicationCreate),
-            278 => Some(Permission::SysApplicationUpdate),
-            279 => Some(Permission::SysApplicationDestroy),
-            280 => Some(Permission::SysApplicationQuery),
             281 => Some(Permission::SysArchivedItemGet),
             282 => Some(Permission::SysArchivedItemCreate),
             283 => Some(Permission::SysArchivedItemUpdate),
@@ -8427,11 +8101,6 @@ impl EnumImpl for Permission {
             330 => Some(Permission::SysDataRetentionUpdate),
             331 => Some(Permission::SysDataStoreGet),
             332 => Some(Permission::SysDataStoreUpdate),
-            333 => Some(Permission::SysDirectoryGet),
-            334 => Some(Permission::SysDirectoryCreate),
-            335 => Some(Permission::SysDirectoryUpdate),
-            336 => Some(Permission::SysDirectoryDestroy),
-            337 => Some(Permission::SysDirectoryQuery),
             338 => Some(Permission::SysDkimReportSettingsGet),
             339 => Some(Permission::SysDkimReportSettingsUpdate),
             340 => Some(Permission::SysDkimSignatureGet),
@@ -8598,13 +8267,6 @@ impl EnumImpl for Permission {
             503 => Some(Permission::SysNetworkListenerUpdate),
             504 => Some(Permission::SysNetworkListenerDestroy),
             505 => Some(Permission::SysNetworkListenerQuery),
-            506 => Some(Permission::SysOAuthClientGet),
-            507 => Some(Permission::SysOAuthClientCreate),
-            508 => Some(Permission::SysOAuthClientUpdate),
-            509 => Some(Permission::SysOAuthClientDestroy),
-            510 => Some(Permission::SysOAuthClientQuery),
-            511 => Some(Permission::SysOidcProviderGet),
-            512 => Some(Permission::SysOidcProviderUpdate),
             513 => Some(Permission::SysPublicKeyGet),
             514 => Some(Permission::SysPublicKeyCreate),
             515 => Some(Permission::SysPublicKeyUpdate),
@@ -11093,62 +10755,6 @@ impl<'de> serde::Deserialize<'de> for SpfDomainScope {
     }
 }
 
-impl EnumImpl for SqlAuthStoreType {
-    fn parse(value: &str) -> Option<Self> {
-        hashify::tiny_map! {
-            value.as_bytes(),
-            b"Default" => SqlAuthStoreType::Default,
-            b"PostgreSql" => SqlAuthStoreType::PostgreSql,
-            b"MySql" => SqlAuthStoreType::MySql,
-            b"Sqlite" => SqlAuthStoreType::Sqlite,
-        }
-    }
-
-    fn as_str(&self) -> &'static str {
-        match self {
-            SqlAuthStoreType::Default => "Default",
-            SqlAuthStoreType::PostgreSql => "PostgreSql",
-            SqlAuthStoreType::MySql => "MySql",
-            SqlAuthStoreType::Sqlite => "Sqlite",
-        }
-    }
-
-    fn to_id(&self) -> u16 {
-        *self as u16
-    }
-
-    fn from_id(id: u16) -> Option<Self> {
-        match id {
-            0 => Some(SqlAuthStoreType::Default),
-            1 => Some(SqlAuthStoreType::PostgreSql),
-            2 => Some(SqlAuthStoreType::MySql),
-            3 => Some(SqlAuthStoreType::Sqlite),
-            _ => None,
-        }
-    }
-
-    const COUNT: usize = 4;
-}
-
-impl serde::Serialize for SqlAuthStoreType {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_str(self.as_str())
-    }
-}
-
-impl<'de> serde::Deserialize<'de> for SqlAuthStoreType {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        let s = Cow::<str>::deserialize(deserializer)?;
-        Self::parse(&s).ok_or_else(|| serde::de::Error::unknown_variant(&s, &[]))
-    }
-}
-
 impl EnumImpl for StorageQuota {
     fn parse(value: &str) -> Option<Self> {
         hashify::tiny_map! {
@@ -11160,7 +10766,6 @@ impl EnumImpl for StorageQuota {
             b"maxSieveScripts" => StorageQuota::MaxSieveScripts,
             b"maxPushSubscriptions" => StorageQuota::MaxPushSubscriptions,
             b"maxMaskedAddresses" => StorageQuota::MaxMaskedAddresses,
-            b"maxAppPasswords" => StorageQuota::MaxAppPasswords,
             b"maxApiKeys" => StorageQuota::MaxApiKeys,
             b"maxPublicKeys" => StorageQuota::MaxPublicKeys,
             b"maxDiskQuota" => StorageQuota::MaxDiskQuota,
@@ -11177,7 +10782,6 @@ impl EnumImpl for StorageQuota {
             StorageQuota::MaxSieveScripts => "maxSieveScripts",
             StorageQuota::MaxPushSubscriptions => "maxPushSubscriptions",
             StorageQuota::MaxMaskedAddresses => "maxMaskedAddresses",
-            StorageQuota::MaxAppPasswords => "maxAppPasswords",
             StorageQuota::MaxApiKeys => "maxApiKeys",
             StorageQuota::MaxPublicKeys => "maxPublicKeys",
             StorageQuota::MaxDiskQuota => "maxDiskQuota",
@@ -11198,7 +10802,6 @@ impl EnumImpl for StorageQuota {
             5 => Some(StorageQuota::MaxSieveScripts),
             6 => Some(StorageQuota::MaxPushSubscriptions),
             14 => Some(StorageQuota::MaxMaskedAddresses),
-            15 => Some(StorageQuota::MaxAppPasswords),
             16 => Some(StorageQuota::MaxApiKeys),
             17 => Some(StorageQuota::MaxPublicKeys),
             18 => Some(StorageQuota::MaxDiskQuota),
@@ -11731,10 +11334,8 @@ impl EnumImpl for TenantStorageQuota {
             b"maxDomains" => TenantStorageQuota::MaxDomains,
             b"maxMailingLists" => TenantStorageQuota::MaxMailingLists,
             b"maxRoles" => TenantStorageQuota::MaxRoles,
-            b"maxOauthClients" => TenantStorageQuota::MaxOauthClients,
             b"maxDkimKeys" => TenantStorageQuota::MaxDkimKeys,
             b"maxDnsServers" => TenantStorageQuota::MaxDnsServers,
-            b"maxDirectories" => TenantStorageQuota::MaxDirectories,
             b"maxAcmeProviders" => TenantStorageQuota::MaxAcmeProviders,
             b"maxDiskQuota" => TenantStorageQuota::MaxDiskQuota,
         }
@@ -11747,10 +11348,8 @@ impl EnumImpl for TenantStorageQuota {
             TenantStorageQuota::MaxDomains => "maxDomains",
             TenantStorageQuota::MaxMailingLists => "maxMailingLists",
             TenantStorageQuota::MaxRoles => "maxRoles",
-            TenantStorageQuota::MaxOauthClients => "maxOauthClients",
             TenantStorageQuota::MaxDkimKeys => "maxDkimKeys",
             TenantStorageQuota::MaxDnsServers => "maxDnsServers",
-            TenantStorageQuota::MaxDirectories => "maxDirectories",
             TenantStorageQuota::MaxAcmeProviders => "maxAcmeProviders",
             TenantStorageQuota::MaxDiskQuota => "maxDiskQuota",
         }
@@ -11767,10 +11366,8 @@ impl EnumImpl for TenantStorageQuota {
             2 => Some(TenantStorageQuota::MaxDomains),
             3 => Some(TenantStorageQuota::MaxMailingLists),
             4 => Some(TenantStorageQuota::MaxRoles),
-            5 => Some(TenantStorageQuota::MaxOauthClients),
             6 => Some(TenantStorageQuota::MaxDkimKeys),
             7 => Some(TenantStorageQuota::MaxDnsServers),
-            8 => Some(TenantStorageQuota::MaxDirectories),
             9 => Some(TenantStorageQuota::MaxAcmeProviders),
             10 => Some(TenantStorageQuota::MaxDiskQuota),
             _ => None,

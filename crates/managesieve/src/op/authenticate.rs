@@ -32,30 +32,17 @@ impl<T: SessionStream> Session<T> {
         let mechanism = Mechanism::parse(&tokens.next().unwrap().unwrap_bytes())
             .map_err(|err| trc::AuthEvent::Error.into_err().details(err))?;
 
-        // Hearth Mail: a bearer token is never asked for or taken on clear text,
-        // whatever the plain-text setting
-        if !self.stream.is_tls() && matches!(mechanism, Mechanism::OAuthBearer | Mechanism::XOauth2)
-        {
-            return Err(trc::AuthEvent::Error
-                .into_err()
-                .code(ResponseCode::EncryptNeeded)
-                .details("Bearer tokens require TLS."));
-        }
         let mut params: Vec<String> = tokens
             .filter_map(|token| token.unwrap_string().ok())
             .collect();
 
         let credentials = match mechanism {
-            Mechanism::Plain | Mechanism::OAuthBearer | Mechanism::XOauth2 => {
+            // Hearth Mail: a login and a Hearth app password; bearer tokens
+            // (OAUTHBEARER, XOAUTH2) open no mail and aren't offered
+            Mechanism::Plain => {
                 if !params.is_empty() {
                     base64_decode(params.pop().unwrap().as_bytes())
-                        .and_then(|challenge| {
-                            if mechanism == Mechanism::Plain {
-                                Credentials::decode_sasl_challenge_plain(&challenge)
-                            } else {
-                                Credentials::decode_sasl_challenge_oauth(&challenge)
-                            }
-                        })
+                        .and_then(|challenge| Credentials::decode_sasl_challenge_plain(&challenge))
                         .ok_or_else(|| {
                             trc::AuthEvent::Error
                                 .into_err()

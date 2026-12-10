@@ -146,7 +146,6 @@ impl Capability {
         is_authenticated: bool,
         offer_tls: bool,
         allow_auth: bool,
-        allow_bearer: bool,
         message_limit: u32,
         save_limit: u32,
     ) -> Vec<Capability> {
@@ -199,13 +198,6 @@ impl Capability {
             ]);
         } else if allow_auth {
             capabilities.push(Capability::Auth(Mechanism::Plain));
-            // Hearth Mail: bearer tokens are only offered over TLS
-            if allow_bearer {
-                capabilities.extend([
-                    Capability::Auth(Mechanism::OAuthBearer),
-                    Capability::Auth(Mechanism::XOauth2),
-                ]);
-            }
         } else {
             capabilities.push(Capability::LoginDisabled);
         }

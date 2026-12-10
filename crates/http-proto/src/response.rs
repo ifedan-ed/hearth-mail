@@ -6,7 +6,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-use common::manager::application::Resource;
+use common::manager::resource::Resource;
 use http_body_util::{BodyExt, Full};
 use hyper::{
     StatusCode,

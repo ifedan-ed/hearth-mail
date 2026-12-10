@@ -46,31 +46,15 @@ pub(crate) async fn validate_domain(
         ObjectResponse::default()
     };
 
-    // Hearth Mail: hearthAuthOnly hands every mail program's sign-in for
-    // the domain to Hearth, so it can't be turned on (turning it off always
-    // works) without what that needs: the channel to Hearth (without it the
-    // switch would refuse every sign-in), and the ActiveSync DAV bridge set
-    // for Hearth (without it phones get an Exchange account with empty
-    // calendars and contacts; common::dav_bridge::check_for_hearth). The
-    // start checks the same for domains already switched
-    // (common::hearth::check_hearth_only_domains).
-    if domain.hearth_auth_only && old_domain.is_none_or(|old| !old.hearth_auth_only) {
-        if set.server.core.hearth.is_none() {
-            return Ok(Err(SetError::invalid_properties()
-                .with_property(Property::HearthAuthOnly)
-                .with_description(
-                    "Needs the channel to Hearth (HEARTH_MAIL_HEARTH_URL and HEARTH_MAIL_HEARTH_KEY_FILE)",
-                )));
-        }
-        if let Err(settings) =
-            common::dav_bridge::check_for_hearth(set.server.core.dav_bridge.as_ref())
-        {
-            return Ok(Err(SetError::invalid_properties()
-                .with_property(Property::HearthAuthOnly)
-                .with_description(format!(
-                    "Needs the phone bridge set for Hearth ({settings})"
-                ))));
-        }
+    // Hearth Mail: every mailbox signs in through Hearth (decisions.md,
+    // 2026-12-10). hearthAuthOnly stays on the wire for Hearth, which reads
+    // it, and is always on
+    if !domain.hearth_auth_only {
+        return Ok(Err(SetError::invalid_properties()
+            .with_property(Property::HearthAuthOnly)
+            .with_description(
+                "Always on: every mailbox signs in with a Hearth app password",
+            )));
     }
 
     // Validate DKIM selector template

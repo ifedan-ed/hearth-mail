@@ -14,9 +14,8 @@
 //! journals a notes folder, an address book a contacts folder. The first of
 //! each kind, in the order the cloud lists them, is the default one the
 //! device shows (Hearth lists its defaults first). When no calendar holds
-//! to-dos or journals, a "Tasks" or "Notes" calendar is made for them, or
-//! the class is left without a folder: `HEARTH_MAIL_DAV_MISSING_FOLDERS` says
-//! which ([`MissingFolders`]).
+//! to-dos or journals, the class has no folder: Hearth decides what a
+//! sign-in sees, and the bridge makes nothing there.
 //!
 //! A folder's state on a device is a [`DavFolder`]: the collection's
 //! sync token (RFC 6578), the items the device holds (a short server id
@@ -43,7 +42,6 @@ use activesync_proto::{
     items::{self, BodyPreference, BodyType, Context, Omitted},
     wbxml::{Element, Tag, codepages::airsync as sync},
 };
-use common::dav_bridge::MissingFolders;
 use dav_client::{Collection, CollectionKind, Components, Condition, DavClient, DavError, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -169,13 +167,10 @@ impl Ctx<'_> {
     /// (`DavClient::for_client`), so Hearth counts and records the phone,
     /// not this server.
     pub async fn dav_client(&self) -> Result<Option<DavClient>> {
-        Ok(bridge::client(
-            self.server,
-            self.account_id(),
-            self.basic.as_ref().map(|(u, p)| (u.as_str(), p.as_str())),
+        Ok(
+            bridge::client(self.basic.as_ref().map(|(u, p)| (u.as_str(), p.as_str())))
+                .map(|client| client.for_client(self.session.remote_ip)),
         )
-        .await?
-        .map(|client| client.for_client(self.session.remote_ip)))
     }
 
     /// The cloud's folders, added to `folders`. A cloud that can't be
@@ -184,9 +179,7 @@ impl Ctx<'_> {
         let Some(client) = self.dav_client().await? else {
             return Ok(());
         };
-        let missing_folders = common::dav_bridge::DavSettings::get()
-            .map_or(MissingFolders::Leave, |settings| settings.missing_folders);
-        match list(&client, missing_folders).await {
+        match list(&client).await {
             Ok(collections) => {
                 for (id, entry) in collections {
                     folders.insert(id, entry);
@@ -244,52 +237,13 @@ impl Ctx<'_> {
     }
 }
 
-/// The calendars the bridge would make: one for to-dos and one for
-/// journals, each only when no writable calendar listed holds that
-/// component. (Path, display name, components.)
-fn missing_calendars(collections: &[Collection]) -> Vec<(&'static str, &'static str, Components)> {
-    let holds = |wanted: fn(&Components) -> bool| {
-        collections.iter().any(|c| {
-            c.kind == CollectionKind::Calendar && c.writable != Some(false) && wanted(&c.components)
-        })
-    };
-    let mut missing = Vec::new();
-    if !holds(|components| components.todo) {
-        let todo = Components {
-            todo: true,
-            ..Components::NONE
-        };
-        missing.push(("tasks-activesync/", "Tasks", todo));
-    }
-    if !holds(|components| components.journal) {
-        missing.push(("notes-activesync/", "Notes", Components::JOURNAL));
-    }
-    missing
-}
-
-/// The writable collections as folders, in the cloud's order. With
-/// [`MissingFolders::Create`] a missing tasks or notes calendar is made
-/// first; with [`MissingFolders::Leave`] nothing is ever made.
-async fn list(
-    client: &DavClient,
-    missing_folders: MissingFolders,
-) -> std::result::Result<Vec<(String, FolderEntry)>, DavError> {
+/// The writable collections as folders, in the cloud's order. Nothing is
+/// ever made there.
+async fn list(client: &DavClient) -> std::result::Result<Vec<(String, FolderEntry)>, DavError> {
     let homes = client.discover().await?;
     let mut collections: Vec<Collection> = Vec::new();
     if let Some(home) = &homes.calendar_home {
         collections.extend(client.list_collections(home).await?);
-        if missing_folders == MissingFolders::Create {
-            let missing = missing_calendars(&collections);
-            for (path, name, components) in &missing {
-                let href = home
-                    .join(path)
-                    .map_err(|err| DavError::InvalidUrl(err.to_string()))?;
-                client.mkcalendar(&href, name, *components).await?;
-            }
-            if !missing.is_empty() {
-                collections = client.list_collections(home).await?;
-            }
-        }
     }
     if let Some(home) = &homes.addressbook_home {
         collections.extend(client.list_collections(home).await?);
@@ -876,39 +830,6 @@ mod tests {
                 .iter()
                 .all(|(_, entry)| entry.kind != kind::CALENDAR)
         );
-    }
-
-    #[test]
-    fn calendars_are_missing_only_for_classes_nothing_holds() {
-        // Hearth lists a to-do list and its Notes: nothing to make.
-        assert!(missing_calendars(&hearth_account()).is_empty());
-        // Without the Notes view (a sign-in Hearth doesn't show it to) the
-        // notes calendar is the one missing; whether it is made is the
-        // setting's choice, and for Hearth it is `leave`.
-        let mut no_notes = hearth_account();
-        no_notes.remove(2);
-        let missing = missing_calendars(&no_notes);
-        assert_eq!(missing.len(), 1);
-        assert_eq!(missing[0].0, "notes-activesync/");
-        assert_eq!(missing[0].2, Components::JOURNAL);
-        // Nextcloud's own calendar holds events only: both are missing.
-        let events = Components {
-            event: true,
-            ..Components::NONE
-        };
-        let nextcloud = [collection(
-            "calendars/ann/personal/",
-            "Personal",
-            CollectionKind::Calendar,
-            events,
-        )];
-        let paths: Vec<&str> = missing_calendars(&nextcloud).iter().map(|m| m.0).collect();
-        assert_eq!(paths, ["tasks-activesync/", "notes-activesync/"]);
-        // A read-only calendar with to-dos doesn't count.
-        let mut read_only = hearth_account();
-        read_only[0].writable = Some(false);
-        read_only[1].components.todo = false;
-        assert_eq!(missing_calendars(&read_only)[0].0, "tasks-activesync/");
     }
 
     fn folder_with(items: &[&str]) -> DavFolder {

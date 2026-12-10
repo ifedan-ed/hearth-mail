@@ -150,31 +150,39 @@ impl BootManager {
             eprintln!("Error: {message}");
             std::process::exit(1);
         }
+        // Hearth Mail: the settings of the ways to run without Hearth,
+        // removed on 2026-12-10 (decisions.md, "One mode"), stop the start
+        // with the one to take out, rather than be quietly ignored
+        if let Some(message) = removed_setting() {
+            eprintln!("Error: {message}");
+            std::process::exit(1);
+        }
         // Hearth Mail: the channel to Hearth is both of its settings or
-        // neither, and the settings it replaced are refused: a server that
-        // started without the channel its operator meant to set would
-        // quietly sign nobody in through Hearth and trust no contacts
+        // neither, and the settings it replaced are refused. Every mailbox
+        // sign-in is Hearth's to answer, so a server without the channel
+        // signs no mailbox in (it still receives and delivers mail): said
+        // once at start, as it is a way to run (a restored copy kept away
+        // from the live Hearth), not a mistake to stop for
         if let Err(message) = crate::hearth::install_from_env() {
             eprintln!("Error: {message}");
             std::process::exit(1);
         }
+        if crate::hearth::installed().is_none() {
+            eprintln!(
+                "Warning: no channel to Hearth (HEARTH_MAIL_HEARTH_URL, \
+                 HEARTH_MAIL_HEARTH_KEY_FILE): no mailbox can sign in."
+            );
+        }
         // Hearth Mail: the ActiveSync DAV bridge's settings are settled
         // here too, before anything listens: a missing or unreadable one
         // stops the start with the reason, so the bridge is never quietly
-        // off, or on with a value nobody chose. Here, and not later, because
-        // the hearthAuthOnly rule below reads them.
+        // off, or on with a value nobody chose.
         if let Err(message) = crate::dav_bridge::DavSettings::check_at_start() {
             eprintln!("Error: {message}");
             std::process::exit(1);
         }
         // Hearth Mail: the cap on an account's wait after wrong passwords
         if let Err(message) = crate::auth::lockout::install_from_env() {
-            eprintln!("Error: {message}");
-            std::process::exit(1);
-        }
-        // Hearth Mail: who signs the admin console in is settled before
-        // anything listens, so a mistake never leaves the wrong sign-in open
-        if let Err(message) = crate::auth::oauth::hearth_console::ConsoleSignIn::from_env() {
             eprintln!("Error: {message}");
             std::process::exit(1);
         }
@@ -294,32 +302,6 @@ impl BootManager {
             );
         }
         let mut bootstrap = Bootstrap::new(registry).await;
-
-        // Hearth Mail: a domain with hearthAuthOnly on, on a server started
-        // without the channel to Hearth, would refuse every mail program's
-        // sign-in there, and without the DAV bridge set for Hearth its
-        // phones would get empty calendars and contacts: stop with the
-        // reason instead (hearth::check_hearth_only_domains). This is the earliest point
-        // the domains can be read: the registry has just opened, and
-        // nothing listens yet. Not checked in bootstrap mode (no domains
-        // yet), in recovery mode (a person is there to fix things, and the
-        // recovery administrator never goes through Hearth) or for the
-        // one-shot commands, which sign nobody in.
-        if import_export == StoreOp::None
-            && !bootstrap.registry.is_bootstrap_mode()
-            && !bootstrap.registry.is_recovery_mode()
-        {
-            let switched = crate::hearth::switched_domain_names(&bootstrap.registry)
-                .await
-                .failed("⚠️ Startup failed: the domains could not be read");
-            if let Err(message) = crate::hearth::check_hearth_only_domains(
-                switched.iter().map(String::as_str),
-                crate::hearth::installed().is_some(),
-                crate::dav_bridge::DavSettings::get(),
-            ) {
-                failed(&format!("Error: {message}"));
-            }
-        }
 
         // Hearth Mail: K-S8: a seed is only for a new store, which the defaults
         // below stop being
@@ -455,20 +437,6 @@ impl BootManager {
                 });
 
                 if !bootstrap.registry.is_recovery_mode() && !one_shot {
-                    // Hearth Mail: the Hearth-checked accounts, which
-                    // impersonation never reaches (auth::hearth), read before
-                    // anything is served: an empty list would let an
-                    // administrator into those mailboxes
-                    if !bootstrap.registry.is_bootstrap_mode() {
-                        inner
-                            .build_server()
-                            .refresh_hearth_checked(true)
-                            .await
-                            .failed(
-                                "⚠️ Startup failed: the Hearth-checked accounts could not be read",
-                            );
-                    }
-
                     // Load spam model
                     if let Err(err) = inner.build_server().spam_model_reload().await {
                         trc::error!(
@@ -594,4 +562,33 @@ fn startup_failed(err: store::registry::startup::StartupError) -> ! {
         eprintln!("⚠️ Startup failed: {err}");
         std::process::exit(err.kind.exit_code());
     }
+}
+
+/// Hearth Mail: the settings the server no longer reads since every
+/// sign-in goes through Hearth (decisions.md, 2026-12-10), and why.
+const REMOVED_SETTINGS: &[(&str, &str)] = &[
+    (
+        "HTTP_BASIC_AUTH",
+        "JMAP and ActiveSync always take a Hearth app password over Basic, and the \
+         management API an API key",
+    ),
+    ("CONSOLE_SIGNIN", "there is no admin console sign-in"),
+    ("CONSOLE_HEARTH_URL", "there is no admin console sign-in"),
+    ("CONSOLE_HEARTH_KEY_FILE", "there is no admin console sign-in"),
+    ("ADMIN_URL", "there is no admin console"),
+    ("WEBMAIL_URL", "the server registers no web mail client"),
+    ("WEBMAIL_CLIENT_SECRET", "the server registers no web mail client"),
+    ("WEBMAIL_CLIENT_SECRET_FILE", "the server registers no web mail client"),
+];
+
+/// The first removed setting the environment still sets, as the message
+/// the start stops with.
+fn removed_setting() -> Option<String> {
+    REMOVED_SETTINGS.iter().find_map(|(name, why)| {
+        types::branding::env_var(name)
+            .is_ok_and(|value| !value.trim().is_empty())
+            .then(|| {
+                format!("HEARTH_MAIL_{name} is set, but it was removed ({why}). Remove it and start again.")
+            })
+    })
 }

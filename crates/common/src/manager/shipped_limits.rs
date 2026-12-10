@@ -43,13 +43,21 @@
 //! hour, and its length (`authBanPeriod`) from either value shipped before
 //! (no end, the built-in default, or 30 days, what new installs were
 //! given) to an hour.
+//!
+//! A fourth, on its own note, switches `hearthAuthOnly` on for every
+//! domain stored with it off (decisions.md, 2026-12-10, "One mode: every
+//! sign-in through Hearth"). The server no longer reads the property:
+//! every mailbox signs in through Hearth. It stays on the wire, always
+//! true, because Hearth reads it to know its app passwords open the
+//! domain's mailboxes.
 
 use registry::{
     schema::{
         enums::MtaInboundThrottleKey,
-        prelude::Object,
+        prelude::{Object, ObjectType},
         structs::{
-            Email, Expression, Http, Jmap, MtaInboundThrottle, MtaStageData, Rate, Security,
+            Domain, Email, Expression, Http, Jmap, MtaInboundThrottle, MtaStageData, Rate,
+            Security,
         },
     },
     types::{duration::Duration, map::Map},
@@ -75,6 +83,9 @@ pub const DEFAULTS_DONE_KEY: &[u8] = b"Bm";
 
 /// Set once the failed sign-in ban step has run on a store.
 pub const AUTH_BAN_DONE_KEY: &[u8] = b"Ba";
+
+/// Set once every stored domain has `hearthAuthOnly` on.
+pub const HEARTH_ONLY_DONE_KEY: &[u8] = b"Bh";
 
 /// The block for spraying this version ships (an hour, after more than 20
 /// accounts an hour), and the failed sign-in ban shipped before it (no end
@@ -135,6 +146,40 @@ pub(crate) async fn update_old_auth_ban(bp: &mut Bootstrap) -> trc::Result<()> {
         }
     }
     mark_run(bp, AUTH_BAN_DONE_KEY).await
+}
+
+/// Switches `hearthAuthOnly` on for the domains stored with it off, on a
+/// store that has not had this step. New domains have it on by default,
+/// and the registry refuses it off (jmap registry mapping, domain.rs).
+pub(crate) async fn switch_on_hearth_only(bp: &mut Bootstrap) -> trc::Result<()> {
+    if has_run(bp, HEARTH_ONLY_DONE_KEY).await? {
+        return Ok(());
+    }
+    for id in bp
+        .registry
+        .query::<Vec<Id>>(store::registry::RegistryQuery::new(ObjectType::Domain))
+        .await?
+    {
+        let Some(old) = bp.registry.object::<Domain>(id).await? else {
+            continue;
+        };
+        if old.hearth_auth_only {
+            continue;
+        }
+        let name = old.name.clone();
+        let mut new = old.clone();
+        new.hearth_auth_only = true;
+        let (old, new) = (Object::from(old), Object::from(new));
+        let result = bp
+            .registry
+            .write(RegistryWrite::update(id, &new, &old))
+            .await?;
+        if !matches!(result, RegistryWriteResult::Success(_)) {
+            return Err(failed("a domain", result));
+        }
+        moved(&format!("domain {name}: hearthAuthOnly on (every sign-in through Hearth)"));
+    }
+    mark_run(bp, HEARTH_ONLY_DONE_KEY).await
 }
 
 fn note_key(key: &[u8]) -> ValueClass {

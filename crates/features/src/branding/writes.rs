@@ -30,7 +30,6 @@ fn fields(inner: &ObjectInner) -> Vec<(Property, Option<&str>, fn(&str) -> Resul
             (Property::Logo, o.logo.as_deref(), logo::check),
             (Property::LogoDark, o.logo_dark.as_deref(), logo::check),
         ],
-        ObjectInner::OAuthClient(o) => vec![(Property::Logo, o.logo.as_deref(), logo::check)],
         _ => vec![],
     }
 }

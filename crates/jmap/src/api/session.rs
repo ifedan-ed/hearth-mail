@@ -93,15 +93,6 @@ impl SessionHandler for Server {
         )
         .await
         .caused_by(trc::location!())?;
-        // Hearth Mail: PK-19: whether adding a passkey would be refused
-        let passkey_settings = crate::hearth_mail::passkey::settings(self).await?;
-        let passkeys_allowed = access_token.has_permission(Permission::SysPasskeyCreate)
-            && crate::hearth_mail::passkey::allowed_for(
-                self,
-                &passkey_settings,
-                access_token.account_id(),
-            )
-            .await?;
         account.account_capabilities.append(
             Capability::HearthMail,
             Capabilities::HearthMail(HearthMailAccountCapabilities {
@@ -111,8 +102,6 @@ impl SessionHandler for Server {
                 ai_explain,
                 mail_sharing: sharing.mail_sharing,
                 add_accounts: sharing.add_accounts,
-                passkeys_allowed,
-                max_passkeys: passkey_settings.max_passkeys.clamp(1, 100),
             }),
         );
         // Hearth Mail: Fastmail's Masked Email API, for accounts that may hold masks

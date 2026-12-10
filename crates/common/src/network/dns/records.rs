@@ -6,7 +6,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-use crate::{Server, config::network::Pacc, network::dkim::generate_dkim_dns_record};
+use crate::{Server, network::dkim::generate_dkim_dns_record};
 use ahash::{AHashMap, AHashSet};
 use base64::{Engine, engine::general_purpose};
 use dns_update::{
@@ -481,30 +481,7 @@ impl Server {
     pub async fn get_pacc_for_domain(&self, domain_name: &str) -> trc::Result<String> {
         // Hearth Mail: legacy-protocols LP-7, LP-14a
         let off = self.legacy_off_for(domain_name).await?;
-        let pacc = &self.core.network.info.pacc[off.index()];
-        self.get_directory_for_domain(domain_name)
-            .await
-            .caused_by(trc::location!())
-            .map(|directory| {
-                directory
-                    .and_then(|directory| {
-                        directory
-                            .oidc_discovery_document()
-                            .map(|doc| pacc.build(&doc.url))
-                    })
-                    .unwrap_or_else(|| pacc.build(&self.core.network.http.url_https))
-            })
-    }
-}
-
-impl Pacc {
-    pub fn build(&self, endpoint: &str) -> String {
-        let mut response =
-            String::with_capacity(self.prefix.len() + self.suffix.len() + endpoint.len());
-        response.push_str(&self.prefix);
-        response.push_str(endpoint);
-        response.push_str(&self.suffix);
-        response
+        Ok(self.core.network.info.pacc[off.index()].clone())
     }
 }
 

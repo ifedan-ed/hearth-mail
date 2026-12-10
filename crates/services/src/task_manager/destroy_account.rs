@@ -118,8 +118,6 @@ async fn destroy_account(server: &Server, task: &TaskDestroyAccount) -> trc::Res
     )
     .await?;
 
-    // Hearth Mail: passkeys spec, PK-16: its passkeys and user handle go too
-    hearth_mail_features::passkey::forget_account(&server.core.storage.data, account_id).await?;
 
     // Remove archived items
     let mut batch = BatchBuilder::new();

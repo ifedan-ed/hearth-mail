@@ -13,7 +13,7 @@
 //! [MS-ASCMD] 2.2.1.1) gives the ActiveSync address, for domains this
 //! server serves.
 
-use crate::{Server, manager::application::Resource};
+use crate::{Server, manager::resource::Resource};
 use quick_xml::Reader;
 use quick_xml::XmlVersion;
 use quick_xml::escape::escape;

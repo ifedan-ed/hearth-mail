@@ -21,25 +21,24 @@ use common::{
     Server,
     auth::{
         AccessToken, Permissions,
-        credential::{ApiKey, AppPassword},
-        lockout::SignInGuard,
+        credential::ApiKey,
         permissions::BuildPermissions,
     },
     cache::invalidate::CacheInvalidationBuilder,
     ipc::CacheInvalidation,
     storage::encryption::{EncryptionMethod, parse_public_key},
 };
-use directory::core::secret::{SecretVerificationResult, hash_secret, verify_mfa_secret_hash};
+use directory::core::secret::hash_secret;
 use jmap_proto::{error::set::SetError, request::MaybeInvalid, types::state::State};
 use jmap_tools::{JsonPointer, JsonPointerItem, Key, Map, Value};
 use registry::{
     jmap::{IntoValue, JsonPointerPatch, MaybeUnpatched, RegistryJsonPatch, RegistryValue},
     schema::{
-        enums::{CredentialType, StorageQuota},
-        prelude::{MASKED_PASSWORD, Object, ObjectInner, ObjectType, Property},
+        enums::StorageQuota,
+        prelude::{Object, ObjectInner, ObjectType, Property},
         structs::{
-            Account, AccountPassword, AccountSettings, Credential, CredentialPermissions,
-            EncryptionAtRest, OtpAuth, PublicKey, SecondaryCredential,
+            Account, AccountSettings, Credential, CredentialPermissions, EncryptionAtRest,
+            PublicKey, SecondaryCredential,
         },
     },
     types::{datetime::UTCDateTime, id::ObjectId},
@@ -129,256 +128,14 @@ pub(crate) async fn account_set(
                 set.response.updated.append(id, None);
             }
         }
-        ObjectType::AccountPassword => {
-            if let Some(old_credential) = account.credentials.values_mut().find_map(|credential| {
-                if let Credential::Password(pass) = credential {
-                    Some(pass)
-                } else {
-                    None
-                }
-            }) {
-                'outer: for (id, value) in set.update.drain(..) {
-                    if id != Id::singleton() {
-                        set.response.not_updated.append(id, SetError::not_found());
-                    }
-
-                    let mut account_pass = AccountPassword {
-                        secret: None,
-                        current_secret: None,
-                        otp_auth: OtpAuth {
-                            otp_code: None,
-                            otp_url: if old_credential.otp_auth.is_some() {
-                                Some(MASKED_PASSWORD.to_string())
-                            } else {
-                                None
-                            },
-                        },
-                    };
-
-                    for (key, value) in value.into_expanded_object() {
-                        let ptr = match key {
-                            Key::Property(prop) => {
-                                JsonPointer::new(vec![JsonPointerItem::Key(Key::Property(prop))])
-                            }
-                            Key::Borrowed(other) => JsonPointer::parse(other),
-                            Key::Owned(other) => JsonPointer::parse(&other),
-                        };
-
-                        match account_pass
-                            .patch(JsonPointerPatch::new(&ptr).with_create(false), value)
-                        {
-                            Ok(MaybeUnpatched::Patched) => {}
-                            Ok(MaybeUnpatched::Unpatched { .. })
-                            | Ok(MaybeUnpatched::UnpatchedMany { .. }) => {
-                                set.response
-                                    .not_updated
-                                    .append(id, SetError::invalid_properties());
-                                continue 'outer;
-                            }
-                            Err(err) => {
-                                set.response.not_updated.append(id, err.into());
-                                continue 'outer;
-                            }
-                        }
-                    }
-
-                    let is_empty_secret = account_pass
-                        .secret
-                        .as_ref()
-                        .is_none_or(|secret| secret == MASKED_PASSWORD);
-                    let is_empty_otp = account_pass.otp_auth.otp_url.as_deref()
-                        == Some(MASKED_PASSWORD)
-                        || (account_pass.otp_auth.otp_url.is_none()
-                            && old_credential.otp_auth.is_none());
-                    if !is_empty_secret || !is_empty_otp {
-                        let user_provided_secret = if !is_empty_secret {
-                            account_pass.secret.as_ref().unwrap()
-                        } else {
-                            old_credential.secret.as_str()
-                        };
-                        if is_empty_otp {
-                            account_pass.otp_auth.otp_url = old_credential.otp_auth.clone();
-                        }
-
-                        // Password changes are not supported when using external directories
-                        if (user_provided_secret != old_credential.secret
-                            || account_pass.otp_auth.otp_url != old_credential.otp_auth)
-                            && set
-                                .server
-                                .domain_by_id(account.domain_id.document_id())
-                                .await?
-                                .and_then(|domain| {
-                                    set.server.get_directory_for_cached_domain(&domain)
-                                })
-                                .is_some()
-                        {
-                            set.response.not_updated.append(
-                                id,
-                                SetError::forbidden().with_description("Operation not allowed."),
-                            );
-                            continue 'outer;
-                        }
-
-                        if user_provided_secret != old_credential.secret
-                            || account_pass.otp_auth.otp_url != old_credential.otp_auth
-                        {
-                            if old_credential.secret.is_empty() {
-                                set.response.not_updated.append(
-                                        id,
-                                        SetError::forbidden().with_description(
-                                            "Cannot set a password or OTP auth on an account that doesn't have one.",
-                                        ),
-                                    );
-                                continue 'outer;
-                            }
-
-                            let current_otp_code = account_pass.otp_auth.otp_code;
-                            if let Some(current_secret) = account_pass.current_secret {
-                                match verify_mfa_secret_hash(
-                                    old_credential.otp_auth.as_deref(),
-                                    current_otp_code.as_deref(),
-                                    &old_credential.secret,
-                                    current_secret.as_ref(),
-                                )
-                                .await?
-                                {
-                                    SecretVerificationResult::Valid => {}
-                                    SecretVerificationResult::Invalid => {
-                                        let account = set.server.account(set.account_id).await?;
-                                        // Hearth Mail: a wrong current password
-                                        // counts as a wrong sign-in of the
-                                        // account (auth::lockout)
-                                        if SignInGuard::begin(
-                                            set.server,
-                                            account.name(),
-                                            set.remote_ip,
-                                        )
-                                        .await?
-                                        .failed(set.server)
-                                        .await?
-                                        {
-                                            return Err(trc::SecurityEvent::AuthenticationBan
-                                                .into_err()
-                                                .details(
-                                                    "Too many failed password change attempts.",
-                                                )
-                                                .ctx(trc::Key::RemoteIp, set.remote_ip)
-                                                .ctx(
-                                                    trc::Key::AccountName,
-                                                    account.name().to_string(),
-                                                ));
-                                        } else {
-                                            set.response.not_updated.append(
-                                                id,
-                                                SetError::forbidden().with_description(
-                                                    "Current secret is incorrect.",
-                                                ),
-                                            );
-                                            continue 'outer;
-                                        }
-                                    }
-                                    SecretVerificationResult::MissingMfaToken => {
-                                        set.response.not_updated.append(
-                                                id,
-                                                SetError::forbidden().with_description(
-                                                    "Current OTP code is required to change the password or OTP auth.",
-                                                ),
-                                            );
-                                        continue 'outer;
-                                    }
-                                }
-
-                                if user_provided_secret != old_credential.secret {
-                                    if let Err(err) =
-                                        set.server.is_secure_password(user_provided_secret, &[])
-                                    {
-                                        set.response.not_updated.append(
-                                            id,
-                                            SetError::invalid_properties()
-                                                .with_property(Property::Secret)
-                                                .with_description(err),
-                                        );
-                                        continue 'outer;
-                                    }
-
-                                    if let Some(expires_at) =
-                                        set.server.core.network.security.password_default_expiration
-                                    {
-                                        old_credential.expires_at =
-                                            Some(UTCDateTime::from_timestamp(
-                                                (now() + expires_at) as i64,
-                                            ));
-                                    } else if old_credential
-                                        .expires_at
-                                        .is_some_and(|exp| exp.timestamp() <= now() as i64)
-                                    {
-                                        old_credential.expires_at = None;
-                                    }
-
-                                    old_credential.secret = hash_secret(
-                                        set.server.core.network.security.password_hash_algorithm,
-                                        user_provided_secret.as_bytes().to_vec(),
-                                    )
-                                    .await
-                                    .caused_by(trc::location!())?;
-                                }
-
-                                if account_pass.otp_auth.otp_url != old_credential.otp_auth {
-                                    old_credential.otp_auth = account_pass.otp_auth.otp_url;
-                                }
-                            } else {
-                                set.response.not_updated.append(
-                                        id,
-                                        SetError::forbidden().with_description(
-                                            "Current secret must be provided to change the password or OTP auth.",
-                                        ),
-                                    );
-                                continue 'outer;
-                            }
-                        }
-                    }
-
-                    set.response.updated.append(id, None);
-                    break;
-                }
-            } else {
-                set.fail_all(
-                    SetError::forbidden()
-                        .with_description("Your account does not support password changes"),
-                );
-            }
-        }
-
-        ObjectType::AppPassword | ObjectType::ApiKey => {
+        ObjectType::ApiKey => {
             // Process creations
             if !set.create.is_empty() {
                 let account_cache = set.server.account(set.account_id).await?;
-                let app_pass_quota = set
-                    .server
-                    .object_quota(account_cache.object_quotas(), StorageQuota::MaxAppPasswords);
                 let api_key_quota = set
                     .server
                     .object_quota(account_cache.object_quotas(), StorageQuota::MaxApiKeys);
-                // Hearth Mail: an account the switch covers (hearthAuthOnly
-                // on its own domain or an alias's, auth::hearth) gets no new
-                // app password or API key, from any session: the switch
-                // honours this server's own credentials, so a new one would
-                // be a way to its mail without Hearth
-                if set
-                    .server
-                    .is_account_hearth_auth_only(set.account_id)
-                    .await?
-                {
-                    let refused = SetError::forbidden().with_description(
-                        "The account is on a domain that takes Hearth app passwords only \
-                         (hearthAuthOnly): no app password or API key is made for it here",
-                    );
-                    for (id, _) in set.create.drain() {
-                        set.response.not_created.append(id, refused.clone());
-                    }
-                }
                 let mut last_credential_id = 0;
-                let mut app_pass_total = 0;
                 let mut api_key_total = 0;
 
                 for credential in account.credentials.values() {
@@ -389,12 +146,13 @@ pub(crate) async fn account_set(
                                 last_credential_id = credential_id;
                             }
                         }
+                        // Hearth Mail: one stored from before every sign-in
+                        // went through Hearth keeps its number
                         Credential::AppPassword(c) => {
                             let credential_id = c.credential_id.id();
                             if credential_id > last_credential_id {
                                 last_credential_id = credential_id;
                             }
-                            app_pass_total += 1;
                         }
                         Credential::ApiKey(c) => {
                             let credential_id = c.credential_id.id();
@@ -432,61 +190,8 @@ pub(crate) async fn account_set(
                     }
 
                     // Validate credential
-                    match set.object_type {
-                        ObjectType::AppPassword => {
-                            if app_pass_total >= app_pass_quota {
-                                set.response.not_created.append(
-                                    id,
-                                    SetError::over_quota().with_description(format!(
-                                        "You have exceeded your quota of {} app passwords.",
-                                        app_pass_quota
-                                    )),
-                                );
-                                continue 'outer;
-                            }
-                            if let Err(err) =
-                                validate_credential_permissions(set.access_token, &credential)
-                            {
-                                set.response.not_created.append(id, err);
-                                continue 'outer;
-                            }
-
-                            // Assign id
-                            last_credential_id += 1;
-                            app_pass_total += 1;
-                            credential.credential_id = last_credential_id.into();
-
-                            // Generate App password and hash secret
-                            let app_pass = AppPassword::new(last_credential_id as u32);
-                            credential.secret = hash_secret(
-                                set.server.core.network.security.password_hash_algorithm,
-                                app_pass.secret.to_vec(),
-                            )
-                            .await
-                            .caused_by(trc::location!())?;
-
-                            // Add credential to account
-                            account
-                                .credentials
-                                .push(Credential::AppPassword(credential));
-
-                            set.response.created.insert(
-                                id,
-                                Value::Object(Map::from(vec![
-                                    (
-                                        Key::Property(Property::Id),
-                                        Value::Element(RegistryValue::Id(
-                                            last_credential_id.into(),
-                                        )),
-                                    ),
-                                    (
-                                        Key::Property(Property::Secret),
-                                        Value::Str(app_pass.build().into()),
-                                    ),
-                                ])),
-                            );
-                        }
-                        ObjectType::ApiKey => {
+                    {
+                        {
                             if api_key_total >= api_key_quota {
                                 set.response.not_created.append(
                                     id,
@@ -537,17 +242,17 @@ pub(crate) async fn account_set(
                                 ])),
                             );
                         }
-                        _ => unreachable!(),
                     }
                 }
             }
 
             // Process updates
             'outer: for (id, value) in set.update.drain(..) {
-                if let Some(mut old_credential) = account
-                    .credentials
-                    .values_mut()
-                    .find(|credential| credential.credential_id() == id)
+                if let Some(mut old_credential) =
+                    account.credentials.values_mut().find(|credential| {
+                        matches!(credential, Credential::ApiKey(_))
+                            && credential.credential_id() == id
+                    })
                 {
                     let mut credential = old_credential.clone();
                     let mut unpatched_properties = VecMap::new();
@@ -588,18 +293,14 @@ pub(crate) async fn account_set(
                     }
 
                     match (&mut credential, &mut old_credential) {
-                        (
-                            Credential::AppPassword(credential),
-                            Credential::AppPassword(old_credential),
-                        )
-                        | (Credential::ApiKey(credential), Credential::ApiKey(old_credential))
+                        (Credential::ApiKey(credential), Credential::ApiKey(old_credential))
                             if credential.secret != old_credential.secret =>
                         {
                             // Paranoid check, this is verified in the patch implementation
                             set.response.not_updated.append(
                                 id,
                                 SetError::forbidden().with_description(
-                                    "Cannot change the value of an app password or API key.",
+                                    "Cannot change the value of an API key.",
                                 ),
                             );
                             continue 'outer;
@@ -607,10 +308,8 @@ pub(crate) async fn account_set(
                         _ => {}
                     }
 
-                    if let Credential::AppPassword(new_sc) | Credential::ApiKey(new_sc) =
-                        &credential
-                        && let Credential::AppPassword(old_sc) | Credential::ApiKey(old_sc) =
-                            &*old_credential
+                    if let Credential::ApiKey(new_sc) = &credential
+                        && let Credential::ApiKey(old_sc) = &*old_credential
                         && old_sc.permissions != new_sc.permissions
                         && let Err(err) = validate_credential_permissions(set.access_token, new_sc)
                     {
@@ -633,20 +332,12 @@ pub(crate) async fn account_set(
                     .0
                     .inner
                     .iter_mut()
-                    .position(|c| c.value.credential_id() == id)
+                    .position(|c| {
+                        matches!(c.value, Credential::ApiKey(_)) && c.value.credential_id() == id
+                    })
                 {
-                    let credentials = &mut account.credentials.inner_mut().inner;
-                    if !matches!(credentials[idx].value, Credential::Password(_)) {
-                        credentials.remove(idx);
-                        set.response.destroyed.push(id);
-                    } else {
-                        set.response.not_destroyed.append(
-                            id,
-                            SetError::forbidden().with_description(
-                                "Users are not allowed to destroy their own credentials.",
-                            ),
-                        );
-                    }
+                    account.credentials.inner_mut().inner.remove(idx);
+                    set.response.destroyed.push(id);
                 } else {
                     set.response.not_destroyed.append(id, SetError::not_found());
                 }
@@ -761,63 +452,21 @@ pub(crate) async fn account_get(
 
             get.response.not_found.extend(ids.map(MaybeInvalid::Value));
         }
-        ObjectType::AccountPassword => {
-            let mut ids = get
-                .ids
-                .take()
-                .unwrap_or_else(|| vec![Id::singleton()])
-                .into_iter();
-
-            for id in ids.by_ref() {
-                if id == Id::singleton()
-                    && let Some(pass) = account.credentials.iter().find_map(|pass| {
-                        if let Credential::Password(pass) = pass {
-                            Some(pass)
-                        } else {
-                            None
-                        }
-                    })
-                {
-                    get.insert(
-                        id,
-                        AccountPassword {
-                            current_secret: None,
-                            otp_auth: OtpAuth {
-                                otp_code: None,
-                                otp_url: if pass.otp_auth.is_some() {
-                                    MASKED_PASSWORD.to_string().into()
-                                } else {
-                                    None
-                                },
-                            },
-                            secret: MASKED_PASSWORD.to_string().into(),
-                        }
-                        .into_value(),
-                    );
-                    break;
-                } else {
-                    get.not_found(id);
-                }
-            }
-
-            get.response.not_found.extend(ids.map(MaybeInvalid::Value));
-        }
-        ObjectType::ApiKey | ObjectType::AppPassword => {
+        ObjectType::ApiKey => {
             let mut ids = if let Some(ids) = get.ids.take() {
                 ids
             } else {
                 account
                     .credentials
                     .values()
+                    .filter(|credential| matches!(credential, Credential::ApiKey(_)))
                     .map(|credential| credential.credential_id())
                     .collect::<Vec<_>>()
             };
 
             for credential in account.credentials {
-                match (credential, get.object_type) {
-                    (Credential::AppPassword(pass), ObjectType::AppPassword)
-                    | (Credential::ApiKey(pass), ObjectType::ApiKey)
-                        if ids.contains(&pass.credential_id) =>
+                match credential {
+                    Credential::ApiKey(pass) if ids.contains(&pass.credential_id) =>
                     {
                         let id = pass.credential_id;
                         let mut credential = pass.into_value();
@@ -857,11 +506,6 @@ pub(crate) async fn credential_query(
             .details("Account not found."));
     };
 
-    let credential_type = match query.object_type {
-        ObjectType::AppPassword => CredentialType::AppPassword,
-        ObjectType::ApiKey => CredentialType::ApiKey,
-        _ => unreachable!(),
-    };
     let mut expires_at_filter = None;
 
     query
@@ -883,14 +527,8 @@ pub(crate) async fn credential_query(
 
     let mut matches = Vec::new();
     for credential in account.credentials.iter() {
-        if credential.object_type() == credential_type {
-            let (credential_id, expires_at) = match credential {
-                Credential::AppPassword(credential) => {
-                    (credential.credential_id, credential.expires_at)
-                }
-                Credential::ApiKey(credential) => (credential.credential_id, credential.expires_at),
-                _ => unreachable!(),
-            };
+        if let Credential::ApiKey(credential) = credential {
+            let (credential_id, expires_at) = (credential.credential_id, credential.expires_at);
             if expires_at_filter.is_none_or(|(op, filter_value)| {
                 expires_at.is_some_and(|expires_at| match op {
                     RegistryFilterOp::Equal => expires_at == filter_value,

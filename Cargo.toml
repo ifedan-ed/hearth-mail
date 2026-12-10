@@ -15,8 +15,6 @@ members = [
     "crates/smtp",
     "crates/managesieve",
     "crates/pop3",
-    "crates/scim-proto",
-    "crates/scim",
     "crates/spam-filter",
     "crates/nlp",
     "crates/store",

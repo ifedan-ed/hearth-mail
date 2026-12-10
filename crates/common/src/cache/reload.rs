@@ -17,7 +17,6 @@ use crate::{
     network::security::{BlockedIps, IpWithTtl},
 };
 use ahash::AHashMap;
-use directory::Directories;
 use registry::{
     schema::{prelude::ObjectType, structs::BlockedIp},
     types::{
@@ -98,15 +97,8 @@ impl Server {
                     *self.inner.data.blocked_ips.write() = blocked_ips;
                 }
             }
-            ObjectType::Application => {
-                self.inner.data.applications.reload(&mut bootstrap).await;
-                if bootstrap.errors.is_empty() {
-                    self.inner.data.applications.unpack_all(self, false).await;
-                }
-            }
             _ => {
                 // Load stores
-                let directory = Directories::build(&mut bootstrap).await;
                 let storage = &self.core.storage;
                 let storage = Storage {
                     registry: storage.registry.clone(),
@@ -117,8 +109,6 @@ impl Server {
                     tracing: storage.tracing.clone(),
                     memory: storage.memory.clone(),
                     coordinator: storage.coordinator.clone(),
-                    directory: directory.default_directory,
-                    directories: directory.directories,
                 };
 
                 // Hearth Mail: upstream swapped the core only when the whole build
@@ -314,8 +304,7 @@ const RELOAD_RESULTS: usize = 64;
 
 /// The reload a write to `object` calls for: the object to reload, or None
 /// when the running settings don't hold that object (accounts, domains and
-/// other data read as needed, stores, which take a restart, and objects with
-/// reload actions of their own, such as applications). Blocked IPs have a
+/// other data read as needed, and stores, which take a restart). Blocked IPs have a
 /// reload of their own; allowed IPs take the full one.
 pub fn write_reload_target(object: ObjectType) -> Option<ObjectType> {
     match object {
@@ -336,7 +325,6 @@ pub fn write_reload_target(object: ObjectType) -> Option<ObjectType> {
         | ObjectType::Cache
         | ObjectType::ClusterRole
         | ObjectType::DataRetention
-        | ObjectType::Directory
         | ObjectType::DkimReportSettings
         | ObjectType::DmarcReportSettings
         | ObjectType::DnsResolver
@@ -369,7 +357,6 @@ pub fn write_reload_target(object: ObjectType) -> Option<ObjectType> {
         | ObjectType::MtaTlsStrategy
         | ObjectType::MtaVirtualQueue
         | ObjectType::NetworkListener
-        | ObjectType::OidcProvider
         | ObjectType::ReportSettings
         | ObjectType::Search
         | ObjectType::Security

@@ -114,90 +114,6 @@ impl Account {
     }
 }
 
-impl ObjectImpl for AccountPassword {
-    const FLAGS: u64 = OBJ_SINGLETON;
-    const VERSION: u8 = 0;
-    const OBJECT: ObjectType = ObjectType::AccountPassword;
-
-    fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
-        let neb = errors.len();
-        if let Some(value) = &self.secret {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::Secret));
-            }
-        }
-        if let Some(value) = &self.current_secret {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::CurrentSecret));
-            }
-        }
-        let value = &self.otp_auth;
-        value.validate(errors);
-        errors.len() == neb
-    }
-
-    fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-}
-
-impl Pickle for AccountPassword {
-    fn pickle(&self, out: &mut Vec<u8>) {
-        self.secret.pickle(out);
-        self.current_secret.pickle(out);
-        self.otp_auth.pickle(out);
-    }
-
-    fn unpickle(stream: &mut crate::pickle::PickledStream<'_>) -> Option<Self> {
-        let mut this = Self::default();
-        this.secret = Pickle::unpickle(stream)?;
-        this.current_secret = Pickle::unpickle(stream)?;
-        this.otp_auth = Pickle::unpickle(stream)?;
-        Some(this)
-    }
-}
-
-impl Default for AccountPassword {
-    fn default() -> Self {
-        Self {
-            secret: Default::default(),
-            current_secret: Default::default(),
-            otp_auth: Default::default(),
-        }
-    }
-}
-
-impl IntoValue for AccountPassword {
-    fn into_value(self) -> JmapValue<'static> {
-        let mut map = jmap_tools::Map::with_capacity(5);
-        if self.secret.is_some() {
-            map.insert_unchecked(Property::Secret, secret_value(self.secret));
-        }
-        if self.current_secret.is_some() {
-            map.insert_unchecked(Property::CurrentSecret, secret_value(self.current_secret));
-        }
-        map.insert_unchecked(Property::OtpAuth, self.otp_auth.into_value());
-        JmapValue::Object(map)
-    }
-}
-
-impl RegistryJsonPropertyPatch for AccountPassword {
-    fn patch_property<'x>(
-        &mut self,
-        mut pointer: JsonPointerPatch<'_>,
-        value: JmapValue<'x>,
-    ) -> PatchResult<'x> {
-        match pointer.next_property() {
-            Some(Property::Secret) => self.secret.patch(pointer, value),
-            Some(Property::CurrentSecret) => self.current_secret.patch(pointer, value),
-            Some(Property::OtpAuth) => self.otp_auth.patch(pointer, value),
-            Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
-                property: Property::Type,
-                value,
-            }),
-            _ => Err(PatchError::new(pointer, "Invalid property")),
-        }
-    }
-}
-
 impl ObjectImpl for AccountSettings {
     const FLAGS: u64 = OBJ_SINGLETON;
     const VERSION: u8 = 0;
@@ -395,7 +311,6 @@ impl IntoValue for AcmeProvider {
         let mut map = jmap_tools::Map::with_capacity(12);
         map.insert_unchecked(Property::ChallengeType, self.challenge_type.into_value());
         map.insert_unchecked(Property::Contact, self.contact.into_value());
-        map.insert_unchecked(Property::Directory, self.directory.into_value());
         map.insert_unchecked(Property::AccountKey, secret_value(self.account_key));
         map.insert_unchecked(Property::AccountUri, self.account_uri.into_value());
         map.insert_unchecked(Property::RenewBefore, self.renew_before.into_value());
@@ -462,7 +377,6 @@ impl ObjectImpl for Action {
             Action::ReloadTlsCertificates => true,
             Action::ReloadLookupStores => true,
             Action::ReloadBlockedIps => true,
-            Action::UpdateApps => true,
             Action::TroubleshootDmarc(inner) => inner.validate(errors),
             Action::ClassifySpam(inner) => inner.validate(errors),
             Action::InvalidateCaches => true,
@@ -496,9 +410,6 @@ impl Pickle for Action {
             Action::ReloadBlockedIps => {
                 3u16.pickle(out);
             }
-            Action::UpdateApps => {
-                4u16.pickle(out);
-            }
             Action::TroubleshootDmarc(inner) => {
                 5u16.pickle(out);
                 inner.pickle(out);
@@ -528,7 +439,6 @@ impl Pickle for Action {
             1 => Some(Action::ReloadTlsCertificates),
             2 => Some(Action::ReloadLookupStores),
             3 => Some(Action::ReloadBlockedIps),
-            4 => Some(Action::UpdateApps),
             5 => Pickle::unpickle(stream).map(Action::TroubleshootDmarc),
             6 => Pickle::unpickle(stream).map(Action::ClassifySpam),
             7 => Some(Action::InvalidateCaches),
@@ -564,11 +474,6 @@ impl IntoValue for Action {
             Action::ReloadBlockedIps => {
                 let mut obj = jmap_tools::Map::new();
                 obj.insert_unchecked(Property::Type, JmapValue::Str("ReloadBlockedIps".into()));
-                JmapValue::Object(obj)
-            }
-            Action::UpdateApps => {
-                let mut obj = jmap_tools::Map::new();
-                obj.insert_unchecked(Property::Type, JmapValue::Str("UpdateApps".into()));
                 JmapValue::Object(obj)
             }
             Action::TroubleshootDmarc(obj) => {
@@ -624,7 +529,6 @@ impl RegistryJsonPatch for Action {
                 ActionType::ReloadTlsCertificates => *self = Action::ReloadTlsCertificates,
                 ActionType::ReloadLookupStores => *self = Action::ReloadLookupStores,
                 ActionType::ReloadBlockedIps => *self = Action::ReloadBlockedIps,
-                ActionType::UpdateApps => *self = Action::UpdateApps,
                 ActionType::TroubleshootDmarc => {
                     *self = Action::TroubleshootDmarc(Default::default())
                 }
@@ -640,7 +544,6 @@ impl RegistryJsonPatch for Action {
             Action::ReloadTlsCertificates => pointer.assert_eof(),
             Action::ReloadLookupStores => pointer.assert_eof(),
             Action::ReloadBlockedIps => pointer.assert_eof(),
-            Action::UpdateApps => pointer.assert_eof(),
             Action::TroubleshootDmarc(inner) => inner.patch(pointer, value),
             Action::ClassifySpam(inner) => inner.patch(pointer, value),
             Action::InvalidateCaches => pointer.assert_eof(),
@@ -658,7 +561,6 @@ impl Action {
             Action::ReloadTlsCertificates => ActionType::ReloadTlsCertificates,
             Action::ReloadLookupStores => ActionType::ReloadLookupStores,
             Action::ReloadBlockedIps => ActionType::ReloadBlockedIps,
-            Action::UpdateApps => ActionType::UpdateApps,
             Action::TroubleshootDmarc(_) => ActionType::TroubleshootDmarc,
             Action::ClassifySpam(_) => ActionType::ClassifySpam,
             Action::InvalidateCaches => ActionType::InvalidateCaches,
@@ -1426,247 +1328,6 @@ impl RegistryJsonPropertyPatch for ApiKey {
             Some(Property::ExpiresAt) => self.expires_at.patch(pointer, value),
             Some(Property::Permissions) => self.permissions.patch(pointer, value),
             Some(Property::AllowedIps) => self.allowed_ips.patch(pointer, value),
-            Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
-                property: Property::Type,
-                value,
-            }),
-            _ => Err(PatchError::new(pointer, "Invalid property")),
-        }
-    }
-}
-
-impl ObjectImpl for AppPassword {
-    const FLAGS: u64 = 0;
-    const VERSION: u8 = 0;
-    const OBJECT: ObjectType = ObjectType::AppPassword;
-
-    fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
-        let neb = errors.len();
-        let value = &self.description;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::Description));
-        }
-        let value = &self.secret;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::Secret));
-        }
-        let value = &self.created_at;
-        if !value.is_valid() {
-            errors.push(ValidationError::invalid(Property::CreatedAt, value));
-        }
-        if let Some(value) = &self.expires_at {
-            if !value.is_valid() {
-                errors.push(ValidationError::invalid(Property::ExpiresAt, value));
-            }
-        }
-        let value = &self.permissions;
-        value.validate(errors);
-        let value = &self.allowed_ips;
-        for value in value.iter() {
-            if !value.is_valid() {
-                errors.push(ValidationError::invalid(Property::AllowedIps, value));
-            }
-        }
-        errors.len() == neb
-    }
-
-    fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-}
-
-impl Pickle for AppPassword {
-    fn pickle(&self, out: &mut Vec<u8>) {
-        self.description.pickle(out);
-        self.secret.pickle(out);
-        self.created_at.pickle(out);
-        self.expires_at.pickle(out);
-        self.permissions.pickle(out);
-        self.allowed_ips.pickle(out);
-    }
-
-    fn unpickle(stream: &mut crate::pickle::PickledStream<'_>) -> Option<Self> {
-        let mut this = Self::default();
-        this.description = Pickle::unpickle(stream)?;
-        this.secret = Pickle::unpickle(stream)?;
-        this.created_at = Pickle::unpickle(stream)?;
-        this.expires_at = Pickle::unpickle(stream)?;
-        this.permissions = Pickle::unpickle(stream)?;
-        this.allowed_ips = Pickle::unpickle(stream)?;
-        Some(this)
-    }
-}
-
-impl Default for AppPassword {
-    fn default() -> Self {
-        Self {
-            description: Default::default(),
-            secret: Default::default(),
-            created_at: Default::default(),
-            expires_at: Default::default(),
-            permissions: Default::default(),
-            allowed_ips: Default::default(),
-        }
-    }
-}
-
-impl IntoValue for AppPassword {
-    fn into_value(self) -> JmapValue<'static> {
-        let mut map = jmap_tools::Map::with_capacity(8);
-        map.insert_unchecked(Property::Description, self.description.into_value());
-        map.insert_unchecked(Property::Secret, secret_value(self.secret));
-        map.insert_unchecked(Property::CreatedAt, self.created_at.into_value());
-        map.insert_unchecked(Property::ExpiresAt, self.expires_at.into_value());
-        map.insert_unchecked(Property::Permissions, self.permissions.into_value());
-        map.insert_unchecked(Property::AllowedIps, self.allowed_ips.into_value());
-        JmapValue::Object(map)
-    }
-}
-
-impl RegistryJsonPropertyPatch for AppPassword {
-    fn patch_property<'x>(
-        &mut self,
-        mut pointer: JsonPointerPatch<'_>,
-        value: JmapValue<'x>,
-    ) -> PatchResult<'x> {
-        match pointer.next_property() {
-            Some(Property::Description) => self.description.patch(pointer, value),
-            Some(Property::Secret) => pointer.assert_server_set(),
-            Some(Property::CreatedAt) => pointer.assert_server_set(),
-            Some(Property::ExpiresAt) => self.expires_at.patch(pointer, value),
-            Some(Property::Permissions) => self.permissions.patch(pointer, value),
-            Some(Property::AllowedIps) => self.allowed_ips.patch(pointer, value),
-            Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
-                property: Property::Type,
-                value,
-            }),
-            _ => Err(PatchError::new(pointer, "Invalid property")),
-        }
-    }
-}
-
-impl ObjectImpl for Application {
-    const FLAGS: u64 = 0;
-    const VERSION: u8 = 1;
-    const OBJECT: ObjectType = ObjectType::Application;
-
-    fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
-        let neb = errors.len();
-        let value = &self.description;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::Description));
-        }
-        let value = &self.resource_url;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::ResourceUrl));
-        }
-        let value = &self.url_prefix;
-        for value in value.iter() {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::UrlPrefix));
-            }
-        }
-        if value.len() < 1 {
-            errors.push(ValidationError::min_items(Property::UrlPrefix, 1));
-        }
-        if let Some(value) = &self.unpack_directory {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::UnpackDirectory));
-            }
-        }
-        if let Some(value) = &self.oauth_client_id {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::OauthClientId));
-            }
-        }
-        errors.len() == neb
-    }
-
-    fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-}
-
-impl Pickle for Application {
-    fn pickle(&self, out: &mut Vec<u8>) {
-        self.enabled.pickle(out);
-        self.description.pickle(out);
-        self.resource_url.pickle(out);
-        self.url_prefix.pickle(out);
-        self.auto_update_frequency.pickle(out);
-        self.unpack_directory.pickle(out);
-        self.oauth_client_id.pickle(out);
-    }
-
-    fn unpickle(stream: &mut crate::pickle::PickledStream<'_>) -> Option<Self> {
-        let mut this = Self::default();
-        this.enabled = Pickle::unpickle(stream)?;
-        this.description = Pickle::unpickle(stream)?;
-        this.resource_url = Pickle::unpickle(stream)?;
-        this.url_prefix = Pickle::unpickle(stream)?;
-        this.auto_update_frequency = Pickle::unpickle(stream)?;
-        this.unpack_directory = Pickle::unpickle(stream)?;
-        if stream.version() >= 1 {
-            this.oauth_client_id = Pickle::unpickle(stream)?;
-        }
-        Some(this)
-    }
-}
-
-impl Default for Application {
-    fn default() -> Self {
-        Self {
-            enabled: true,
-            description: Default::default(),
-            resource_url: Default::default(),
-            url_prefix: Default::default(),
-            auto_update_frequency: Duration::from_millis(7776000000),
-            unpack_directory: Default::default(),
-            oauth_client_id: Default::default(),
-        }
-    }
-}
-
-impl IntoValue for Application {
-    fn into_value(self) -> JmapValue<'static> {
-        let mut map = jmap_tools::Map::with_capacity(9);
-        map.insert_unchecked(Property::Enabled, self.enabled.into_value());
-        map.insert_unchecked(Property::Description, self.description.into_value());
-        map.insert_unchecked(Property::ResourceUrl, self.resource_url.into_value());
-        map.insert_unchecked(Property::UrlPrefix, self.url_prefix.into_value());
-        map.insert_unchecked(
-            Property::AutoUpdateFrequency,
-            self.auto_update_frequency.into_value(),
-        );
-        map.insert_unchecked(
-            Property::UnpackDirectory,
-            self.unpack_directory.into_value(),
-        );
-        map.insert_unchecked(Property::OauthClientId, self.oauth_client_id.into_value());
-        JmapValue::Object(map)
-    }
-}
-
-impl RegistryJsonPropertyPatch for Application {
-    fn patch_property<'x>(
-        &mut self,
-        mut pointer: JsonPointerPatch<'_>,
-        value: JmapValue<'x>,
-    ) -> PatchResult<'x> {
-        match pointer.next_property() {
-            Some(Property::Enabled) => self.enabled.patch(pointer, value),
-            Some(Property::Description) => self
-                .description
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::ResourceUrl) => self
-                .resource_url
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::UrlPrefix) => self
-                .url_prefix
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::AutoUpdateFrequency) => self.auto_update_frequency.patch(pointer, value),
-            Some(Property::UnpackDirectory) => self
-                .unpack_directory
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::OauthClientId) => self
-                .oauth_client_id
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
             Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
                 property: Property::Type,
                 value,
@@ -2792,11 +2453,6 @@ impl ObjectImpl for Authentication {
 
     fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
         let neb = errors.len();
-        if let Some(value) = &self.directory_id {
-            if !value.is_valid() {
-                errors.push(ValidationError::required(Property::DirectoryId));
-            }
-        }
         let value = &self.default_user_role_ids;
         for value in value.iter() {
             if !value.is_valid() {
@@ -2838,33 +2494,15 @@ impl ObjectImpl for Authentication {
                 1000,
             ));
         }
-        if let Some(value) = &self.max_app_passwords {
-            if *value < 1 {
-                errors.push(ValidationError::min_value(Property::MaxAppPasswords, 1));
-            }
-        }
         if let Some(value) = &self.max_api_keys {
             if *value < 1 {
                 errors.push(ValidationError::min_value(Property::MaxApiKeys, 1));
             }
         }
-        if let Some(value) = &self.passkey_rp_id {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::PasskeyRpId));
-            }
-        }
-        let value = &self.max_passkeys;
-        if *value < 1 {
-            errors.push(ValidationError::min_value(Property::MaxPasskeys, 1));
-        }
-        if *value > 100 {
-            errors.push(ValidationError::max_value(Property::MaxPasskeys, 100));
-        }
         errors.len() == neb
     }
 
     fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-        i.foreign_key(ObjectType::Directory, self.directory_id, None);
         for id in self.default_user_role_ids.iter() {
             i.foreign_key(ObjectType::Role, Some(*id), None);
         }
@@ -2948,7 +2586,6 @@ impl Default for Authentication {
 impl IntoValue for Authentication {
     fn into_value(self) -> JmapValue<'static> {
         let mut map = jmap_tools::Map::with_capacity(17);
-        map.insert_unchecked(Property::DirectoryId, self.directory_id.into_value());
         map.insert_unchecked(
             Property::DefaultUserRoleIds,
             self.default_user_role_ids.into_value(),
@@ -2985,17 +2622,7 @@ impl IntoValue for Authentication {
             Property::PasswordDefaultExpiry,
             self.password_default_expiry.into_value(),
         );
-        map.insert_unchecked(
-            Property::MaxAppPasswords,
-            self.max_app_passwords.into_value(),
-        );
         map.insert_unchecked(Property::MaxApiKeys, self.max_api_keys.into_value());
-        map.insert_unchecked(
-            Property::PasskeysAllowed,
-            self.passkeys_allowed.into_value(),
-        );
-        map.insert_unchecked(Property::PasskeyRpId, self.passkey_rp_id.into_value());
-        map.insert_unchecked(Property::MaxPasskeys, self.max_passkeys.into_value());
         JmapValue::Object(map)
     }
 }
@@ -3007,7 +2634,6 @@ impl RegistryJsonPropertyPatch for Authentication {
         value: JmapValue<'x>,
     ) -> PatchResult<'x> {
         match pointer.next_property() {
-            Some(Property::DirectoryId) => self.directory_id.patch(pointer, value),
             Some(Property::DefaultUserRoleIds) => self.default_user_role_ids.patch(pointer, value),
             Some(Property::DefaultGroupRoleIds) => {
                 self.default_group_role_ids.patch(pointer, value)
@@ -3027,11 +2653,7 @@ impl RegistryJsonPropertyPatch for Authentication {
             Some(Property::PasswordDefaultExpiry) => {
                 self.password_default_expiry.patch(pointer, value)
             }
-            Some(Property::MaxAppPasswords) => self.max_app_passwords.patch(pointer, value),
             Some(Property::MaxApiKeys) => self.max_api_keys.patch(pointer, value),
-            Some(Property::PasskeysAllowed) => self.passkeys_allowed.patch(pointer, value),
-            Some(Property::PasskeyRpId) => self.passkey_rp_id.patch(pointer, value),
-            Some(Property::MaxPasskeys) => self.max_passkeys.patch(pointer, value),
             Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
                 property: Property::Type,
                 value,
@@ -3587,8 +3209,9 @@ impl RegistryJsonPropertyPatch for BlockedIp {
 impl ObjectImpl for Bootstrap {
     const FLAGS: u64 = OBJ_SINGLETON;
     // Hearth Mail: 2, as x:Directory: OidcDirectory gained fields at version 2
-    // of both. 3, as x:Tracer: a Log tracer's format (#456)
-    const VERSION: u8 = 3;
+    // of both. 3, as x:Tracer: a Log tracer's format (#456). 4: the directory
+    // choice went with external directories (2026-12-10)
+    const VERSION: u8 = 4;
     const OBJECT: ObjectType = ObjectType::Bootstrap;
 
     fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
@@ -3608,8 +3231,6 @@ impl ObjectImpl for Bootstrap {
         let value = &self.search_store;
         value.validate(errors);
         let value = &self.in_memory_store;
-        value.validate(errors);
-        let value = &self.directory;
         value.validate(errors);
         let value = &self.tracer;
         value.validate(errors);
@@ -3631,7 +3252,6 @@ impl Pickle for Bootstrap {
         self.blob_store.pickle(out);
         self.search_store.pickle(out);
         self.in_memory_store.pickle(out);
-        self.directory.pickle(out);
         self.tracer.pickle(out);
         self.dns_server.pickle(out);
     }
@@ -3646,7 +3266,6 @@ impl Pickle for Bootstrap {
         this.blob_store = Pickle::unpickle(stream)?;
         this.search_store = Pickle::unpickle(stream)?;
         this.in_memory_store = Pickle::unpickle(stream)?;
-        this.directory = Pickle::unpickle(stream)?;
         this.tracer = Pickle::unpickle(stream)?;
         this.dns_server = Pickle::unpickle(stream)?;
         Some(this)
@@ -3667,7 +3286,6 @@ impl Default for Bootstrap {
             blob_store: BlobStore::Default,
             search_store: SearchStore::Default,
             in_memory_store: InMemoryStore::Default,
-            directory: DirectoryBootstrap::Internal,
             tracer: Tracer::Log(TracerLog {
                 path: "/var/log/hearth-mail/".to_string(),
                 ..Default::default()
@@ -3694,7 +3312,6 @@ impl IntoValue for Bootstrap {
         map.insert_unchecked(Property::BlobStore, self.blob_store.into_value());
         map.insert_unchecked(Property::SearchStore, self.search_store.into_value());
         map.insert_unchecked(Property::InMemoryStore, self.in_memory_store.into_value());
-        map.insert_unchecked(Property::Directory, self.directory.into_value());
         map.insert_unchecked(Property::Tracer, self.tracer.into_value());
         map.insert_unchecked(Property::DnsServer, self.dns_server.into_value());
         JmapValue::Object(map)
@@ -3718,7 +3335,6 @@ impl RegistryJsonPropertyPatch for Bootstrap {
             Some(Property::BlobStore) => self.blob_store.patch(pointer, value),
             Some(Property::SearchStore) => self.search_store.patch(pointer, value),
             Some(Property::InMemoryStore) => self.in_memory_store.patch(pointer, value),
-            Some(Property::Directory) => self.directory.patch(pointer, value),
             Some(Property::Tracer) => self.tracer.patch(pointer, value),
             Some(Property::DnsServer) => self.dns_server.patch(pointer, value),
             Some(Property::Username) => pointer.assert_server_set(),
@@ -6108,249 +5724,6 @@ impl RegistryJsonPropertyPatch for DeliveryError {
                 value,
             }),
             _ => Err(PatchError::new(pointer, "Invalid property")),
-        }
-    }
-}
-
-impl ObjectImpl for Directory {
-    const FLAGS: u64 = OBJ_FILTER_TENANT;
-    // Hearth Mail: 2, as x:Bootstrap: OidcDirectory gained fields at version 2
-    // of both
-    const VERSION: u8 = 2;
-    const OBJECT: ObjectType = ObjectType::Directory;
-
-    fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
-        match self {
-            Directory::Ldap(inner) => inner.validate(errors),
-            Directory::Sql(inner) => inner.validate(errors),
-            Directory::Oidc(inner) => inner.validate(errors),
-        }
-    }
-
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-        match self {
-            Directory::Ldap(object) => {
-                object.index(i);
-            }
-            Directory::Sql(object) => {
-                object.index(i);
-            }
-            Directory::Oidc(object) => {
-                object.index(i);
-            }
-        }
-    }
-}
-
-impl Default for Directory {
-    fn default() -> Self {
-        Directory::Ldap(Default::default())
-    }
-}
-
-impl Pickle for Directory {
-    fn pickle(&self, out: &mut Vec<u8>) {
-        match self {
-            Directory::Ldap(inner) => {
-                0u16.pickle(out);
-                inner.pickle(out);
-            }
-            Directory::Sql(inner) => {
-                1u16.pickle(out);
-                inner.pickle(out);
-            }
-            Directory::Oidc(inner) => {
-                2u16.pickle(out);
-                inner.pickle(out);
-            }
-        }
-    }
-
-    fn unpickle(stream: &mut crate::pickle::PickledStream<'_>) -> Option<Self> {
-        match u16::unpickle(stream)? {
-            0 => Pickle::unpickle(stream).map(Directory::Ldap),
-            1 => Pickle::unpickle(stream).map(Directory::Sql),
-            2 => Pickle::unpickle(stream).map(Directory::Oidc),
-            _ => None,
-        }
-    }
-}
-
-impl IntoValue for Directory {
-    fn into_value(self) -> JmapValue<'static> {
-        match self {
-            Directory::Ldap(obj) => {
-                let mut obj = obj.into_value();
-                obj.as_object_mut()
-                    .unwrap()
-                    .insert_unchecked(Property::Type, JmapValue::Str("Ldap".into()));
-                obj
-            }
-            Directory::Sql(obj) => {
-                let mut obj = obj.into_value();
-                obj.as_object_mut()
-                    .unwrap()
-                    .insert_unchecked(Property::Type, JmapValue::Str("Sql".into()));
-                obj
-            }
-            Directory::Oidc(obj) => {
-                let mut obj = obj.into_value();
-                obj.as_object_mut()
-                    .unwrap()
-                    .insert_unchecked(Property::Type, JmapValue::Str("Oidc".into()));
-                obj
-            }
-        }
-    }
-}
-
-impl RegistryJsonPatch for Directory {
-    fn patch<'x>(
-        &mut self,
-        pointer: JsonPointerPatch<'_>,
-        value: JmapValue<'x>,
-    ) -> PatchResult<'x> {
-        if !pointer.has_next() {
-            match object_type(&pointer, &value)? {
-                DirectoryType::Ldap => *self = Directory::Ldap(Default::default()),
-                DirectoryType::Sql => *self = Directory::Sql(Default::default()),
-                DirectoryType::Oidc => *self = Directory::Oidc(Default::default()),
-            }
-        }
-        match self {
-            Directory::Ldap(inner) => inner.patch(pointer, value),
-            Directory::Sql(inner) => inner.patch(pointer, value),
-            Directory::Oidc(inner) => inner.patch(pointer, value),
-        }
-    }
-}
-
-impl Directory {
-    pub fn object_type(&self) -> DirectoryType {
-        match self {
-            Directory::Ldap(_) => DirectoryType::Ldap,
-            Directory::Sql(_) => DirectoryType::Sql,
-            Directory::Oidc(_) => DirectoryType::Oidc,
-        }
-    }
-}
-
-impl DirectoryBootstrap {
-    fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
-        match self {
-            DirectoryBootstrap::Internal => true,
-            DirectoryBootstrap::Ldap(inner) => inner.validate(errors),
-            DirectoryBootstrap::Sql(inner) => inner.validate(errors),
-            DirectoryBootstrap::Oidc(inner) => inner.validate(errors),
-        }
-    }
-}
-
-impl Default for DirectoryBootstrap {
-    fn default() -> Self {
-        DirectoryBootstrap::Internal
-    }
-}
-
-impl Pickle for DirectoryBootstrap {
-    fn pickle(&self, out: &mut Vec<u8>) {
-        match self {
-            DirectoryBootstrap::Internal => {
-                0u16.pickle(out);
-            }
-            DirectoryBootstrap::Ldap(inner) => {
-                1u16.pickle(out);
-                inner.pickle(out);
-            }
-            DirectoryBootstrap::Sql(inner) => {
-                2u16.pickle(out);
-                inner.pickle(out);
-            }
-            DirectoryBootstrap::Oidc(inner) => {
-                3u16.pickle(out);
-                inner.pickle(out);
-            }
-        }
-    }
-
-    fn unpickle(stream: &mut crate::pickle::PickledStream<'_>) -> Option<Self> {
-        match u16::unpickle(stream)? {
-            0 => Some(DirectoryBootstrap::Internal),
-            1 => Pickle::unpickle(stream).map(DirectoryBootstrap::Ldap),
-            2 => Pickle::unpickle(stream).map(DirectoryBootstrap::Sql),
-            3 => Pickle::unpickle(stream).map(DirectoryBootstrap::Oidc),
-            _ => None,
-        }
-    }
-}
-
-impl IntoValue for DirectoryBootstrap {
-    fn into_value(self) -> JmapValue<'static> {
-        match self {
-            DirectoryBootstrap::Internal => {
-                let mut obj = jmap_tools::Map::new();
-                obj.insert_unchecked(Property::Type, JmapValue::Str("Internal".into()));
-                JmapValue::Object(obj)
-            }
-            DirectoryBootstrap::Ldap(obj) => {
-                let mut obj = obj.into_value();
-                obj.as_object_mut()
-                    .unwrap()
-                    .insert_unchecked(Property::Type, JmapValue::Str("Ldap".into()));
-                obj
-            }
-            DirectoryBootstrap::Sql(obj) => {
-                let mut obj = obj.into_value();
-                obj.as_object_mut()
-                    .unwrap()
-                    .insert_unchecked(Property::Type, JmapValue::Str("Sql".into()));
-                obj
-            }
-            DirectoryBootstrap::Oidc(obj) => {
-                let mut obj = obj.into_value();
-                obj.as_object_mut()
-                    .unwrap()
-                    .insert_unchecked(Property::Type, JmapValue::Str("Oidc".into()));
-                obj
-            }
-        }
-    }
-}
-
-impl RegistryJsonPatch for DirectoryBootstrap {
-    fn patch<'x>(
-        &mut self,
-        pointer: JsonPointerPatch<'_>,
-        value: JmapValue<'x>,
-    ) -> PatchResult<'x> {
-        if !pointer.has_next() {
-            match object_type(&pointer, &value)? {
-                DirectoryBootstrapType::Internal => *self = DirectoryBootstrap::Internal,
-                DirectoryBootstrapType::Ldap => {
-                    *self = DirectoryBootstrap::Ldap(Default::default())
-                }
-                DirectoryBootstrapType::Sql => *self = DirectoryBootstrap::Sql(Default::default()),
-                DirectoryBootstrapType::Oidc => {
-                    *self = DirectoryBootstrap::Oidc(Default::default())
-                }
-            }
-        }
-        match self {
-            DirectoryBootstrap::Internal => pointer.assert_eof(),
-            DirectoryBootstrap::Ldap(inner) => inner.patch(pointer, value),
-            DirectoryBootstrap::Sql(inner) => inner.patch(pointer, value),
-            DirectoryBootstrap::Oidc(inner) => inner.patch(pointer, value),
-        }
-    }
-}
-
-impl DirectoryBootstrap {
-    pub fn object_type(&self) -> DirectoryBootstrapType {
-        match self {
-            DirectoryBootstrap::Internal => DirectoryBootstrapType::Internal,
-            DirectoryBootstrap::Ldap(_) => DirectoryBootstrapType::Ldap,
-            DirectoryBootstrap::Sql(_) => DirectoryBootstrapType::Sql,
-            DirectoryBootstrap::Oidc(_) => DirectoryBootstrapType::Oidc,
         }
     }
 }
@@ -19074,11 +18447,6 @@ impl ObjectImpl for Domain {
                 errors.push(ValidationError::required(Property::MemberTenantId));
             }
         }
-        if let Some(value) = &self.directory_id {
-            if !value.is_valid() {
-                errors.push(ValidationError::required(Property::DirectoryId));
-            }
-        }
         if let Some(value) = &self.catch_all_address {
             if value.is_empty() {
                 errors.push(ValidationError::required(Property::CatchAllAddress));
@@ -19117,7 +18485,6 @@ impl ObjectImpl for Domain {
         if let Some(value) = &self.member_tenant_id {
             i.search(Property::MemberTenantId, value);
         }
-        i.foreign_key(ObjectType::Directory, self.directory_id, None);
     }
 }
 
@@ -19208,7 +18575,7 @@ impl Default for Domain {
             unverified_names: Default::default(),
             verification_token: None,
             published_records: Default::default(),
-            hearth_auth_only: false,
+            hearth_auth_only: true,
             certificate_management: Default::default(),
             dkim_management: Default::default(),
             dns_management: Default::default(),
@@ -19234,17 +18601,12 @@ impl IntoValue for Domain {
         map.insert_unchecked(Property::Logo, self.logo.into_value());
         map.insert_unchecked(Property::LogoDark, self.logo_dark.into_value());
         map.insert_unchecked(
-            Property::PasskeysAllowed,
-            self.passkeys_allowed.into_value(),
-        );
-        map.insert_unchecked(
             Property::CertificateManagement,
             self.certificate_management.into_value(),
         );
         map.insert_unchecked(Property::DkimManagement, self.dkim_management.into_value());
         map.insert_unchecked(Property::DnsManagement, self.dns_management.into_value());
         map.insert_unchecked(Property::MemberTenantId, self.member_tenant_id.into_value());
-        map.insert_unchecked(Property::DirectoryId, self.directory_id.into_value());
         map.insert_unchecked(
             Property::CatchAllAddress,
             self.catch_all_address.into_value(),
@@ -19254,10 +18616,6 @@ impl IntoValue for Domain {
         map.insert_unchecked(
             Property::ReportAddressUri,
             self.report_address_uri.into_value(),
-        );
-        map.insert_unchecked(
-            Property::AllowScimProvisioning,
-            self.allow_scim_provisioning.into_value(),
         );
         map.insert_unchecked(
             Property::UnverifiedNames,
@@ -19294,7 +18652,6 @@ impl RegistryJsonPropertyPatch for Domain {
             Some(Property::Description) => self.description.patch(pointer, value),
             Some(Property::Logo) => self.logo.patch(pointer, value),
             Some(Property::LogoDark) => self.logo_dark.patch(pointer, value),
-            Some(Property::PasskeysAllowed) => self.passkeys_allowed.patch(pointer, value),
             Some(Property::CertificateManagement) => {
                 self.certificate_management.patch(pointer, value)
             }
@@ -19304,7 +18661,6 @@ impl RegistryJsonPropertyPatch for Domain {
             Some(Property::MemberTenantId) => self
                 .member_tenant_id
                 .patch(pointer.assert_can_set_tenant()?, value),
-            Some(Property::DirectoryId) => self.directory_id.patch(pointer, value),
             Some(Property::CatchAllAddress) => self
                 .catch_all_address
                 .patch(pointer.with_validators(&[StringValidator::Email]), value),
@@ -19313,9 +18669,6 @@ impl RegistryJsonPropertyPatch for Domain {
             Some(Property::ReportAddressUri) => self
                 .report_address_uri
                 .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::AllowScimProvisioning) => {
-                self.allow_scim_provisioning.patch(pointer, value)
-            }
             // Hearth Mail: MT-24: what a tenant may change here is checked on save
             Some(Property::UnverifiedNames) => self
                 .unverified_names
@@ -22981,331 +22334,6 @@ impl RegistryJsonPropertyPatch for KafkaCoordinator {
                 .patch(pointer.with_validators(&[StringValidator::Trim]), value),
             Some(Property::TimeoutMessage) => self.timeout_message.patch(pointer, value),
             Some(Property::TimeoutSession) => self.timeout_session.patch(pointer, value),
-            Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
-                property: Property::Type,
-                value,
-            }),
-            _ => Err(PatchError::new(pointer, "Invalid property")),
-        }
-    }
-}
-
-impl LdapDirectory {
-    fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
-        let neb = errors.len();
-        let value = &self.description;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::Description));
-        }
-        let value = &self.url;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::Url));
-        }
-        let value = &self.base_dn;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::BaseDn));
-        }
-        if let Some(value) = &self.bind_dn {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::BindDn));
-            }
-        }
-        let value = &self.bind_secret;
-        value.validate(errors);
-        let value = &self.filter_login;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::FilterLogin));
-        }
-        let value = &self.filter_mailbox;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::FilterMailbox));
-        }
-        if let Some(value) = &self.filter_member_of {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::FilterMemberOf));
-            }
-        }
-        let value = &self.attr_class;
-        for value in value.iter() {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::AttrClass));
-            }
-        }
-        let value = &self.attr_description;
-        for value in value.iter() {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::AttrDescription));
-            }
-        }
-        let value = &self.attr_email;
-        for value in value.iter() {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::AttrEmail));
-            }
-        }
-        let value = &self.attr_email_alias;
-        for value in value.iter() {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::AttrEmailAlias));
-            }
-        }
-        let value = &self.attr_member_of;
-        for value in value.iter() {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::AttrMemberOf));
-            }
-        }
-        let value = &self.attr_secret;
-        for value in value.iter() {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::AttrSecret));
-            }
-        }
-        let value = &self.attr_secret_changed;
-        for value in value.iter() {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::AttrSecretChanged));
-            }
-        }
-        let value = &self.group_class;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::GroupClass));
-        }
-        let value = &self.pool_max_connections;
-        if *value > 8192 {
-            errors.push(ValidationError::max_value(
-                Property::PoolMaxConnections,
-                8192,
-            ));
-        }
-        if let Some(value) = &self.member_tenant_id {
-            if !value.is_valid() {
-                errors.push(ValidationError::required(Property::MemberTenantId));
-            }
-        }
-        errors.len() == neb
-    }
-
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-        i.foreign_key(ObjectType::Tenant, self.member_tenant_id, None);
-        if let Some(value) = &self.member_tenant_id {
-            i.search(Property::MemberTenantId, value);
-        }
-    }
-}
-
-impl Pickle for LdapDirectory {
-    fn pickle(&self, out: &mut Vec<u8>) {
-        self.description.pickle(out);
-        self.url.pickle(out);
-        self.timeout.pickle(out);
-        self.allow_invalid_certs.pickle(out);
-        self.use_tls.pickle(out);
-        self.base_dn.pickle(out);
-        self.bind_dn.pickle(out);
-        self.bind_secret.pickle(out);
-        self.bind_authentication.pickle(out);
-        self.filter_login.pickle(out);
-        self.filter_mailbox.pickle(out);
-        self.filter_member_of.pickle(out);
-        self.attr_class.pickle(out);
-        self.attr_description.pickle(out);
-        self.attr_email.pickle(out);
-        self.attr_email_alias.pickle(out);
-        self.attr_member_of.pickle(out);
-        self.attr_secret.pickle(out);
-        self.attr_secret_changed.pickle(out);
-        self.group_class.pickle(out);
-        self.pool_max_connections.pickle(out);
-        self.pool_timeout_create.pickle(out);
-        self.pool_timeout_recycle.pickle(out);
-        self.pool_timeout_wait.pickle(out);
-        self.member_tenant_id.pickle(out);
-    }
-
-    fn unpickle(stream: &mut crate::pickle::PickledStream<'_>) -> Option<Self> {
-        let mut this = Self::default();
-        this.description = Pickle::unpickle(stream)?;
-        this.url = Pickle::unpickle(stream)?;
-        this.timeout = Pickle::unpickle(stream)?;
-        this.allow_invalid_certs = Pickle::unpickle(stream)?;
-        this.use_tls = Pickle::unpickle(stream)?;
-        this.base_dn = Pickle::unpickle(stream)?;
-        this.bind_dn = Pickle::unpickle(stream)?;
-        this.bind_secret = Pickle::unpickle(stream)?;
-        this.bind_authentication = Pickle::unpickle(stream)?;
-        this.filter_login = Pickle::unpickle(stream)?;
-        this.filter_mailbox = Pickle::unpickle(stream)?;
-        this.filter_member_of = Pickle::unpickle(stream)?;
-        this.attr_class = Pickle::unpickle(stream)?;
-        this.attr_description = Pickle::unpickle(stream)?;
-        this.attr_email = Pickle::unpickle(stream)?;
-        this.attr_email_alias = Pickle::unpickle(stream)?;
-        this.attr_member_of = Pickle::unpickle(stream)?;
-        this.attr_secret = Pickle::unpickle(stream)?;
-        this.attr_secret_changed = Pickle::unpickle(stream)?;
-        this.group_class = Pickle::unpickle(stream)?;
-        this.pool_max_connections = Pickle::unpickle(stream)?;
-        this.pool_timeout_create = Pickle::unpickle(stream)?;
-        this.pool_timeout_recycle = Pickle::unpickle(stream)?;
-        this.pool_timeout_wait = Pickle::unpickle(stream)?;
-        this.member_tenant_id = Pickle::unpickle(stream)?;
-        Some(this)
-    }
-}
-
-impl Default for LdapDirectory {
-    fn default() -> Self {
-        Self {
-            description: Default::default(),
-            url: "ldap://localhost:389".to_string(),
-            timeout: Duration::from_millis(30000),
-            allow_invalid_certs: false,
-            use_tls: false,
-            base_dn: Default::default(),
-            bind_dn: Default::default(),
-            bind_secret: Default::default(),
-            bind_authentication: true,
-            filter_login: "(&(objectClass=inetOrgPerson)(mail=?))".to_string(),
-            filter_mailbox: "(|(&(objectClass=inetOrgPerson)(|(mail=?)(mailAlias=?)))(&(objectClass=groupOfNames)(|(mail=?)(mailAlias=?))))".to_string(),
-            filter_member_of: Some("(&(objectClass=groupOfNames)(member=?))".to_string()),
-            attr_class: Map::new(vec!["objectClass".to_string()]),
-            attr_description: Map::new(vec!["description".to_string()]),
-            attr_email: Map::new(vec!["mail".to_string()]),
-            attr_email_alias: Map::new(vec!["mailAlias".to_string()]),
-            attr_member_of: Map::new(vec!["memberOf".to_string()]),
-            attr_secret: Map::new(vec!["userPassword".to_string()]),
-            attr_secret_changed: Map::new(vec!["pwdChangeTime".to_string()]),
-            group_class: "groupOfNames".to_string(),
-            pool_max_connections: 10u64,
-            pool_timeout_create: Duration::from_millis(30000),
-            pool_timeout_recycle: Duration::from_millis(30000),
-            pool_timeout_wait: Duration::from_millis(30000),
-            member_tenant_id: Default::default(),
-        }
-    }
-}
-
-impl IntoValue for LdapDirectory {
-    fn into_value(self) -> JmapValue<'static> {
-        let mut map = jmap_tools::Map::with_capacity(27);
-        map.insert_unchecked(Property::Description, self.description.into_value());
-        map.insert_unchecked(Property::Url, self.url.into_value());
-        map.insert_unchecked(Property::Timeout, self.timeout.into_value());
-        map.insert_unchecked(
-            Property::AllowInvalidCerts,
-            self.allow_invalid_certs.into_value(),
-        );
-        map.insert_unchecked(Property::UseTls, self.use_tls.into_value());
-        map.insert_unchecked(Property::BaseDn, self.base_dn.into_value());
-        map.insert_unchecked(Property::BindDn, self.bind_dn.into_value());
-        map.insert_unchecked(Property::BindSecret, self.bind_secret.into_value());
-        map.insert_unchecked(
-            Property::BindAuthentication,
-            self.bind_authentication.into_value(),
-        );
-        map.insert_unchecked(Property::FilterLogin, self.filter_login.into_value());
-        map.insert_unchecked(Property::FilterMailbox, self.filter_mailbox.into_value());
-        map.insert_unchecked(Property::FilterMemberOf, self.filter_member_of.into_value());
-        map.insert_unchecked(Property::AttrClass, self.attr_class.into_value());
-        map.insert_unchecked(
-            Property::AttrDescription,
-            self.attr_description.into_value(),
-        );
-        map.insert_unchecked(Property::AttrEmail, self.attr_email.into_value());
-        map.insert_unchecked(Property::AttrEmailAlias, self.attr_email_alias.into_value());
-        map.insert_unchecked(Property::AttrMemberOf, self.attr_member_of.into_value());
-        map.insert_unchecked(Property::AttrSecret, self.attr_secret.into_value());
-        map.insert_unchecked(
-            Property::AttrSecretChanged,
-            self.attr_secret_changed.into_value(),
-        );
-        map.insert_unchecked(Property::GroupClass, self.group_class.into_value());
-        map.insert_unchecked(
-            Property::PoolMaxConnections,
-            self.pool_max_connections.into_value(),
-        );
-        map.insert_unchecked(
-            Property::PoolTimeoutCreate,
-            self.pool_timeout_create.into_value(),
-        );
-        map.insert_unchecked(
-            Property::PoolTimeoutRecycle,
-            self.pool_timeout_recycle.into_value(),
-        );
-        map.insert_unchecked(
-            Property::PoolTimeoutWait,
-            self.pool_timeout_wait.into_value(),
-        );
-        map.insert_unchecked(Property::MemberTenantId, self.member_tenant_id.into_value());
-        JmapValue::Object(map)
-    }
-}
-
-impl RegistryJsonPropertyPatch for LdapDirectory {
-    fn patch_property<'x>(
-        &mut self,
-        mut pointer: JsonPointerPatch<'_>,
-        value: JmapValue<'x>,
-    ) -> PatchResult<'x> {
-        match pointer.next_property() {
-            Some(Property::Description) => self
-                .description
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::Url) => self
-                .url
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::Timeout) => self.timeout.patch(pointer, value),
-            Some(Property::AllowInvalidCerts) => self.allow_invalid_certs.patch(pointer, value),
-            Some(Property::UseTls) => self.use_tls.patch(pointer, value),
-            Some(Property::BaseDn) => self
-                .base_dn
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::BindDn) => self
-                .bind_dn
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::BindSecret) => self.bind_secret.patch(pointer, value),
-            Some(Property::BindAuthentication) => self.bind_authentication.patch(pointer, value),
-            Some(Property::FilterLogin) => self
-                .filter_login
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::FilterMailbox) => self
-                .filter_mailbox
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::FilterMemberOf) => self
-                .filter_member_of
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::AttrClass) => self
-                .attr_class
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::AttrDescription) => self
-                .attr_description
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::AttrEmail) => self
-                .attr_email
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::AttrEmailAlias) => self
-                .attr_email_alias
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::AttrMemberOf) => self
-                .attr_member_of
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::AttrSecret) => self
-                .attr_secret
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::AttrSecretChanged) => self
-                .attr_secret_changed
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::GroupClass) => self
-                .group_class
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::PoolMaxConnections) => self.pool_max_connections.patch(pointer, value),
-            Some(Property::PoolTimeoutCreate) => self.pool_timeout_create.patch(pointer, value),
-            Some(Property::PoolTimeoutRecycle) => self.pool_timeout_recycle.patch(pointer, value),
-            Some(Property::PoolTimeoutWait) => self.pool_timeout_wait.patch(pointer, value),
-            Some(Property::MemberTenantId) => self
-                .member_tenant_id
-                .patch(pointer.assert_can_set_tenant()?, value),
             Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
                 property: Property::Type,
                 value,
@@ -29765,611 +28793,6 @@ impl RegistryJsonPropertyPatch for NetworkListener {
             Some(Property::TlsImplicit) => self.tls_implicit.patch(pointer, value),
             Some(Property::TlsTimeout) => self.tls_timeout.patch(pointer, value),
             Some(Property::MaxConnections) => self.max_connections.patch(pointer, value),
-            Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
-                property: Property::Type,
-                value,
-            }),
-            _ => Err(PatchError::new(pointer, "Invalid property")),
-        }
-    }
-}
-
-impl ObjectImpl for OAuthClient {
-    const FLAGS: u64 = OBJ_FILTER_TENANT | OBJ_SEQ_ID;
-    const VERSION: u8 = 0;
-    const OBJECT: ObjectType = ObjectType::OAuthClient;
-
-    fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
-        let neb = errors.len();
-        let value = &self.client_id;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::ClientId));
-        }
-        if let Some(value) = &self.description {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::Description));
-            }
-        }
-        let value = &self.contacts;
-        for value in value.iter() {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::Contacts));
-            }
-        }
-        if let Some(value) = &self.secret {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::Secret));
-            }
-        }
-        let value = &self.created_at;
-        if !value.is_valid() {
-            errors.push(ValidationError::invalid(Property::CreatedAt, value));
-        }
-        if let Some(value) = &self.expires_at {
-            if !value.is_valid() {
-                errors.push(ValidationError::invalid(Property::ExpiresAt, value));
-            }
-        }
-        if let Some(value) = &self.member_tenant_id {
-            if !value.is_valid() {
-                errors.push(ValidationError::required(Property::MemberTenantId));
-            }
-        }
-        let value = &self.redirect_uris;
-        for value in value.iter() {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::RedirectUris));
-            }
-        }
-        if let Some(value) = &self.logo {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::Logo));
-            }
-        }
-        errors.len() == neb
-    }
-
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-        i.unique(Property::ClientId, &self.client_id);
-        if let Some(value) = &self.description {
-            i.text(Property::Text, value);
-        }
-        for value in self.contacts.iter() {
-            i.text(Property::Text, value);
-        }
-        i.foreign_key(ObjectType::Tenant, self.member_tenant_id, None);
-        if let Some(value) = &self.member_tenant_id {
-            i.search(Property::MemberTenantId, value);
-        }
-    }
-}
-
-impl Pickle for OAuthClient {
-    fn pickle(&self, out: &mut Vec<u8>) {
-        self.client_id.pickle(out);
-        self.description.pickle(out);
-        self.contacts.pickle(out);
-        self.secret.pickle(out);
-        self.created_at.pickle(out);
-        self.expires_at.pickle(out);
-        self.member_tenant_id.pickle(out);
-        self.redirect_uris.pickle(out);
-        self.logo.pickle(out);
-    }
-
-    fn unpickle(stream: &mut crate::pickle::PickledStream<'_>) -> Option<Self> {
-        let mut this = Self::default();
-        this.client_id = Pickle::unpickle(stream)?;
-        this.description = Pickle::unpickle(stream)?;
-        this.contacts = Pickle::unpickle(stream)?;
-        this.secret = Pickle::unpickle(stream)?;
-        this.created_at = Pickle::unpickle(stream)?;
-        this.expires_at = Pickle::unpickle(stream)?;
-        this.member_tenant_id = Pickle::unpickle(stream)?;
-        this.redirect_uris = Pickle::unpickle(stream)?;
-        this.logo = Pickle::unpickle(stream)?;
-        Some(this)
-    }
-}
-
-impl Default for OAuthClient {
-    fn default() -> Self {
-        Self {
-            client_id: Default::default(),
-            description: Default::default(),
-            contacts: Default::default(),
-            secret: Default::default(),
-            created_at: Default::default(),
-            expires_at: Default::default(),
-            member_tenant_id: Default::default(),
-            redirect_uris: Default::default(),
-            logo: Default::default(),
-        }
-    }
-}
-
-impl IntoValue for OAuthClient {
-    fn into_value(self) -> JmapValue<'static> {
-        let mut map = jmap_tools::Map::with_capacity(11);
-        map.insert_unchecked(Property::ClientId, self.client_id.into_value());
-        map.insert_unchecked(Property::Description, self.description.into_value());
-        map.insert_unchecked(Property::Contacts, self.contacts.into_value());
-        if self.secret.is_some() {
-            map.insert_unchecked(Property::Secret, secret_value(self.secret));
-        }
-        map.insert_unchecked(Property::CreatedAt, self.created_at.into_value());
-        map.insert_unchecked(Property::ExpiresAt, self.expires_at.into_value());
-        map.insert_unchecked(Property::MemberTenantId, self.member_tenant_id.into_value());
-        map.insert_unchecked(Property::RedirectUris, self.redirect_uris.into_value());
-        map.insert_unchecked(Property::Logo, self.logo.into_value());
-        JmapValue::Object(map)
-    }
-}
-
-impl RegistryJsonPropertyPatch for OAuthClient {
-    fn patch_property<'x>(
-        &mut self,
-        mut pointer: JsonPointerPatch<'_>,
-        value: JmapValue<'x>,
-    ) -> PatchResult<'x> {
-        match pointer.next_property() {
-            Some(Property::ClientId) => self
-                .client_id
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::Description) => self.description.patch(pointer, value),
-            Some(Property::Contacts) => self
-                .contacts
-                .patch(pointer.with_validators(&[StringValidator::Email]), value),
-            Some(Property::Secret) => self.secret.patch(pointer, value),
-            Some(Property::CreatedAt) => pointer.assert_server_set(),
-            Some(Property::ExpiresAt) => self.expires_at.patch(pointer, value),
-            Some(Property::MemberTenantId) => self
-                .member_tenant_id
-                .patch(pointer.assert_can_set_tenant()?, value),
-            Some(Property::RedirectUris) => self.redirect_uris.patch(pointer, value),
-            Some(Property::Logo) => self.logo.patch(pointer, value),
-            Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
-                property: Property::Type,
-                value,
-            }),
-            _ => Err(PatchError::new(pointer, "Invalid property")),
-        }
-    }
-}
-
-impl OidcDirectory {
-    fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
-        let neb = errors.len();
-        let value = &self.description;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::Description));
-        }
-        let value = &self.issuer_url;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::IssuerUrl));
-        }
-        if let Some(value) = &self.require_audience {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::RequireAudience));
-            }
-        }
-        let value = &self.require_scopes;
-        for value in value.iter() {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::RequireScopes));
-            }
-        }
-        let value = &self.claim_username;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::ClaimUsername));
-        }
-        if let Some(value) = &self.username_domain {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::UsernameDomain));
-            }
-        }
-        if let Some(value) = &self.claim_name {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::ClaimName));
-            }
-        }
-        if let Some(value) = &self.claim_groups {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::ClaimGroups));
-            }
-        }
-        if let Some(value) = &self.member_tenant_id {
-            if !value.is_valid() {
-                errors.push(ValidationError::required(Property::MemberTenantId));
-            }
-        }
-        if let Some(value) = &self.introspection_url {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::IntrospectionUrl));
-            }
-        }
-        if let Some(value) = &self.introspection_client_id {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::IntrospectionClientId));
-            }
-        }
-        let value = &self.introspection_client_secret;
-        value.validate(errors);
-        errors.len() == neb
-    }
-
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-        i.foreign_key(ObjectType::Tenant, self.member_tenant_id, None);
-        if let Some(value) = &self.member_tenant_id {
-            i.search(Property::MemberTenantId, value);
-        }
-    }
-}
-
-impl Pickle for OidcDirectory {
-    fn pickle(&self, out: &mut Vec<u8>) {
-        self.description.pickle(out);
-        self.issuer_url.pickle(out);
-        self.require_audience.pickle(out);
-        self.require_scopes.pickle(out);
-        self.claim_username.pickle(out);
-        self.username_domain.pickle(out);
-        self.claim_name.pickle(out);
-        self.claim_groups.pickle(out);
-        self.member_tenant_id.pickle(out);
-        self.opaque_tokens.pickle(out);
-        self.introspection_url.pickle(out);
-        self.introspection_client_id.pickle(out);
-        self.introspection_client_secret.pickle(out);
-    }
-
-    fn unpickle(stream: &mut crate::pickle::PickledStream<'_>) -> Option<Self> {
-        let mut this = Self::default();
-        this.description = Pickle::unpickle(stream)?;
-        this.issuer_url = Pickle::unpickle(stream)?;
-        this.require_audience = Pickle::unpickle(stream)?;
-        this.require_scopes = Pickle::unpickle(stream)?;
-        this.claim_username = Pickle::unpickle(stream)?;
-        this.username_domain = Pickle::unpickle(stream)?;
-        this.claim_name = Pickle::unpickle(stream)?;
-        this.claim_groups = Pickle::unpickle(stream)?;
-        this.member_tenant_id = Pickle::unpickle(stream)?;
-        // Hearth Mail: http-directory-services-13: version 2 of both x:Directory
-        // and x:Bootstrap, the two objects this is stored in. A directory
-        // saved before keeps accepting opaque tokens its user info endpoint
-        // accepts, as it always did; a new one refuses them by default.
-        if stream.version() >= 2 {
-            this.opaque_tokens = Pickle::unpickle(stream)?;
-            this.introspection_url = Pickle::unpickle(stream)?;
-            this.introspection_client_id = Pickle::unpickle(stream)?;
-            this.introspection_client_secret = Pickle::unpickle(stream)?;
-        } else {
-            this.opaque_tokens = Some(OidcOpaqueTokens::Userinfo);
-        }
-        Some(this)
-    }
-}
-
-impl Default for OidcDirectory {
-    fn default() -> Self {
-        Self {
-            description: Default::default(),
-            issuer_url: Default::default(),
-            require_audience: Default::default(),
-            require_scopes: Map::new(vec!["openid".to_string(), "email".to_string()]),
-            claim_username: "preferred_username".to_string(),
-            username_domain: Default::default(),
-            claim_name: Some("name".to_string()),
-            claim_groups: Default::default(),
-            member_tenant_id: Default::default(),
-            opaque_tokens: Default::default(),
-            introspection_url: Default::default(),
-            introspection_client_id: Default::default(),
-            introspection_client_secret: Default::default(),
-        }
-    }
-}
-
-impl IntoValue for OidcDirectory {
-    fn into_value(self) -> JmapValue<'static> {
-        let mut map = jmap_tools::Map::with_capacity(15);
-        map.insert_unchecked(Property::Description, self.description.into_value());
-        map.insert_unchecked(Property::IssuerUrl, self.issuer_url.into_value());
-        map.insert_unchecked(
-            Property::RequireAudience,
-            self.require_audience.into_value(),
-        );
-        map.insert_unchecked(Property::RequireScopes, self.require_scopes.into_value());
-        map.insert_unchecked(Property::ClaimUsername, self.claim_username.into_value());
-        map.insert_unchecked(Property::UsernameDomain, self.username_domain.into_value());
-        map.insert_unchecked(Property::ClaimName, self.claim_name.into_value());
-        map.insert_unchecked(Property::ClaimGroups, self.claim_groups.into_value());
-        map.insert_unchecked(Property::MemberTenantId, self.member_tenant_id.into_value());
-        map.insert_unchecked(Property::OpaqueTokens, self.opaque_tokens.into_value());
-        map.insert_unchecked(
-            Property::IntrospectionUrl,
-            self.introspection_url.into_value(),
-        );
-        map.insert_unchecked(
-            Property::IntrospectionClientId,
-            self.introspection_client_id.into_value(),
-        );
-        map.insert_unchecked(
-            Property::IntrospectionClientSecret,
-            self.introspection_client_secret.into_value(),
-        );
-        JmapValue::Object(map)
-    }
-}
-
-impl RegistryJsonPropertyPatch for OidcDirectory {
-    fn patch_property<'x>(
-        &mut self,
-        mut pointer: JsonPointerPatch<'_>,
-        value: JmapValue<'x>,
-    ) -> PatchResult<'x> {
-        match pointer.next_property() {
-            Some(Property::Description) => self
-                .description
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::IssuerUrl) => self
-                .issuer_url
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::RequireAudience) => self
-                .require_audience
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::RequireScopes) => self
-                .require_scopes
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::ClaimUsername) => self
-                .claim_username
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::UsernameDomain) => self.username_domain.patch(pointer, value),
-            Some(Property::ClaimName) => self
-                .claim_name
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::ClaimGroups) => self
-                .claim_groups
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::MemberTenantId) => self
-                .member_tenant_id
-                .patch(pointer.assert_can_set_tenant()?, value),
-            Some(Property::OpaqueTokens) => self.opaque_tokens.patch(pointer, value),
-            Some(Property::IntrospectionUrl) => self
-                .introspection_url
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::IntrospectionClientId) => self
-                .introspection_client_id
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::IntrospectionClientSecret) => {
-                self.introspection_client_secret.patch(pointer, value)
-            }
-            Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
-                property: Property::Type,
-                value,
-            }),
-            _ => Err(PatchError::new(pointer, "Invalid property")),
-        }
-    }
-}
-
-impl ObjectImpl for OidcProvider {
-    const FLAGS: u64 = OBJ_SINGLETON;
-    const VERSION: u8 = 0;
-    const OBJECT: ObjectType = ObjectType::OidcProvider;
-
-    fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
-        let neb = errors.len();
-        let value = &self.auth_code_max_attempts;
-        if *value < 1 {
-            errors.push(ValidationError::min_value(Property::AuthCodeMaxAttempts, 1));
-        }
-        if *value > 1000 {
-            errors.push(ValidationError::max_value(
-                Property::AuthCodeMaxAttempts,
-                1000,
-            ));
-        }
-        let value = &self.encryption_key;
-        value.validate(errors);
-        let value = &self.signature_key;
-        value.validate(errors);
-        errors.len() == neb
-    }
-
-    fn index<'x>(&'x self, _: &mut IndexBuilder<'x>) {}
-}
-
-impl Pickle for OidcProvider {
-    fn pickle(&self, out: &mut Vec<u8>) {
-        self.auth_code_max_attempts.pickle(out);
-        self.anonymous_client_registration.pickle(out);
-        self.require_client_registration.pickle(out);
-        self.auth_code_expiry.pickle(out);
-        self.refresh_token_expiry.pickle(out);
-        self.refresh_token_renewal.pickle(out);
-        self.access_token_expiry.pickle(out);
-        self.user_code_expiry.pickle(out);
-        self.id_token_expiry.pickle(out);
-        self.encryption_key.pickle(out);
-        self.signature_algorithm.pickle(out);
-        self.signature_key.pickle(out);
-    }
-
-    fn unpickle(stream: &mut crate::pickle::PickledStream<'_>) -> Option<Self> {
-        let mut this = Self::default();
-        this.auth_code_max_attempts = Pickle::unpickle(stream)?;
-        this.anonymous_client_registration = Pickle::unpickle(stream)?;
-        this.require_client_registration = Pickle::unpickle(stream)?;
-        this.auth_code_expiry = Pickle::unpickle(stream)?;
-        this.refresh_token_expiry = Pickle::unpickle(stream)?;
-        this.refresh_token_renewal = Pickle::unpickle(stream)?;
-        this.access_token_expiry = Pickle::unpickle(stream)?;
-        this.user_code_expiry = Pickle::unpickle(stream)?;
-        this.id_token_expiry = Pickle::unpickle(stream)?;
-        this.encryption_key = Pickle::unpickle(stream)?;
-        this.signature_algorithm = Pickle::unpickle(stream)?;
-        this.signature_key = Pickle::unpickle(stream)?;
-        Some(this)
-    }
-}
-
-impl Default for OidcProvider {
-    fn default() -> Self {
-        Self {
-            auth_code_max_attempts: 3u64,
-            // Hearth Mail: registration required, anonymous registration off (docs/spec/contract.md C-5)
-            anonymous_client_registration: false,
-            require_client_registration: true,
-            auth_code_expiry: Duration::from_millis(600000),
-            refresh_token_expiry: Duration::from_millis(2592000000),
-            refresh_token_renewal: Duration::from_millis(345600000),
-            access_token_expiry: Duration::from_millis(3600000),
-            user_code_expiry: Duration::from_millis(1800000),
-            id_token_expiry: Duration::from_millis(900000),
-            encryption_key: Default::default(),
-            signature_algorithm: JwtSignatureAlgorithm::Hs256,
-            signature_key: Default::default(),
-        }
-    }
-}
-
-impl IntoValue for OidcProvider {
-    fn into_value(self) -> JmapValue<'static> {
-        let mut map = jmap_tools::Map::with_capacity(14);
-        map.insert_unchecked(
-            Property::AuthCodeMaxAttempts,
-            self.auth_code_max_attempts.into_value(),
-        );
-        map.insert_unchecked(
-            Property::AnonymousClientRegistration,
-            self.anonymous_client_registration.into_value(),
-        );
-        map.insert_unchecked(
-            Property::RequireClientRegistration,
-            self.require_client_registration.into_value(),
-        );
-        map.insert_unchecked(Property::AuthCodeExpiry, self.auth_code_expiry.into_value());
-        map.insert_unchecked(
-            Property::RefreshTokenExpiry,
-            self.refresh_token_expiry.into_value(),
-        );
-        map.insert_unchecked(
-            Property::RefreshTokenRenewal,
-            self.refresh_token_renewal.into_value(),
-        );
-        map.insert_unchecked(
-            Property::AccessTokenExpiry,
-            self.access_token_expiry.into_value(),
-        );
-        map.insert_unchecked(Property::UserCodeExpiry, self.user_code_expiry.into_value());
-        map.insert_unchecked(Property::IdTokenExpiry, self.id_token_expiry.into_value());
-        map.insert_unchecked(Property::EncryptionKey, self.encryption_key.into_value());
-        map.insert_unchecked(
-            Property::SignatureAlgorithm,
-            self.signature_algorithm.into_value(),
-        );
-        map.insert_unchecked(Property::SignatureKey, self.signature_key.into_value());
-        JmapValue::Object(map)
-    }
-}
-
-impl RegistryJsonPropertyPatch for OidcProvider {
-    fn patch_property<'x>(
-        &mut self,
-        mut pointer: JsonPointerPatch<'_>,
-        value: JmapValue<'x>,
-    ) -> PatchResult<'x> {
-        match pointer.next_property() {
-            Some(Property::AuthCodeMaxAttempts) => {
-                self.auth_code_max_attempts.patch(pointer, value)
-            }
-            Some(Property::AnonymousClientRegistration) => {
-                self.anonymous_client_registration.patch(pointer, value)
-            }
-            Some(Property::RequireClientRegistration) => {
-                self.require_client_registration.patch(pointer, value)
-            }
-            Some(Property::AuthCodeExpiry) => self.auth_code_expiry.patch(pointer, value),
-            Some(Property::RefreshTokenExpiry) => self.refresh_token_expiry.patch(pointer, value),
-            Some(Property::RefreshTokenRenewal) => self.refresh_token_renewal.patch(pointer, value),
-            Some(Property::AccessTokenExpiry) => self.access_token_expiry.patch(pointer, value),
-            Some(Property::UserCodeExpiry) => self.user_code_expiry.patch(pointer, value),
-            Some(Property::IdTokenExpiry) => self.id_token_expiry.patch(pointer, value),
-            Some(Property::EncryptionKey) => self.encryption_key.patch(pointer, value),
-            Some(Property::SignatureAlgorithm) => self.signature_algorithm.patch(pointer, value),
-            Some(Property::SignatureKey) => self.signature_key.patch(pointer, value),
-            Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
-                property: Property::Type,
-                value,
-            }),
-            _ => Err(PatchError::new(pointer, "Invalid property")),
-        }
-    }
-}
-
-impl OtpAuth {
-    fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
-        let neb = errors.len();
-        if let Some(value) = &self.otp_code {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::OtpCode));
-            }
-        }
-        if let Some(value) = &self.otp_url {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::OtpUrl));
-            }
-        }
-        errors.len() == neb
-    }
-}
-
-impl Pickle for OtpAuth {
-    fn pickle(&self, out: &mut Vec<u8>) {
-        self.otp_code.pickle(out);
-        self.otp_url.pickle(out);
-    }
-
-    fn unpickle(stream: &mut crate::pickle::PickledStream<'_>) -> Option<Self> {
-        let mut this = Self::default();
-        this.otp_code = Pickle::unpickle(stream)?;
-        this.otp_url = Pickle::unpickle(stream)?;
-        Some(this)
-    }
-}
-
-impl Default for OtpAuth {
-    fn default() -> Self {
-        Self {
-            otp_code: Default::default(),
-            otp_url: Default::default(),
-        }
-    }
-}
-
-impl IntoValue for OtpAuth {
-    fn into_value(self) -> JmapValue<'static> {
-        let mut map = jmap_tools::Map::with_capacity(4);
-        if self.otp_code.is_some() {
-            map.insert_unchecked(Property::OtpCode, secret_value(self.otp_code));
-        }
-        if self.otp_url.is_some() {
-            map.insert_unchecked(Property::OtpUrl, secret_value(self.otp_url));
-        }
-        JmapValue::Object(map)
-    }
-}
-
-impl RegistryJsonPropertyPatch for OtpAuth {
-    fn patch_property<'x>(
-        &mut self,
-        mut pointer: JsonPointerPatch<'_>,
-        value: JmapValue<'x>,
-    ) -> PatchResult<'x> {
-        match pointer.next_property() {
-            Some(Property::OtpCode) => self.otp_code.patch(pointer, value),
-            Some(Property::OtpUrl) => self.otp_url.patch(pointer, value),
             Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
                 property: Property::Type,
                 value,
@@ -40414,306 +38837,6 @@ impl RegistryJsonPropertyPatch for SpfReportSettings {
     }
 }
 
-impl SqlAuthStore {
-    fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
-        match self {
-            SqlAuthStore::Default => true,
-            SqlAuthStore::PostgreSql(inner) => inner.validate(errors),
-            SqlAuthStore::MySql(inner) => inner.validate(errors),
-            SqlAuthStore::Sqlite(inner) => inner.validate(errors),
-        }
-    }
-}
-
-impl Default for SqlAuthStore {
-    fn default() -> Self {
-        SqlAuthStore::Default
-    }
-}
-
-impl Pickle for SqlAuthStore {
-    fn pickle(&self, out: &mut Vec<u8>) {
-        match self {
-            SqlAuthStore::Default => {
-                0u16.pickle(out);
-            }
-            SqlAuthStore::PostgreSql(inner) => {
-                1u16.pickle(out);
-                inner.pickle(out);
-            }
-            SqlAuthStore::MySql(inner) => {
-                2u16.pickle(out);
-                inner.pickle(out);
-            }
-            SqlAuthStore::Sqlite(inner) => {
-                3u16.pickle(out);
-                inner.pickle(out);
-            }
-        }
-    }
-
-    fn unpickle(stream: &mut crate::pickle::PickledStream<'_>) -> Option<Self> {
-        match u16::unpickle(stream)? {
-            0 => Some(SqlAuthStore::Default),
-            1 => Pickle::unpickle(stream).map(SqlAuthStore::PostgreSql),
-            2 => Pickle::unpickle(stream).map(SqlAuthStore::MySql),
-            3 => Pickle::unpickle(stream).map(SqlAuthStore::Sqlite),
-            _ => None,
-        }
-    }
-}
-
-impl IntoValue for SqlAuthStore {
-    fn into_value(self) -> JmapValue<'static> {
-        match self {
-            SqlAuthStore::Default => {
-                let mut obj = jmap_tools::Map::new();
-                obj.insert_unchecked(Property::Type, JmapValue::Str("Default".into()));
-                JmapValue::Object(obj)
-            }
-            SqlAuthStore::PostgreSql(obj) => {
-                let mut obj = obj.into_value();
-                obj.as_object_mut()
-                    .unwrap()
-                    .insert_unchecked(Property::Type, JmapValue::Str("PostgreSql".into()));
-                obj
-            }
-            SqlAuthStore::MySql(obj) => {
-                let mut obj = obj.into_value();
-                obj.as_object_mut()
-                    .unwrap()
-                    .insert_unchecked(Property::Type, JmapValue::Str("MySql".into()));
-                obj
-            }
-            SqlAuthStore::Sqlite(obj) => {
-                let mut obj = obj.into_value();
-                obj.as_object_mut()
-                    .unwrap()
-                    .insert_unchecked(Property::Type, JmapValue::Str("Sqlite".into()));
-                obj
-            }
-        }
-    }
-}
-
-impl RegistryJsonPatch for SqlAuthStore {
-    fn patch<'x>(
-        &mut self,
-        pointer: JsonPointerPatch<'_>,
-        value: JmapValue<'x>,
-    ) -> PatchResult<'x> {
-        if !pointer.has_next() {
-            match object_type(&pointer, &value)? {
-                SqlAuthStoreType::Default => *self = SqlAuthStore::Default,
-                SqlAuthStoreType::PostgreSql => {
-                    *self = SqlAuthStore::PostgreSql(Default::default())
-                }
-                SqlAuthStoreType::MySql => *self = SqlAuthStore::MySql(Default::default()),
-                SqlAuthStoreType::Sqlite => *self = SqlAuthStore::Sqlite(Default::default()),
-            }
-        }
-        match self {
-            SqlAuthStore::Default => pointer.assert_eof(),
-            SqlAuthStore::PostgreSql(inner) => inner.patch(pointer, value),
-            SqlAuthStore::MySql(inner) => inner.patch(pointer, value),
-            SqlAuthStore::Sqlite(inner) => inner.patch(pointer, value),
-        }
-    }
-}
-
-impl SqlAuthStore {
-    pub fn object_type(&self) -> SqlAuthStoreType {
-        match self {
-            SqlAuthStore::Default => SqlAuthStoreType::Default,
-            SqlAuthStore::PostgreSql(_) => SqlAuthStoreType::PostgreSql,
-            SqlAuthStore::MySql(_) => SqlAuthStoreType::MySql,
-            SqlAuthStore::Sqlite(_) => SqlAuthStoreType::Sqlite,
-        }
-    }
-}
-
-impl SqlDirectory {
-    fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
-        let neb = errors.len();
-        let value = &self.description;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::Description));
-        }
-        let value = &self.store;
-        value.validate(errors);
-        let value = &self.column_email;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::ColumnEmail));
-        }
-        let value = &self.column_secret;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::ColumnSecret));
-        }
-        if let Some(value) = &self.column_class {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::ColumnClass));
-            }
-        }
-        if let Some(value) = &self.column_description {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::ColumnDescription));
-            }
-        }
-        let value = &self.query_login;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::QueryLogin));
-        }
-        let value = &self.query_recipient;
-        if value.is_empty() {
-            errors.push(ValidationError::required(Property::QueryRecipient));
-        }
-        if let Some(value) = &self.query_member_of {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::QueryMemberOf));
-            }
-        }
-        if let Some(value) = &self.query_email_aliases {
-            if value.is_empty() {
-                errors.push(ValidationError::required(Property::QueryEmailAliases));
-            }
-        }
-        if let Some(value) = &self.member_tenant_id {
-            if !value.is_valid() {
-                errors.push(ValidationError::required(Property::MemberTenantId));
-            }
-        }
-        errors.len() == neb
-    }
-
-    fn index<'x>(&'x self, i: &mut IndexBuilder<'x>) {
-        i.foreign_key(ObjectType::Tenant, self.member_tenant_id, None);
-        if let Some(value) = &self.member_tenant_id {
-            i.search(Property::MemberTenantId, value);
-        }
-    }
-}
-
-impl Pickle for SqlDirectory {
-    fn pickle(&self, out: &mut Vec<u8>) {
-        self.description.pickle(out);
-        self.store.pickle(out);
-        self.column_email.pickle(out);
-        self.column_secret.pickle(out);
-        self.column_class.pickle(out);
-        self.column_description.pickle(out);
-        self.query_login.pickle(out);
-        self.query_recipient.pickle(out);
-        self.query_member_of.pickle(out);
-        self.query_email_aliases.pickle(out);
-        self.member_tenant_id.pickle(out);
-    }
-
-    fn unpickle(stream: &mut crate::pickle::PickledStream<'_>) -> Option<Self> {
-        let mut this = Self::default();
-        this.description = Pickle::unpickle(stream)?;
-        this.store = Pickle::unpickle(stream)?;
-        this.column_email = Pickle::unpickle(stream)?;
-        this.column_secret = Pickle::unpickle(stream)?;
-        this.column_class = Pickle::unpickle(stream)?;
-        this.column_description = Pickle::unpickle(stream)?;
-        this.query_login = Pickle::unpickle(stream)?;
-        this.query_recipient = Pickle::unpickle(stream)?;
-        this.query_member_of = Pickle::unpickle(stream)?;
-        this.query_email_aliases = Pickle::unpickle(stream)?;
-        this.member_tenant_id = Pickle::unpickle(stream)?;
-        Some(this)
-    }
-}
-
-impl Default for SqlDirectory {
-    fn default() -> Self {
-        Self {
-            description: Default::default(),
-            store: Default::default(),
-            column_email: "name".to_string(),
-            column_secret: "secret".to_string(),
-            column_class: Some("type".to_string()),
-            column_description: Some("description".to_string()),
-            query_login: "SELECT name, secret, description, type FROM accounts WHERE name = $1".to_string(),
-            query_recipient: "SELECT name, secret, description, type FROM accounts WHERE name = $1 AND active = true".to_string(),
-            query_member_of: Some("SELECT member_of FROM group_members WHERE name = $1".to_string()),
-            query_email_aliases: Some("SELECT address FROM emails WHERE name = $1".to_string()),
-            member_tenant_id: Default::default(),
-        }
-    }
-}
-
-impl IntoValue for SqlDirectory {
-    fn into_value(self) -> JmapValue<'static> {
-        let mut map = jmap_tools::Map::with_capacity(13);
-        map.insert_unchecked(Property::Description, self.description.into_value());
-        map.insert_unchecked(Property::Store, self.store.into_value());
-        map.insert_unchecked(Property::ColumnEmail, self.column_email.into_value());
-        map.insert_unchecked(Property::ColumnSecret, self.column_secret.into_value());
-        map.insert_unchecked(Property::ColumnClass, self.column_class.into_value());
-        map.insert_unchecked(
-            Property::ColumnDescription,
-            self.column_description.into_value(),
-        );
-        map.insert_unchecked(Property::QueryLogin, self.query_login.into_value());
-        map.insert_unchecked(Property::QueryRecipient, self.query_recipient.into_value());
-        map.insert_unchecked(Property::QueryMemberOf, self.query_member_of.into_value());
-        map.insert_unchecked(
-            Property::QueryEmailAliases,
-            self.query_email_aliases.into_value(),
-        );
-        map.insert_unchecked(Property::MemberTenantId, self.member_tenant_id.into_value());
-        JmapValue::Object(map)
-    }
-}
-
-impl RegistryJsonPropertyPatch for SqlDirectory {
-    fn patch_property<'x>(
-        &mut self,
-        mut pointer: JsonPointerPatch<'_>,
-        value: JmapValue<'x>,
-    ) -> PatchResult<'x> {
-        match pointer.next_property() {
-            Some(Property::Description) => self
-                .description
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::Store) => self.store.patch(pointer, value),
-            Some(Property::ColumnEmail) => self
-                .column_email
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::ColumnSecret) => self
-                .column_secret
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::ColumnClass) => self
-                .column_class
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::ColumnDescription) => self
-                .column_description
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::QueryLogin) => self
-                .query_login
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::QueryRecipient) => self
-                .query_recipient
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::QueryMemberOf) => self
-                .query_member_of
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::QueryEmailAliases) => self
-                .query_email_aliases
-                .patch(pointer.with_validators(&[StringValidator::Trim]), value),
-            Some(Property::MemberTenantId) => self
-                .member_tenant_id
-                .patch(pointer.assert_can_set_tenant()?, value),
-            Some(Property::Type) => Ok(MaybeUnpatched::Unpatched {
-                property: Property::Type,
-                value,
-            }),
-            _ => Err(PatchError::new(pointer, "Invalid property")),
-        }
-    }
-}
-
 impl SqliteStore {
     fn validate(&self, errors: &mut Vec<ValidationError>) -> bool {
         let neb = errors.len();
@@ -43371,10 +41494,6 @@ impl IntoValue for Tenant {
         map.insert_unchecked(Property::CreatedAt, self.created_at.into_value());
         map.insert_unchecked(Property::Logo, self.logo.into_value());
         map.insert_unchecked(Property::LogoDark, self.logo_dark.into_value());
-        map.insert_unchecked(
-            Property::PasskeysAllowed,
-            self.passkeys_allowed.into_value(),
-        );
         map.insert_unchecked(Property::Roles, self.roles.into_value());
         map.insert_unchecked(Property::Permissions, self.permissions.into_value());
         map.insert_unchecked(Property::Quotas, self.quotas.into_value());
@@ -43393,7 +41512,6 @@ impl RegistryJsonPropertyPatch for Tenant {
             Some(Property::CreatedAt) => pointer.assert_server_set(),
             Some(Property::Logo) => self.logo.patch(pointer, value),
             Some(Property::LogoDark) => self.logo_dark.patch(pointer, value),
-            Some(Property::PasskeysAllowed) => self.passkeys_allowed.patch(pointer, value),
             Some(Property::Roles) => self.roles.patch(pointer, value),
             Some(Property::Permissions) => self.permissions.patch(pointer, value),
             Some(Property::Quotas) => self.quotas.patch(pointer, value),

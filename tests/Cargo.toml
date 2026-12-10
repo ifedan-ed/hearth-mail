@@ -13,10 +13,10 @@ edition = "2024"
 # docs/building.md). RocksDB and SQLite stay built: a few suites make their
 # own stores on disk whatever STORE says.
 default = ["postgres", "rocks", "sqlite"]
-sqlite = ["store/sqlite", "directory/sqlite"]
+sqlite = ["store/sqlite"]
 foundationdb = ["store/foundation", "common/foundation"]
-postgres = ["store/postgres", "directory/postgres"]
-mysql = ["store/mysql", "directory/mysql"]
+postgres = ["store/postgres"]
+mysql = ["store/mysql"]
 rocks = ["store/rocks"]
 s3 = ["store/s3"]
 redis = ["store/redis", "coordinator/redis"]
@@ -36,8 +36,6 @@ imap_proto = { path = "../crates/imap-proto" }
 types = { path = "../crates/types" }
 http = { path = "../crates/http", features = ["test_mode"] }
 http_proto = { path = "../crates/http-proto", features = ["test_mode"]  }
-scim = { path = "../crates/scim", features = ["test_mode"] }
-scim-proto = { path = "../crates/scim-proto" }
 services = { path = "../crates/services", features = ["test_mode"] }
 pop3 = { path = "../crates/pop3", features = ["test_mode"] }
 smtp = { path = "../crates/smtp", features = ["test_mode"] }
@@ -77,7 +75,6 @@ ahash = { version = "0.8" }
 serial_test = "4.0.1"
 chrono = "0.4"
 aws-lc-rs = { version = "1" }
-biscuit = "0.8.0"
 form_urlencoded = "1.2.2"
 rkyv = { version = "0.8.18", features = ["little_endian"] }
 quick-xml = "0.41"

@@ -90,6 +90,8 @@ pub const OWNERS: &[(u8, Owner)] = &[
         },
     ),
     (b'M', Owner::Stays("masked email")),
+    // Passkeys were removed on 2026-12-10: nothing writes under 'N' any
+    // more, and what a store kept there stays unread.
     (b'N', Owner::Stays("passkeys")),
     (b'O', Owner::Stays("listener status")),
     (b'P', Owner::Stays("permissions and protocol policies")),

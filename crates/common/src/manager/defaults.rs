@@ -7,10 +7,6 @@
  */
 
 use crate::auth::permissions::DefaultPermissions;
-use aws_lc_rs::{
-    rand::SystemRandom,
-    signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair},
-};
 use registry::{
     schema::{
         enums::*,
@@ -22,7 +18,6 @@ use registry::{
 use std::str::FromStr;
 use store::{
     SUBSPACE_HEARTH_MAIL, ValueKey,
-    rand::{RngExt, distr::Alphanumeric, rng},
     registry::{
         bootstrap::Bootstrap,
         write::{RegistryWrite, RegistryWriteResult},
@@ -30,12 +25,6 @@ use store::{
     write::{AnyClass, BatchBuilder, ValueClass},
 };
 use trc::AddContext;
-
-pub const WEBUI_LATEST_URL: &str =
-    "https://github.com/stalwartlabs/webui/releases/latest/download/webui.zip";
-pub const WEBUI_PINNED_URL: &str =
-    "https://github.com/stalwartlabs/webui/releases/download/v1.0.11/webui.zip";
-pub const WEBUI_MAX_MAJOR_VERSION: u32 = 1;
 
 pub const ASN_IPV4: &str =
     "https://github.com/sapics/ip-location-db/releases/download/latest/origin-asn-ipv4.csv";
@@ -108,14 +97,6 @@ async fn insert_safe_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
 async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
     let is_new_install = is_new_install(bp).await?;
 
-    // Hearth Mail: a store brought over from Stalwart doesn't serve upstream's web
-    // interface (docs/spec/import-0.16.md), before the applications load
-    super::first_party::disable_imported_web_interface(bp).await?;
-
-    // Hearth Mail: registration is required (contract C-5), so the first-party
-    // front ends are registered on every start (C-6)
-    super::first_party::ensure_first_party_clients(bp).await?;
-
     if bp.registry.count_object(ObjectType::MtaQueueQuota).await? == 0 {
         bp.registry
             .write(RegistryWrite::insert(
@@ -156,6 +137,14 @@ async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
     // Hearth Mail: the failed sign-in ban stored as shipped earlier (100 a
     // day, no end or 30 days) becomes the block for spraying, once
     if let Err(error) = super::shipped_limits::update_old_auth_ban(bp).await {
+        bp.errors.push(Error::Internal {
+            object_id: None,
+            error,
+        });
+    }
+    // Hearth Mail: every sign-in goes through Hearth; a domain stored with
+    // hearthAuthOnly off says so, once
+    if let Err(error) = super::shipped_limits::switch_on_hearth_only(bp).await {
         bp.errors.push(Error::Internal {
             object_id: None,
             error,
@@ -354,60 +343,28 @@ async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
             .await?;
     }
 
-    if bp.registry.count_object(ObjectType::OidcProvider).await? == 0 {
-        let pkcs8_doc =
-            EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_FIXED_SIGNING, &SystemRandom::new())
-                .map_err(|err| {
-                    trc::EventType::Server(trc::ServerEvent::Startup)
-                        .into_err()
-                        .reason(err)
-                        .caused_by(trc::location!())
-                })?;
-        let signature_pem = pem::encode(&pem::Pem::new("PRIVATE KEY", pkcs8_doc.as_ref()));
-
-        bp.registry
-            .write(RegistryWrite::insert(
-                &OidcProvider {
-                    encryption_key: SecretKey::Value(SecretKeyValue {
-                        secret: rng()
-                            .sample_iter(Alphanumeric)
-                            .take(64)
-                            .map(char::from)
-                            .collect::<String>(),
-                    }),
-                    signature_key: SecretText::Text(SecretTextValue {
-                        secret: signature_pem,
-                    }),
-                    signature_algorithm: JwtSignatureAlgorithm::Es256,
-                    ..Default::default()
-                }
-                .into(),
-            ))
-            .await?;
-
-        // Generate a Web Push VAPID signing key (RFC 9749)
-        if bp.registry.count_object(ObjectType::Jmap).await? == 0 {
-            match crate::network::webpush::generate_pkcs8_pem() {
-                Ok(web_push_pem) => {
-                    bp.registry
-                        .write(RegistryWrite::insert(
-                            &Jmap {
-                                web_push_key: SecretTextOptional::Text(SecretTextValue {
-                                    secret: web_push_pem,
-                                }),
-                                ..Default::default()
-                            }
-                            .into(),
-                        ))
-                        .await?;
-                }
-                Err(err) => {
-                    trc::event!(
-                        Server(trc::ServerEvent::Startup),
-                        Details = "Failed to generate Web Push VAPID key",
-                        Reason = err
-                    );
-                }
+    // Generate a Web Push VAPID signing key (RFC 9749)
+    if bp.registry.count_object(ObjectType::Jmap).await? == 0 {
+        match crate::network::webpush::generate_pkcs8_pem() {
+            Ok(web_push_pem) => {
+                bp.registry
+                    .write(RegistryWrite::insert(
+                        &Jmap {
+                            web_push_key: SecretTextOptional::Text(SecretTextValue {
+                                secret: web_push_pem,
+                            }),
+                            ..Default::default()
+                        }
+                        .into(),
+                    ))
+                    .await?;
+            }
+            Err(err) => {
+                trc::event!(
+                    Server(trc::ServerEvent::Startup),
+                    Details = "Failed to generate Web Push VAPID key",
+                    Reason = err
+                );
             }
         }
     }

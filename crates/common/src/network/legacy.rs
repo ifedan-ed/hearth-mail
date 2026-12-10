@@ -633,7 +633,6 @@ mod tests {
         Credentials::Basic {
             username: username.to_string(),
             secret: "wrong or right, it is never read".to_string(),
-            mfa_token: None,
         }
     }
 

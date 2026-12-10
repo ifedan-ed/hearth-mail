@@ -26,18 +26,10 @@ impl<T: SessionStream> Session<T> {
     pub async fn handle_authenticate(&mut self, request: Request<Command>) -> trc::Result<()> {
         let mut args = request.parse_authenticate()?;
 
-        // Hearth Mail: a bearer token is a credential on its own, so it is never
-        // asked for or taken on clear text, whatever the plain-text setting
-        if !self.is_tls && matches!(args.mechanism, Mechanism::OAuthBearer | Mechanism::XOauth2) {
-            return Err(trc::AuthEvent::Error
-                .into_err()
-                .details("Bearer tokens require TLS.")
-                .id(args.tag)
-                .code(ResponseCode::PrivacyRequired));
-        }
-
         match args.mechanism {
-            Mechanism::Plain | Mechanism::OAuthBearer | Mechanism::XOauth2 => {
+            // Hearth Mail: a login and a Hearth app password; bearer tokens
+            // (OAUTHBEARER, XOAUTH2) open no mail and aren't offered
+            Mechanism::Plain => {
                 if !args.params.is_empty() {
                     let challenge = base64_decode(args.params.pop().unwrap().as_bytes())
                         .ok_or_else(|| {
@@ -48,11 +40,7 @@ impl<T: SessionStream> Session<T> {
                                 .code(ResponseCode::Parse)
                         })?;
 
-                    let credentials = if args.mechanism == Mechanism::Plain {
-                        Credentials::decode_sasl_challenge_plain(&challenge)
-                    } else {
-                        Credentials::decode_sasl_challenge_oauth(&challenge)
-                    }
+                    let credentials = Credentials::decode_sasl_challenge_plain(&challenge)
                     .ok_or_else(|| {
                         trc::AuthEvent::Error
                             .into_err()
@@ -89,8 +77,8 @@ impl<T: SessionStream> Session<T> {
         // Authenticate
         let access_token = self
             .server
-            // Hearth Mail: a mail program; on a server with the channel to
-            // Hearth this may be a Hearth app password (common::auth::hearth)
+            // Hearth Mail: a mail program, signing in with a Hearth app
+            // password (common::auth::hearth)
             .authenticate_as(
                 &AuthRequest::from_credentials(credentials, self.session_id, self.remote_addr),
                 SignInProtocol::Imap,
@@ -150,7 +138,6 @@ impl<T: SessionStream> Session<T> {
                         true,
                         !self.is_tls && self.instance.acceptor.is_tls(),
                         true,
-                        self.is_tls,
                         self.server.core.imap.max_messages_per_command,
                         self.server.core.imap.max_messages_per_save,
                     ),

@@ -132,8 +132,6 @@ impl JmapAuthorization for AccessToken {
                 // Hearth Mail: accepted security items are read by whoever may
                 // see the server's security settings
                 GetRequestMethod::SecurityAcceptance(_) => Permission::SysSecurityGet,
-                // Hearth Mail: passkeys spec, PK-14
-                GetRequestMethod::Passkey(_) => Permission::SysPasskeyGet,
                 // Hearth Mail: deliverability spec; the lists are named on the
                 // page that shows the findings, so they read the same way
                 GetRequestMethod::DeliverabilityReport(_)
@@ -154,9 +152,6 @@ impl JmapAuthorization for AccessToken {
                 // manages their tenant's, so the domain's permissions; the
                 // server's own also needs sysSharingUpdate (see the method)
                 GetRequestMethod::SharingPolicy(_) => Permission::SysDomainGet,
-                // Hearth Mail: C-4, where the front ends are: the HTTP settings'
-                // (the method also refuses anyone inside a tenant)
-                GetRequestMethod::FrontEnds(_) => Permission::SysHttpGet,
                 GetRequestMethod::Principal(_) => Permission::JmapPrincipalGet,
                 GetRequestMethod::Quota(_) => Permission::JmapQuotaGet,
                 GetRequestMethod::Blob(_) => Permission::JmapBlobGet,
@@ -371,14 +366,6 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysJournalGet,
                         Permission::SysJournalGet,
                     ),
-                    // Hearth Mail: passkeys spec, PK-14
-                    SetRequestMethod::Passkey(s) => validate_set(
-                        s,
-                        self,
-                        Permission::SysPasskeyCreate,
-                        Permission::SysPasskeyUpdate,
-                        Permission::SysPasskeyDestroy,
-                    ),
                     // Hearth Mail: accepting a security to-do item, or removing
                     // an acceptance; nothing is ever edited
                     SetRequestMethod::SecurityAcceptance(s) => {
@@ -482,15 +469,6 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysDomainUpdate,
                         Permission::SysDomainUpdate,
                     ),
-                    // Hearth Mail: C-4, where the front ends are: the HTTP
-                    // settings' (the method also needs sysOAuthClientUpdate)
-                    SetRequestMethod::FrontEnds(s) => validate_set(
-                        s,
-                        self,
-                        Permission::SysHttpUpdate,
-                        Permission::SysHttpUpdate,
-                        Permission::SysHttpUpdate,
-                    ),
                     SetRequestMethod::VacationResponse(s) => validate_set(
                         s,
                         self,
@@ -562,7 +540,6 @@ impl JmapAuthorization for AccessToken {
                 | MethodObject::Relay
                 | MethodObject::RelayMessage
                 | MethodObject::SecurityAcceptance
-                | MethodObject::Passkey
                 | MethodObject::DeliverabilityReport
                 | MethodObject::DeliverabilitySettings
                 | MethodObject::ReportExport
@@ -576,7 +553,7 @@ impl JmapAuthorization for AccessToken {
                 | MethodObject::ProtocolPolicy
                 | MethodObject::TenantProtocolPolicy
                 | MethodObject::SharingPolicy
-                | MethodObject::FrontEnds => Permission::JmapEmailChanges,
+                 => Permission::JmapEmailChanges,
                 // Hearth Mail: x:MaskedEmail/changes reads what /get reads
                 MethodObject::Registry(object_type) => object_type.get_permission(),
             },

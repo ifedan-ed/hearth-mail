@@ -12,8 +12,6 @@ email = { path = "../email" }
 smtp = { path = "../smtp" }
 jmap = { path = "../jmap" }
 activesync = { path = "../activesync" }
-scim = { path = "../scim" }
-scim-proto = { path = "../scim-proto" }
 http_proto = { path = "../http-proto" }
 jmap_proto = { path = "../jmap-proto" }
 types = { path = "../types" }
@@ -39,8 +37,6 @@ form-data = { version = "0.6.0", features = ["sync"], default-features = false }
 mime = "0.3.17"
 percent-encoding = "2.3.2"
 hashify = { version = "0.2" }
-webauthn-rs = { version = "0.6.2", features = ["danger-allow-state-serialisation", "danger-credential-internals", "conditional-ui"] } # Hearth Mail: passkeys
-webauthn-rs-proto = "0.6.2" # Hearth Mail: passkeys
 
 [dev-dependencies]
 flate2 = "1.1"
@@ -49,7 +45,7 @@ tokio = { version = "1.53", features = ["rt", "macros", "time", "test-util", "io
 [features]
 test_mode = []
 dev_mode = []
-enterprise = ["scim/enterprise"]
+enterprise = []
 
 [lints]
 workspace = true

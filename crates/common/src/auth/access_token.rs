@@ -73,15 +73,9 @@ impl Server {
         revision: u64,
         revision_account: u64,
     ) -> trc::Result<AccessTokenInner> {
-        let mut token = self
+        let token = self
             .build_access_token_inner(account, account_id, revision, revision_account)
             .await?;
-        // Hearth Mail: K-S4: the account's revoked OAuth tokens are cached with
-        // it, so revoking one only has to drop this entry on every node
-        token.revoked_tokens = self
-            .revoked_oauth_tokens(account_id)
-            .await
-            .caused_by(trc::location!())?;
         Ok(token.update_size())
     }
 
@@ -262,8 +256,11 @@ impl Server {
                                     credential.allowed_ips.into_inner().into_boxed_slice();
                             }
                         }
-                        structs::Credential::ApiKey(credential)
-                        | structs::Credential::AppPassword(credential) => {
+                        // Hearth Mail: app passwords made on this server
+                        // before every sign-in went through Hearth sign
+                        // nothing in (auth::authentication); they open no scope
+                        structs::Credential::AppPassword(_) => {}
+                        structs::Credential::ApiKey(credential) => {
                             let credential_id = credential.credential_id.document_id();
                             let expires_at = credential
                                 .expires_at
@@ -288,9 +285,11 @@ impl Server {
                                         replace_permissions
                                     }
                                 };
+                                // Hearth Mail: an API key administers; it
+                                // opens no mail (auth::hearth)
                                 credential_scopes.push(AccessScope {
                                     credential_id,
-                                    permissions,
+                                    permissions: super::hearth::without_mail(permissions),
                                     expires_at,
                                     allowed_ips: credential
                                         .allowed_ips
@@ -307,20 +306,6 @@ impl Server {
                 credential_scopes.push(super::hearth::hearth_mail_scope(
                     &credential_scopes[0].permissions,
                 ));
-                // and the console-only scope an administrator's console
-                // session gets on a hearthAuthOnly domain
-                credential_scopes.push(super::hearth::hearth_console_scope(
-                    &credential_scopes[0].permissions,
-                ));
-
-                // Hearth Mail: passkeys spec, PK-15: removing a passkey moves the
-                // credential version, as a password change does
-                let credential_version = hearth_mail_features::passkey::credential_version(
-                    credential_version,
-                    hearth_mail_features::passkey::epoch(self.store(), account_id)
-                        .await
-                        .caused_by(trc::location!())?,
-                );
 
                 Ok(AccessTokenInner {
                     concurrent_imap_requests: self
@@ -342,8 +327,7 @@ impl Server {
                     locked,
                     shared_mailbox,
                     delegations: delegations.clone(),
-                    revoked_tokens: Default::default(),
-                    hearth_checked: Some(self.inner.cache.hearth_checked.clone()),
+                    recovery: false,
                     revision,
                     revision_account,
                     credential_version,
@@ -398,8 +382,7 @@ impl Server {
                     locked,
                     shared_mailbox,
                     delegations: delegations.clone(),
-                    revoked_tokens: Default::default(),
-                    hearth_checked: Some(self.inner.cache.hearth_checked.clone()),
+                    recovery: false,
                     revision,
                     revision_account,
                     credential_version: 0,
@@ -455,14 +438,6 @@ impl Server {
                         .caused_by(trc::location!()));
                 };
 
-                if account_id == RECOVERY_ADMIN_ID {
-                    // Hearth Mail: K-S4: the recovery admin's tokens can be revoked too
-                    token.revoked_tokens = self
-                        .revoked_oauth_tokens(account_id)
-                        .await
-                        .caused_by(trc::location!())?;
-                    token = token.update_size();
-                }
                 let token: Arc<AccessTokenInner> = token.into();
 
                 let _ = guard.insert(token.clone());
@@ -653,22 +628,18 @@ impl AccessToken {
     pub fn is_member(&self, account_id: u32) -> bool {
         self.inner.account_id == account_id
             || self.inner.member_of.contains(&account_id)
-            || (self.has_permission(Permission::Impersonate) && !self.is_hearth_barred(account_id))
+            || (self.has_permission(Permission::Impersonate) && !self.is_mail_barred())
     }
 
-    /// Hearth Mail: whether `account_id` is Hearth-checked (auth::hearth),
-    /// so out of reach of impersonation and fetch-any-blob: through those,
-    /// only the account itself (with a Hearth app password) or a real
-    /// member of it opens its mailbox and blobs. The recovery
-    /// administrator, whose token isn't built from an account, is the
-    /// exception. An administrator's own actions (a legal-hold export, a
-    /// lock with a delegate, the switch turned off) are other ways in,
-    /// trusted and audited (docs/integration.md).
-    pub fn is_hearth_barred(&self, account_id: u32) -> bool {
-        self.inner
-            .hearth_checked
-            .as_ref()
-            .is_some_and(|checked| checked.load().accounts.contains(&account_id))
+    /// Hearth Mail: whether impersonation and fetch-any-blob are kept from
+    /// other accounts' mail for this token: every mailbox is reached
+    /// through Hearth only (auth::hearth), so through those only the
+    /// account itself (with a Hearth app password) or a real member of it
+    /// opens its mailbox and blobs. The recovery administrator, whose
+    /// token isn't built from an account and who signs in only in
+    /// recovery mode, is the exception.
+    pub fn is_mail_barred(&self) -> bool {
+        !self.inner.recovery
     }
 
     /// Hearth Mail: whether this token may put an uploaded blob into
@@ -785,8 +756,6 @@ impl AccessToken {
                         for permission in [
                             Permission::Authenticate,
                             Permission::AuthenticateWithAlias,
-                            Permission::SysAccountPasswordGet,
-                            Permission::SysAccountPasswordUpdate,
                             Permission::EmailReceive,
                         ] {
                             if scope.permissions.get(permission as usize) {
@@ -821,8 +790,7 @@ impl AccessToken {
                     locked: old_inner.locked,
                     shared_mailbox: old_inner.shared_mailbox,
                     delegations: old_inner.delegations.clone(),
-                    revoked_tokens: old_inner.revoked_tokens.clone(),
-                    hearth_checked: old_inner.hearth_checked.clone(),
+                    recovery: old_inner.recovery,
                 };
 
                 access_token = AccessToken {
@@ -1131,8 +1099,7 @@ impl AccessToken {
                 locked: false,
                 shared_mailbox: false,
                 delegations: Default::default(),
-                revoked_tokens: Default::default(),
-                hearth_checked: None,
+                recovery: false,
             }),
         }
     }
@@ -1168,17 +1135,11 @@ impl AccessTokenInner {
         self
     }
 
-    /// Hearth Mail: K-S4: whether this OAuth token of the account was revoked.
-    pub fn is_oauth_token_revoked(&self, token_id: u128) -> bool {
-        self.revoked_tokens.binary_search(&token_id).is_ok()
-    }
-
     pub fn update_size(mut self) -> Self {
         self.obj_size = (std::mem::size_of::<AccessToken>()
             + (self.member_of.len() * std::mem::size_of::<u32>())
             + (self.access_to.len() * (std::mem::size_of::<u32>() + std::mem::size_of::<u64>()))
-            + (self.scopes.len() * std::mem::size_of::<AccessScope>())
-            + (self.revoked_tokens.len() * std::mem::size_of::<u128>()))
+            + (self.scopes.len() * std::mem::size_of::<AccessScope>()))
             as u64;
         self
     }
@@ -1200,8 +1161,7 @@ impl AccessTokenInner {
             locked: false,
             shared_mailbox: false,
             delegations: Default::default(),
-            revoked_tokens: Default::default(),
-            hearth_checked: None,
+            recovery: true,
         }
     }
 

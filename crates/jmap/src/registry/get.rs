@@ -102,7 +102,6 @@ impl RegistryGet for Server {
             | ObjectType::AiModel
             | ObjectType::Alert
             | ObjectType::AllowedIp
-            | ObjectType::Application
             | ObjectType::Asn
             | ObjectType::Authentication
             | ObjectType::BlobStore
@@ -112,7 +111,6 @@ impl RegistryGet for Server {
             | ObjectType::Coordinator
             | ObjectType::DataRetention
             | ObjectType::DataStore
-            | ObjectType::Directory
             | ObjectType::DkimReportSettings
             | ObjectType::DmarcReportSettings
             | ObjectType::DnsResolver
@@ -153,7 +151,6 @@ impl RegistryGet for Server {
             | ObjectType::MtaVirtualQueue
             | ObjectType::NetworkListener
             | ObjectType::ClusterRole
-            | ObjectType::OidcProvider
             | ObjectType::ReportSettings
             | ObjectType::Search
             | ObjectType::SearchStore
@@ -183,7 +180,6 @@ impl RegistryGet for Server {
             | ObjectType::Account
             | ObjectType::DsnReportSettings
             | ObjectType::MailingList
-            | ObjectType::OAuthClient
             | ObjectType::Role
             | ObjectType::Tenant
             | ObjectType::MaskedEmail
@@ -386,8 +382,7 @@ impl RegistryGet for Server {
             ObjectType::Bootstrap => bootstrap_get(get).await.map(|get| get.into_response()),
             ObjectType::AccountSettings
             | ObjectType::ApiKey
-            | ObjectType::AccountPassword
-            | ObjectType::AppPassword => account_get(get).await.map(|get| get.into_response()),
+             => account_get(get).await.map(|get| get.into_response()),
             ObjectType::Action => Ok(get.not_found_any().into_response()),
             // Hearth Mail: undelete (UD-7, UD-13)
             ObjectType::ArchivedItem => crate::hearth_mail::undelete::get(get)

@@ -16,11 +16,11 @@
 //!
 //! - [`contacts`]: "is this sender in the recipient's contacts?", for the
 //!   spam filter.
-//! - [`auth`]: "is this a valid Hearth app password for mail?", for mail
-//!   programs signing in with a password this server doesn't hold.
+//! - [`auth`]: "is this a valid Hearth app password for mail?", for every
+//!   mail program's sign-in: this server holds no password that opens mail.
 //!
-//! The channel is optional. Without its two settings ([`settings`]) the
-//! server runs as a plain mail server and nothing here is used.
+//! Without the channel's two settings ([`settings`]) the server still
+//! receives and delivers mail, but signs no mailbox in (auth::hearth).
 //!
 //! The key is never logged: it is not in `Debug`, and errors from the
 //! HTTP client are reported without the request they belong to.
@@ -28,6 +28,9 @@
 pub mod auth;
 pub mod contacts;
 pub mod settings;
+// Test builds only: Hearth's answer from the stored password hashes
+#[cfg(feature = "test_mode")]
+pub mod stand_in;
 
 use reqwest::{Url, header::RETRY_AFTER};
 use settings::HearthSettings;
@@ -57,80 +60,6 @@ pub fn install_from_env() -> Result<(), String> {
 /// (or in a process that never read the settings, such as a test).
 pub fn installed() -> Option<Arc<HearthChannel>> {
     INSTALLED.get().cloned().flatten()
-}
-
-/// The names of the domains with `hearthAuthOnly` on, read from the
-/// registry (for the start-up rule below). Domains are numbered registry
-/// objects, so they are queried and read one by one (`list` reads only
-/// the unnumbered settings objects).
-pub async fn switched_domain_names(registry: &store::RegistryStore) -> trc::Result<Vec<String>> {
-    let mut names = Vec::new();
-    for id in registry
-        .query::<Vec<types::id::Id>>(store::registry::RegistryQuery::new(
-            registry::schema::prelude::ObjectType::Domain,
-        ))
-        .await?
-    {
-        if let Some(domain) = registry
-            .object::<registry::schema::structs::Domain>(id)
-            .await?
-            && domain.hearth_auth_only
-        {
-            names.push(domain.name);
-        }
-    }
-    Ok(names)
-}
-
-/// The start-up rule for `hearthAuthOnly` (`x:Domain`). A domain that
-/// takes Hearth app passwords only needs two things the server reads from
-/// the environment at start:
-///
-/// - the channel to Hearth: without it every mail program's sign-in there
-///   is refused and counted against the bans, a lockout nobody chose,
-///   hidden behind failed sign-ins;
-/// - the ActiveSync DAV bridge set for Hearth
-///   ([`crate::dav_bridge::check_for_hearth`]): without it a phone signs
-///   in and gets an Exchange account whose calendars and contacts stay
-///   empty.
-///
-/// The registry refuses to turn the switch on without both, but the
-/// settings can be taken away later, so the start checks again. `Err` is
-/// the reason the start must stop, naming the domains and every setting
-/// missing. `hearth_only`: the names of the domains with the switch on.
-pub fn check_hearth_only_domains<'x>(
-    hearth_only: impl IntoIterator<Item = &'x str>,
-    channel_configured: bool,
-    bridge: Option<&crate::dav_bridge::DavSettings>,
-) -> Result<(), String> {
-    let names = hearth_only.into_iter().collect::<Vec<_>>();
-    if names.is_empty() {
-        return Ok(());
-    }
-    let mut missing = Vec::new();
-    if !channel_configured {
-        missing.push(
-            "the channel to Hearth is not configured (HEARTH_MAIL_HEARTH_URL and \
-             HEARTH_MAIL_HEARTH_KEY_FILE): every mail program's sign-in there would be refused"
-                .to_string(),
-        );
-    }
-    if let Err(settings) = crate::dav_bridge::check_for_hearth(bridge) {
-        missing.push(format!(
-            "the phone bridge is not set for Hearth (needs {settings}): phones would get \
-             empty calendars and contacts"
-        ));
-    }
-    if missing.is_empty() {
-        Ok(())
-    } else {
-        Err(format!(
-            "hearthAuthOnly is on for {} but {}. Set what is missing, or turn hearthAuthOnly \
-             off for those domains (the admin console works without it).",
-            names.join(", "),
-            missing.join("; and ")
-        ))
-    }
 }
 
 /// One answer from Hearth: the status and the body, for the caller to
@@ -535,59 +464,6 @@ pub(crate) mod testing {
             .await
             .unwrap();
         assert_eq!(answer.body.len(), CAP);
-    }
-
-    /// A hearthAuthOnly domain stops the start, naming the domains and
-    /// what is missing, on a server without the channel or without the
-    /// DAV bridge set for Hearth; with both, or with no such domain, the
-    /// start goes on.
-    #[test]
-    fn hearth_only_domains_need_the_channel_and_the_bridge() {
-        use crate::dav_bridge::{RawSettings, parse};
-        let bridge = |auth| {
-            parse(RawSettings {
-                url: Some("http://hearth:8080/remote.php/dav"),
-                auth: Some(auth),
-                scheduling: Some("server"),
-                missing_folders: Some("leave"),
-                private_network: Some("true"),
-            })
-            .expect("ok")
-            .expect("on")
-        };
-        let hearth = bridge("passthrough");
-        use super::check_hearth_only_domains as check;
-
-        // No channel (the bridge set): the channel is named, not the bridge
-        let err = check(["only.example.org", "b.example"], false, Some(&hearth))
-            .expect_err("must stop the start");
-        assert!(err.contains("only.example.org, b.example"), "{err}");
-        assert!(err.contains("HEARTH_MAIL_HEARTH_URL"), "{err}");
-        assert!(!err.contains("HEARTH_MAIL_DAV"), "{err}");
-
-        // The channel but no bridge: the bridge's settings are named
-        let err = check(["only.example.org"], true, None).expect_err("must stop the start");
-        assert!(err.contains("only.example.org"), "{err}");
-        assert!(err.contains("HEARTH_MAIL_DAV_URL"), "{err}");
-        assert!(err.contains("HEARTH_MAIL_DAV_AUTH=passthrough"), "{err}");
-        assert!(!err.contains("HEARTH_MAIL_HEARTH_URL"), "{err}");
-
-        // A bridge set for another sign-in: the value that differs is named
-        let err = check(["only.example.org"], true, Some(&bridge("app-password")))
-            .expect_err("must stop the start");
-        assert!(err.contains("HEARTH_MAIL_DAV_AUTH=passthrough"), "{err}");
-
-        // Neither: both are named
-        let err = check(["only.example.org"], false, None).expect_err("must stop the start");
-        assert!(
-            err.contains("HEARTH_MAIL_HEARTH_URL") && err.contains("HEARTH_MAIL_DAV_URL"),
-            "{err}"
-        );
-
-        // Both, or no such domain: the start goes on
-        assert!(check(["only.example.org"], true, Some(&hearth)).is_ok());
-        assert!(check(std::iter::empty(), false, None).is_ok());
-        assert!(check(std::iter::empty(), true, None).is_ok());
     }
 
     #[tokio::test]

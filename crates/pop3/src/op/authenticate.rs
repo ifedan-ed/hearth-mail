@@ -26,16 +26,12 @@ impl<T: SessionStream> Session<T> {
         mut params: Vec<String>,
     ) -> trc::Result<()> {
         match mechanism {
-            Mechanism::Plain | Mechanism::OAuthBearer | Mechanism::XOauth2 => {
+            // Hearth Mail: a login and a Hearth app password; bearer tokens
+            // (OAUTHBEARER, XOAUTH2) open no mail and aren't offered
+            Mechanism::Plain => {
                 if !params.is_empty() {
                     let credentials = base64_decode(params.pop().unwrap().as_bytes())
-                        .and_then(|challenge| {
-                            if mechanism == Mechanism::Plain {
-                                Credentials::decode_sasl_challenge_plain(&challenge)
-                            } else {
-                                Credentials::decode_sasl_challenge_oauth(&challenge)
-                            }
-                        })
+                        .and_then(|challenge| Credentials::decode_sasl_challenge_plain(&challenge))
                         .ok_or_else(|| {
                             trc::AuthEvent::Error
                                 .into_err()

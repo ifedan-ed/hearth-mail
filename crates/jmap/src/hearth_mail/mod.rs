@@ -16,12 +16,10 @@ pub mod blob_store_change; // Hearth Mail: a change of blob store
 pub mod data_inventory;
 pub mod deleted_account;
 pub mod deliverability; // Hearth Mail: the deliverability check
-pub mod directory_test;
 pub mod dlp_settings;
 pub mod domain_verification; // Hearth Mail: MT-24
 pub mod explanation;
 pub mod fastmail;
-pub mod front_ends;
 pub mod held_message;
 pub mod hold_export;
 pub mod hold_export_api;
@@ -32,8 +30,6 @@ pub mod log_settings;
 pub mod mail_rule;
 pub mod masked_email;
 pub mod masked_secrets; // Hearth Mail: "****" is never saved as a secret
-pub mod oidc_directory; // Hearth Mail: http-directory-services-13
-pub mod passkey; // Hearth Mail: passkeys
 pub mod protocol_policy;
 pub mod relay; // Hearth Mail: Hearth Mail Relay
 pub mod relay_message; // Hearth Mail: a relay's queues

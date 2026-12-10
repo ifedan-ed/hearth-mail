@@ -272,7 +272,6 @@ struct Part {
     title: &'static str,
     lines: Vec<String>,
     csv: Option<(String, String)>,
-    link: &'static str,
 }
 
 struct Built {
@@ -512,7 +511,6 @@ async fn mail_flow(server: &Server, from: u64, to: u64) -> trc::Result<Option<Pa
         title: "Mail flow",
         lines,
         csv: None,
-        link: "Management/CustomComponent/Dashboard",
     }))
 }
 
@@ -531,7 +529,6 @@ async fn queue(server: &Server, from: u64, to: u64) -> trc::Result<Option<Part>>
             plural(waiting, "message", "messages")
         )],
         csv: None,
-        link: "Management/x:QueuedMessage",
     }))
 }
 
@@ -668,7 +665,6 @@ async fn spoofing(
             "spoofing.csv".into(),
             csv(&["domain", "source_ip", "failed_messages"], &rows),
         )),
-        link: "Management/x:DmarcExternalReport",
     }))
 }
 
@@ -748,7 +744,6 @@ async fn tls_failures(
             "tls-failures.csv".into(),
             csv(&["domain", "result", "failed_sessions", "mx"], &rows),
         )),
-        link: "Management/x:TlsExternalReport",
     }))
 }
 
@@ -918,7 +913,6 @@ async fn deliverability(
                 "deliverability.csv".into(),
                 csv(&["finding", "detail", "change"], &rows),
             )),
-            link: "Management/CustomComponent/Deliverability",
         }),
         failing,
     ))
@@ -972,7 +966,6 @@ async fn security(server: &Server, from: u64, to: u64) -> trc::Result<Option<Par
         title: "Security",
         lines,
         csv: None,
-        link: "Management/CustomComponent/Dashboard",
     }))
 }
 
@@ -1076,7 +1069,6 @@ async fn storage(
                 csv(&["address", "used_bytes", "limit_bytes"], &rows),
             )
         }),
-        link: "Management/x:Account/User",
     }))
 }
 
@@ -1140,7 +1132,6 @@ async fn certificates(
         title: "Certificates",
         lines,
         csv: None,
-        link: "Settings/x:Certificate",
     }))
 }
 
@@ -1192,10 +1183,6 @@ fn compose(
     recipients: &[String],
 ) -> Vec<u8> {
     let period = model::period_label(from, to);
-    let admin = std::env::var("HEARTH_MAIL_ADMIN_URL")
-        .ok()
-        .map(|u| u.trim_end_matches('/').to_string())
-        .filter(|u| u.starts_with("https://") || u.starts_with("http://"));
     let mut text = String::new();
     let mut html = String::from(
         "<div style=\"font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:640px;color:#16262f;line-height:1.5\">",
@@ -1235,18 +1222,10 @@ fn compose(
                 html.push_str(&format!("<li>{}</li>", escape(line)));
             }
             html.push_str("</ul>");
-            if let Some(admin) = &admin {
-                let url = format!("{admin}/{}", part.link);
-                text.push_str(&format!("  {url}\n"));
-                html.push_str(&format!(
-                    "<p style=\"margin:4px 0 0\"><a href=\"{}\">Open in the console</a></p>",
-                    escape(&url)
-                ));
-            }
             text.push('\n');
         }
     }
-    let footer = "Sent by your Hearth Mail server. Change or turn off this report in the console under Reports › Scheduled.";
+    let footer = "Sent by your Hearth Mail server. Change or turn off this report with the management API (hearth-mail:ScheduledReport).";
     text.push_str(&format!("--\n{footer}\n"));
     html.push_str(&format!(
         "<p style=\"margin-top:24px;font-size:12px;color:#5f6b73\">{footer}</p></div>"

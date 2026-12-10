@@ -6,7 +6,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-use crate::{Server, manager::application::Resource};
+use crate::{Server, manager::resource::Resource};
 use quick_xml::escape::escape;
 use registry::schema::enums::ServiceProtocol;
 use std::fmt::Write;

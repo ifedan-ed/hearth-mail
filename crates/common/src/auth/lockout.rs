@@ -13,6 +13,10 @@
 //! and shut out a whole home or office behind one NAT address after one
 //! phone with an old password (docs/decisions.md, 2026-12-06).
 //!
+//! Since 2026-12-10 it guards one login only: the recovery administrator's
+//! (auth::authentication). Every mailbox signs in with a Hearth app
+//! password, and Hearth counts those tries itself.
+//!
 //! - Per account, counted by the login as typed (lower case), so a login
 //!   that matches no account is counted the same and the answers never
 //!   tell which exist. A stranger (an address the account never signed in
@@ -32,10 +36,9 @@
 //!   `authBanRate` allows had one within its period (20 an hour by
 //!   default), the address is blocked for `authBanPeriod` (an hour by
 //!   default). The block ends.
-//! - Tokens (OAuth, API keys) and passkeys count toward nothing: they can't
-//!   be guessed, and a client whose tokens of removed or revoked mailboxes
-//!   are refused (Hearth's server among them) must never block its own
-//!   address. A refused one fails and is logged as before.
+//! - API keys count toward nothing: they can't be guessed, and a client
+//!   whose keys were revoked (Hearth's server among them) must never block
+//!   its own address. A refused one fails and is logged as before.
 //! - An allowed address (`x:AllowedIp`, loopback included) is never
 //!   blocked; the waits of the accounts it signs in to still apply.
 //! - On a Hearth-checked domain (`hearthAuthOnly`) nothing is counted here:

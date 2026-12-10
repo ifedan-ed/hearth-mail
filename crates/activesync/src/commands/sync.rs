@@ -251,7 +251,8 @@ async fn sync_dav(
     href: &str,
 ) -> Result<Answer> {
     let Some(client) = ctx.dav_client().await? else {
-        // The cloud was unlinked since FolderSync listed it.
+        // The bridge has no way in for this sign-in (it signed in without a
+        // password) since FolderSync listed the folder.
         return Ok(failed(request, status::HIERARCHY_CHANGED));
     };
     let read_options = |folder: &mut DavFolder| {
