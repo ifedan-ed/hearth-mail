@@ -421,7 +421,7 @@ impl Server {
                     Collection = "accessToken",
                 );
 
-                let mut token: AccessTokenInner = if let Some(account) =
+                let token: AccessTokenInner = if let Some(account) =
                     self.registry().object::<Account>(account_id.into()).await?
                 {
                     let revision = rand::random::<u64>();
