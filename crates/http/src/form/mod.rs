@@ -6,7 +6,9 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-use crate::auth::oauth::FormData;
+use http_proto::{HttpRequest, request::fetch_body};
+use hyper::header::CONTENT_TYPE;
+use utils::map::vec_map::VecMap;
 use chrono::Utc;
 use common::{
     KV_RATE_LIMIT_CONTACT, Server,
@@ -248,5 +250,64 @@ impl FormData {
         } else {
             field.default.as_str()
         }
+    }
+}
+
+/// A posted form's fields, from a multipart or a URL-encoded body.
+#[derive(Debug)]
+pub struct FormData {
+    fields: VecMap<String, String>,
+}
+
+impl FormData {
+    pub async fn from_request(
+        req: &mut HttpRequest,
+        max_len: usize,
+        session_id: u64,
+    ) -> trc::Result<Self> {
+        match (
+            req.headers()
+                .get(CONTENT_TYPE)
+                .and_then(|h| h.to_str().ok())
+                .and_then(|val| val.parse::<mime::Mime>().ok()),
+            fetch_body(req, max_len, session_id).await,
+        ) {
+            (Some(content_type), Some(body)) => {
+                let mut fields = VecMap::new();
+                if let Some(boundary) = content_type.get_param(mime::BOUNDARY) {
+                    for mut field in
+                        form_data::FormData::new(&body[..], boundary.as_str()).flatten()
+                    {
+                        let value = String::from_utf8_lossy(&field.bytes().unwrap_or_default())
+                            .into_owned();
+                        fields.append(field.name, value);
+                    }
+                } else {
+                    for (key, value) in http_proto::form_urlencoded::parse(&body) {
+                        fields.append(key.into_owned(), value.into_owned());
+                    }
+                }
+                Ok(FormData { fields })
+            }
+            _ => Err(trc::ResourceEvent::BadParameters
+                .into_err()
+                .details("Invalid post request")),
+        }
+    }
+
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.fields.get(key).map(|v| v.as_str())
+    }
+
+    pub fn remove(&mut self, key: &str) -> Option<String> {
+        self.fields.remove(key)
+    }
+
+    pub fn has_field(&self, key: &str) -> bool {
+        self.fields.get(key).is_some_and(|v| !v.is_empty())
+    }
+
+    pub fn fields(&self) -> impl Iterator<Item = (&String, &String)> {
+        self.fields.iter()
     }
 }

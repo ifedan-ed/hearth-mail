@@ -19,6 +19,9 @@ use mail_parser::decoders::base64::base64_decode;
 use std::future::Future;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+/// Hearth Mail: how long an HTTP sign-in is remembered at most.
+const HTTP_SIGN_IN_LIFETIME: Duration = Duration::from_secs(60 * 60);
+
 pub trait Authenticator: Sync + Send {
     fn authenticate_headers(
         &self,
@@ -98,10 +101,10 @@ impl Authenticator for Server {
             };
 
             // Authenticate. Hearth Mail: on the paths mail programs use
-            // (ActiveSync and its Autodiscover, JMAP), a Basic password may
-            // be a Hearth app password (common::auth::hearth), and the
-            // session it opens reaches mail only. Every other path (the
-            // management API, the console's, SCIM, ...) never asks Hearth.
+            // (ActiveSync and its Autodiscover, JMAP), a Basic password is a
+            // Hearth app password (common::auth::hearth), and the session it
+            // opens reaches mail only. Every other path (the management API)
+            // takes an API key, and never asks Hearth.
             // A Hearth sign-in runs out with Hearth's answer (`expires_at`
             // below), so the cache here never keeps a revoked app password
             // alive
@@ -113,9 +116,10 @@ impl Authenticator for Server {
             };
 
             // Cache credentials
-            // Hearth Mail: a bearer token's sign-in is remembered no longer than
-            // the token is valid
-            let lifetime = Duration::from_secs(self.core.oauth.oauth_expiry_token);
+            // Hearth Mail: an hour at most (the revision check above drops it
+            // sooner when the account changes), and never past the sign-in's
+            // own end (a Hearth answer's five minutes)
+            let lifetime = HTTP_SIGN_IN_LIFETIME;
             let lifetime = match access_token.expires_at() {
                 Some(expires_at) => (UNIX_EPOCH + Duration::from_secs(expires_at))
                     .duration_since(SystemTime::now())
@@ -208,7 +212,6 @@ fn decode_plain_auth(token: &str) -> Option<Credentials> {
                 .map(|(login, secret)| Credentials::Basic {
                     username: login.trim().to_lowercase(),
                     secret: secret.to_string(),
-                    mfa_token: None,
                 })
         })
 }
@@ -251,11 +254,8 @@ mod tests {
         for path in [
             "/api/account",
             "/api",
-            "/scim/v2/Users",
-            "/auth/device",
             "/jmapx",
             "/jmap/other",
-            "/.well-known/oauth-authorization-server",
             "/metrics/prometheus",
             "/",
             "",

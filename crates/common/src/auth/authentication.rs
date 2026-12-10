@@ -6,36 +6,43 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
+//! How every sign-in is decided (docs/integration.md, section 6).
+//!
+//! There is one way to a mailbox: a password Hearth checks (auth::hearth).
+//! The server holds no password that opens mail. What is left here:
+//!
+//! - A user name and password from a mail program (IMAP, POP3, SMTP
+//!   submission, ManageSieve, HTTP Basic on JMAP and ActiveSync) is asked
+//!   of Hearth over the channel. A server without the channel signs no
+//!   mailbox in.
+//! - An API key (HTTP Bearer) signs its account in to the management API
+//!   with the key's own permissions. This is how Hearth administers the
+//!   server.
+//! - The recovery administrator (`HEARTH_MAIL_RECOVERY_ADMIN`), honoured
+//!   only while the server runs in recovery mode or has no store yet
+//!   (store::build::registry), is the break-glass administrator. It opens
+//!   no mailbox: it administers the server.
+//!
+//! A user name and password on any other HTTP path (the management API,
+//! the API's own pages) is refused unless it is the recovery
+//! administrator's.
+
 use crate::{
     Server,
-    auth::{
-        AccessToken, AuthRequest, DomainCache,
-        credential::{ApiKey, AppPassword},
-        lockout::SignInGuard,
-        oauth::{GrantType, token::TOKEN_HEADER},
-    },
+    auth::{AccessToken, AuthRequest, credential::ApiKey, lockout::SignInGuard},
     hearth::auth::SignInProtocol,
 };
-use base64::{Engine, engine::general_purpose};
-use directory::{
-    Credentials, Directory, Recipient,
-    core::secret::{SecretVerificationResult, verify_mfa_secret_hash, verify_secret_hash},
-};
+use directory::{Credentials, core::secret::verify_secret_hash};
 use hearth_mail_features::audit::Via;
 use registry::schema::{
     enums::Permission,
     structs::{self, Credential},
 };
-use serde::Deserialize;
-use std::{borrow::Cow, net::IpAddr, sync::Arc};
+use std::net::IpAddr;
 use store::write::now;
 use trc::AddContext;
 
-pub struct UsernameParts {
-    pub account: Username,
-    pub master_user: Option<Username>,
-}
-
+/// A login as typed, lowercased, with where its domain starts.
 #[derive(PartialEq, Eq)]
 pub struct Username {
     pub name: String,
@@ -43,56 +50,40 @@ pub struct Username {
 }
 
 impl Server {
-    /// Signs in with the credentials of `req`, as one of the server's own
-    /// pages or APIs does. A mail program signs in with
-    /// [`Self::authenticate_as`].
+    /// Signs in with the credentials of `req` on one of the server's own
+    /// APIs: an API key, or the recovery administrator. A mail program
+    /// signs in with [`Self::authenticate_as`].
     pub async fn authenticate(&self, req: &AuthRequest) -> trc::Result<AccessToken> {
-        self.authenticate_with(req, None, false).await
+        self.authenticate_with(req, None).await
     }
 
-    /// Hearth Mail: as [`Self::authenticate`], for the OAuth sign-in page
-    /// and device flow, which know whether the token is for the admin
-    /// console (`console`): on a `hearthAuthOnly` domain only an
-    /// administrator's console sign-in is let through, without mail
-    /// (auth::hearth, `hearth_auth_only_session`).
-    pub async fn authenticate_for_client(
-        &self,
-        req: &AuthRequest,
-        console: bool,
-    ) -> trc::Result<AccessToken> {
-        self.authenticate_with(req, None, console).await
-    }
-
-    /// Hearth Mail: a mail program's sign-in over `protocol` (IMAP, POP3,
-    /// SMTP submission, ManageSieve, or HTTP Basic for JMAP and
-    /// ActiveSync). As [`Self::authenticate`], and with the channel to
-    /// Hearth configured a password this server doesn't hold is checked
-    /// with Hearth as an app password (auth::hearth).
+    /// A mail program's sign-in over `protocol` (IMAP, POP3, SMTP
+    /// submission, ManageSieve, or HTTP Basic for JMAP and ActiveSync): a
+    /// user name and password is checked with Hearth (auth::hearth).
     pub async fn authenticate_as(
         &self,
         req: &AuthRequest,
         protocol: SignInProtocol,
     ) -> trc::Result<AccessToken> {
-        self.authenticate_with(req, Some(protocol), false).await
+        self.authenticate_with(req, Some(protocol)).await
     }
 
     async fn authenticate_with(
         &self,
         req: &AuthRequest,
         protocol: Option<SignInProtocol>,
-        console: bool,
     ) -> trc::Result<AccessToken> {
-        // Hearth Mail: the account's wait after wrong passwords holds a
-        // stranger back before the password is looked at (auth::lockout)
+        // Hearth Mail: the recovery administrator's wait after wrong
+        // passwords holds a stranger back before the password is looked
+        // at (auth::lockout); Hearth counts mailbox sign-ins itself
         let guard = self.sign_in_guard(req).await?;
         if let Some(guard) = &guard {
             guard.check_wait(self).await?;
         }
-        match Box::pin(self.route_auth_request(req, protocol, console))
+        match Box::pin(self.route_auth_request(req, protocol))
             .await
             // Hearth Mail: AL-2: a locked account fails as a wrong password does,
-            // so the right password learns nothing; master and recovery
-            // sign-ins as it fail the same way
+            // so the right password learns nothing
             .and_then(|token| {
                 if token.is_locked() {
                     Err(trc::AuthEvent::Failed
@@ -150,141 +141,32 @@ impl Server {
         &self,
         req: &AuthRequest,
         protocol: Option<SignInProtocol>,
-        console: bool,
     ) -> trc::Result<AccessToken> {
         match &req.credentials {
             Credentials::Basic {
-                username,
-                secret,
-                mfa_token,
+                username, secret, ..
             } => {
-                let mut username = UsernameParts::new(username);
-
-                // Try to authenticate as fallback admin if configured
-                if let Some((fallback_user, fallback_hash)) = &self.registry().recovery_admin()
-                    && username.auth_as().address() == fallback_user
-                {
-                    return if verify_secret_hash(fallback_hash, secret.as_bytes()).await? {
-                        if username.is_master() {
-                            let address = username.account().address();
-                            if let Some(account_id) =
-                                self.impersonated_account_id(username.account()).await?
-                            {
-                                trc::event!(
-                                    Auth(trc::AuthEvent::Success),
-                                    AccountName = address.to_string(),
-                                    AccountId = account_id,
-                                    SpanId = req.session_id,
-                                    Details = fallback_user.to_string(),
-                                );
-
-                                self.access_token(account_id)
-                                    .await
-                                    .and_then(|token| AccessToken::new(token, req.remote_ip))
-                                    // Hearth Mail: AU-1.5, AU-5
-                                    .map(|token| {
-                                        token.with_origin(Via::Master {
-                                            account_id: None,
-                                            name: fallback_user.to_string(),
-                                        })
-                                    })
-                            } else {
-                                Err(trc::AuthEvent::Failed
-                                    .into_err()
-                                    .ctx(trc::Key::AccountName, address.to_string())
-                                    .reason("Master user account not found for fallback admin authentication"))
-                            }
-                        } else {
-                            trc::event!(
-                                Auth(trc::AuthEvent::Success),
-                                AccountName = fallback_user.to_string(),
-                                SpanId = req.session_id,
-                            );
-
-                            // Hearth Mail: AU-1.5, AU-5
-                            Ok(AccessToken::new_admin().with_origin(Via::Recovery))
-                        }
-                    } else {
-                        Err(trc::AuthEvent::Failed
-                            .into_err()
-                            .ctx(trc::Key::AccountName, fallback_user.to_string())
-                            .ctx(trc::Key::SpanId, req.session_id)
-                            .reason("Fallback admin authentication failed"))
-                    };
+                if let Some(result) = self.recovery_admin_sign_in(req, username, secret).await {
+                    return result;
                 }
-
-                // Add domain if missing, use the default domain
-                self.add_missing_domain(&mut username.account);
-                if let Some(master_user) = &mut username.master_user {
-                    self.add_missing_domain(master_user);
-                }
-
-                // Hearth Mail: a mail program on a server that belongs to
-                // a Hearth installation may be signing in with a Hearth app
-                // password, which this server doesn't hold (auth::hearth).
-                // Signing in as someone else with a master password stays
-                // this server's own business
-                if let Some(protocol) = protocol
-                    && let Some(hearth) = &self.core.hearth
-                    && !username.is_master()
-                {
-                    return self
-                        .hearth_or_stored_sign_in(
-                            hearth,
-                            req,
-                            &username,
-                            secret,
-                            mfa_token.as_deref(),
-                            protocol,
-                        )
-                        .await;
-                }
-
-                let token = self
-                    .stored_password_sign_in(req, &username, secret, mfa_token.as_deref())
-                    .await?;
-                // Hearth Mail: on a hearthAuthOnly domain the stored
-                // password opens no mail and only an administrator's admin
-                // console (auth::hearth). App passwords made here are this
-                // server's own, as before. Signing in as someone else opens
-                // that person's mail with the master's own password, so it
-                // is refused when either side is Hearth-checked: the target
-                // (whatever the master's domain; else any master elsewhere
-                // reads a switched mailbox without Hearth) or the master
-                // (else an administrator there reads mail around the
-                // switch). The recovery administrator, above, stays the
-                // documented exception
-                if username.is_master() {
-                    if self.is_account_hearth_auth_only(token.account_id()).await?
-                        || self.is_hearth_auth_only(&username).await?
-                    {
-                        Err(trc::AuthEvent::Failed
-                            .into_err()
-                            .ctx(
-                                trc::Key::AccountName,
-                                username.auth_as().address().to_string(),
-                            )
-                            .ctx(trc::Key::SpanId, req.session_id)
-                            .reason(
-                                "The account signed in as, or the master, is on a domain \
-                                 that takes Hearth app passwords only (hearthAuthOnly): \
-                                 signing in as someone else is closed",
-                            ))
-                    } else {
-                        Ok(token)
-                    }
-                } else if AppPassword::parse(secret).is_some() {
-                    Ok(token)
-                } else {
-                    self.hearth_auth_only_session(token, console, req.remote_ip)
-                        .await
-                }
+                let Some(protocol) = protocol else {
+                    return Err(trc::AuthEvent::Failed
+                        .into_err()
+                        .ctx(trc::Key::AccountName, username.to_string())
+                        .ctx(trc::Key::SpanId, req.session_id)
+                        .reason(
+                            "A password signs in only a mail program; this path takes an \
+                             API key",
+                        ));
+                };
+                let mut login = Username::new(username);
+                self.add_missing_domain(&mut login);
+                self.hearth_sign_in(req, &login, secret, protocol).await
             }
-            Credentials::Bearer { username, token } => {
-                // Handle API key authentication
+            Credentials::Bearer { token, .. } => {
                 if let Some(key) = ApiKey::parse(token) {
                     return self
-                        .validate_credential(
+                        .validate_api_key(
                             key.account_id,
                             key.credential_id,
                             key.secret.as_ref(),
@@ -305,339 +187,51 @@ impl Server {
                     return Ok(AccessToken::new_admin());
                 }
 
-                // Obtain external directory, if any. When no username is supplied
-                // (e.g. HTTP bearer auth), peek at the JWT claims to find the
-                // user's domain so per-domain OIDC directories are reachable.
-                let directory = match username.as_deref().map(UsernameParts::new) {
-                    Some(username) => match username.auth_as().domain() {
-                        Some(domain_name) => self.get_directory_for_domain(domain_name).await?,
-                        None => self.get_directory_for_token(token).await?,
-                    },
-                    None => self.get_directory_for_token(token).await?,
-                };
-
-                // Try external directory authentication first if supported, then fallback to internal OAuth.
-                let mut external_error = None;
-                if let Some(directory) = directory
-                    && directory.has_bearer_token_support()
-                {
-                    match directory.authenticate(&req.credentials).await {
-                        Ok(result) => {
-                            // Hearth Mail: DIR-7: the token must be the named user's, or
-                            // the named address an alias it may sign in with
-                            let named = username.as_deref().map(|name| {
-                                UsernameParts::new(name).auth_as().address().to_lowercase()
-                            });
-                            let is_alias = match &named {
-                                Some(named) if !named.eq_ignore_ascii_case(&result.email) => {
-                                    if !result
-                                        .email_aliases
-                                        .iter()
-                                        .any(|alias| alias.eq_ignore_ascii_case(named))
-                                    {
-                                        return Err(trc::AuthEvent::Failed
-                                            .into_err()
-                                            .ctx(trc::Key::AccountName, named.clone())
-                                            .details(result.email.clone())
-                                            .reason("The token belongs to a different user"));
-                                    }
-                                    true
-                                }
-                                _ => false,
-                            };
-                            // Hearth Mail: the sign-in lasts no longer than the token
-                            let expires_at = JwtClaims::expires_at(token);
-                            let token = self
-                                .build_directory_token(directory, result, req.remote_ip)
-                                .await?;
-                            if is_alias && !token.has_permission(Permission::AuthenticateWithAlias)
-                            {
-                                return Err(trc::AuthEvent::Failed
-                                    .into_err()
-                                    .ctx(trc::Key::AccountId, token.account_id())
-                                    .reason("Authenticated using an email alias but account does not have AuthenticateAlias permission"));
-                            }
-                            // Hearth Mail: an external directory's token for an
-                            // account on a hearthAuthOnly domain opens nothing:
-                            // there only Hearth's app passwords reach mail, and
-                            // the admin console signs in with this server's own
-                            // tokens, never one of these (auth::hearth)
-                            let token = Box::pin(self.hearth_auth_only_session(
-                                token,
-                                false,
-                                req.remote_ip,
-                            ))
-                            .await?;
-                            // Hearth Mail: AU-5
-                            return Ok(token
-                                .with_origin(Via::Directory)
-                                .with_expires_at(expires_at));
-                        }
-                        Err(err) => {
-                            external_error = Some(err);
-                        }
-                    }
-                }
-
-                // Internal OAuth
-                match self
-                    .validate_access_token(GrantType::AccessToken.into(), token)
-                    .await
-                {
-                    Ok(token_info) => {
-                        // Hearth Mail: a token for an account on a
-                        // hearthAuthOnly domain is let through only when it
-                        // is the admin console's and the account an
-                        // administrator, and then without mail, whenever it
-                        // was issued (auth::hearth)
-                        let console = token_info.claims.as_deref()
-                            == Some(crate::manager::first_party::ADMIN_CLIENT_ID);
-                        let token = self
-                            .access_token(token_info.account_id)
-                            .await
-                            .and_then(|token| AccessToken::new(token, req.remote_ip))?;
-                        Box::pin(self.hearth_auth_only_session(token, console, req.remote_ip))
-                            .await
-                            // Hearth Mail: AU-5
-                            .map(|token| {
-                                token
-                                    .with_origin(Via::OAuth {
-                                        client: token_info
-                                            .claims
-                                            .as_deref()
-                                            .filter(|claims| !claims.is_empty())
-                                            .unwrap_or("unknown")
-                                            .chars()
-                                            .take(200)
-                                            .collect(),
-                                    })
-                                    // Hearth Mail: the sign-in lasts no longer than the token
-                                    .with_expires_at(Some(token_info.expiry))
-                            })
-                    }
-                    Err(err) => {
-                        if let Some(external_error) = external_error {
-                            Err(external_error)
-                        } else {
-                            Err(err)
-                        }
-                    }
-                }
+                Err(trc::AuthEvent::Failed
+                    .into_err()
+                    .ctx(trc::Key::SpanId, req.session_id)
+                    .reason("A bearer token must be an API key"))
             }
         }
     }
 
-    /// A sign-in with a user name and a password this server (or the
-    /// domain's directory) holds: an app password of its own, the account's
-    /// stored password with its second factor, or a master user's. `username`
-    /// has its domain. Hearth Mail: split out of `route_auth_request`
-    /// unchanged, so the check with Hearth can come before or after it.
-    pub(super) async fn stored_password_sign_in(
+    /// The recovery administrator's sign-in, when the login is its name
+    /// (`None` otherwise). It is set only while the server runs in
+    /// recovery mode or has no store yet, and it administers the server:
+    /// it opens no mailbox, and signing in as someone else is not offered.
+    async fn recovery_admin_sign_in(
         &self,
         req: &AuthRequest,
-        username: &UsernameParts,
+        username: &str,
         secret: &str,
-        mfa_token: Option<&str>,
-    ) -> trc::Result<AccessToken> {
-        // Obtain domain
-        let auth_as = username.auth_as();
-        let auth_as_address = auth_as.address();
-        let auth_as_local = auth_as.local();
-        let auth_as_domain = auth_as.domain().unwrap();
-        let domain = self.resolve_domain(auth_as_domain).await?;
-
-        // Authenticate app passwords
-        if let Some(app_pass) = AppPassword::parse(secret) {
-            if username.is_master() {
-                return Err(trc::AuthEvent::Failed
-                    .into_err()
-                    .ctx(trc::Key::AccountName, auth_as_address.to_string())
-                    .ctx(trc::Key::SpanId, req.session_id)
-                    .reason("App passwords cannot be used for impersonation"));
-            }
-            return if let Some(account_id) =
-                self.account_id_from_parts(auth_as_local, domain.id).await?
-            {
-                self.validate_credential(
-                    account_id,
-                    app_pass.credential_id,
-                    app_pass.secret.as_ref(),
-                    req.remote_ip,
-                    req.session_id,
-                )
-                .await
-                // Hearth Mail: AU-5
-                .map(|token| {
-                    token.with_origin(Via::AppPassword {
-                        id: app_pass.credential_id,
-                    })
-                })
-            } else {
-                Err(trc::AuthEvent::Failed
-                    .into_err()
-                    .ctx(trc::Key::AccountName, auth_as_address.to_string())
-                    .reason("App password authentication failed: account not found"))
-            };
+    ) -> Option<trc::Result<AccessToken>> {
+        let (admin, hash) = self.registry().recovery_admin()?;
+        if !username.trim().eq_ignore_ascii_case(admin) {
+            return None;
         }
-
-        // Obtain external directory, if any
-        let mut is_alias_login = false;
-        let token = if let Some(directory) = self.get_directory_for_cached_domain(&domain) {
-            let directory_account = if username.is_master() {
-                directory
-                    .authenticate(&Credentials::Basic {
-                        username: auth_as_address.to_string(),
-                        secret: secret.to_string(),
-                        mfa_token: mfa_token.map(str::to_string),
-                    })
-                    .await?
-            } else {
-                directory.authenticate(&req.credentials).await?
-            };
-
-            is_alias_login = directory_account.email != auth_as_address;
-            self.build_directory_token(directory, directory_account, req.remote_ip)
-                .await
-        } else if let Some(account_id) =
-            self.account_id_from_parts(auth_as_local, domain.id).await?
-        {
-            if let Some(account) = self
-                .registry()
-                .object::<structs::Account>(account_id.into())
-                .await?
-                .and_then(|account| account.into_user())
-            {
-                let Some(credential) = account.password_credential() else {
-                    return Err(trc::AuthEvent::Failed
-                        .into_err()
-                        .ctx(trc::Key::AccountName, auth_as_address.to_string())
-                        .ctx(trc::Key::AccountId, account_id)
-                        .ctx(trc::Key::SpanId, req.session_id)
-                        .reason("Password credential not found for account"));
-                };
-
-                match verify_mfa_secret_hash(
-                    credential.otp_auth.as_deref(),
-                    mfa_token,
-                    credential.secret.as_str(),
-                    secret,
-                )
-                .await?
-                {
-                    SecretVerificationResult::Valid => {
-                        is_alias_login = account.name != auth_as_local;
-                        self.access_token(account_id)
-                            .await
-                            .and_then(|token| AccessToken::new(token, req.remote_ip))
-                    }
-                    SecretVerificationResult::Invalid => Err(trc::AuthEvent::Failed
-                        .into_err()
-                        .ctx(trc::Key::AccountName, auth_as_address.to_string())
-                        .ctx(trc::Key::AccountId, account_id)
-                        .ctx(trc::Key::SpanId, req.session_id)
-                        .reason("Authentication failed")),
-                    SecretVerificationResult::MissingMfaToken => Err(trc::AuthEvent::MfaRequired
-                        .into_err()
-                        .ctx(trc::Key::AccountName, auth_as_address.to_string())
-                        .ctx(trc::Key::AccountId, account_id)
-                        .ctx(trc::Key::SpanId, req.session_id)
-                        .reason("MFA token required")),
-                }
-            } else {
-                Err(trc::AuthEvent::Error
-                    .into_err()
-                    .ctx(trc::Key::AccountName, auth_as_address.to_string())
-                    .ctx(trc::Key::AccountId, account_id)
-                    .reason("Account not found in registry"))
-            }
-        } else {
-            Err(trc::AuthEvent::Failed
-                .into_err()
-                .ctx(trc::Key::AccountName, auth_as_address.to_string())
-                .reason("Account not found"))
-        }?;
-
-        // Enforce alias login restrictions
-        if is_alias_login && !token.has_permission(Permission::AuthenticateWithAlias) {
-            return Err(trc::AuthEvent::Failed
-                .into_err()
-                .ctx(trc::Key::AccountName, auth_as_address.to_string())
-                .ctx(trc::Key::AccountId, token.account_id())
-                .ctx(trc::Key::SpanId, req.session_id)
-                .reason("Authenticated using an email alias but account does not have AuthenticateAlias permission"));
-        }
-
-        // Validate master user access
-        if username.is_master() {
-            let master_id = token.account_id(); // Hearth Mail: AU-5
-            token.assert_has_permissions(&[Permission::Impersonate, Permission::Authenticate])?;
-            let address = username.account().address();
-            let master_address = auth_as_address;
-            if let Some(account_id) = self.impersonated_account_id(username.account()).await? {
+        Some(match verify_secret_hash(hash, secret.as_bytes()).await {
+            Ok(true) => {
                 trc::event!(
                     Auth(trc::AuthEvent::Success),
-                    AccountName = address.to_string(),
-                    AccountId = account_id,
+                    AccountName = admin.to_string(),
                     SpanId = req.session_id,
-                    Details = master_address.to_string(),
                 );
-
-                self.access_token(account_id)
-                    .await
-                    .map(AccessToken::new_maybe_invalid)
-                    // Hearth Mail: AU-1.5, AU-5: the master stays known
-                    .map(|impersonated| {
-                        impersonated.with_origin(Via::Master {
-                            account_id: Some(master_id),
-                            name: master_address.to_string(),
-                        })
-                    })
-            } else {
-                Err(trc::AuthEvent::Failed
-                    .into_err()
-                    .ctx(trc::Key::AccountName, address.to_string())
-                    .details(master_address.to_string())
-                    .reason("Master user account not found"))
+                // Hearth Mail: AU-1.5, AU-5
+                Ok(AccessToken::new_admin().with_origin(Via::Recovery))
             }
-        } else {
-            trc::event!(
-                Auth(trc::AuthEvent::Success),
-                AccountName = auth_as_address.to_string(),
-                AccountId = token.account_id(),
-                SpanId = req.session_id,
-            );
-
-            // Hearth Mail: AU-5 (a directory's token already says so)
-            Ok(if token.origin().is_none() {
-                token.with_origin(Via::Password)
-            } else {
-                token
-            })
-        }
+            Ok(false) => Err(trc::AuthEvent::Failed
+                .into_err()
+                .ctx(trc::Key::AccountName, admin.to_string())
+                .ctx(trc::Key::SpanId, req.session_id)
+                .reason("Recovery administrator authentication failed")),
+            Err(err) => Err(err),
+        })
     }
 
-    async fn impersonated_account_id(&self, username: &Username) -> trc::Result<Option<u32>> {
-        let address = username.address();
-
-        if let Some(account_id) = self.account_id_from_email(address, false).await? {
-            return Ok(Some(account_id));
-        }
-
-        if let Some(domain) = username.domain()
-            && let Some(domain_cache) = self.domain(domain).await?
-            && let Some(directory) = self.get_directory_for_cached_domain(&domain_cache)
-            && let Recipient::Account(account) = directory.recipient(address).await?
-        {
-            // Hearth Mail: DIR-6
-            self.assert_directory_serves(directory, &account.email)
-                .await?;
-            return Ok(Some(Box::pin(self.synchronize_account(account)).await?.id));
-        }
-
-        Ok(None)
-    }
-
-    async fn validate_credential(
+    /// An API key's sign-in: the key named by `credential_id` on the
+    /// account, its secret, and its expiry. Only API keys: the account's
+    /// password and any app password stored from before are no way in.
+    async fn validate_api_key(
         &self,
         account_id: u32,
         credential_id: u32,
@@ -653,11 +247,10 @@ impl Server {
         {
             // Find credential by credential_id
             let mut authenticated = false;
-            for (credential, credential_type) in
-                account.credentials.iter().filter_map(|credential| {
-                    credential
-                        .as_secondary_credential()
-                        .map(|secondary_credential| (secondary_credential, credential))
+            for credential in
+                account.credentials.iter().filter_map(|credential| match credential {
+                    Credential::ApiKey(key) => Some(key),
+                    _ => None,
                 })
             {
                 if credential.credential_id.document_id() == credential_id {
@@ -691,11 +284,7 @@ impl Server {
                         AccountId = account_id,
                         Id = credential_id,
                         SpanId = span_id,
-                        Details = match credential_type {
-                            Credential::AppPassword(_) => "Authenticated with app password",
-                            Credential::ApiKey(_) => "Authenticated with API key",
-                            _ => "Authenticated with credential",
-                        }
+                        Details = "Authenticated with API key"
                     );
 
                     authenticated = true;
@@ -716,50 +305,37 @@ impl Server {
                     .ctx(trc::Key::AccountId, account_id)
                     .ctx(trc::Key::Id, credential_id)
                     .ctx(trc::Key::SpanId, span_id)
-                    .reason("Credential not found for account"))
+                    .reason("API key not found for account"))
             }
         } else {
             Err(trc::AuthEvent::Failed
                 .into_err()
                 .ctx(trc::Key::AccountId, account_id)
                 .ctx(trc::Key::SpanId, span_id)
-                .reason("Account not found for credential"))
-        }
-    }
-
-    async fn resolve_domain(&self, domain_name: &str) -> trc::Result<Arc<DomainCache>> {
-        if let Some(domain) = self.domain(domain_name).await? {
-            Ok(domain)
-        } else {
-            Err(trc::AuthEvent::Failed
-                .into_err()
-                .ctx(trc::Key::Details, domain_name.to_string())
-                .reason("Domain not found"))
+                .reason("Account not found for API key"))
         }
     }
 
     /// Hearth Mail: the lockout's guard of a sign-in with a login and a
-    /// password, by the login it is judged as (for `account%master`, the
-    /// master's). None for tokens, which can't be guessed (a refused one
-    /// fails and is logged, and counts toward nothing), and for a login
-    /// Hearth checks, which Hearth counts itself (auth::lockout).
+    /// password: the recovery administrator's only. Mailbox logins are
+    /// Hearth's to count (its lockout answers 429, auth::hearth), and
+    /// tokens can't be guessed (a refused one fails, is logged, and counts
+    /// toward nothing).
     async fn sign_in_guard(&self, req: &AuthRequest) -> trc::Result<Option<SignInGuard>> {
         let Credentials::Basic { username, .. } = &req.credentials else {
             return Ok(None);
         };
-        let mut parts = UsernameParts::new(username);
-        self.add_default_domain(&mut parts.account);
-        if let Some(master) = &mut parts.master_user {
-            self.add_default_domain(master);
+        match self.registry().recovery_admin() {
+            Some((admin, _)) if username.trim().eq_ignore_ascii_case(admin) => {
+                SignInGuard::begin(self, admin, req.remote_ip)
+                    .await
+                    .map(Some)
+            }
+            _ => Ok(None),
         }
-        if self.core.hearth.is_some() && self.is_hearth_auth_only(&parts).await? {
-            return Ok(None);
-        }
-        SignInGuard::begin(self, parts.auth_as().address(), req.remote_ip)
-            .await
-            .map(Some)
     }
 
+    /// The default domain on a login typed without one, with a warning.
     fn add_missing_domain(&self, address: &mut Username) {
         if address.domain().is_none() {
             trc::event!(
@@ -767,235 +343,32 @@ impl Server {
                 AccountName = address.address().to_string(),
                 Reason = "No domain in username",
             );
-            self.add_default_domain(address);
-        }
-    }
-
-    /// The default domain on a login typed without one, without the
-    /// warning (the sign-in itself logs it once).
-    fn add_default_domain(&self, address: &mut Username) {
-        if address.domain().is_none() {
             address.domain_start = address.name.len() + 1;
             address.name = format!("{}@{}", address.name, self.core.email.default_domain_name);
         }
     }
-
-    async fn build_directory_token(
-        &self,
-        directory: &Arc<Directory>,
-        account: directory::Account,
-        remote_ip: IpAddr,
-    ) -> trc::Result<AccessToken> {
-        // Hearth Mail: DIR-6
-        self.assert_directory_serves(directory, &account.email)
-            .await?;
-        let account = Box::pin(self.synchronize_account(account)).await?;
-        self.access_token_from_account(account.id, account.account)
-            .await
-            .and_then(|token| AccessToken::new(token, remote_ip))
-    }
-
-    /// Hearth Mail: DIR-1, DIR-5: the directory a domain signs in against: its
-    /// own, else the server default, else the internal one (`None`). An
-    /// unknown domain gets the server default.
-    pub async fn get_directory_for_domain(
-        &self,
-        domain_name: &str,
-    ) -> trc::Result<Option<&Arc<Directory>>> {
-        Ok(match self.domain(domain_name).await? {
-            Some(domain) => self.get_directory_for_cached_domain(&domain),
-            None => self.get_default_directory(),
-        })
-    }
-
-    async fn get_directory_for_token(&self, token: &str) -> trc::Result<Option<&Arc<Directory>>> {
-        let Some(payload) = JwtClaims::decode_payload(token) else {
-            return Ok(self.get_default_directory());
-        };
-        let Some(claims) = JwtClaims::parse(&payload) else {
-            return Ok(self.get_default_directory());
-        };
-
-        match (claims.domain(), claims.iss.as_deref()) {
-            (Some(domain_name), _) => self.get_directory_for_domain(domain_name).await,
-            (None, Some(issuer)) => Ok(self
-                .get_directory_for_issuer(issuer)
-                .or_else(|| self.get_default_directory())),
-            (None, None) => Ok(self.get_default_directory()),
-        }
-    }
-
-    /// Hearth Mail: DIR-2: a token naming no address gets the server default, so
-    /// no directory is chosen by issuer.
-    fn get_directory_for_issuer(&self, _issuer: &str) -> Option<&Arc<Directory>> {
-        None
-    }
-
-    /// Hearth Mail: DIR-1, DIR-5: as above, for a domain already read. A
-    /// `directoryId` naming no directory the server built is unavailable,
-    /// never the internal directory.
-    pub fn get_directory_for_cached_domain(&self, domain: &DomainCache) -> Option<&Arc<Directory>> {
-        match domain.id_directory {
-            Some(directory_id) => Some(
-                self.core
-                    .storage
-                    .directories
-                    .get(&directory_id)
-                    .unwrap_or_else(|| {
-                        trc::event!(
-                            Auth(trc::AuthEvent::Warning),
-                            Domain = domain.name().to_string(),
-                            Id = directory_id,
-                            Reason = "The domain's directory doesn't exist; sign-in fails",
-                        );
-                        unavailable_directory()
-                    }),
-            ),
-            None => self.get_default_directory(),
-        }
-    }
-
-    /// Hearth Mail: DIR-6: a directory speaks only for the domains it serves.
-    pub async fn assert_directory_serves(
-        &self,
-        directory: &Arc<Directory>,
-        address: &str,
-    ) -> trc::Result<()> {
-        let serves = match address.rsplit_once('@') {
-            Some((_, domain)) => self
-                .get_directory_for_domain(domain)
-                .await?
-                .is_some_and(|effective| Arc::ptr_eq(effective, directory)),
-            None => false,
-        };
-        if serves {
-            Ok(())
-        } else {
-            Err(trc::AuthEvent::Failed
-                .into_err()
-                .ctx(trc::Key::AccountName, address.to_string())
-                .reason("The directory returned an account on a domain it doesn't serve"))
-        }
-    }
-}
-
-/// Hearth Mail: DIR-5: what a dangling `directoryId` resolves to.
-pub fn unavailable_directory() -> &'static Arc<Directory> {
-    static UNAVAILABLE: std::sync::OnceLock<Arc<Directory>> = std::sync::OnceLock::new();
-    UNAVAILABLE.get_or_init(|| {
-        Arc::new(Directory::Unavailable(
-            directory::UnavailableDirectory::new(
-                registry::schema::enums::DirectoryType::Ldap,
-                "The directory named by the domain doesn't exist",
-            ),
-        ))
-    })
-}
-
-#[derive(Deserialize)]
-struct JwtClaims<'x> {
-    #[serde(borrow, default)]
-    iss: Option<Cow<'x, str>>,
-    #[serde(borrow, default)]
-    email: Option<Cow<'x, str>>,
-    #[serde(borrow, default)]
-    preferred_username: Option<Cow<'x, str>>,
-    #[serde(borrow, default)]
-    upn: Option<Cow<'x, str>>,
-}
-
-impl<'x> JwtClaims<'x> {
-    fn decode_payload(token: &str) -> Option<Vec<u8>> {
-        if token.starts_with(TOKEN_HEADER) {
-            return None;
-        }
-
-        let mut parts = token.split('.');
-        let _header = parts.next()?;
-        let payload = parts.next()?;
-        let _signature = parts.next()?;
-        if parts.next().is_some() {
-            return None;
-        }
-
-        general_purpose::URL_SAFE_NO_PAD.decode(payload).ok()
-    }
-
-    fn parse(payload: &'x [u8]) -> Option<Self> {
-        serde_json::from_slice(payload).ok()
-    }
-
-    /// Hearth Mail: when a JWT expires, from its `exp` claim. Read only after the
-    /// directory has verified the token.
-    fn expires_at(token: &str) -> Option<u64> {
-        serde_json::from_slice::<serde_json::Value>(&Self::decode_payload(token)?)
-            .ok()?
-            .get("exp")?
-            .as_f64()
-            .filter(|exp| *exp > 0.0)
-            .map(|exp| exp as u64)
-    }
-
-    fn domain(&self) -> Option<&str> {
-        [&self.email, &self.preferred_username, &self.upn]
-            .into_iter()
-            .flatten()
-            .find_map(|claim| {
-                claim
-                    .rsplit_once('@')
-                    .map(|(_, domain)| domain)
-                    .filter(|domain| !domain.is_empty())
-            })
-    }
-}
-
-impl UsernameParts {
-    pub fn new(address: &str) -> Self {
-        let mut account = Username {
-            name: String::with_capacity(address.len()),
-            domain_start: usize::MAX,
-        };
-        let mut master_user = None;
-
-        for ch in address.chars() {
-            if ch == '%' {
-                master_user = Some(Username {
-                    name: String::with_capacity(address.len()),
-                    domain_start: usize::MAX,
-                });
-            } else {
-                let target = master_user.as_mut().unwrap_or(&mut account);
-                if ch != '@' {
-                    for lower in ch.to_lowercase() {
-                        target.name.push(lower);
-                    }
-                } else {
-                    target.name.push(ch);
-                    target.domain_start = target.name.len();
-                }
-            }
-        }
-
-        UsernameParts {
-            master_user: master_user.filter(|u| u != &account),
-            account,
-        }
-    }
-
-    pub fn auth_as(&self) -> &Username {
-        self.master_user.as_ref().unwrap_or(&self.account)
-    }
-
-    pub fn account(&self) -> &Username {
-        &self.account
-    }
-
-    pub fn is_master(&self) -> bool {
-        self.master_user.is_some()
-    }
 }
 
 impl Username {
+    /// The login as typed, lowercased.
+    pub fn new(address: &str) -> Self {
+        let mut username = Username {
+            name: String::with_capacity(address.len()),
+            domain_start: usize::MAX,
+        };
+        for ch in address.chars() {
+            if ch != '@' {
+                for lower in ch.to_lowercase() {
+                    username.name.push(lower);
+                }
+            } else {
+                username.name.push(ch);
+                username.domain_start = username.name.len();
+            }
+        }
+        username
+    }
+
     pub fn address(&self) -> &str {
         self.name.as_str()
     }
@@ -1030,7 +403,6 @@ impl AuthRequest {
             Credentials::Basic {
                 username: user.into(),
                 secret: pass.into(),
-                mfa_token: None,
             },
             session_id,
             remote_ip,
@@ -1041,79 +413,6 @@ impl AuthRequest {
         match &self.credentials {
             Credentials::Basic { username, .. } => Some(username.as_str()),
             Credentials::Bearer { username, .. } => username.as_deref(),
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn jwt(payload: &str) -> String {
-        format!(
-            "eyJhbGciOiJSUzI1NiJ9.{}.c2lnbmF0dXJl",
-            general_purpose::URL_SAFE_NO_PAD.encode(payload)
-        )
-    }
-
-    fn hints(token: &str) -> Option<(Option<String>, Option<String>)> {
-        let payload = JwtClaims::decode_payload(token)?;
-        let claims = JwtClaims::parse(&payload)?;
-
-        Some((
-            claims.domain().map(str::to_string),
-            claims.iss.as_deref().map(str::to_string),
-        ))
-    }
-
-    #[test]
-    fn jwt_claims_are_extracted() {
-        for (payload, domain, issuer) in [
-            (
-                r#"{"iss":"https://idp.example.org","email":"John@Example.ORG"}"#,
-                Some("Example.ORG"),
-                Some("https://idp.example.org"),
-            ),
-            (
-                r#"{"preferred_username":"jane@example.net","upn":"jane@example.com"}"#,
-                Some("example.net"),
-                None,
-            ),
-            (
-                r#"{"email":"broken@","upn":"jane@example.com"}"#,
-                Some("example.com"),
-                None,
-            ),
-            (
-                r#"{"iss":"https://idp.example.org","sub":"5db2d1b6","aud":["a","b"],"scope":"openid"}"#,
-                None,
-                Some("https://idp.example.org"),
-            ),
-            (r#"{"sub":"5db2d1b6"}"#, None, None),
-            (r#"{"email":"jane@example.net"}"#, Some("example.net"), None),
-        ] {
-            assert_eq!(
-                hints(&jwt(payload)),
-                Some((domain.map(str::to_string), issuer.map(str::to_string))),
-                "Unexpected claims for {payload}"
-            );
-        }
-    }
-
-    #[test]
-    fn non_jwt_tokens_are_ignored() {
-        for token in [
-            "sw1.eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlLm9yZyJ9",
-            "sw1.eyJhbGciOiJSUzI1NiJ9",
-            "opaque-token",
-            "one.two",
-            "one.two.three.four",
-            "",
-        ] {
-            assert!(
-                JwtClaims::decode_payload(token).is_none(),
-                "Token {token:?} was parsed as a JWT"
-            );
         }
     }
 }

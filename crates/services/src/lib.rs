@@ -48,13 +48,6 @@ pub trait SpawnServices {
 impl StartServices for BootManager {
     async fn start_services(&mut self) {
         let server = self.inner.build_server();
-        // Unpack webadmin
-        self.inner
-            .data
-            .applications
-            .unpack_all(&server, false)
-            .await;
-
         if !server.registry().is_recovery_mode() {
             self.ipc_rxs.spawn_services(self.inner.clone());
         }

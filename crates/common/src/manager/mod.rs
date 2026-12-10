@@ -15,7 +15,6 @@ use std::{
 };
 use utils::HttpLimitResponse;
 
-pub mod application;
 pub mod backup;
 pub mod blob_moves; // Hearth Mail: blob-store-change spec, a blob store that moved
 pub mod boot;
@@ -24,9 +23,9 @@ pub mod compliance_roles; // Hearth Mail: personal-data catalog, the compliance 
 pub mod console;
 pub mod defaults;
 pub mod defaults_lease; // Hearth Mail: #436, one node at a time sets up the defaults
-pub mod first_party;
 pub mod granted_permissions; // Hearth Mail: permissions added after roles were stored
 pub mod listener_ports; // Hearth Mail: K-S1, default listener ports from the environment
+pub mod resource; // the documents the server answers with
 pub mod restore;
 pub mod shipped_limits; // Hearth Mail: limits earlier versions shipped, removed once
 pub mod spam_rules; // Hearth Mail: rules bundled with the server

@@ -13,7 +13,7 @@ use crate::task_manager::{
     index::{reindex_account, reindex_telemetry},
 };
 use common::{
-    KV_ACME, KV_GREYLIST, KV_LOCK_QUEUE_MESSAGE, KV_LOCK_TASK, KV_OAUTH, KV_OAUTH_DEVICE,
+    KV_ACME, KV_GREYLIST, KV_LOCK_QUEUE_MESSAGE, KV_LOCK_TASK, 
     KV_QUOTA_BLOB, KV_RATE_LIMIT_AUTH, KV_RATE_LIMIT_CONTACT, KV_RATE_LIMIT_HTTP_ANONYMOUS,
     KV_RATE_LIMIT_HTTP_AUTHENTICATED, KV_RATE_LIMIT_IMAP, KV_RATE_LIMIT_LOITER, KV_RATE_LIMIT_RCPT,
     KV_RATE_LIMIT_SCAN, KV_RATE_LIMIT_SMTP, KV_SIEVE_ID, Server,
@@ -401,7 +401,7 @@ async fn store_maintenance(
                 ][..],
                 TaskStoreMaintenanceType::ResetBlobQuotas => &[KV_QUOTA_BLOB][..],
                 TaskStoreMaintenanceType::RemoveAuthTokens => {
-                    &[KV_ACME, KV_OAUTH, KV_OAUTH_DEVICE][..]
+                    &[KV_ACME][..]
                 }
                 _ => unreachable!(),
             };

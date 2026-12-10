@@ -125,8 +125,6 @@ pub enum GetRequestMethod {
     SecurityAcceptance(
         Box<GetRequest<crate::object::hearth_mail_security_acceptance::SecurityAcceptance>>,
     ),
-    // Hearth Mail: passkeys
-    Passkey(Box<GetRequest<crate::object::hearth_mail_passkey::Passkey>>),
     DeliverabilityReport(
         Box<GetRequest<crate::object::hearth_mail_deliverability_report::DeliverabilityReport>>,
     ),
@@ -151,7 +149,6 @@ pub enum GetRequestMethod {
         Box<GetRequest<crate::object::hearth_mail_tenant_protocol_policy::TenantProtocolPolicy>>,
     ),
     SharingPolicy(Box<GetRequest<crate::object::hearth_mail_sharing_policy::SharingPolicy>>),
-    FrontEnds(Box<GetRequest<crate::object::hearth_mail_front_ends::FrontEnds>>),
 }
 
 #[derive(Debug)]
@@ -187,8 +184,6 @@ pub enum SetRequestMethod<'x> {
     SecurityAcceptance(
         Box<SetRequest<'x, crate::object::hearth_mail_security_acceptance::SecurityAcceptance>>,
     ),
-    // Hearth Mail: passkeys
-    Passkey(Box<SetRequest<'x, crate::object::hearth_mail_passkey::Passkey>>),
     DeliverabilityReport(
         Box<SetRequest<'x, crate::object::hearth_mail_deliverability_report::DeliverabilityReport>>,
     ),
@@ -226,7 +221,6 @@ pub enum SetRequestMethod<'x> {
         >,
     ),
     SharingPolicy(Box<SetRequest<'x, crate::object::hearth_mail_sharing_policy::SharingPolicy>>),
-    FrontEnds(Box<SetRequest<'x, crate::object::hearth_mail_front_ends::FrontEnds>>),
 }
 
 #[derive(Debug)]

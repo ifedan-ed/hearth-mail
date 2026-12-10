@@ -402,7 +402,6 @@ impl QueueConfig {
                                 Credentials::Basic {
                                     username: user,
                                     secret: secret.into_owned(),
-                                    mfa_token: None,
                                 }
                             }),
                             tls_implicit: route.implicit_tls,

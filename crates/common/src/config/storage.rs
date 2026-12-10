@@ -7,7 +7,6 @@
  */
 
 use coordinator::Coordinator;
-use directory::{Directories, Directory};
 use registry::schema::prelude::ObjectType;
 use std::{collections::HashMap, sync::Arc};
 use store::{
@@ -26,8 +25,6 @@ pub struct Storage {
     pub metrics: Store,
     pub tracing: Store,
     pub coordinator: Coordinator,
-    pub directory: Option<Arc<Directory>>,
-    pub directories: IdMap<Directory>,
 }
 
 impl Storage {
@@ -40,7 +37,6 @@ impl Storage {
 impl Storage {
     pub async fn parse(bp: &mut Bootstrap) -> Self {
         let memory = InMemoryStore::build(bp).await.unwrap_or_default();
-        let directory = Directories::build(bp).await;
         let search = SearchStore::build(bp).await.unwrap_or_default();
 
         if let Err(err) = search.create_indexes().await {
@@ -71,8 +67,6 @@ impl Storage {
             memory,
             tracing: Store::build_tracing(bp).await.unwrap_or_default(),
             metrics: Store::build_metrics(bp).await.unwrap_or_default(),
-            directory: directory.default_directory,
-            directories: directory.directories,
         }
     }
 }

@@ -73,7 +73,10 @@ impl Actor {
     }
 }
 
-/// How the actor signed in (AU-5).
+/// How the actor signed in (AU-5). Hearth Mail: since 2026-12-10 only
+/// `ApiKey`, `Recovery` and `HearthAppPassword` are written; the others
+/// (passwords, app passwords made here, OAuth, external directories,
+/// master users, passkeys) stay so audit records from before still read.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Via {

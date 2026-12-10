@@ -12,7 +12,6 @@
 #![warn(clippy::large_futures)]
 
 use crate::auth::{AccessTokenInner, EmailAddress};
-use crate::manager::application::WebApplications;
 use crate::network::asn::AsnGeoLookupData;
 use crate::{
     auth::{AccountCache, DomainCache, EmailCache, MailingListCache, RoleCache, TenantCache},
@@ -30,7 +29,6 @@ use crate::{
 };
 use ahash::{AHashMap, AHashSet};
 use arc_swap::ArcSwap;
-use auth::oauth::config::OAuthConfig;
 use config::{
     mailstore::jmap::JmapConfig,
     network::Network,
@@ -44,7 +42,7 @@ use config::{
 };
 use ipc::{BroadcastEvent, PushEvent, QueueEvent, ReportingEvent};
 use mail_auth::{MX, RecordSet, Txt};
-use manager::application::Resource;
+use manager::resource::Resource;
 use parking_lot::{Mutex, RwLock};
 use rustls::sign::CertifiedKey;
 use std::sync::atomic::AtomicU64;
@@ -129,7 +127,7 @@ pub const LONG_1Y_SLUMBER: Duration = Duration::from_secs(60 * 60 * 24 * 365);
 pub const IPC_CHANNEL_BUFFER: usize = 1024;
 
 pub const KV_ACME: u8 = 0;
-pub const KV_OAUTH: u8 = 1;
+// 1: OAuth codes, removed with the OAuth sign-in (2026-12-10); not reused
 pub const KV_RATE_LIMIT_RCPT: u8 = 2;
 pub const KV_RATE_LIMIT_SCAN: u8 = 3;
 pub const KV_RATE_LIMIT_LOITER: u8 = 4;
@@ -146,16 +144,9 @@ pub const KV_LOCK_TASK: u8 = 23;
 pub const KV_SIEVE_ID: u8 = 26;
 // Hearth Mail: far above upstream's prefixes, so a new one of theirs never collides
 pub const KV_PORT_REACHABILITY: u8 = 200;
-// Hearth Mail: device-flow codes live apart from authorization codes, so neither
-// grant can redeem the other's code.
-pub const KV_OAUTH_DEVICE: u8 = 201;
-// Hearth Mail: K-S4: revoked OAuth tokens, one list per account
-pub const KV_OAUTH_REVOKED: u8 = 202;
-// Hearth Mail: passkeys: a registration or sign-in between its two steps
-pub const KV_PASSKEY_CEREMONY: u8 = 203;
-// Hearth Mail: the one-use ids of Hearth's console assertions, kept until
-// they expire (crates/http, auth/oauth/hearth_console.rs)
-pub const KV_HEARTH_CONSOLE: u8 = 204;
+// 201 to 204: OAuth device codes and revoked tokens, passkey ceremonies and
+// the console's sign-in assertions, removed with those sign-ins (2026-12-10);
+// not reused
 // Hearth Mail: the daily sending limit's hourly recipient counts
 // (auth/send_limit.rs)
 pub const KV_SEND_LIMIT: u8 = 205;
@@ -203,7 +194,6 @@ pub struct Data {
     // Hearth Mail: the readiness probe's cached answer
     pub store_health: storage::ready::StoreHealth,
 
-    pub applications: WebApplications,
     pub logos: Mutex<AHashMap<Box<str>, LogoCache>>,
 
     pub smtp_connectors: TlsConnectors,
@@ -233,9 +223,6 @@ pub struct LogoCache {
 pub struct Caches {
     pub access_tokens: Cache<u32, Arc<AccessTokenInner>>,
     pub http_auth: Cache<Box<str>, HttpAuthCache>,
-    /// Hearth Mail: the Hearth-checked accounts, live for every token
-    /// (auth::hearth::HearthChecked)
-    pub hearth_checked: auth::hearth::HearthCheckedSet,
 
     pub messages: Cache<u32, Arc<MessageStoreCache>>,
 
@@ -371,7 +358,6 @@ pub struct Core {
     pub storage: Storage,
     pub sieve: Scripting,
     pub network: Network,
-    pub oauth: OAuthConfig,
     pub email: EmailConfig,
     pub jmap: JmapConfig,
     pub imap: ImapConfig,

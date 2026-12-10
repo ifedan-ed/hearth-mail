@@ -61,11 +61,9 @@ const MAX_PROMPT_TAGS: usize = 40;
 /// Objects that aren't settings: queue items, reports, logs, credentials
 /// and the like, which have views and rules of their own.
 const NOT_SETTINGS: &[ObjectType] = &[
-    ObjectType::AccountPassword,
     ObjectType::AccountSettings,
     ObjectType::Action,
     ObjectType::ApiKey,
-    ObjectType::AppPassword,
     ObjectType::ArchivedItem,
     ObjectType::ArfExternalReport,
     ObjectType::Bootstrap,

@@ -71,8 +71,6 @@ pub enum MethodObject {
     RelayMessage,
     // Hearth Mail: accepted security to-do items
     SecurityAcceptance,
-    // Hearth Mail: passkeys
-    Passkey,
     // Hearth Mail: the deliverability check
     DeliverabilityReport,
     DeliverabilitySettings,
@@ -87,7 +85,6 @@ pub enum MethodObject {
     JournalVerification,
     TenantProtocolPolicy,
     SharingPolicy,
-    FrontEnds,
 }
 
 impl MethodObject {
@@ -127,7 +124,6 @@ impl MethodObject {
             | MethodObject::Relay
             | MethodObject::RelayMessage
             | MethodObject::SecurityAcceptance
-            | MethodObject::Passkey
             | MethodObject::HeldMessage
             | MethodObject::DeliverabilityReport
             | MethodObject::DeliverabilitySettings
@@ -141,7 +137,6 @@ impl MethodObject {
             MethodObject::ProtocolPolicy => Capability::HearthMail,
             MethodObject::TenantProtocolPolicy => Capability::HearthMail,
             MethodObject::SharingPolicy => Capability::HearthMail,
-            MethodObject::FrontEnds => Capability::HearthMail,
         }
     }
 }
@@ -299,8 +294,6 @@ impl MethodName {
             (MethodFunction::Set, MethodObject::SecurityAcceptance) => {
                 "hearth-mail:SecurityAcceptance/set"
             }
-            (MethodFunction::Get, MethodObject::Passkey) => "hearth-mail:Passkey/get",
-            (MethodFunction::Set, MethodObject::Passkey) => "hearth-mail:Passkey/set",
             (MethodFunction::Get, MethodObject::DeliverabilityReport) => {
                 "hearth-mail:DeliverabilityReport/get"
             }
@@ -352,8 +345,6 @@ impl MethodName {
             }
             (MethodFunction::Get, MethodObject::SharingPolicy) => "hearth-mail:SharingPolicy/get",
             (MethodFunction::Set, MethodObject::SharingPolicy) => "hearth-mail:SharingPolicy/set",
-            (MethodFunction::Get, MethodObject::FrontEnds) => "hearth-mail:FrontEnds/get",
-            (MethodFunction::Set, MethodObject::FrontEnds) => "hearth-mail:FrontEnds/set",
             (method, MethodObject::Registry(obj)) => {
                 return Cow::Owned(format!("x:{}/{}", obj.as_str(), method.as_str()));
             }
@@ -473,8 +464,6 @@ impl MethodName {
             "hearth-mail:RelayMessage/set" => (MethodObject::RelayMessage, MethodFunction::Set),
             "hearth-mail:SecurityAcceptance/get" => (MethodObject::SecurityAcceptance, MethodFunction::Get),
             "hearth-mail:SecurityAcceptance/set" => (MethodObject::SecurityAcceptance, MethodFunction::Set),
-            "hearth-mail:Passkey/get" => (MethodObject::Passkey, MethodFunction::Get),
-            "hearth-mail:Passkey/set" => (MethodObject::Passkey, MethodFunction::Set),
             "hearth-mail:DeliverabilityReport/get" => (MethodObject::DeliverabilityReport, MethodFunction::Get),
             "hearth-mail:DeliverabilityReport/set" => (MethodObject::DeliverabilityReport, MethodFunction::Set),
             "hearth-mail:DeliverabilitySettings/get" => (MethodObject::DeliverabilitySettings, MethodFunction::Get),
@@ -502,8 +491,6 @@ impl MethodName {
             "hearth-mail:TenantProtocolPolicy/set" => (MethodObject::TenantProtocolPolicy, MethodFunction::Set),
             "hearth-mail:SharingPolicy/get" => (MethodObject::SharingPolicy, MethodFunction::Get),
             "hearth-mail:SharingPolicy/set" => (MethodObject::SharingPolicy, MethodFunction::Set),
-            "hearth-mail:FrontEnds/get" => (MethodObject::FrontEnds, MethodFunction::Get),
-            "hearth-mail:FrontEnds/set" => (MethodObject::FrontEnds, MethodFunction::Set),
 
         ).or_else(|| {
             let (obj, fnc) = s.strip_prefix("x:")?.split_once('/')?;
@@ -568,7 +555,6 @@ impl Display for MethodObject {
             MethodObject::Relay => "hearth-mail:Relay",
             MethodObject::RelayMessage => "hearth-mail:RelayMessage",
             MethodObject::SecurityAcceptance => "hearth-mail:SecurityAcceptance",
-            MethodObject::Passkey => "hearth-mail:Passkey",
             MethodObject::DeliverabilityReport => "hearth-mail:DeliverabilityReport",
             MethodObject::DeliverabilitySettings => "hearth-mail:DeliverabilitySettings",
             MethodObject::ReportExport => "hearth-mail:ReportExport",
@@ -583,7 +569,6 @@ impl Display for MethodObject {
             MethodObject::ProtocolPolicy => "hearth-mail:ProtocolPolicy",
             MethodObject::TenantProtocolPolicy => "hearth-mail:TenantProtocolPolicy",
             MethodObject::SharingPolicy => "hearth-mail:SharingPolicy",
-            MethodObject::FrontEnds => "hearth-mail:FrontEnds",
             MethodObject::Registry(obj) => {
                 f.write_str("x:")?;
                 return f.write_str(obj.as_str());

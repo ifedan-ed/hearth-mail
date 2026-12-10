@@ -2,10 +2,8 @@
 //! "the DAV bridge").
 //!
 //! It speaks plain WebDAV with the CalDAV (RFC 4791), CardDAV (RFC 6352),
-//! principal (RFC 5397) and collection-sync (RFC 6578) extensions, so the
-//! same code works against Nextcloud now and Hearth later. Nextcloud's Login
-//! Flow v2, which hands out the app password the bridge signs in with, is
-//! here too because it is the only Nextcloud-specific piece.
+//! principal (RFC 5397) and collection-sync (RFC 6578) extensions: plain
+//! DAV, so nothing here depends on which cloud answers (Hearth).
 //!
 //! The pieces:
 //! - [`DavClient`]: one signed-in connection to a DAV root. Discovery
@@ -16,7 +14,6 @@
 //! - [`Connections`]: the connection pool clients share, and with
 //!   [`Limits::private_only`] the guarantee that a cloud reached over
 //!   plain `http` is only ever reached on a private network.
-//! - [`LoginFlow`]: Nextcloud's Login Flow v2.
 //! - [`DavError`]: every failure, typed so the caller can act on it (resync
 //!   on [`DavError::InvalidSyncToken`], refetch on
 //!   [`DavError::PreconditionFailed`], ask for a new password on
@@ -31,7 +28,6 @@ mod discovery;
 mod error;
 mod fetch;
 pub mod href;
-mod login_flow;
 mod private;
 #[cfg(test)]
 mod rfc_examples;
@@ -43,7 +39,6 @@ pub use client::{Connections, Credentials, DavClient, Limits, check_private_host
 pub use discovery::{ChangeMarkers, Collection, CollectionKind, Components, Homes};
 pub use error::DavError;
 pub use fetch::{Multiget, Resource};
-pub use login_flow::{LoginFlow, LoginFlowStart, LoginPoll, NextcloudLogin};
 pub use private::is_private;
 pub use reqwest::Url;
 pub use sync::{Member, SyncChanges};

@@ -340,7 +340,6 @@ impl IntermediateChangesResponse {
             | MethodObject::Relay
             | MethodObject::RelayMessage
             | MethodObject::SecurityAcceptance
-            | MethodObject::Passkey
             | MethodObject::DeliverabilityReport
             | MethodObject::DeliverabilitySettings
             | MethodObject::ReportExport
@@ -354,7 +353,6 @@ impl IntermediateChangesResponse {
             | MethodObject::ProtocolPolicy
             | MethodObject::TenantProtocolPolicy
             | MethodObject::SharingPolicy
-            | MethodObject::FrontEnds
             | MethodObject::Registry(_) => unreachable!(),
         })
     }

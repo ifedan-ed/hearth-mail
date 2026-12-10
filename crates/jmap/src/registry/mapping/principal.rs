@@ -42,15 +42,6 @@ pub async fn validate_account(
     old_account: AccountUpdate<'_>,
     origin: SetOrigin,
 ) -> ValidationResult {
-    let is_external_directory = if let Account::User(account) = account {
-        server
-            .domain_by_id(account.domain_id.document_id())
-            .await?
-            .and_then(|domain| server.get_directory_for_cached_domain(&domain))
-            .is_some()
-    } else {
-        false
-    };
     let recover_account_id = if server.registry().is_recovery_mode()
         && let AccountUpdate::Create(client_id) = old_account
         && let Some(account_id) = client_id
@@ -88,12 +79,6 @@ pub async fn validate_account(
                                 Credential::Password(credential),
                                 Credential::Password(old_credential),
                             ) => {
-                                if is_external_directory {
-                                    return Ok(Err(SetError::forbidden().with_description(
-                                        "Cannot change credentials for accounts in an external directory.",
-                                    )));
-                                }
-
                                 // Reset the original password if the client accidentally sent the masked password
                                 if credential.secret == MASKED_PASSWORD {
                                     credential.secret = old_credential.secret.clone();
@@ -167,13 +152,8 @@ pub async fn validate_account(
                             }
                         }
                     }
-                } else if let Err(err) = validate_credential_creation(
-                    server,
-                    credential,
-                    is_external_directory,
-                    has_password,
-                )
-                .await?
+                } else if let Err(err) =
+                    validate_credential_creation(server, credential, has_password).await?
                 {
                     return Ok(Err(err));
                 } else {
@@ -188,24 +168,6 @@ pub async fn validate_account(
                         credential.set_credential_id(Id::from(max_credential_id));
                     }
                 }
-            }
-
-            // Hearth Mail: an admin console session on a hearthAuthOnly
-            // domain adds or changes no credential of its own account
-            // (auth::hearth, is_hearth_console_session); compared after the
-            // masked secrets above were put back, so a change to anything
-            // else that sends the account back as it was still passes
-            if common::auth::hearth::is_hearth_console_session(access_token)
-                && account.credentials != old_account.credentials
-                && is_own_account(server, access_token, old_account).await?
-            {
-                return Ok(Err(SetError::forbidden().with_description(
-                    "On a domain that takes Hearth app passwords only, the console changes no \
-                     credential of its own account",
-                )));
-            }
-            if adds_credentials_the_switch_honours(server, account, Some(old_account)).await? {
-                return Ok(Err(switch_refuses_credentials()));
             }
 
             account.permissions != old_account.permissions || account.roles != old_account.roles
@@ -223,20 +185,11 @@ pub async fn validate_account(
 
             // Validate credentials
             for (index, credential) in account.credentials.values_mut().enumerate() {
-                if let Err(err) = validate_credential_creation(
-                    server,
-                    credential,
-                    is_external_directory,
-                    index > 0,
-                )
-                .await?
+                if let Err(err) = validate_credential_creation(server, credential, index > 0).await?
                 {
                     return Ok(Err(err));
                 }
                 credential.set_credential_id(Id::from(index as u64));
-            }
-            if adds_credentials_the_switch_honours(server, account, None).await? {
-                return Ok(Err(switch_refuses_credentials()));
             }
 
             true
@@ -304,16 +257,11 @@ pub async fn validate_account(
 async fn validate_credential_creation(
     server: &Server,
     credential: &mut Credential,
-    is_external_directory: bool,
     has_password: bool,
 ) -> trc::Result<Result<(), SetError<Property>>> {
     match credential {
         Credential::Password(credential) => {
-            if is_external_directory {
-                return Ok(Err(SetError::forbidden().with_description(
-                    "Cannot set credentials for accounts in an external directory.",
-                )));
-            } else if has_password {
+            if has_password {
                 return Ok(Err(SetError::invalid_properties()
                     .with_property(Property::Credentials)
                     .with_description("Only one password credential is allowed.")));
@@ -481,78 +429,6 @@ pub async fn schedule_account_destruction(
     server.notify_task_queue();
 
     Ok(())
-}
-
-/// Hearth Mail: whether the change gives `account` an app password or API
-/// key it didn't have (`old`: the account as stored, `None` for a new one)
-/// while the account is Hearth-checked: its own domain or an alias's takes
-/// Hearth app passwords only (auth::hearth). The switch honours this
-/// server's own credentials, so a new one would be a way to that mail
-/// without Hearth, whoever makes it.
-async fn adds_credentials_the_switch_honours(
-    server: &Server,
-    account: &registry::schema::structs::UserAccount,
-    old: Option<&registry::schema::structs::UserAccount>,
-) -> trc::Result<bool> {
-    let adds = account.credentials.values().any(|credential| {
-        matches!(
-            credential,
-            Credential::AppPassword(_) | Credential::ApiKey(_)
-        ) && old.is_none_or(|old| {
-            !old.credentials
-                .values()
-                .any(|known| same_secondary_credential(known, credential))
-        })
-    });
-    if !adds {
-        return Ok(false);
-    }
-    let domain_ids = std::iter::once(account.domain_id.document_id())
-        .chain(
-            account
-                .aliases
-                .values()
-                .filter(|alias| alias.enabled)
-                .map(|alias| alias.domain_id.document_id()),
-        )
-        .collect::<Vec<_>>();
-    server.is_hearth_checked_domains(domain_ids).await
-}
-
-/// Hearth Mail: whether two credentials are the same app password or API
-/// key: the same kind, number and secret. The number alone isn't enough:
-/// an array written back with a removed credential's number reused would
-/// pass a new secret off as an old one.
-fn same_secondary_credential(a: &Credential, b: &Credential) -> bool {
-    match (a, b) {
-        (Credential::AppPassword(a), Credential::AppPassword(b))
-        | (Credential::ApiKey(a), Credential::ApiKey(b)) => {
-            a.credential_id == b.credential_id && a.secret == b.secret
-        }
-        _ => false,
-    }
-}
-
-/// Hearth Mail: the refusal `adds_credentials_the_switch_honours` leads to.
-fn switch_refuses_credentials() -> SetError<Property> {
-    SetError::forbidden().with_description(
-        "The account is on a domain that takes Hearth app passwords only (hearthAuthOnly): \
-         no app password or API key is made for it here",
-    )
-}
-
-/// Hearth Mail: whether `account` (as stored) is the session's own account:
-/// the same name in the same domain as the account's own address.
-async fn is_own_account(
-    server: &Server,
-    access_token: &AccessToken,
-    account: &registry::schema::structs::UserAccount,
-) -> trc::Result<bool> {
-    let own = server.account(access_token.account_id()).await?;
-    Ok(own.addresses.first().is_some_and(|address| {
-        address.domain_id == account.domain_id.document_id()
-            && address.local_part.as_ref() == account.name.as_str()
-    }))
 }
 
 pub(crate) fn build_set_error(permissions: Vec<Permission>) -> SetError<Property> {

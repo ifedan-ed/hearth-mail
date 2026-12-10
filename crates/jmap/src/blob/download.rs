@@ -110,7 +110,7 @@ impl BlobDownload for Server {
                 .tenant_holds_blob(blob_id, access_token)
                 .await
                 .caused_by(trc::location!())?
-            && !hearth_checked_holds_blob(self, blob_id, access_token)
+            && !mail_holds_blob(self, blob_id, access_token)
                 .await
                 .caused_by(trc::location!())?)
             || (self
@@ -146,23 +146,23 @@ impl BlobDownload for Server {
     }
 }
 
-/// Hearth Mail: whether a Hearth-checked account holds the blob, so a
-/// superuser blob id (fetch-any-blob) doesn't open it: that mail is
-/// reached through Hearth only (auth::hearth, `is_hearth_barred`). A
-/// blob is refused when any such account holds it, even if another
-/// account holds it too, and when it is a queued message sent by such an
-/// account (signed in, the return path its address) or to one of them:
-/// the queue's hash-only blob ids (registry `x:QueuedMessage`) are that
-/// mail too, before or after delivery.
-async fn hearth_checked_holds_blob(
+/// Hearth Mail: whether an account holds the blob, so a superuser blob id
+/// (fetch-any-blob) doesn't open it: mail is reached through Hearth only
+/// (auth::hearth, `AccessToken::is_mail_barred`). A blob is refused when
+/// any account holds it, and when it is a queued message sent by an
+/// account (signed in, the return path its address) or to one: the
+/// queue's hash-only blob ids (registry `x:QueuedMessage`) are that mail
+/// too, before or after delivery. The recovery administrator is not held
+/// back.
+async fn mail_holds_blob(
     server: &Server,
     blob_id: &BlobId,
     access_token: &AccessToken,
 ) -> trc::Result<bool> {
     for holder in server.store().blob_holders(&blob_id.hash).await? {
         match holder {
-            BlobHolder::Account(account_id) => {
-                if access_token.is_hearth_barred(account_id) {
+            BlobHolder::Account(_) => {
+                if access_token.is_mail_barred() {
                     return Ok(true);
                 }
             }
@@ -180,8 +180,11 @@ async fn hearth_checked_holds_blob(
                         .map(|recipient| recipient.address().to_string()),
                 );
                 for address in addresses.collect::<Vec<_>>() {
-                    if let Some(account_id) = server.account_id_from_email(&address, false).await?
-                        && access_token.is_hearth_barred(account_id)
+                    if access_token.is_mail_barred()
+                        && server
+                            .account_id_from_email(&address, false)
+                            .await?
+                            .is_some()
                     {
                         return Ok(true);
                     }

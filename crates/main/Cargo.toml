@@ -30,7 +30,6 @@ common = { path = "../common" }
 email = { path = "../email" }
 directory = { path = "../directory" }
 http = { path = "../http" }
-scim = { path = "../scim" }
 services = { path = "../services" }
 trc = { path = "../trc" }
 utils = { path = "../utils" }
@@ -50,10 +49,10 @@ tikv-jemallocator = "0.7"
 #default = ["sqlite", "postgres", "mysql", "rocks", "s3", "redis", "azure", "nats", "enterprise", "zenoh", "kafka"]
 #default = ["sqlite", "postgres", "mysql", "rocks", "s3", "redis", "azure", "nats", "enterprise"]
 default = ["rocks"]
-sqlite = ["store/sqlite", "directory/sqlite"]
+sqlite = ["store/sqlite"]
 foundationdb = ["store/foundation", "common/foundation"]
-postgres = ["store/postgres", "directory/postgres"]
-mysql = ["store/mysql", "directory/mysql"]
+postgres = ["store/postgres"]
+mysql = ["store/mysql"]
 rocks = ["store/rocks"]
 s3 = ["store/s3"]
 redis = ["store/redis", "coordinator/redis"]
@@ -66,11 +65,9 @@ enterprise = [ "jmap/enterprise",
                "common/enterprise", 
                "store/enterprise", 
                "managesieve/enterprise", 
-               "directory/enterprise", 
                "email/enterprise",
                "spam-filter/enterprise",
                "http/enterprise",
-               "scim/enterprise",
                "trc/enterprise",
                "services/enterprise",
                "migration/enterprise" ]

@@ -22,58 +22,6 @@ use sha2::Sha256;
 use sha2::Sha512;
 use std::sync::{Arc, LazyLock};
 use tokio::sync::Semaphore;
-use totp_rs::Totp;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SecretVerificationResult {
-    Valid,
-    Invalid,
-    MissingMfaToken,
-}
-
-pub async fn verify_mfa_secret_hash(
-    totp_uri: Option<&str>,
-    totp_token: Option<&str>,
-    hashed_secret: &str,
-    secret: &str,
-) -> trc::Result<SecretVerificationResult> {
-    if let Some(totp_uri) = totp_uri {
-        if let Some(totp_token) = totp_token {
-            let result = verify_secret_hash(hashed_secret, secret.as_bytes()).await?
-                && Totp::from_url(totp_uri)
-                    .map_err(|err| {
-                        trc::AuthEvent::Error
-                            .reason(err)
-                            .details(totp_uri.to_string())
-                    })?
-                    .check_current(totp_token)
-                    .is_some();
-            Ok(if result {
-                SecretVerificationResult::Valid
-            } else {
-                SecretVerificationResult::Invalid
-            })
-        } else if !hashed_secret.is_empty()
-            && !secret.is_empty()
-            && verify_secret_hash(hashed_secret, secret.as_bytes()).await?
-        {
-            // Only let the client know if the TOTP code is missing
-            // if the password is correct
-
-            Ok(SecretVerificationResult::MissingMfaToken)
-        } else {
-            Ok(SecretVerificationResult::Invalid)
-        }
-    } else if !hashed_secret.is_empty() && !secret.is_empty() {
-        if verify_secret_hash(hashed_secret, secret.as_bytes()).await? {
-            Ok(SecretVerificationResult::Valid)
-        } else {
-            Ok(SecretVerificationResult::Invalid)
-        }
-    } else {
-        Ok(SecretVerificationResult::Invalid)
-    }
-}
 
 /// Hearth Mail: slow password hashes run on the blocking pool, at most one per
 /// CPU at a time, and the rest wait their turn. A flood of sign-ins then

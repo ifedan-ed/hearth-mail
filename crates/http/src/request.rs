@@ -10,21 +10,14 @@ use crate::timeouts::{WRITE_STALL_TIMEOUT, WriteDeadline};
 use crate::{
     HttpSessionManager,
     api::{AuthChallenge, ManagementApi, ToManageHttpResponse, UnauthorizedResponse},
-    auth::{
-        authenticate::{Authenticator, HttpHeaders},
-        oauth::{
-            FormData, auth::OAuthApiHandler, openid::OpenIdHandler,
-            registration::ClientRegistrationHandler, token::TokenHandler,
-        },
-        token_only::{is_refused_basic, is_token_only_path},
-    },
+    auth::authenticate::{Authenticator, HttpHeaders},
     client_ip,
-    form::FormHandler,
+    form::{FormData, FormHandler},
 };
 use common::{
     BuildServer, Inner, KV_ACME, Server,
     ipc::PushEvent,
-    manager::application::Resource,
+    manager::resource::Resource,
     network::{SessionData, SessionManager, SessionStream},
 };
 use http_proto::{
@@ -58,17 +51,6 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use trc::SecurityEvent;
 use types::{blob::BlobId, id::Id};
 
-// Hearth Mail: passkeys: where a passkey is registered (PK-6)
-static PASSKEY_PAGE: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../resources/html-templates/passkey.html.min.gz"
-));
-
-static LOGIN_PAGE: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../resources/html-templates/login.html.min.gz"
-));
-
 pub trait ParseHttp: Sync + Send {
     fn parse_http_request(
         &self,
@@ -96,17 +78,6 @@ impl ParseHttp for Server {
                     return Ok(JsonProblemResponse(status).into_http_response());
                 }
             }
-        }
-
-        // Hearth Mail: JMAP and the API take a token, never a password (contract C-23)
-        if is_refused_basic(&req, self.core.network.http.basic_auth_everywhere) {
-            trc::event!(
-                Auth(trc::AuthEvent::Failed),
-                SpanId = session.session_id,
-                RemoteIp = session.remote_ip,
-                Reason = "Basic authentication isn't accepted here; use a bearer token",
-            );
-            return Ok(HttpResponse::unauthorized(AuthChallenge::Bearer));
         }
 
         match path.next().unwrap_or_default() {
@@ -283,27 +254,6 @@ impl ParseHttp for Server {
                         .with_no_cache()
                         .with_location("/jmap/session"));
                 }
-                ("oauth-authorization-server", &Method::GET) => {
-                    // Limit anonymous requests
-                    self.is_http_anonymous_request_allowed(session.remote_ip)
-                        .await?;
-
-                    return self.handle_oauth_metadata().await;
-                }
-                ("oauth-protected-resource", &Method::GET) => {
-                    // Limit anonymous requests
-                    self.is_http_anonymous_request_allowed(session.remote_ip)
-                        .await?;
-
-                    return self.handle_oauth_protected_resource().await;
-                }
-                ("openid-configuration", &Method::GET) => {
-                    // Limit anonymous requests
-                    self.is_http_anonymous_request_allowed(session.remote_ip)
-                        .await?;
-
-                    return self.handle_oidc_metadata(false).await;
-                }
                 ("acme-challenge", &Method::GET) if self.has_acme_http_providers() => {
                     if let Some(token) = path.next() {
                         return match self
@@ -397,60 +347,6 @@ impl ParseHttp for Server {
                 }
                 _ => (),
             },
-            "auth" => match (path.next().unwrap_or_default(), req.method()) {
-                ("device", &Method::POST) => {
-                    self.is_http_anonymous_request_allowed(session.remote_ip)
-                        .await?;
-
-                    return self.handle_device_auth(&mut req, &session).await;
-                }
-                ("token", &Method::POST) => {
-                    self.is_http_anonymous_request_allowed(session.remote_ip)
-                        .await?;
-
-                    return self.handle_token_request(&mut req, session).await;
-                }
-                // Hearth Mail: K-S4: RFC 7009
-                ("revoke", &Method::POST) => {
-                    self.is_http_anonymous_request_allowed(session.remote_ip)
-                        .await?;
-
-                    return self.handle_token_revoke(&mut req, session.session_id).await;
-                }
-                ("introspect", &Method::POST) => {
-                    // Authenticate request
-                    let (_in_flight, _) = self.authenticate_headers(&req, &session).await?;
-
-                    return self
-                        .handle_token_introspect(&mut req, session.session_id)
-                        .await;
-                }
-                ("userinfo", &Method::GET) => {
-                    // Authenticate request
-                    let (_in_flight, access_token) =
-                        self.authenticate_headers(&req, &session).await?;
-
-                    return self
-                        .handle_userinfo_request(access_token.account_id())
-                        .await;
-                }
-                ("register", &Method::POST) => {
-                    return self
-                        .handle_oauth_registration_request(&mut req, session)
-                        .await;
-                }
-                ("jwks.json", &Method::GET) => {
-                    // Limit anonymous requests
-                    self.is_http_anonymous_request_allowed(session.remote_ip)
-                        .await?;
-
-                    return Ok(self.core.oauth.oidc_jwks.clone().into_http_response());
-                }
-                (_, &Method::OPTIONS) => {
-                    return Ok(HttpResponse::new(StatusCode::NO_CONTENT));
-                }
-                _ => (),
-            },
             "api" => {
                 // Allow CORS preflight requests
                 if req.method() == Method::OPTIONS {
@@ -478,12 +374,6 @@ impl ParseHttp for Server {
                         .handle_autoconfig_request(req.uri().query())
                         .await
                         .map(|resource| resource.into_http_response().with_sandbox_policy());
-                }
-            }
-            // Hearth Mail: SCIM 2.0 provisioning (feature 7)
-            "scim" => {
-                if path.next() == Some("v2") {
-                    return Ok(crate::scim::handle(self, &mut req, &session).await);
                 }
             }
             // Hearth Mail: BT-5: the logo that applies, anonymous
@@ -549,24 +439,6 @@ impl ParseHttp for Server {
                             .with_sandbox_policy()
                         });
                 }
-            }
-            // Hearth Mail: the device setup page (docs/activesync.md)
-            "setup" => {
-                let rest = path.collect::<Vec<_>>().join("/");
-                if rest.is_empty() {
-                    self.is_http_anonymous_request_allowed(session.remote_ip)
-                        .await?;
-                    return Ok(activesync::setup::page());
-                }
-                let (_in_flight, access_token) = self.authenticate_headers(&req, &session).await?;
-                return activesync::setup::handle(
-                    self,
-                    &rest,
-                    req.method(),
-                    &session,
-                    &access_token,
-                )
-                .await;
             }
             // Hearth Mail: Exchange ActiveSync (docs/activesync.md). Turned
             // off with HEARTH_MAIL_ACTIVESYNC=off, the path is not found, as any
@@ -698,26 +570,6 @@ impl ParseHttp for Server {
                     }
                 }
             }
-            "passkey" if path.next() == Some("register") => {
-                return Ok(HttpResponse::new(StatusCode::OK)
-                    .with_content_type("text/html; charset=utf-8")
-                    .with_header(CONTENT_ENCODING, "gzip")
-                    .with_binary_body(PASSKEY_PAGE));
-            }
-            page @ ("login" | "device") => {
-                // Hearth Mail: the admin console's sign-in through Hearth
-                if page == "login"
-                    && req.method() == Method::GET
-                    && let Some(response) =
-                        crate::auth::oauth::hearth_console::authorize(self, &req, &session).await?
-                {
-                    return Ok(response);
-                }
-                return Ok(HttpResponse::new(StatusCode::OK)
-                    .with_content_type("text/html; charset=utf-8")
-                    .with_header(CONTENT_ENCODING, "gzip")
-                    .with_binary_body(LOGIN_PAGE));
-            }
             external => {
                 if path.next().is_none() {
                     if !external.is_empty() {
@@ -725,25 +577,6 @@ impl ParseHttp for Server {
                     } else if let Some(url) = &self.core.network.http.redirect_root {
                         return Ok(HttpResponse::redirect(url.clone()));
                     }
-                } else if let Some(resource) = self
-                    .inner
-                    .data
-                    .applications
-                    .serve(
-                        external,
-                        req.uri()
-                            .path()
-                            .get(external.len() + 2..)
-                            .unwrap_or_default(),
-                    )
-                    .await?
-                {
-                    let response = resource.resource.into_http_response();
-                    return Ok(if !resource.no_cache {
-                        response.with_immutable_cache()
-                    } else {
-                        response.with_no_cache()
-                    });
                 }
             }
         }
@@ -850,14 +683,9 @@ async fn handle_session<T: SessionStream>(inner: Arc<Inner>, session: SessionDat
                 // Hearth Mail: kept for the cross-origin allowlist (contract C-14)
                 let origin = req.headers().get(hyper::header::ORIGIN).cloned();
 
-                // Hearth Mail: offer Basic only where it's accepted (contract C-23)
-                let challenge = if server.core.network.http.basic_auth_everywhere
-                    || !is_token_only_path(req.uri().path())
-                {
-                    AuthChallenge::BearerAndBasic
-                } else {
-                    AuthChallenge::Bearer
-                };
+                // Hearth Mail: mail programs sign in with Basic (a Hearth
+                // app password), the management API with an API key
+                let challenge = AuthChallenge::BearerAndBasic;
 
                 // Parse HTTP request
                 let response = match Box::pin(server.parse_http_request(
@@ -1003,46 +831,6 @@ impl SessionManager for HttpSessionManager {
     fn shutdown(&self) -> impl std::future::Future<Output = ()> + Send {
         async {
             let _ = self.inner.ipc.push_tx.send(PushEvent::Stop).await;
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use flate2::read::GzDecoder;
-    use std::io::Read;
-
-    const PAGES: [(&str, &[u8], &str); 2] = [
-        (
-            "passkey.html",
-            super::PASSKEY_PAGE,
-            include_str!(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../resources/html-templates/passkey.html.min"
-            )),
-        ),
-        (
-            "login.html",
-            super::LOGIN_PAGE,
-            include_str!(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../resources/html-templates/login.html.min"
-            )),
-        ),
-    ];
-
-    #[test]
-    fn gzipped_static_pages_are_in_sync() {
-        for (name, gzipped, minified) in PAGES {
-            let mut decoded = String::new();
-            GzDecoder::new(gzipped)
-                .read_to_string(&mut decoded)
-                .unwrap_or_else(|err| panic!("{name}.min.gz failed to decompress: {err}"));
-
-            assert_eq!(
-                decoded, minified,
-                "{name}.min.gz is stale, re-run resources/scripts/minify_html.sh --gzip"
-            );
         }
     }
 }

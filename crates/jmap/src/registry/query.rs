@@ -104,7 +104,7 @@ impl RegistryQuery for Server {
             .await
             .and_then(|response| response.build()),
 
-            ObjectType::ApiKey | ObjectType::AppPassword => {
+            ObjectType::ApiKey => {
                 credential_query(RegistryQueryResponse {
                     server: self,
                     access_token,

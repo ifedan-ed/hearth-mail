@@ -33,7 +33,6 @@ use crate::registry::{
 use common::{
     Server, auth::AccessToken, cache::invalidate::CacheInvalidationBuilder,
     expr::if_block::BootstrapExprExt, ipc::CacheInvalidation,
-    manager::application::WebApplicationManager,
 };
 use directory::core::secret::{hash_secret, is_password_hash};
 use http_proto::HttpSessionData;
@@ -142,30 +141,6 @@ impl RegistrySet for Server {
         session: &HttpSessionData,
         origin: SetOrigin,
     ) -> trc::Result<SetResponse<Registry>> {
-        // Hearth Mail: an admin console session on a hearthAuthOnly domain
-        // makes and changes no credential of its own account (without
-        // impersonation, these objects are only ever its own account's or
-        // a group's it belongs to); removing one stays allowed
-        if common::auth::hearth::is_hearth_console_session(access_token)
-            && matches!(
-                object_type,
-                ObjectType::AppPassword | ObjectType::ApiKey | ObjectType::AccountPassword
-            )
-            && (request
-                .create
-                .as_ref()
-                .is_some_and(|create| !create.is_empty())
-                || request
-                    .update
-                    .as_ref()
-                    .is_some_and(|update| !update.is_empty()))
-        {
-            return Err(trc::JmapEvent::Forbidden.into_err().details(
-                "On a domain that takes Hearth app passwords only, the console makes no \
-                 credential for its own account",
-            ));
-        }
-
         // Initial assertions
         if self.registry().is_bootstrap_mode() && !matches!(object_type, ObjectType::Bootstrap) {
             return Err(trc::JmapEvent::Forbidden.into_err().details(concat!(
@@ -267,7 +242,6 @@ impl RegistrySet for Server {
             | ObjectType::MtaStageMail
             | ObjectType::MtaStageRcpt
             | ObjectType::MtaSts
-            | ObjectType::OidcProvider
             | ObjectType::ReportSettings
             | ObjectType::Search
             | ObjectType::SearchStore
@@ -290,10 +264,8 @@ impl RegistrySet for Server {
             | ObjectType::AiModel
             | ObjectType::Alert
             | ObjectType::AllowedIp
-            | ObjectType::Application
             | ObjectType::BlockedIp
             | ObjectType::Certificate
-            | ObjectType::Directory
             | ObjectType::DnsServer
             | ObjectType::EventTracingLevel
             | ObjectType::HttpLookup
@@ -323,7 +295,6 @@ impl RegistrySet for Server {
             | ObjectType::MaskedEmail
             | ObjectType::Account
             | ObjectType::MailingList
-            | ObjectType::OAuthClient
             | ObjectType::Role
             | ObjectType::Tenant
             | ObjectType::Domain => {
@@ -580,55 +551,6 @@ impl RegistrySet for Server {
                             )
                             .await?
                         }
-                        ObjectInner::OAuthClient(client) => {
-                            if let Some(secret) = client.secret.as_mut()
-                                && !secret.is_empty()
-                                && !(matches!(secret.as_bytes().first(), Some(&b'$' | &b'{'))
-                                    && is_password_hash(secret))
-                            {
-                                *secret = hash_secret(
-                                    set.server.core.network.security.password_hash_algorithm,
-                                    std::mem::take(secret).into_bytes(),
-                                )
-                                .await
-                                .caused_by(trc::location!())?;
-                            }
-                            if is_create {
-                                validate_tenant_quota(
-                                    self,
-                                    access_token,
-                                    TenantStorageQuota::MaxOauthClients,
-                                )
-                                .await?
-                            } else {
-                                Ok(ObjectResponse::default())
-                            }
-                        }
-                        ObjectInner::Directory(directory) => {
-                            // Hearth Mail: http-directory-services-13: a new OIDC
-                            // directory names its audience
-                            let stored = match &modification {
-                                Modification::Update { object, .. } => match &object.inner {
-                                    ObjectInner::Directory(stored) => Some(stored),
-                                    _ => None,
-                                },
-                                Modification::Create { .. } => None,
-                            };
-                            if let Err(err) =
-                                crate::hearth_mail::oidc_directory::validate(directory, stored)
-                            {
-                                Err(err)
-                            } else if is_create {
-                                validate_tenant_quota(
-                                    self,
-                                    access_token,
-                                    TenantStorageQuota::MaxDirectories,
-                                )
-                                .await?
-                            } else {
-                                Ok(ObjectResponse::default())
-                            }
-                        }
                         // Hearth Mail: legacy-protocols LP-4
                         ObjectInner::NetworkListener(listener) => {
                             crate::hearth_mail::protocol_policy::validate_listener(&set, listener)
@@ -748,14 +670,6 @@ impl RegistrySet for Server {
                     };
                     if let Err(err) =
                         hearth_mail_features::branding::writes::check(before, &new_object)
-                    {
-                        set.failed(modification, err);
-                        continue 'outer;
-                    }
-
-                    // Hearth Mail: passkeys spec, PK-3: a usable relying-party id
-                    if let Err(err) =
-                        crate::hearth_mail::passkey::check_write(self, before, &new_object)
                     {
                         set.failed(modification, err);
                         continue 'outer;
@@ -895,18 +809,6 @@ impl RegistrySet for Server {
                             {
                                 crate::hearth_mail::masked_email::updated(self, id, old, new)
                                     .await?;
-                            }
-                            if let (
-                                ObjectInner::Application(previous),
-                                ObjectInner::Application(updated),
-                            ) = (&object.inner, &new_object.inner)
-                                && previous.resource_url != updated.resource_url
-                                && let Err(err) =
-                                    WebApplicationManager::delete_bundle(self, id).await
-                            {
-                                trc::error!(
-                                    err.details("Failed to delete cached application bundle")
-                                );
                             }
                             set.response.updated.append(
                                 id,
@@ -1092,15 +994,6 @@ impl RegistrySet for Server {
                                     schedule_account_destruction(set.server, id, account).await?;
                                 }
 
-                                if matches!(object.inner, ObjectInner::Application(_))
-                                    && let Err(err) =
-                                        WebApplicationManager::delete_bundle(self, id).await
-                                {
-                                    trc::error!(
-                                        err.details("Failed to delete cached application bundle")
-                                    );
-                                }
-
                                 // Hearth Mail: #327: a domain's queued tasks go with it
                                 if let ObjectInner::Domain(domain) = &object.inner {
                                     let mut batch = BatchBuilder::new();
@@ -1201,8 +1094,7 @@ impl RegistrySet for Server {
 
             ObjectType::AccountSettings
             | ObjectType::ApiKey
-            | ObjectType::AccountPassword
-            | ObjectType::AppPassword => Box::pin(account_set(set))
+             => Box::pin(account_set(set))
                 .await
                 .map(|set| set.into_response()),
 

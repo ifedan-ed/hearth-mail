@@ -34,10 +34,8 @@ pub fn limit_for(object: &ObjectInner) -> Option<TenantStorageQuota> {
         ObjectInner::Domain(_) => TenantStorageQuota::MaxDomains,
         ObjectInner::MailingList(_) => TenantStorageQuota::MaxMailingLists,
         ObjectInner::Role(_) => TenantStorageQuota::MaxRoles,
-        ObjectInner::OAuthClient(_) => TenantStorageQuota::MaxOauthClients,
         ObjectInner::DkimSignature(_) => TenantStorageQuota::MaxDkimKeys,
         ObjectInner::DnsServer(_) => TenantStorageQuota::MaxDnsServers,
-        ObjectInner::Directory(_) => TenantStorageQuota::MaxDirectories,
         ObjectInner::AcmeProvider(_) => TenantStorageQuota::MaxAcmeProviders,
         _ => return None,
     })
@@ -51,10 +49,8 @@ fn counted(quota: TenantStorageQuota) -> Option<(ObjectType, Option<u16>)> {
         TenantStorageQuota::MaxDomains => (ObjectType::Domain, None),
         TenantStorageQuota::MaxMailingLists => (ObjectType::MailingList, None),
         TenantStorageQuota::MaxRoles => (ObjectType::Role, None),
-        TenantStorageQuota::MaxOauthClients => (ObjectType::OAuthClient, None),
         TenantStorageQuota::MaxDkimKeys => (ObjectType::DkimSignature, None),
         TenantStorageQuota::MaxDnsServers => (ObjectType::DnsServer, None),
-        TenantStorageQuota::MaxDirectories => (ObjectType::Directory, None),
         TenantStorageQuota::MaxAcmeProviders => (ObjectType::AcmeProvider, None),
         TenantStorageQuota::MaxDiskQuota => return None,
     })
@@ -71,10 +67,8 @@ pub fn limit_for_id(object_id: ObjectId, account_kind: Option<u16>) -> Option<Te
         ObjectType::Domain => TenantStorageQuota::MaxDomains,
         ObjectType::MailingList => TenantStorageQuota::MaxMailingLists,
         ObjectType::Role => TenantStorageQuota::MaxRoles,
-        ObjectType::OAuthClient => TenantStorageQuota::MaxOauthClients,
         ObjectType::DkimSignature => TenantStorageQuota::MaxDkimKeys,
         ObjectType::DnsServer => TenantStorageQuota::MaxDnsServers,
-        ObjectType::Directory => TenantStorageQuota::MaxDirectories,
         ObjectType::AcmeProvider => TenantStorageQuota::MaxAcmeProviders,
         _ => return None,
     })
@@ -283,10 +277,8 @@ mod tests {
             TenantStorageQuota::MaxDomains,
             TenantStorageQuota::MaxMailingLists,
             TenantStorageQuota::MaxRoles,
-            TenantStorageQuota::MaxOauthClients,
             TenantStorageQuota::MaxDkimKeys,
             TenantStorageQuota::MaxDnsServers,
-            TenantStorageQuota::MaxDirectories,
             TenantStorageQuota::MaxAcmeProviders,
         ] {
             let (object_type, kind) = counted(quota).unwrap();
