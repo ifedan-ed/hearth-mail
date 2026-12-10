@@ -11,6 +11,11 @@
 # The same steps as ci/build-image.sh: the release binary in the pinned
 # toolchain (ci/builder.Dockerfile's image) with upstream's store
 # features, then ci/image.Dockerfile lays the image out around it.
+#
+# With `e2e` (on by default) the image is then proved end to end on the
+# runner: ci/e2e.sh, the whole test bed (tools/hearth/e2e/all.sh: smoke.py,
+# e2e.py, the ActiveSync replays, load.py), every mailbox signing in through
+# the stand-in for Hearth.
 name: image
 
 on:
@@ -19,6 +24,10 @@ on:
       revision:
         description: "The Forgejo commit this mirror commit was made from (full id)"
         required: true
+      e2e:
+        description: "Prove the image end to end (ci/e2e.sh)"
+        type: boolean
+        default: true
 
 env:
   CARGO_TERM_COLOR: never
@@ -71,3 +80,19 @@ jobs:
             hearth-mail-image.tar.gz
             hearth-mail-image.tag
           retention-days: 3
+
+  e2e:
+    if: inputs.e2e
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: hearth-mail-image
+      - name: The whole test bed
+        run: |
+          gunzip -c hearth-mail-image.tar.gz | docker load -q
+          rm hearth-mail-image.tar.gz
+          ci/e2e.sh "$(cat hearth-mail-image.tag)"

@@ -2,7 +2,9 @@
 """End-to-end checks beyond smoke.py, on the test bed of tools/hearth/e2e/run.sh.
 
 Run after smoke.py (which bootstraps the instance and leaves the
-administrator in $HM_PROOF_DIR/admin). Needs dkimpy, dnspython and
+administrator's API key in $HM_PROOF_DIR/admin). Every mailbox signs in
+through Hearth: the run's passwords are Hearth app passwords the stand-in
+for Hearth (hearth.py) is told to accept. Needs dkimpy, dnspython and
 websockets (a venv: `pip install dkimpy pynacl dnspython websockets`).
 
 What it checks, one line each:
@@ -30,11 +32,9 @@ What it checks, one line each:
   signs a person in to IMAP, SMTP submission (the message arrives),
   ActiveSync, JMAP (mailboxes and a query; the registry is refused), POP3
   and ManageSieve, Hearth is told which protocol, and each protocol
-  asks once; the account's stored
-  password still works and Hearth isn't asked about it; a password neither
-  knows is refused; under Hearth's lockout the mail program is told to
-  try again later; neither the app password nor the key is in the
-  server's log.
+  asks once; a password Hearth doesn't know is refused; under Hearth's
+  lockout the mail program is told to try again later; neither the app
+  password nor the key is in the server's log.
 - Big messages: a 30 MB attachment survives submission, IMAP and JMAP
   byte for byte; a message over the 100 MB SMTP limit is refused.
 - Quotas: JMAP Quota/get and IMAP GETQUOTAROOT report the limit and the
@@ -45,8 +45,8 @@ What it checks, one line each:
 - Search: IMAP SEARCH and JMAP text search find a word in the body of one
   message among 2,000.
 - Push: JMAP over WebSocket reports a delivery.
-- App passwords: one made by the person signs in to IMAP and SMTP; the
-  account password still works; a revoked one doesn't.
+- No server-made app passwords: x:AppPassword is no object any more, and
+  a password set on the account itself opens nothing.
 - Discovery: Thunderbird autoconfig, Outlook POX Autodiscover.
 - Sessions: the server has no inbound throttle, and 40 SMTP sessions
   opened at once from one address (an office, a carrier's NAT, a busy
@@ -135,13 +135,21 @@ def tls():
     return ctx
 
 
+def authorization(auth):
+    """The Authorization header: an API key (a string) as a bearer token, a
+    (login, password) pair as Basic."""
+    if isinstance(auth, str):
+        return 'Bearer ' + auth
+    return 'Basic ' + base64.b64encode(f'{auth[0]}:{auth[1]}'.encode()).decode()
+
+
 def http(method, path, body=None, auth=None, headers=None, raw=None):
     data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
     req = urllib.request.Request(HTTP + path, method=method, data=data)
     if body is not None:
         req.add_header('Content-Type', 'application/json')
     if auth:
-        req.add_header('Authorization', 'Basic ' + base64.b64encode(f'{auth[0]}:{auth[1]}'.encode()).decode())
+        req.add_header('Authorization', authorization(auth))
     for k, v in (headers or {}).items():
         req.add_header(k, v)
     try:
@@ -223,7 +231,22 @@ def message(frm, to, subject, body='Hello from the end-to-end run.'):
 # --------------------------------------------------------------- setup ----
 
 def admin_creds():
-    return open(f'{DIR}/admin').read().strip().split(':', 1)
+    """The administrator's API key, which smoke.py left."""
+    return open(f'{DIR}/admin').read().strip()
+
+
+def hearth_passwords(add):
+    """Tells the stand-in for Hearth to accept these Hearth app passwords
+    ({login: {password: account}}) from now on, as smoke.py does: kept in
+    hearth/base-passwords.json, which hearth_state() always keeps."""
+    path = f'{DIR}/hearth/base-passwords.json'
+    base = json.load(open(path)) if os.path.exists(path) else {}
+    for login, passwords in add.items():
+        base.setdefault(login, {}).update(passwords)
+    with open(path, 'w') as f:
+        json.dump(base, f)
+    state = json.load(open(f'{DIR}/hearth/state.json'))
+    hearth_state({k: v for k, v in state.items() if k != 'passwords'})
 
 
 def registry(admin, method, args):
@@ -238,11 +261,10 @@ def setup(admin):
     domains = {d['name']: d['id'] for d in registry(admin, 'x:Domain/get', {'ids': None})[1]['list']}
     users = {}
     for name, domain in (('erin', 'alpha.test'), ('frank', 'beta.test'), ('gina', 'alpha.test')):
-        secret = secrets.token_urlsafe(18)
+        secret = 'hearth-' + secrets.token_urlsafe(18)
         r = registry(admin, 'x:Account/set', {'create': {'n': {
             '@type': 'User', 'name': name, 'domainId': domains[domain],
-            'description': f'{name.title()} Test',
-            'credentials': {'0': {'@type': 'Password', 'secret': secret}}}}})
+            'description': f'{name.title()} Test'}}})
         made = r[1].get('created', {}).get('n')
         if not made:
             sys.exit(f'create {name}: {json.dumps(r)[:400]}')
@@ -254,11 +276,12 @@ def setup(admin):
         'dnsManagement': {'@type': 'Manual'}}}})
     domains['example.com'] = r[1]['created']['d']['id']
     for name, full in (('ann', 'Ann Archer'), ('bob', 'Bob Baker')):
-        secret = secrets.token_urlsafe(18)
+        secret = 'hearth-' + secrets.token_urlsafe(18)
         r = registry(admin, 'x:Account/set', {'create': {'n': {
-            '@type': 'User', 'name': name, 'domainId': domains['example.com'], 'description': full,
-            'credentials': {'0': {'@type': 'Password', 'secret': secret}}}}})
+            '@type': 'User', 'name': name, 'domainId': domains['example.com'], 'description': full}}})
         users[name] = (f'{name}@example.com', secret, r[1]['created']['n']['id'])
+    # Their passwords are Hearth app passwords: Hearth (the stand-in) knows them
+    hearth_passwords({u[0]: {u[1]: u[0]} for u in users.values()})
     return domains, users
 
 
@@ -473,9 +496,15 @@ GTUBE = 'XJS*C4JDBQADN1.NSBN3*2IDNEN*GTUBE-STANDARD-ANTI-UBE-TEST-EMAIL*C.34X'
 
 
 def hearth_state(state):
-    """What the stand-in for Hearth answers from now on (hearth.py)."""
+    """What the stand-in for Hearth answers from now on (hearth.py). The
+    bed's own passwords (hearth/base-passwords.json: every account's) stay
+    accepted beside those given, so the other sections keep signing in."""
+    path = f'{DIR}/hearth/base-passwords.json'
+    passwords = json.load(open(path)) if os.path.exists(path) else {}
+    for login, given in state.get('passwords', {}).items():
+        passwords.setdefault(login, {}).update(given)
     with open(f'{DIR}/hearth/state.json', 'w') as f:
-        json.dump(state, f)
+        json.dump({**state, 'passwords': passwords}, f)
 
 
 def hearth_requests():
@@ -722,13 +751,10 @@ def hearth_password_checks(users):
           asked('smtp'))
 
     before = len(asked())
-    err = imap_error(gina[:2])
-    check(err is None and len(asked()) == before,
-          "hearth passwords: the account's stored password still works and Hearth isn't asked", err)
-    err = imap_error((gina[0], 'neither-knows-' + secrets.token_urlsafe(12)))
+    err = imap_error((gina[0], 'unknown-' + secrets.token_urlsafe(12)))
     check(err and 'AUTHENTICATIONFAILED' in err and len(asked()) == before + 1
           and asked()[-1]['status'] == 401,
-          'hearth passwords: a password neither knows is refused, after asking Hearth', err)
+          "hearth passwords: a password Hearth doesn't know is refused, after asking Hearth", err)
 
     # Hearth's own lockout: try again later, not a wrong password, and
     # not a way in for a password Hearth would otherwise accept.
@@ -912,11 +938,11 @@ def send_limit_checks(admin, users):
     replays after the bed count what ann's and bob's mailboxes hold."""
     who = [users[n][0] for n in ('erin', 'frank')]
     domains = {d['name']: d['id'] for d in registry(admin, 'x:Domain/get', {'ids': None})[1]['list']}
-    secret = secrets.token_urlsafe(18)
+    secret = 'hearth-' + secrets.token_urlsafe(18)
     r = registry(admin, 'x:Account/set', {'create': {'n': {
         '@type': 'User', 'name': 'hal', 'domainId': domains['alpha.test'], 'description': 'Hal Test',
-        'credentials': {'0': {'@type': 'Password', 'secret': secret}},
         'quotas': {'maxDailyRecipients': 3}}}})
+    hearth_passwords({'hal@alpha.test': {secret: 'hal@alpha.test'}})
     made = r[1].get('created', {}).get('n')
     check(bool(made), 'send limit: an account with its own limit of 3 a day made', json.dumps(r)[:300])
     if not made:
@@ -1034,35 +1060,24 @@ def websocket_checks(users):
 # ------------------------------------------------------- app passwords ----
 
 def app_password_checks(admin, users):
+    """Every sign-in goes through Hearth: the server makes no app passwords
+    of its own, and a password stored on the account opens nothing."""
     erin = users['erin']
-    r = jmap(erin[:2], [['x:AppPassword/set', {'create': {'p': {'description': 'Phone'}}}, '0']], REGISTRY)
-    made = r[0][1].get('created', {}).get('p')
-    if not check(made and made.get('secret'), 'app password: the person makes one (x:AppPassword/set)',
-                 json.dumps(r[0])[:300]):
-        return
-    app = (erin[0], made['secret'])
-    try:
-        with imap(app) as m:
-            ok_imap = m.select('INBOX', readonly=True)[0] == 'OK'
-    except imaplib.IMAP4.error as err:
-        ok_imap = err
-    check(ok_imap is True, 'app password: IMAP sign-in', ok_imap)
-    try:
-        submit(app, message(erin[0], users['gina'][0], 'Sent with an app password'))
-        ok_smtp = True
-    except smtplib.SMTPException as err:
-        ok_smtp = err
-    check(ok_smtp is True, 'app password: SMTP submission sign-in', ok_smtp)
-    status, _ = http('GET', '/jmap/session', auth=app)
-    check(status == 200, 'app password: JMAP (Basic) sign-in', status)
-    jmap(erin[:2], [['x:AppPassword/set', {'destroy': [made['id']]}, '0']], REGISTRY)
-    time.sleep(1)
-    try:
-        with imap(app):
-            still = True
-    except imaplib.IMAP4.error:
-        still = False
-    check(not still, 'app password: a revoked one no longer signs in')
+    r = registry(admin, 'x:AppPassword/set', {'create': {'p': {'description': 'Phone'}}})
+    check(r[0] == 'error' or not (r[1].get('created') or {}).get('p'),
+          'app passwords: the server makes none (x:AppPassword is gone)', json.dumps(r)[:300])
+    # A password an administrator stores on the account: kept, never read
+    stored = 'stored-' + secrets.token_urlsafe(18)
+    r = registry(admin, 'x:Account/set', {'update': {erin[2]: {
+        'credentials': {'0': {'@type': 'Password', 'secret': stored}}}}})
+    if erin[2] in (r[1].get('updated') or {}):
+        err = imap_error((erin[0], stored))
+        check(err and 'AUTHENTICATIONFAILED' in err,
+              "app passwords: a password stored on the account is refused (Hearth doesn't know it)", err)
+    else:
+        note(f'a password could not be stored on the account: {json.dumps(r)[:200]}')
+    err = imap_error(erin[:2])
+    check(err is None, 'app passwords: the Hearth app password still signs in', err)
 
 
 # ------------------------------------------------------------ discovery ----

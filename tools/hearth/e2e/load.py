@@ -182,8 +182,8 @@ def jmap_client(i):
 def own_send_limits(limit):
     """Sets (or with None removes) every sender's own daily sending limit,
     through the management API as an administrator."""
-    admin = open(f'{DIR}/admin').read().strip()
-    auth = 'Basic ' + base64.b64encode(admin.encode()).decode()
+    # The administrator's API key, which smoke.py left
+    auth = 'Bearer ' + open(f'{DIR}/admin').read().strip()
     update = {v[2]: {'quotas/maxDailyRecipients': limit} for v in accounts.values()}
     body = {'using': ['urn:ietf:params:jmap:core', 'urn:hearth-mail:jmap:registry'],
             'methodCalls': [['x:Account/set', {'update': update}, '0']]}

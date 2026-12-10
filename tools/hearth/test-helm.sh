@@ -132,10 +132,15 @@ pass "PostgreSQL ready"
 $K create namespace "$NS" >/dev/null
 $K -n "$NS" create secret generic pg --from-literal=password="$dbpass" >/dev/null
 $K -n "$NS" create secret generic recovery --from-literal=recovery-admin="admin:$admin_pass" >/dev/null
+# The channel to Hearth (required): a made-up key and an address nothing
+# answers at, so every mailbox sign-in fails closed; the checks here need
+# no mailbox
+$K -n "$NS" create secret generic hearth --from-literal=hearth-key="$(head -c 36 /dev/urandom | base64 | tr -d '/+=\n')" >/dev/null
 t0=$(date +%s)
 "$H" install hm deploy/helm/hearth-mail -n "$NS" --wait --timeout 300s \
   --set image.repository="${IMAGE%:*}",image.tag="${IMAGE##*:}",image.pullPolicy=Never \
-  --set hostname=mail.hm-test.example,publicUrl=http://127.0.0.1:28380,httpBasicAuth=all \
+  --set hostname=mail.hm-test.example,publicUrl=http://127.0.0.1:28380 \
+  --set hearth.url=http://hearth.hearth.svc.cluster.local:8081,hearth.keySecret.name=hearth \
   --set postgres.host=postgres.db.svc.cluster.local,postgres.passwordSecret.name=pg \
   --set recovery.enabled=true,recovery.adminSecret.name=recovery \
   --set mailService.type=ClusterIP >/dev/null

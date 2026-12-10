@@ -203,6 +203,11 @@ commit given as `revision`:
     gh run download <run> -R ifedan-ed/hearth-mail -n hearth-mail-image
     gunzip -c hearth-mail-image.tar.gz | docker load
 
+The same run then proves the image end to end on the runner (job e2e,
+ci/e2e.sh: smoke.py, e2e.py, the ActiveSync replays and load.py, every
+mailbox signing in through the stand-in for Hearth); `-f e2e=false`
+leaves it out.
+
 GitHub Actions (.github/workflows/ci.yml):
 
 - every push and pull request: formatting, the console schema, clippy, the
