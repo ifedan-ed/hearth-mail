@@ -348,7 +348,7 @@ pub fn check_private_host(url: &Url) -> Result<(), DavError> {
     Ok(())
 }
 
-/// Builds the HTTP client both [`DavClient`] and [`crate::LoginFlow`] use.
+/// Builds the HTTP client [`DavClient`] uses.
 pub(crate) fn http_client(limits: &Limits) -> Result<reqwest::Client, DavError> {
     let mut builder = reqwest::Client::builder()
         .timeout(limits.timeout)

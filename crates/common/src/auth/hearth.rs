@@ -42,7 +42,10 @@
 
 use crate::{
     Server,
-    auth::{AccessScope, AccessToken, AuthRequest, Permissions, authentication::Username},
+    auth::{
+        AccessScope, AccessToken, AuthRequest, Permissions, authentication::Username,
+        permissions::BuildPermissions,
+    },
     hearth::auth::{SignInProtocol, Verdict},
 };
 use hearth_mail_features::audit::Via;

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use dav_client::{
     CollectionKind, Components, Condition, Connections, Credentials, DavClient, DavError, Limits,
-    LoginFlow, LoginPoll, Url,
+    Url,
 };
 use support::{Answer, Recorded, StandIn};
 
@@ -595,56 +595,6 @@ async fn failures_have_their_own_errors() {
     ));
 }
 
-#[tokio::test]
-async fn login_flow_starts_and_polls() {
-    let server = StandIn::start(|request| match request.path.as_str() {
-        "/nc/index.php/login/v2" => Answer::new(
-            200,
-            r#"{"poll":{"token":"t0k+/=","endpoint":"https://cloud.example/login/v2/poll"},"login":"https://cloud.example/login/v2/flow/abc"}"#,
-        )
-        .header("Content-Type", "application/json"),
-        "/poll" if request.body == "token=t0k%2B%2F%3D" => Answer::new(
-            200,
-            r#"{"server":"https://cloud.example","loginName":"ann","appPassword":"secret-app"}"#,
-        ),
-        _ => Answer::new(404, "[]"),
-    })
-    .await;
-    let flow = LoginFlow::new(&Limits::default()).unwrap();
-    let start = flow.start(&url(&server, "/nc")).await.unwrap();
-    assert_eq!(start.poll_token, "t0k+/=");
-    assert_eq!(
-        start.poll_endpoint.as_str(),
-        "https://cloud.example/login/v2/poll"
-    );
-    assert_eq!(
-        start.login.as_str(),
-        "https://cloud.example/login/v2/flow/abc"
-    );
-
-    let pending = flow.poll(&url(&server, "/poll"), "other").await.unwrap();
-    assert_eq!(pending, LoginPoll::Pending);
-    let LoginPoll::Approved(login) = flow.poll(&url(&server, "/poll"), "t0k+/=").await.unwrap()
-    else {
-        panic!("not approved");
-    };
-    assert_eq!(login.login_name, "ann");
-    assert_eq!(login.app_password, "secret-app");
-    assert_eq!(login.server, "https://cloud.example");
-    assert!(!format!("{login:?}").contains("secret-app"));
-
-    let requests = server.requests();
-    assert_eq!(requests[0].method, "POST");
-    assert_eq!(requests[0].header("authorization"), None);
-    assert_eq!(
-        requests[1].header("content-type"),
-        Some("application/x-www-form-urlencoded")
-    );
-}
-
-/// A write refused because the UID is already there under another name:
-/// Hearth names the resource (RFC 4791 section 5.3.2.1), a bare condition
-/// names none, and a 403 for another reason stays a plain status.
 #[tokio::test]
 async fn a_uid_conflict_names_the_resource_that_has_the_uid() {
     let server = StandIn::start(|request| match request.path.rsplit('/').next() {

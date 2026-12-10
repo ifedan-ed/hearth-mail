@@ -32,7 +32,6 @@ pub mod authentication;
 pub mod credential;
 pub mod hearth; // Hearth Mail: sign-ins with a Hearth app password
 pub mod lockout; // Hearth Mail: growing waits per account after wrong passwords
-pub mod oauth;
 pub mod permissions;
 pub mod rate_limit;
 pub mod send_limit; // Hearth Mail: the daily sending limit, in recipients

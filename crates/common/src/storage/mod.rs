@@ -14,7 +14,6 @@ use registry::{
     },
     types::EnumImpl,
 };
-use std::sync::Arc;
 use store::{BlobStore, InMemoryStore, RegistryStore, SearchStore, Store};
 
 pub mod archive;
