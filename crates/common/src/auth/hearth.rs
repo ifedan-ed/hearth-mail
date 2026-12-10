@@ -195,6 +195,14 @@ pub(crate) fn hearth_mail_scope(account: &Permissions) -> AccessScope {
     AccessScope::new(permissions, HEARTH_APP_PASSWORD_SCOPE)
 }
 
+/// The mail permissions among `account`'s own: what an API key's session
+/// withholds from itself but may still give to others (`can_grant_permissions`).
+pub(crate) fn mail_permissions_of(account: &Permissions) -> Permissions {
+    let mut permissions = Permissions::from_permission(HEARTH_MAIL_PERMISSIONS);
+    permissions.intersection(account);
+    permissions
+}
+
 /// What an API key's session may do: its permissions without the mail
 /// ones, so it administers the server and reads and sends no mail itself
 /// (every way to mail goes through Hearth). Signing in, and mail arriving
