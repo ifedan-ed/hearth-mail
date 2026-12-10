@@ -780,12 +780,7 @@ mod tests {
         assert!(!enabled.secret);
         assert!(!enabled.description.is_empty());
         // EX-9: a secret, and an object with a secret inside one variant
-        assert!(
-            schema
-                .property("x:ApiKey", "secret")
-                .unwrap()
-                .secret
-        );
+        assert!(schema.property("x:ApiKey", "secret").unwrap().secret);
         assert!(
             schema
                 .property("x:AcmeProvider", "accountKey")
