@@ -73,13 +73,13 @@ jobs:
           changed="$(python3 ci/changed-crates.py "$base")"
           echo "Changed: ${changed:-nothing}"
           if [ "$changed" = "ALL" ]; then
-            cargo test --workspace --exclude tests --locked --features smtp/test_mode
+            cargo test --no-fail-fast --workspace --exclude tests --locked --features smtp/test_mode
           elif [ -n "$changed" ]; then
             args=""
             for package in $changed; do args="$args -p $package"; done
             # smtp's tests need its test_mode feature.
             case " $changed " in *" smtp@"*) args="$args --features smtp/test_mode" ;; esac
-            cargo test $args --locked
+            cargo test --no-fail-fast $args --locked
           fi
 
   full:
