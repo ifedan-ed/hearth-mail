@@ -206,6 +206,13 @@ impl<K: Eq + Hash + CacheItemWeight, V: Clone + CacheItemWeight> CacheWithTtl<K,
         self.0.retain(|key, _| f(key));
     }
 
+    /// Hearth Mail: as [`Self::retain`], deciding by the value as well
+    /// (an entry that names an account whose sign-ins ended).
+    #[inline(always)]
+    pub fn retain_values(&self, f: impl Fn(&K, &V) -> bool) {
+        self.0.retain(|key, entry| f(key, &entry.value));
+    }
+
     #[inline(always)]
     pub fn clear(&self) {
         self.0.clear();

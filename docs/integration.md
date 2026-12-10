@@ -332,7 +332,7 @@ What each answer does:
 |---|---|---|
 | 200 | signed in | no |
 | 401 `invalid` | wrong password (IMAP `[AUTHENTICATIONFAILED]`, SMTP 535, HTTP 401) | yes, like a wrong password |
-| 429 `locked` | try again later (IMAP `[UNAVAILABLE]`, POP3 `[SYS/TEMP]`, ManageSieve `TRYLATER`, SMTP 454, HTTP 503 with the remaining wait as Retry-After) | once, when Hearth announces it |
+| 429 `locked` | try again later (IMAP `[UNAVAILABLE]`, POP3 `[SYS/TEMP]`, ManageSieve `TRYLATER`, SMTP 454, HTTP 503 with the remaining wait as Retry-After), logged as `auth.sign-in-wait` (until 2026-12-10 as `auth.hearth-unavailable`, which read as an outage) | once, when Hearth announces it |
 | no answer in 2 s, any other status (a redirect too), 401 for the channel's key, 64 sign-ins already waiting for Hearth | the same temporary failure, logged as `auth.hearth-unavailable` | no |
 
 A lockout is kept here for the Retry-After Hearth sent (60 seconds when it
@@ -359,11 +359,29 @@ stored password work on a `hearthAuthOnly` domain.
 
 The cache holds an HMAC (with a random key made at each start and never
 stored) of the protocol, login and secret, and the account; never the
-secret. Only a yes is kept, for five minutes, in at most 4 MiB. A revoked
-app password therefore stops within five minutes on every protocol: the
-HTTP sign-in cache and a JMAP WebSocket end with the cache entry too.
-Connections already open on IMAP stay open until they close, as with any
-password change.
+secret. Only a yes is kept, for five minutes, in at most 4 MiB. Hearth
+ends it sooner: when one of a person's app passwords is revoked, or the
+person is disabled or deleted, it calls `POST /api/hearth/end-sign-ins`
+for each of their mailboxes (below), and every yes naming the mailbox is
+forgotten, its cached tokens and HTTP sign-ins dropped and its push
+sessions (IMAP IDLE, ActiveSync Ping, JMAP event streams) ended, here and
+on every node. Any change to the account here that drops its token (its
+credentials, as Hearth sets a new password on a departed person's kept
+mailbox) forgets the yeses as well. The next sign-in or request of every
+program asks Hearth again; a revoked password is refused at once on every
+protocol. Without that word (Hearth down at the time) it stops when its
+entry runs out, five minutes at most. An IMAP connection open and busy
+outside IDLE keeps its session until it closes.
+
+    POST /api/hearth/end-sign-ins
+    Authorization: Bearer <Hearth's provisioning key>
+    {"account": "<the mailbox's own address>"}
+
+    204                              done, or no account has that address
+    400 {"error": "bad_request"}     no address, not a JSON object, over 1 KiB
+    401 {"error": "unauthorized"}    no key, a wrong key, or a key that may not change accounts
+    404 {"error": "not_found"}       no channel to Hearth, or a caller outside the private network
+    405 {"error": "method_not_allowed"}
 
 `hearthAuthOnly` also covers the server's own sign-ins, so a stored
 password or an OAuth token is no way to mail on such a domain. "Such an

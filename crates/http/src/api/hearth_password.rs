@@ -291,7 +291,7 @@ fn classify<'x>(credentials: impl IntoIterator<Item = &'x Credential>, now: i64)
 /// local, link local...): Hearth calls from beside this server, never from
 /// the internet. The address is the one the listener settled on (after a
 /// trusted proxy's header, when one is configured).
-fn is_private(ip: &IpAddr) -> bool {
+pub(super) fn is_private(ip: &IpAddr) -> bool {
     !utils::public_ip::is_global_ip(ip)
 }
 
@@ -305,7 +305,7 @@ fn sealed(status: StatusCode, body: &Value) -> HttpResponse {
         .with_binary_body(serde_json::to_vec(body).unwrap_or_default())
 }
 
-fn error(status: StatusCode, code: &str) -> HttpResponse {
+pub(super) fn error(status: StatusCode, code: &str) -> HttpResponse {
     sealed(status, &json!({ "error": code }))
 }
 
