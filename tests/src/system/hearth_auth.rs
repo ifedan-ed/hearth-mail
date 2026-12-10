@@ -893,7 +893,11 @@ pub async fn hearth_auth_tests() {
     let by_key = bearer(&server, &key).await.unwrap();
     assert!(has_no_mail(&by_key));
     assert!(by_key.has_permission(Permission::SysAccountGet));
-    for token in ["not-a-key", "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln"] {
+    // (the second is shaped as a JWT, as an OAuth server's token would be)
+    let jwt_shaped = ["header", "claims", "signature"]
+        .map(|part| STANDARD.encode(part))
+        .join(".");
+    for token in ["not-a-key", jwt_shaped.as_str()] {
         assert!(bearer(&server, token).await.is_err(), "{token}");
     }
 
