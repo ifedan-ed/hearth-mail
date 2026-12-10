@@ -9,7 +9,7 @@
 use crate::timeouts::{WRITE_STALL_TIMEOUT, WriteDeadline};
 use crate::{
     HttpSessionManager,
-    api::{AuthChallenge, ManagementApi, ToManageHttpResponse, UnauthorizedResponse},
+    api::{AuthChallenge, ManagementApi, ToManageHttpResponse},
     auth::authenticate::{Authenticator, HttpHeaders},
     client_ip,
     form::{FormData, FormHandler},
@@ -26,7 +26,7 @@ use http_proto::{
 };
 use hyper::{
     Method, StatusCode, body,
-    header::{self, CONTENT_ENCODING, CONTENT_TYPE},
+    header::{self, CONTENT_TYPE},
     server::conn::http1,
     service::service_fn,
 };

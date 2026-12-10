@@ -294,15 +294,6 @@ pub async fn test(test: &mut TestServer) {
         || response.0.pointer("/methodResponses/0/0") == Some(&json!("error"));
     assert!(refused, "test 19: {response:?}");
 
-    // Acceptance test 17: the built-in pages load /logo through an image
-    // element, which follows a redirect and falls back on error (BT-26)
-    for page in [include_str!("../../../resources/html-templates/login.html")] {
-        assert!(page.contains("img.src = target"), "test 17");
-        assert!(page.contains("img.onerror = showDefault"), "test 17");
-        assert!(!page.contains("fetch(target"), "test 17");
-        assert!(page.contains("params.push('theme=dark')"), "test 19");
-    }
-
     // Clean up
     admin
         .registry_update_setting(

@@ -6,7 +6,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-use crate::core::{Command, ResponseCode, Session, State, StatusResponse};
+use crate::core::{Command, Session, State, StatusResponse};
 use common::{
     auth::AuthRequest,
     hearth::auth::SignInProtocol,

@@ -36,7 +36,7 @@ use spam_filter::{
     analysis::{init::SpamFilterInit, score::SpamFilterAnalyzeScore},
 };
 use std::time::Instant;
-use store::{registry::bootstrap::Bootstrap, write::now};
+use store::write::now;
 use utils::map::vec_map::VecMap;
 
 pub(crate) async fn action_set(

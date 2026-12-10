@@ -49,7 +49,6 @@ use store::{
         RegistryFilterOp,
         write::{RegistryWrite, RegistryWriteResult},
     },
-    write::now,
 };
 use trc::AddContext;
 use types::id::Id;

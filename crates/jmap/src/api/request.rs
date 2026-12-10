@@ -1436,7 +1436,7 @@ impl RequestHandler for Server {
                         Some(object_type),
                         None,
                         *req,
-                        |req| Box::pin(self.registry_set(object_type, req, access_token, session)),
+                        |req| Box::pin(self.registry_set(object_type, req, access_token)),
                     )
                     .await?
                     .into()

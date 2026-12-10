@@ -18,7 +18,6 @@ use registry::{
     schema::prelude::{ObjectType, Property},
     types::error::Error,
 };
-use std::net::IpAddr;
 use store::ahash::AHashSet;
 use types::id::Id;
 use utils::map::vec_map::VecMap;
@@ -54,7 +53,6 @@ pub(crate) struct RegistryGetResponse<'x> {
 
 pub(crate) struct RegistrySetResponse<'x> {
     pub server: &'x Server,
-    pub remote_ip: IpAddr,
     pub access_token: &'x AccessToken,
     pub account_id: u32,
     pub create: VecMap<String, JmapValue<'x>>,
