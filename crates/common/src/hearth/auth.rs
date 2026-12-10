@@ -641,9 +641,11 @@ mod tests {
         check(&channel, "bob@example.com", "hearth-app-pw").await;
         assert_eq!(hearth.hits(), 3);
         channel.forget_all();
-        assert!(channel
-            .remembered("bob@example.com", "hearth-app-pw", SignInProtocol::Imap)
-            .is_none());
+        assert!(
+            channel
+                .remembered("bob@example.com", "hearth-app-pw", SignInProtocol::Imap)
+                .is_none()
+        );
     }
 
     /// Hearth's 429 is kept for its Retry-After: until it ends the same
