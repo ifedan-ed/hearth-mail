@@ -1128,13 +1128,13 @@ pub async fn hearth_auth_tests() {
         let err = sign_in(&server, BOB, "a revoked password", "10.9.8.7")
             .await
             .unwrap_err();
-        assert!(is_unavailable(&err), "try {n}: {err:?}");
+        assert!(is_wait(&err), "try {n}: {err:?}");
     }
     assert_eq!(hearth.asked(), asked + 1);
     let err = sign_in(&server, BOB, "another password", "10.9.8.7")
         .await
         .unwrap_err();
-    assert!(is_unavailable(&err), "{err:?}");
+    assert!(is_wait(&err), "{err:?}");
     assert_eq!(hearth.asked(), asked + 2, "another password is asked");
     hearth.set(Mode::Up);
     tokio::time::sleep(Duration::from_millis(2100)).await;
@@ -1335,7 +1335,14 @@ pub async fn hearth_auth_tests() {
             let err = sign_in(&server, BOB, "a guess", "10.9.9.1")
                 .await
                 .unwrap_err();
-            assert!(is_unavailable(&err), "attempt {attempt}: {err:?}");
+            // Hearth's lockout is a wait, as the account's own; an outage
+            // is a check that could not be made
+            let expected = if mode == Mode::Locked {
+                is_wait(&err)
+            } else {
+                is_unavailable(&err)
+            };
+            assert!(expected, "attempt {attempt}: {err:?}");
         }
         // The lockout's wait over before the next mode
         tokio::time::sleep(Duration::from_millis(2100)).await;

@@ -67,8 +67,9 @@
 //!   there ever blocks an address (auth::lockout). Elsewhere it counts
 //!   toward the account's wait like a wrong password.
 //! - Hearth's lockout (429) and a Hearth that can't be asked are a
-//!   temporary failure (`AuthEvent::HearthUnavailable`): the mail program
-//!   is told to try again and keeps its password. A lockout is kept here
+//!   temporary failure, logged as what they are (`AuthEvent::SignInWait`,
+//!   `AuthEvent::HearthUnavailable`): the mail program is told to try
+//!   again and keeps its password. A lockout is kept here
 //!   for the wait Hearth named, for that login and password from that
 //!   network, and answered without asking Hearth again,
 //!   and is never counted here (Hearth counted it). A Hearth that can't be
@@ -467,8 +468,8 @@ impl Server {
             // failed sign-in; the same lockout answered from memory
             // afterwards isn't
             Verdict::Locked { retry_after, fresh } => Err(self
-                .hearth_unavailable(req, fresh, "Hearth's lockout applies")
-                .await?
+                .hearth_held_back(req, fresh)
+                .await
                 .ctx(trc::Key::Expires, retry_after)),
             // A Hearth that can't be asked (unreachable, too slow, a 5xx,
             // its key refused) never counts, whatever was tried before: the
@@ -477,10 +478,10 @@ impl Server {
             // program that signs in meanwhile, many behind one NAT. The
             // cost, said plainly in docs/integration.md: wrong stored
             // passwords tried during an outage aren't counted either
-            Verdict::Unavailable(reason) => Err(self
-                .hearth_unavailable(req, false, reason)
-                .await?
-                .ctx(trc::Key::Url, hearth.url().to_string())),
+            Verdict::Unavailable(reason) => {
+                let err = hearth_unavailable(req, reason);
+                Err(err.ctx(trc::Key::Url, hearth.url().to_string()))
+            }
         }
     }
 
@@ -700,27 +701,40 @@ impl Server {
     }
 
     /// The temporary failure a mail program gets when Hearth holds the
-    /// sign-in back or can't be asked. `failed` says the attempt is a
-    /// failed one all the same (Hearth's lockout was just announced): it is
-    /// audited, and not counted here, since Hearth counted it.
-    async fn hearth_unavailable(
-        &self,
-        req: &AuthRequest,
-        failed: bool,
-        reason: impl std::fmt::Display,
-    ) -> trc::Result<trc::Error> {
-        if failed {
-            // The caller returns HearthUnavailable, which the sign-in's
-            // own audit of failures (authenticate_with) doesn't record
+    /// sign-in back after wrong passwords (its 429): `SignInWait`, as the
+    /// account's own wait here, so the log says what happened. It was
+    /// `HearthUnavailable` ("could not be checked") until 2026-12-10, which
+    /// read as an outage in 116 lines of one address guessing names: Hearth
+    /// had answered every one of them. `fresh`: Hearth said so just now, so
+    /// the attempt is audited as a failed one (Hearth counted it; nothing
+    /// counts it here).
+    async fn hearth_held_back(&self, req: &AuthRequest, fresh: bool) -> trc::Error {
+        if fresh {
+            // The caller returns SignInWait, which the sign-in's own audit
+            // of failures (authenticate_with) doesn't record
             self.audit_sign_in_failed(req).await;
         }
-        Ok(trc::AuthEvent::HearthUnavailable
+        trc::AuthEvent::SignInWait
             .into_err()
             .ctx_opt(
                 trc::Key::AccountName,
                 req.username().map(|name| name.to_string()),
             )
             .ctx(trc::Key::SpanId, req.session_id)
-            .reason(reason))
+            .reason("Hearth holds this password back after wrong tries")
     }
+}
+
+/// The temporary failure a mail program gets when Hearth can't be asked
+/// (unreachable, too slow, a fault, too many waiting): never a sign-in,
+/// never counted.
+fn hearth_unavailable(req: &AuthRequest, reason: impl std::fmt::Display) -> trc::Error {
+    trc::AuthEvent::HearthUnavailable
+        .into_err()
+        .ctx_opt(
+            trc::Key::AccountName,
+            req.username().map(|name| name.to_string()),
+        )
+        .ctx(trc::Key::SpanId, req.session_id)
+        .reason(reason)
 }
