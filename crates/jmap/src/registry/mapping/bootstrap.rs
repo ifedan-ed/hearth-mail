@@ -24,7 +24,7 @@ use registry::{
     jmap::{IntoValue, JmapValue, JsonPointerPatch, RegistryJsonPatch},
     schema::{
         enums::{AcmeChallengeType, DnsRecordType},
-        prelude::{Object, Property},
+        prelude::{Object, ObjectInner, ObjectType, Property},
         structs::{
             Account, AcmeProvider, BlobStore, Bootstrap, CertificateManagement,
             CertificateManagementProperties, Credential, DataStore, DkimManagement,
@@ -34,7 +34,7 @@ use registry::{
             TaskStatus, Tracer, TracerLog, UserAccount, UserRoles,
         },
     },
-    types::{ObjectImpl, datetime::UTCDateTime, list::List, map::Map},
+    types::{ObjectImpl, datetime::UTCDateTime, id::ObjectId, list::List, map::Map},
 };
 use std::time::Duration;
 use store::{
@@ -501,7 +501,7 @@ async fn create_admin(
         description: "System administrator".to_string().into(),
         ..Default::default()
     };
-    let account_id = write_object(registry, &Account::User(account.clone()).into()).await?;
+    let account_id = write_object(registry, &Account::User(account).into()).await?;
     let key = ApiKey::new(account_id.document_id(), 1);
     let secret = hash_secret(
         server.core.network.security.password_hash_algorithm,
@@ -509,20 +509,28 @@ async fn create_admin(
     )
     .await
     .map_err(|err| SetError::invalid_properties().with_description(err.to_string()))?;
-    let with_key = UserAccount {
-        credentials: List::from_iter([Credential::ApiKey(SecondaryCredential {
-            credential_id: Id::new(1),
-            description: "Bootstrap".to_string(),
-            secret,
-            created_at: UTCDateTime::now(),
-            ..Default::default()
-        })]),
-        ..account.clone()
+    // The key goes onto the account as stored (with its revision): the
+    // update asserts the old value, so it must be the stored one
+    let old = registry
+        .get(ObjectId::new(ObjectType::Account, account_id))
+        .await
+        .ok()
+        .flatten()
+        .ok_or_else(|| {
+            SetError::invalid_properties().with_description("The new administrator was not saved")
+        })?;
+    let mut new = old.clone();
+    let ObjectInner::Account(Account::User(stored)) = &mut new.inner else {
+        return Err(SetError::invalid_properties()
+            .with_description("The new administrator was not saved as a user"));
     };
-    let (new, old) = (
-        Object::from(Account::User(with_key)),
-        Object::from(Account::User(account)),
-    );
+    stored.credentials = List::from_iter([Credential::ApiKey(SecondaryCredential {
+        credential_id: Id::new(1),
+        description: "Bootstrap".to_string(),
+        secret,
+        created_at: UTCDateTime::now(),
+        ..Default::default()
+    })]);
     match registry
         .write(RegistryWrite::update(account_id, &new, &old))
         .await
