@@ -10,6 +10,8 @@ pub mod diagnose;
 // Hearth Mail: Hearth reading an account's own password hash, so the
 // password keeps working once Hearth checks mail passwords
 pub mod hearth_password;
+// Hearth Mail: Hearth ending a mailbox's app-password sign-ins at once
+pub mod hearth_signins;
 
 use crate::{
     api::diagnose::{DeliveryStage, parse_delivery_target, spawn_delivery_diagnose},
@@ -164,6 +166,10 @@ impl ManagementApi for Server {
             // and channel checks)
             "hearth" if path.get(1).copied() == Some("account-password") && path.len() == 2 => {
                 Box::pin(hearth_password::handle(self, req, session, body)).await
+            }
+            // Hearth Mail: POST /api/hearth/end-sign-ins (hearth_signins)
+            "hearth" if path.get(1).copied() == Some("end-sign-ins") && path.len() == 2 => {
+                Box::pin(hearth_signins::handle(self, req, session, body)).await
             }
             "account" => {
                 // Authenticate request

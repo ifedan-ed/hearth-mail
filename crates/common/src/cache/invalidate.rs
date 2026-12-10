@@ -564,6 +564,7 @@ impl Server {
                 .http_auth
                 .inner()
                 .retain(|_, v| !http_auth_accounts.contains(&v.account_id));
+            self.forget_hearth_sign_ins(&http_auth_accounts).await;
         }
 
         if !negative_emails.is_empty() {
@@ -594,6 +595,42 @@ impl Server {
                     .caused_by(trc::location!())
             );
         }
+    }
+}
+
+impl Server {
+    /// Hearth Mail: the yeses Hearth gave for these accounts' app passwords
+    /// are forgotten with their tokens (`common::hearth::auth`), so a
+    /// revoked app password, or a person disabled or deleted in Hearth,
+    /// stops opening the mailbox at once rather than when the entry runs
+    /// out. Hearth names a mailbox by its own address, the account's name.
+    /// An account that can't be read leaves no way to tell its entries, so
+    /// then every entry goes (each mail program asks Hearth once more).
+    async fn forget_hearth_sign_ins(&self, accounts: &AHashSet<u32>) {
+        let Some(hearth) = &self.core.hearth else {
+            return;
+        };
+        let mut mailboxes = AHashSet::with_capacity(accounts.len());
+        for account_id in accounts {
+            match self.try_account(*account_id).await {
+                Ok(Some(account)) => {
+                    mailboxes.insert(account.name().to_lowercase());
+                }
+                // Gone: no session can be opened for it any more
+                // (auth::hearth, `hearth_account_id`)
+                Ok(None) => {}
+                Err(err) => {
+                    trc::error!(
+                        err.details("Hearth's yeses forgotten for every account")
+                            .ctx(trc::Key::AccountId, *account_id)
+                            .caused_by(trc::location!())
+                    );
+                    hearth.forget_all();
+                    return;
+                }
+            }
+        }
+        hearth.forget_accounts(&mailboxes);
     }
 }
 

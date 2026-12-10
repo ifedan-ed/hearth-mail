@@ -2890,3 +2890,134 @@ pub async fn hearth_auth_tests_an_outage_bans_nobody() {
         test.temp_dir.delete();
     }
 }
+
+/// `POST /api/hearth/end-sign-ins` as Hearth calls it, with `key` as the
+/// bearer token: the answer's status.
+async fn end_sign_ins(key: Option<&str>, body: &str) -> u16 {
+    let mut request = http()
+        .post("https://127.0.0.1:8899/api/hearth/end-sign-ins")
+        .header("content-type", "application/json")
+        .body(body.to_string());
+    if let Some(key) = key {
+        request = request.header("authorization", format!("Bearer {key}"));
+    }
+    request.send().await.unwrap().status().as_u16()
+}
+
+/// A mailbox's app-password sign-ins end at once when Hearth says so (an
+/// app password revoked, the person disabled or deleted), however long
+/// the channel would still remember Hearth's yes: new IMAP, submission and
+/// JMAP (HTTP) sign-ins are refused, an IMAP IDLE is ended, and the
+/// mailbox's other passwords and other mailboxes keep working. The same
+/// when the account itself changes here (a new password, as Hearth sets
+/// one on a departed person's kept mailbox). 2026-12-10: a deleted
+/// person's phone password still opened the mailbox over IMAP for 3.5
+/// minutes, until the remembered yes ran out.
+#[tokio::test(flavor = "multi_thread")]
+pub async fn hearth_auth_tests_ended_sign_ins_stop_at_once() {
+    let mut test = server("hearth_auth_tests_ended_sign_ins_stop_at_once").await;
+    let admin = test.create_admin_account(ADMIN).await;
+    test.insert_account(admin);
+    let hearth = Hearth::start().await;
+    // An hour: within this test only an ended sign-in refuses a yes
+    let channel = hearth.channel(Duration::from_secs(3600));
+    install(&mut test, Some(channel.clone()));
+    let admin = test.account(ADMIN);
+    admin
+        .create_user_account(ANN, ANN_STORED, "Ann Archer", &[], vec![])
+        .await;
+    let bob = admin
+        .create_user_account(BOB, BOB_STORED, "Bob Baker", &[], vec![])
+        .await;
+    hearth.grant(ANN, "hearth-ann", ANN);
+    hearth.grant(ANN, "hearth-ann-laptop", ANN);
+    hearth.grant(BOB, "hearth-bob", BOB);
+    // Hearth's provisioning key: an API key of a server administrator
+    let key = admin
+        .registry_create([structs::ApiKey {
+            description: "Hearth provisioning".into(),
+            ..Default::default()
+        }])
+        .await
+        .created(0)
+        .text_field("secret")
+        .to_string();
+    let key = Some(key.as_str());
+
+    // Signed in everywhere; the second round answered from what is
+    // remembered (the channel's yes, the HTTP sign-in cache)
+    for _ in 0..2 {
+        assert!(imap(ANN, "hearth-ann").await.contains(" OK "));
+        assert!(imap(ANN, "hearth-ann-laptop").await.contains(" OK "));
+        assert_eq!(jmap(ANN, "hearth-ann").await.status, 200);
+        assert!(imap(BOB, "hearth-bob").await.contains(" OK "));
+    }
+    let mut session = submission(&test).await;
+    session.auth_plain(ANN, "hearth-ann", "235 2.7.0").await;
+    // A mail program sitting in IDLE with the password about to go
+    let mut idle = ImapConnection::connect(b"_y ").await;
+    idle.authenticate(ANN, "hearth-ann").await;
+    idle.send("SELECT INBOX").await;
+    idle.assert_read(Type::Tagged, imap_proto::ResponseType::Ok)
+        .await;
+    idle.send("IDLE").await;
+    idle.assert_read(Type::Continuation, imap_proto::ResponseType::Ok)
+        .await;
+
+    // Revoked in Hearth: without word from Hearth the yes still answers
+    hearth.revoke(ANN, "hearth-ann");
+    let asked = hearth.asked();
+    assert!(imap(ANN, "hearth-ann").await.contains(" OK "));
+    assert_eq!(hearth.asked(), asked, "answered from what is remembered");
+
+    // Refused: no key, a body without an address
+    let ann_ended = json!({"account": "Ann@Example.com"}).to_string();
+    assert_eq!(end_sign_ins(None, &ann_ended).await, 401);
+    assert_eq!(end_sign_ins(key, "{}").await, 400);
+    assert_eq!(end_sign_ins(key, "not json").await, 400);
+    // An address nobody has: nothing to end, and no fault
+    let nobody = json!({"account": "nobody@example.com"}).to_string();
+    assert_eq!(end_sign_ins(key, &nobody).await, 204);
+    assert!(imap(ANN, "hearth-ann").await.contains(" OK "));
+
+    // Hearth says Ann's sign-ins ended (any case): refused at once on
+    // every protocol, and the IDLE is ended so its program signs in again
+    assert_eq!(end_sign_ins(key, &ann_ended).await, 204);
+    let line = imap(ANN, "hearth-ann").await;
+    assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "{line}");
+    assert_eq!(jmap(ANN, "hearth-ann").await.status, 401);
+    let mut session = submission(&test).await;
+    session.auth_plain(ANN, "hearth-ann", "535 5.7.8").await;
+    let (lines, closed) = idle.read_for(Duration::from_secs(3)).await;
+    assert!(
+        closed && lines.iter().any(|line| line.starts_with("* BYE")),
+        "{lines:?} closed: {closed}"
+    );
+    // Ann's other password asks Hearth once and still opens her mailbox;
+    // Bob's is still answered from what is remembered
+    let asked = hearth.asked();
+    assert!(imap(ANN, "hearth-ann-laptop").await.contains(" OK "));
+    assert_eq!(hearth.asked(), asked + 1);
+    assert!(imap(BOB, "hearth-bob").await.contains(" OK "));
+    assert_eq!(hearth.asked(), asked + 1);
+
+    // The account changed here (a new password, as Hearth sets one on a
+    // departed person's kept mailbox): Hearth's yes goes with its token
+    hearth.revoke(BOB, "hearth-bob");
+    assert!(imap(BOB, "hearth-bob").await.contains(" OK "));
+    let password = json!({"@type": "Password", "secret": "a new one nobody knows"});
+    admin
+        .registry_update_object(
+            ObjectType::Account,
+            bob.id(),
+            json!({"credentials": {"0": password}}),
+        )
+        .await;
+    let line = imap(BOB, "hearth-bob").await;
+    assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "{line}");
+    println!("hearth_auth_tests_ended_sign_ins_stop_at_once: ok");
+
+    if test.is_reset() {
+        test.temp_dir.delete();
+    }
+}
