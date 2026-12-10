@@ -782,7 +782,7 @@ mod tests {
         // EX-9: a secret, and an object with a secret inside one variant
         assert!(
             schema
-                .property("x:AccountPassword", "secret")
+                .property("x:ApiKey", "secret")
                 .unwrap()
                 .secret
         );
