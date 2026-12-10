@@ -332,7 +332,7 @@ What each answer does:
 |---|---|---|
 | 200 | signed in | no |
 | 401 `invalid` | wrong password (IMAP `[AUTHENTICATIONFAILED]`, SMTP 535, HTTP 401) | yes, like a wrong password |
-| 429 `locked` | try again later (IMAP `[UNAVAILABLE]`, POP3 `[SYS/TEMP]`, ManageSieve `TRYLATER`, SMTP 454, HTTP 503 with the remaining wait as Retry-After) | once, when Hearth announces it |
+| 429 `locked` | try again later (IMAP `[UNAVAILABLE]`, POP3 `[SYS/TEMP]`, ManageSieve `TRYLATER`, SMTP 454, HTTP 503 with the remaining wait as Retry-After), logged as `auth.sign-in-wait` (until 2026-12-10 as `auth.hearth-unavailable`, which read as an outage) | once, when Hearth announces it |
 | no answer in 2 s, any other status (a redirect too), 401 for the channel's key, 64 sign-ins already waiting for Hearth | the same temporary failure, logged as `auth.hearth-unavailable` | no |
 
 A lockout is kept here for the Retry-After Hearth sent (60 seconds when it
