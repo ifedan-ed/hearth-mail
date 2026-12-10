@@ -1005,7 +1005,10 @@ pub async fn hearth_auth_tests() {
     assert_eq!(hearth.asked(), asked);
 
     // 6d. A locked account stays shut with a Hearth app password, whether
-    // Hearth's yes is fresh or remembered, and opens again when unlocked
+    // Hearth's yes is fresh or remembered, and opens again when unlocked.
+    // The lock drops the account's token and with it Hearth's remembered
+    // yes, so the first sign-in after it asks Hearth; the yes it gets is
+    // remembered and refused all the same
     assert!(imap(CLEO, "hearth-cleo").await.contains(" OK "));
     let lock = test
         .account(ADMIN)
@@ -1024,12 +1027,15 @@ pub async fn hearth_auth_tests() {
     );
     let asked = hearth.asked();
     let line = imap(CLEO, "hearth-cleo").await;
+    assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "fresh: {line}");
+    assert_eq!(hearth.asked(), asked + 1, "the lock forgot Hearth's yes");
+    let line = imap(CLEO, "hearth-cleo").await;
     assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "cached: {line}");
-    assert_eq!(hearth.asked(), asked, "the yes was remembered");
+    assert_eq!(hearth.asked(), asked + 1, "the yes was remembered");
     tokio::time::sleep(TTL + Duration::from_millis(600)).await;
     let line = imap(CLEO, "hearth-cleo").await;
     assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "fresh: {line}");
-    assert_eq!(hearth.asked(), asked + 1, "asked again");
+    assert_eq!(hearth.asked(), asked + 2, "asked again");
     let unlock = test
         .account(ADMIN)
         .jmap_request(
