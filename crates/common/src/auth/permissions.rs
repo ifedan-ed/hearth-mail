@@ -205,6 +205,12 @@ impl AccessToken {
         mut requested_permissions: Permissions,
     ) -> Result<(), Vec<Permission>> {
         requested_permissions.difference(self.permissions_bits());
+        // Hearth Mail: an API key's session holds no mail permissions itself
+        // (hearth::without_mail), but the administrator it belongs to does,
+        // and gives them on: Hearth makes every mailbox with its key
+        requested_permissions.difference(&super::hearth::mail_permissions_of(
+            self.account_permissions(),
+        ));
         // Hearth Mail: journaling, JR-18: whoever sets up journals may give
         // others (or, through a role, themselves) the reading of them,
         // which administrators don't hold by default; the role change is
