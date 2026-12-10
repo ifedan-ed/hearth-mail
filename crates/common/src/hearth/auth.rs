@@ -27,7 +27,12 @@
 //! neither is a refusal: a wrong password is asked again every time, so
 //! Hearth's rate limit and lockout see each attempt, and an app password
 //! made a moment ago works at once. A revoked app password stops working
-//! when its entry runs out, five minutes at most.
+//! at once when Hearth says the account's sign-ins ended
+//! (`POST /api/hearth/end-sign-ins`, an app password revoked or the person
+//! disabled or deleted) or the account changes here (its credentials, a
+//! lock): every success naming the account is forgotten then
+//! ([`HearthChannel::forget_accounts`], from the cache invalidation).
+//! Otherwise, when its entry runs out, five minutes at most.
 //!
 //! Hearth that can't be reached, is too slow ([`TIMEOUT`]) or answers
 //! something else is [`Verdict::Unavailable`]: never a success and never a
@@ -249,6 +254,27 @@ impl HearthChannel {
             .entries
             .get(&self.auth.cache_key(protocol, login, secret))
             .map(|verified| (verified.account, verified.until))
+    }
+
+    /// Forgets every success Hearth gave for these mailboxes (their own
+    /// addresses, lower case, as Hearth names a mailbox in its answer), so
+    /// the next sign-in of any of their mail programs asks Hearth again.
+    /// Called when an account's sign-ins end (`Server::invalidate_local_caches`):
+    /// a revoked app password, or a person disabled or deleted in Hearth,
+    /// must not keep opening the mailbox for the rest of the cache time.
+    /// Lockouts are kept: they only ever refuse.
+    pub fn forget_accounts(&self, accounts: &ahash::AHashSet<String>) {
+        if !accounts.is_empty() {
+            self.auth
+                .entries
+                .retain_values(|_, verified| !accounts.contains(&verified.account));
+        }
+    }
+
+    /// Forgets every success remembered here: for when the accounts whose
+    /// sign-ins ended can't be told (their records could not be read).
+    pub fn forget_all(&self) {
+        self.auth.entries.clear();
     }
 
     /// Asks Hearth whether `secret` is a valid mail app password for
@@ -574,6 +600,50 @@ mod tests {
             Verdict::Refused
         );
         assert_eq!(hearth.hits(), 2);
+    }
+
+    /// When an account's sign-ins end, its remembered successes go at
+    /// once, whatever the cache time left; another account's stay.
+    #[tokio::test]
+    async fn ended_sign_ins_are_forgotten_at_once() {
+        let hearth = StandIn::start(|request| {
+            if request.contains(r#""login":"bob@example.com""#) {
+                Reply::ok(r#"{"account":"bob@example.com","scopes":["mail"]}"#)
+            } else {
+                Reply::ok(GRANTED)
+            }
+        })
+        .await;
+        // An hour: only forgetting can end these entries in this test
+        let channel = hearth
+            .channel()
+            .with_auth_cache_ttl(Duration::from_secs(3600));
+        for login in ["ann@example.com", "bob@example.com"] {
+            assert!(matches!(
+                check(&channel, login, "hearth-app-pw").await,
+                Verdict::Valid { .. }
+            ));
+        }
+        assert_eq!(hearth.hits(), 2);
+        channel.forget_accounts(&["ann@example.com".to_string()].into_iter().collect());
+        assert!(
+            channel
+                .remembered("ann@example.com", "hearth-app-pw", SignInProtocol::Imap)
+                .is_none()
+        );
+        assert!(
+            channel
+                .remembered("bob@example.com", "hearth-app-pw", SignInProtocol::Imap)
+                .is_some()
+        );
+        // Ann's next sign-in asks Hearth; Bob's is still answered here
+        check(&channel, "ann@example.com", "hearth-app-pw").await;
+        check(&channel, "bob@example.com", "hearth-app-pw").await;
+        assert_eq!(hearth.hits(), 3);
+        channel.forget_all();
+        assert!(channel
+            .remembered("bob@example.com", "hearth-app-pw", SignInProtocol::Imap)
+            .is_none());
     }
 
     /// Hearth's 429 is kept for its Retry-After: until it ends the same
