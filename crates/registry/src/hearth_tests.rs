@@ -69,11 +69,12 @@ fn a_domain_saved_before_the_list_reads_back_without_one() {
         ..Default::default()
     };
     // Version 4 is today's bytes without the (empty) list and the
-    // hearthAuthOnly switch (off) after it
+    // hearthAuthOnly switch after it (always on: every sign-in goes
+    // through Hearth, and a domain read from before is on too)
     let mut bytes = domain.to_pickled_vec();
     let tail = tail_of(|out| {
         List::<PublishedDnsRecord>::default().pickle(out);
-        false.pickle(out);
+        true.pickle(out);
     });
     assert!(bytes.ends_with(&tail));
     bytes.truncate(bytes.len() - tail.len());
