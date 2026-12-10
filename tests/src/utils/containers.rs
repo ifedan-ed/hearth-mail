@@ -28,12 +28,9 @@ static NATS: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_new();
 static MINIO: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_new();
 static OPENSEARCH: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_new();
 static MEILISEARCH: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_new();
-static KEYCLOAK: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_new();
-static OPENLDAP: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_new();
 static CHALLTESTSRV: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_new();
 static PEBBLE: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_new();
 static POWERDNS: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_new();
-static SCIM_TESTER: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_new();
 // Hearth Mail: scale-out storage (ST-5 to ST-15): a primary and a streaming replica
 static PG_PRIMARY: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_new();
 static PG_REPLICA: OnceCell<ContainerAsync<GenericImage>> = OnceCell::const_new();
@@ -51,18 +48,6 @@ const MYSQL_REPLICATION_NETWORK: &str = "hearth-mail-test-mysql-replication";
 /// by binary log position.
 pub const MYSQL_GTID_PORTS: (u16, u16) = (3317, 3318);
 pub const MYSQL_POS_PORTS: (u16, u16) = (3327, 3328);
-
-const OPENLDAP_LDAPI_URL: &str = "ldapi://%2Fvar%2Frun%2Fslapd%2Fldapi/";
-
-const OPENLDAP_ALLOW_UNAUTHENTICATED_BIND: &str = r#"set -e
-ldapmodify -Y EXTERNAL -Q -H "$LDAPI" <<'EOF'
-dn: cn=config
-changetype: modify
-replace: olcAllows
-olcAllows: bind_anon_dn
-EOF
-test "$(ldapwhoami -x -H "$LDAPI" -D uid=john.doe,ou=users,dc=stalwart,dc=test -w '')" = anonymous
-"#;
 
 const POWERDNS_ZONE_INIT: &str = r#"set -e
 for i in $(seq 1 60); do
@@ -314,76 +299,6 @@ pub async fn ensure_meilisearch() {
     wait_for_http("http://localhost:7700/health").await;
 }
 
-pub async fn ensure_keycloak() {
-    KEYCLOAK
-        .get_or_init(|| async {
-            GenericImage::new("quay.io/keycloak/keycloak", "latest")
-                .with_env_var("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
-                .with_env_var("KC_BOOTSTRAP_ADMIN_PASSWORD", "admin")
-                .with_env_var("KC_HTTP_PORT", "9080")
-                .with_env_var("KC_HEALTH_ENABLED", "true")
-                .with_cmd(["start-dev", "--import-realm"])
-                .with_copy_to(
-                    "/opt/keycloak/data/import/stalwart-realm.json",
-                    include_bytes!("../../docker/keycloak/stalwart-realm.json").to_vec(),
-                )
-                // Hearth Mail: a second provider, for per-domain directories (test 10)
-                .with_copy_to(
-                    "/opt/keycloak/data/import/hearth-mail-realm.json",
-                    include_bytes!("../../docker/keycloak/hearth-mail-realm.json").to_vec(),
-                )
-                .with_mapped_port(9080, 9080.tcp())
-                .with_startup_timeout(READY_TIMEOUT)
-                .with_container_name("stalwart-test-keycloak")
-                .with_reuse(ReuseDirective::Always)
-                .start()
-                .await
-                .expect("Failed to start Keycloak container")
-        })
-        .await;
-    wait_for_http("http://localhost:9080/realms/stalwart/.well-known/openid-configuration").await;
-    wait_for_http("http://localhost:9080/realms/hearth-mail/.well-known/openid-configuration")
-        .await;
-}
-
-pub async fn ensure_scim_tester() -> &'static ContainerAsync<GenericImage> {
-    SCIM_TESTER
-        .get_or_init(|| async {
-            let image = GenericBuildableImage::new("stalwart-test-scim-tester", "local")
-                .with_dockerfile_string(include_str!("../../docker/scim/Dockerfile"))
-                .build_image()
-                .await
-                .expect("Failed to build the SCIM tester image");
-            image
-                .with_host("host.docker.internal", Host::HostGateway)
-                // Hearth Mail: on the host's network, so a host firewall that
-                // drops the Docker bridge doesn't block the test server
-                .with_network("host")
-                .with_startup_timeout(READY_TIMEOUT)
-                .with_container_name("stalwart-test-scim-tester")
-                .with_reuse(ReuseDirective::Always)
-                .start()
-                .await
-                .expect("Failed to start the SCIM tester container")
-        })
-        .await
-}
-
-pub async fn scim_tester_exec(args: &[&str]) -> (String, String) {
-    let mut result = ensure_scim_tester()
-        .await
-        .exec(ExecCommand::new(args.iter().copied()).with_cmd_ready_condition(CmdWaitFor::exit()))
-        .await
-        .expect("Failed to exec the SCIM driver");
-    let stdout = result.stdout_to_vec().await.unwrap_or_default();
-    let stderr = result.stderr_to_vec().await.unwrap_or_default();
-
-    (
-        String::from_utf8_lossy(&stdout).into_owned(),
-        String::from_utf8_lossy(&stderr).into_owned(),
-    )
-}
-
 pub async fn ensure_acme() {
     ensure_challtestsrv().await;
     ensure_pebble().await;
@@ -480,53 +395,6 @@ pub async fn ensure_powerdns() {
         panic!("PowerDNS zone init failed:\n{stdout}\n{stderr}");
     }
     wait_for_tcp(5300).await;
-}
-
-pub async fn ensure_openldap() {
-    const BOOTSTRAP_DIR: &str = "/container/service/slapd/assets/config/bootstrap/ldif/custom";
-    let container = OPENLDAP
-        .get_or_init(|| async {
-            GenericImage::new("osixia/openldap", "1.5.0")
-                .with_wait_for(WaitFor::message_on_stderr("slapd starting"))
-                .with_env_var("LDAP_ORGANISATION", "Stalwart Test")
-                .with_env_var("LDAP_DOMAIN", "stalwart.test")
-                .with_env_var("LDAP_BASE_DN", "dc=stalwart,dc=test")
-                .with_env_var("LDAP_ADMIN_PASSWORD", "admin")
-                .with_env_var("LDAP_TLS", "false")
-                .with_copy_to(
-                    format!("{BOOTSTRAP_DIR}/50-users.ldif"),
-                    include_bytes!("../../docker/ldap/50-users.ldif").to_vec(),
-                )
-                .with_copy_to(
-                    format!("{BOOTSTRAP_DIR}/60-groups.ldif"),
-                    include_bytes!("../../docker/ldap/60-groups.ldif").to_vec(),
-                )
-                .with_mapped_port(389, 389.tcp())
-                .with_startup_timeout(READY_TIMEOUT)
-                .with_container_name("stalwart-test-openldap")
-                .with_reuse(ReuseDirective::Always)
-                .start()
-                .await
-                .expect("Failed to start OpenLDAP container")
-        })
-        .await;
-    wait_for_tcp(389).await;
-
-    let setup = format!("LDAPI={OPENLDAP_LDAPI_URL}\n{OPENLDAP_ALLOW_UNAUTHENTICATED_BIND}");
-    let mut result = container
-        .exec(
-            ExecCommand::new(["bash", "-c", setup.as_str()])
-                .with_cmd_ready_condition(CmdWaitFor::exit()),
-        )
-        .await
-        .expect("Failed to exec OpenLDAP unauthenticated bind setup");
-    if result.exit_code().await.ok().flatten() != Some(0) {
-        let stdout =
-            String::from_utf8_lossy(&result.stdout_to_vec().await.unwrap_or_default()).into_owned();
-        let stderr =
-            String::from_utf8_lossy(&result.stderr_to_vec().await.unwrap_or_default()).into_owned();
-        panic!("OpenLDAP unauthenticated bind setup failed:\n{stdout}\n{stderr}");
-    }
 }
 
 async fn create_minio_bucket() {

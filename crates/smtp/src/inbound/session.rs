@@ -112,7 +112,7 @@ impl<T: SessionStream> Session<T> {
                                 mechanism,
                                 initial_response,
                             } => {
-                                // Hearth Mail: no bearer token mechanism on clear text
+                                // Hearth Mail: PLAIN and LOGIN only (inbound::auth)
                                 let auth = self.sasl_mechanisms().await;
                                 if auth == 0 {
                                     trc::event!(

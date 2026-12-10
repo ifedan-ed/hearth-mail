@@ -50,17 +50,13 @@ fi
 # nothing is looked up.
 required=(--set image.tag=t,hostname=mail.example.org,publicUrl=https://mail.example.org
   --set postgres.host=postgres.db.svc.cluster.local,postgres.passwordSecret.name=pg
+  --set hearth.url=http://hearth.hearth.svc.cluster.local:8081,hearth.keySecret.name=hearth-key
   --set unbound.clusterDnsIp=10.96.0.10)
-# Every optional part on (the Hearth console sign-in, the DAV bridge, the
-# channel to Hearth, recovery, metrics, the ServiceMonitor, NetworkPolicies).
+# Every optional part on (the DAV bridge, recovery, metrics, the
+# ServiceMonitor, NetworkPolicies).
 all_on="$work/all-on.yaml"
 cat >"$all_on" <<'EOF'
-adminUrl: https://admin.example.org
-console:
-  signIn: hearth
-  hearth: {url: https://hearth.example.org, publicKeySecret: {name: hearth-key}}
 dav: {url: http://hearth.hearth.svc.cluster.local:8080/remote.php/dav}
-hearth: {url: http://hearth.hearth.svc.cluster.local:8081, keySecret: {name: hearth-key}}
 recovery: {enabled: true, adminSecret: {name: recovery}}
 metrics:
   enabled: true
@@ -119,15 +115,16 @@ check '(for p in 25 465 587 143 993 995 4190 443 8080; do grep -q "port: $p}" <<
   "the server's policy lets in the mail ports and 8080"
 check 'grep -q "protocol: UDP, port: 53" <<<"$np" && grep -q "protocol: TCP, port: 53" <<<"$np" && grep -q "port: 5432}" <<<"$np" && grep -q "kubernetes.io/metadata.name: hearth" <<<"$np"' \
   "the server's policy lets out DNS on UDP and TCP, PostgreSQL and the extra rule"
-check 'doc all Deployment x-hearth-mail | grep -q "HEARTH_MAIL_HEARTH_URL, value: \"http://hearth.hearth.svc.cluster.local:8081\"" && doc all Deployment x-hearth-mail | grep -q "HEARTH_MAIL_HEARTH_KEY_FILE, value: /run/secrets/hearth/hearth-key" && doc all Deployment x-hearth-mail | grep -q "secretName: hearth-key"' \
-  "the channel to Hearth on: its URL and key file set, the key mounted"
-check '! grep -q "HEARTH_MAIL_HEARTH\|CONTACTS_LOOKUP" "$work/default.yaml"' "the channel to Hearth off: neither setting"
+check 'doc default Deployment x-hearth-mail | grep -q "HEARTH_MAIL_HEARTH_URL, value: \"http://hearth.hearth.svc.cluster.local:8081\"" && doc default Deployment x-hearth-mail | grep -q "HEARTH_MAIL_HEARTH_KEY_FILE, value: /run/secrets/hearth/hearth-key" && doc default Deployment x-hearth-mail | grep -q "secretName: hearth-key"' \
+  "the channel to Hearth: its URL and key file set, the key mounted"
+check '! grep -q "CONSOLE_\|HTTP_BASIC_AUTH\|DAV_AUTH\|DAV_SCHEDULING\|DAV_MISSING_FOLDERS\|CONTACTS_LOOKUP" "$work/all.yaml"' \
+  "no setting of the ways to run without Hearth"
 
 # ------------------------------------------------------------ refusals ----
 refused() { ! "$HELM" template x "$CHART" "$@" >/dev/null 2>&1; }
 check 'refused --set unbound.clusterDnsIp=10.96.0.10' "the required values missing: refused"
-check 'refused "${required[@]}" --set hearth.url=http://hearth:8081 && refused "${required[@]}" --set hearth.keySecret.name=hearth-key' \
-  "one of hearth.url and hearth.keySecret.name: refused"
+check 'refused "${required[@]}" --set hearth.url= && refused "${required[@]}" --set hearth.keySecret.name=' \
+  "without the channel to Hearth: refused"
 check 'refused "${required[@]}" --set metrics.enabled=true' "metrics without a Secret: refused"
 check 'refused "${required[@]}" --set metrics.serviceMonitor.enabled=true' "a ServiceMonitor without metrics: refused"
 check 'refused "${required[@]}" --set networkPolicy.enabled=true' "NetworkPolicies without the database's peers: refused"

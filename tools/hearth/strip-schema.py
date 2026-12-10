@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Remove calendars, contacts, files and WebDAV from the console schema.
+"""Remove calendars, contacts, files and WebDAV, and the ways to run without
+Hearth, from the console schema.
 
 The admin console builds its pages from resources/schema/schema.json.gz,
 which the server serves at /api/schema. Hearth Mail removed those features
@@ -59,6 +60,14 @@ OBJECTS = {
     'x:TaskCalendarAlarmEmail', 'x:TaskCalendarAlarmNotification', 'x:TaskCalendarItipContents',
     'x:TaskCalendarItipMessage', 'VCardVersion', 'SearchCalendarField', 'SearchContactField',
     'SearchFileField',
+    # Every sign-in goes through Hearth (docs/decisions.md, 2026-12-10, "One
+    # mode"): the account's own password page, app passwords made here, the
+    # web applications (the console), external directories, OAuth clients
+    # and the OpenID provider
+    'x:AccountPassword', 'x:AppPassword', 'x:Application', 'x:Directory', 'x:DirectoryBootstrap',
+    'x:LdapDirectory', 'x:OAuthClient', 'x:OidcDirectory', 'x:OidcProvider', 'x:OtpAuth',
+    'x:SqlAuthStore', 'x:SqlDirectory', 'DirectoryBootstrapType', 'DirectoryType',
+    'JwtSignatureAlgorithm', 'OidcOpaqueTokens', 'SqlAuthStoreType',
 }
 
 # Fields of kept settings that nothing reads any more.
@@ -67,6 +76,12 @@ HIDDEN_FIELDS = {
     'x:Jmap': {'parseLimitEvent', 'parseLimitContact'},
     'x:Search': {'indexCalendar', 'indexCalendarFields', 'indexContacts', 'indexContactFields'},
     'x:DataRetention': {'expungeSchedulingInboxAfter'},
+    # Every sign-in goes through Hearth (2026-12-10)
+    'x:Authentication': {'directoryId', 'maxAppPasswords', 'passkeysAllowed', 'passkeyRpId',
+                         'maxPasskeys'},
+    'x:Domain': {'allowScimProvisioning', 'directoryId', 'passkeysAllowed'},
+    'x:Tenant': {'passkeysAllowed'},
+    'x:Bootstrap': {'directory'},
 }
 
 # Built-in defaults Hearth Mail no longer ships (docs/decisions.md,
@@ -93,9 +108,9 @@ DEFAULTS_CHANGED = {
 # passwords (auth::lockout).
 DESCRIPTIONS = {
     ('x:Security', 'authBanRate'):
-        'Block an address when more different accounts than this had a wrong password from '
-        'it within the period (spraying). Wrong passwords of one account make that account '
-        'wait instead, and never block the address.',
+        'Block an address when more different logins than this had a wrong password from it '
+        'within the period (spraying). Only the recovery administrator\'s password is checked '
+        'here; every mailbox\'s is Hearth\'s, which counts its own.',
     ('x:Security', 'authBanPeriod'):
         'How long an address blocked for spraying stays blocked',
     ('x:SpamSettings', 'trustContacts'):
@@ -126,17 +141,15 @@ EVENTS = [
     ('auth.passkey-counter', {
         'name': 'auth.hearth-unavailable',
         'label': 'Sign-in could not be checked with Hearth',
-        'explanation': "A mail program signed in with a password this server doesn't hold, and "
-                       "Hearth could not be asked about it (unreachable, too slow, the channel's "
-                       "key refused) or its own lockout held the sign-in back. The program was "
-                       'told to try again; nobody was signed in.'}),
+        'explanation': "A mail program signed in, and Hearth could not be asked about its "
+                       "password (unreachable, too slow, the channel's key refused). The "
+                       'program was told to try again; nobody was signed in.'}),
     ('auth.hearth-unavailable', {
         'name': 'auth.sign-in-wait',
         'label': 'Sign-in held back after wrong passwords',
-        'explanation': 'An account had several wrong passwords from addresses it has not signed '
-                       'in from before, so new sign-ins from such addresses wait a while, '
-                       'longer after each further wrong one. The program was told to try '
-                       'again later.'}),
+        'explanation': "Hearth's lockout holds a mail program's password back after wrong "
+                       'tries (or the recovery administrator had several wrong passwords). The '
+                       'program was told to try again later.'}),
 ]
 
 # Settings Hearth Mail added to objects that stay: the field as the console
@@ -145,10 +158,9 @@ EVENTS = [
 # named).
 FIELDS = [
     ('x:Domain', 'hearthAuthOnly', {
-        'description': 'Whether mail programs sign in to this domain\'s accounts with a Hearth '
-                       'app password only. The passwords stored here are then refused for '
-                       'them',
-        'type': {'type': 'boolean'}, 'update': 'mutable'},
+        'description': 'Always on: every mailbox signs in with a Hearth app password. It stays '
+                       'for Hearth, which reads it',
+        'type': {'type': 'boolean'}, 'update': 'serverSet'},
      None, 'x:Domain', 'passkeysAllowed', 'Hearth App Passwords Only'),
     ('x:Email', 'maxDailyRecipients', {
         'description': 'The default number of recipients an account may send to in 24 hours, '

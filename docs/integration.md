@@ -1,64 +1,32 @@
-# Integration with Nextcloud and Hearth
+# Integration with Hearth
 
-Status: sections 1b (the channel to Hearth and the contacts lookup on
-it), 2 (the $itip keyword) and 6 (mail programs sign in with a Hearth app
-password) are built; the rest is a plan. Since
-2026-11-25 the plan for Hearth is native integration, with
-Hearth as the one place for calendars, contacts, files, sign-in and
-search: Hearth's docs/mail-integration.md (invitations into Hearth
-Calendar on arrival, contacts and the directory from Hearth, app passwords
-checked by Hearth, ActiveSync's DAV bridge pointed at Hearth). The
-Nextcloud parts below stay for installations without Hearth. Hearth Mail serves mail only; contacts,
-calendars and files live in Nextcloud (cloud.example.org) now and in Hearth
-later. This page says how the pieces meet. Each part works with Hearth Mail
-alone too: a standard mail client never needs any of it.
+Hearth Mail is Hearth's mail server. Hearth owns the mailboxes, signs every
+mail program in, and keeps contacts, calendars and files; Hearth Mail holds
+and delivers the mail. This page says how the pieces meet.
 
 The rule for every part: Hearth Mail exposes standard protocols (JMAP, IMAP,
-SMTP, ManageSieve) and its management API; the cloud side (Tidings in
-Nextcloud, Hearth's mail screens) does the joining. Hearth Mail itself calls
-out in one place only, the channel to Hearth (section 1b), and only when
-it's configured to.
+SMTP, ManageSieve, ActiveSync) and its management API, and Hearth does the
+joining. Hearth Mail calls out in one place only, the channel to Hearth
+(section 1).
 
 ## Who talks to whom
 
-![Mail apps and web mail reach Hearth Mail for mail and the cloud for calendars, contacts and files; Hearth Mail asks Hearth, over the channel, for the contacts lookup](img/integration.svg)
+    phone / Thunderbird / Apple Mail ──IMAP, SMTP, JMAP, ActiveSync──▶ Hearth Mail
+              └──────────CalDAV, CardDAV──────────▶ Hearth
 
-    phone / Thunderbird / Apple Mail ──IMAP, SMTP, JMAP──▶ Hearth Mail
-              └──────────CalDAV, CardDAV──────────▶ Nextcloud or Hearth
+    Hearth (web mail) ──JMAP + push, a Hearth app password──▶ Hearth Mail
+    Hearth (Administration) ──management API, an API key──▶ Hearth Mail
+    Hearth ◀──the channel (/internal/mail/*, shared key)── Hearth Mail:
+              every mailbox sign-in, the contacts lookup
 
-    Tidings (in Nextcloud) ──JMAP + push (OAuth)──▶ Hearth Mail
-              └──OCP Contacts / Calendar / Files (in-process)──▶ Nextcloud
-
-    Hearth ──JMAP + push, management API──▶ Hearth Mail
-    Hearth ◀──the channel (/internal/mail/*, shared key)── Hearth Mail
-              └──its own contacts, calendar, files
-
-## 1. Contacts for recipient autocomplete
-
-a. In the mail apps (no server change)
-- Tidings already does this: `lib/Service/ContactsService.php` searches the
-  user's own Nextcloud address books through `OCP\Contacts\IManager`
-  (FN, EMAIL, NICKNAME, ORG; the system address book left out), and saves
-  senders to them. Nothing changes.
-- Hearth's mail screens (roadmap phase 3) ask Hearth's contacts service
-  directly, in-process, the same way; there is no CardDAV hop inside Hearth.
-- Standard clients use their own CardDAV account against Nextcloud or
-  Hearth (phones, DAVx5, Thunderbird's address book). Hearth Mail's
-  Thunderbird autoconfig can point them there (section 5).
-- Recently used addresses not in any address book: Tidings and Hearth can
-  add them from the user's Sent mail (JMAP `Email/query` on the Sent
-  mailbox, `to`/`cc` properties), cached on their side.
-
-b. In Hearth Mail itself: the channel to Hearth, and the spam filter's
-contacts lookup on it. Built.
+## 1. The channel to Hearth, and the contacts lookup
 
 The channel
 - Hearth serves a small internal API for its mail server,
   `/internal/mail/*`, on a listener of its own (`INTERNAL_LISTEN`, never
-  its public port). Hearth Mail is its only caller. It is the one place
-  Hearth Mail calls out, and later steps of Hearth's
-  docs/mail-integration.md use the same channel (sign-in checks, delivery
-  events, people lookups).
+  its public port). Hearth Mail is its only caller, and it is the one
+  place Hearth Mail calls out: every mailbox sign-in (section 6) and the
+  contacts lookup below.
 - Settings: `HEARTH_MAIL_HEARTH_URL`, the listener's base without a path
   (`http://hearth:8081`; plain http is allowed, the network is private),
   and `HEARTH_MAIL_HEARTH_KEY_FILE`, a file with the key both sides share
@@ -111,40 +79,21 @@ The contacts lookup
   level says so (`spam.contacts-lookup-error`, "Contacts lookup failed;
   scored without it", with the reason). The failure is held for the same
   five minutes, so a Hearth that is down costs each sender one wait.
-- Nextcloud: the Tidings endpoint that answered the earlier lookup
-  (`/apps/tidings/api/contacts/known`, branch `contacts-known`) is no
-  longer asked by Hearth Mail. An installation without Hearth has no
-  contacts override.
 - Why not CardDAV from Hearth Mail: it would need every user's app
   password stored here and an address-book query per incoming message.
 
 ## 2. Calendar invitations
 
-Since the removal, an invitation reaching Hearth Mail is delivered as the
-email it is, its `text/calendar; method=REQUEST` (or REPLY, CANCEL) part
-untouched. Nothing is written to any calendar by the mail server.
+An invitation reaching Hearth Mail is delivered as the email it is, its
+`text/calendar; method=REQUEST` (or REPLY, CANCEL) part untouched. Nothing
+is written to any calendar by the mail server: Hearth's mail screens show
+the event with Accept, Maybe, Decline, write it into Hearth's calendar and
+send the iTIP reply through JMAP `EmailSubmission/set`. Standard clients
+(Apple Mail with Calendar, Thunderbird, phones) act on such mail against
+their own CalDAV calendar in Hearth.
 
-- Standard clients (Apple Mail with Calendar, Thunderbird, phones) already
-  act on such mail against their own CalDAV calendar.
-- Tidings: when a message has a `text/calendar` part (JMAP `Email/get`
-  with `bodyStructure` and the part's blob), show the event with Accept,
-  Maybe, Decline. On a choice:
-  1. write it into the user's Nextcloud calendar with
-     `OCP\Calendar\IManager::handleIMipRequest` / `handleIMipReply` /
-     `handleIMipCancel` (Nextcloud's own iMIP handling, which matches the
-     UID and updates an existing event);
-  2. send the iTIP reply (`METHOD:REPLY`, the attendee's PARTSTAT) to the
-     organizer as a mail through JMAP `EmailSubmission/set`, from the
-     identity the invitation was addressed to.
-  Replies arriving for events the user organised go through
-  `handleIMipReply` the same way, which updates the attendee's status.
-- Hearth (phase 2 calendar, phase 3 mail): the same flow against Hearth's
-  calendar service, in Go; the parsing and the reply builder are shared by
-  the mail screens and Hearth's calendar (which sends its own invitations
-  through Hearth Mail's SMTP submission or JMAP).
-- Hearth Mail tags every delivered invitation with the keyword `$itip`
-  (built; see "The $itip keyword" below), so the apps can list
-  invitations with one query and need not read every message's structure.
+Hearth Mail tags every delivered invitation with the keyword `$itip`, so
+Hearth can list invitations with one query.
 
 ### The $itip keyword
 
@@ -166,37 +115,34 @@ untouched. Nothing is written to any calendar by the mail server.
   message cache in memory (one bit mask per message), with no store read
   and no index to maintain. Measured on the throwaway proof: see
   docs/progress.md.
-- Tidings and Hearth: list invitations with `Email/query` and
-  `{"inMailbox": <inbox>, "hasKeyword": "$itip"}`, read their calendar
-  part as now, and may remove the keyword once the person answered, so the
-  list holds only open invitations.
+- Hearth: lists invitations with `Email/query` and
+  `{"inMailbox": <inbox>, "hasKeyword": "$itip"}`, reads their calendar
+  part, and may remove the keyword once the person answered, so the list
+  holds only open invitations.
 
 ## 3. Attachments from and to files
 
-- Attach from files. Tidings: the Nextcloud file picker, then the server
-  reads the file (`OCP\Files\IRootFolder`) and uploads it to Hearth Mail
-  (`POST /jmap/upload/{accountId}/`), so the bytes never go through the
-  browser; the blob id goes into the draft's `attachments`. Over the
-  attachment size limit, a Nextcloud share link goes into the body
-  instead. Hearth: the same from its file service, server to server.
-- Save to files. JMAP `GET /jmap/download/{accountId}/{blobId}/{name}`
-  from the server side, written into the chosen folder.
-- Hearth Mail needs no change for either: uploads and downloads are
-  standard JMAP, already limited by its upload quota and size settings.
+Hearth attaches from its files by reading the file and uploading it
+(`POST /jmap/upload/{accountId}/`), server to server, and saves to files
+with `GET /jmap/download/{accountId}/{blobId}/{name}`. Hearth Mail needs
+nothing special for either: uploads and downloads are standard JMAP,
+limited by its upload quota and size settings.
 
-## 4. One admin view in Hearth (optional)
+## 4. Administration in Hearth
 
-- Hearth's admin screens read and change Hearth Mail through its
-  management API (the same JMAP `x:` objects the console uses), with an API
-  key kept in Hearth's secrets: accounts and their mail quotas, domains,
-  the queue, delivery and DMARC reports, the weekly digest.
-- Creating a person in Hearth can create the mail account (`x:Account/set`)
-  in the same step, and removing one removes it (Hearth Mail's own
-  account removal does the rest).
-- Everything else stays in Hearth Mail's console, linked from Hearth: it is
-  complete and already maintained with the server.
-- Sessions per person (list, sign out one device) need upstream's #435
-  (OAuth grant registry), on our list in docs/decisions.md.
+Hearth's Administration reads and changes Hearth Mail through its
+management API (the JMAP `x:` objects), with an API key kept in Hearth's
+secrets: accounts and their mail quotas, domains, the queue, delivery and
+DMARC reports, the weekly digest. Creating a person in Hearth creates the
+mail account (`x:Account/set`) in the same step, and removing one removes
+it. There is no admin console on the mail server.
+
+An API key administers and reads no mail: its session has the account's
+permissions without the mail ones. It is how Hearth, and an operator in an
+emergency, reach the management API. The first administrator's key comes
+from the setup of a new store (`x:Bootstrap`), the way in from then on;
+the recovery administrator (`HEARTH_MAIL_RECOVERY_ADMIN`, honoured only in
+recovery mode or before there is a store) is the break-glass one.
 
 ### The daily sending limit (Hearth's Limits screen)
 
@@ -230,15 +176,12 @@ try again later`, JMAP's `EmailSubmission/set` a SetError of type
 and 25 hours after it was sent. Refusals are logged as
 `smtp.daily-send-limit`.
 
-## 4b. Calendars, contacts, tasks and notes on phones (built)
+## 4b. Calendars, contacts and tasks on phones
 
 ActiveSync's DAV bridge (docs/activesync.md) pointed at Hearth, as step 5
 of Hearth's docs/mail-integration.md has it:
 
     HEARTH_MAIL_DAV_URL=http://hearth:8080/remote.php/dav
-    HEARTH_MAIL_DAV_AUTH=passthrough
-    HEARTH_MAIL_DAV_SCHEDULING=server
-    HEARTH_MAIL_DAV_MISSING_FOLDERS=leave
     HEARTH_MAIL_DAV_PRIVATE_NETWORK=true
 
 - The two servers share one private network (deploy/compose's
@@ -256,30 +199,21 @@ of Hearth's docs/mail-integration.md has it:
   answers, Hearth Mail's bridge sends none.
 - Hearth lists the folders; Hearth Mail makes nothing there. Hearth syncs
   no notes with phones, so a phone has no notes folder.
-- Nextcloud stays supported with its own values (`app-password`, `server`,
-  `create`) until the plan's last step removes it.
 
 ## 5. Discovery
 
-So that clients set up with only an email address find all three:
+So that clients set up with only an email address find their way: Hearth
+Mail's autoconfig, Autodiscover (POX, SOAP and JSON), SRV and MTA-STS
+records for mail. The autoconfig documents offer password sign-in only.
 
-- Mail: Hearth Mail's autoconfig, autodiscover, SRV and MTA-STS records, as
-  now.
-- Calendars and contacts: Hearth Mail's Thunderbird autoconfig can list the
-  cloud's CalDAV and CardDAV (`<addressBook>`, `<calendar>` entries), and
-  `/.well-known/caldav` and `/.well-known/carddav` on the mail host can
-  redirect to it. One setting, the cloud's DAV base URL
-  (`https://cloud.example.org/remote.php/dav/` for Nextcloud), off when
-  empty. The SRV records `_caldavs._tcp` and `_carddavs._tcp` would then
-  point at the cloud's host, written by the automatic DNS the same way.
+## 6. Sign-in
 
-## 6. Sign-in and push
+### Every mail program signs in with a Hearth app password
 
-### Mail programs sign in with a Hearth app password
-
-Built (2026-12-04), on the channel of section 1b. A person makes an app
-password in Hearth with the Mail scope and gives it to Thunderbird, Apple
-Mail or a phone. Hearth Mail doesn't hold it, so it asks:
+A person makes an app password in Hearth with the Mail scope and gives it
+to Thunderbird, Apple Mail or a phone. Hearth Mail holds no password that
+opens mail, so it asks Hearth, every time unless a yes for the same login,
+password and protocol was given in the last minutes:
 
     POST {HEARTH_MAIL_HEARTH_URL}/internal/mail/auth
     Authorization: Bearer <key>
@@ -290,50 +224,50 @@ Mail or a phone. Hearth Mail doesn't hold it, so it asks:
     401 {"error": "invalid"}
     429 {"error": "locked"}        with Retry-After
 
-How a sign-in with a user name and password is decided (IMAP, POP3, SMTP
-submission, ManageSieve, and HTTP Basic on the paths mail programs use:
-ActiveSync and its Autodiscover, and JMAP's API, session, upload,
-download and push). Every other HTTP path (the management API, SCIM, the
-sign-in pages) never asks Hearth.
+This is every sign-in with a user name and password from a mail program:
+IMAP, POP3, SMTP submission (PLAIN and LOGIN), ManageSieve, and HTTP Basic
+on the paths mail programs use (ActiveSync and its Autodiscover, and
+JMAP's API, session, upload, download and push). Bearer tokens
+(OAUTHBEARER, XOAUTH2) are not offered on the mail protocols.
 
 1. A yes Hearth gave for the same login, password and protocol in the
    last five minutes is used as it stands. The protocol is part of the
    key: a yes for IMAP never opens an HTTP session, and each protocol asks
    Hearth once. Over HTTP the server's own sign-in cache, keyed on the
    Authorization header, then answers later requests on any of the mail
-   programs' paths, so a client using ActiveSync and JMAP with one
-   password is announced to Hearth under the first.
-2. Otherwise the password is checked here as on a server without Hearth:
-   the account's stored password with its second factor, the domain's
-   directory, an app password made on this server. If it is right, Hearth
-   is not asked.
-3. Only if that refuses is Hearth asked. On 200 the account named must be
-   an existing person's account here (no account is ever made by a
-   sign-in; a name this server doesn't have, or a group, is a failed
-   sign-in and is logged), the answer must carry the `mail` scope, and
-   the typed login must be an address of that same account here (its own
-   or an alias). A login that is a group's or a list's address, or that
-   nobody has here, is refused whatever Hearth says: logins are mailbox
-   addresses. The session reaches
-   mail only: reading, writing and sending mail over every mail protocol
-   and the mail parts of JMAP, cut down to what the account itself may
-   do. It never opens the management API, the registry, API keys, app
-   passwords, the account's password or settings, or impersonation, even
-   for an administrator. The audit log names it `hearthAppPassword`.
-4. With `hearthAuthOnly` on the account's own domain or on the domain of
-   one of its aliases (one rule for sign-ins, sessions and the cache
-   drop below; a login on such a domain that nobody has counts too),
-   step 2 is skipped for
-   stored passwords and directories: only Hearth's answer counts.
+   programs' paths.
+2. Otherwise Hearth is asked. On 200 the account named must be an
+   existing person's account here (no account is ever made by a sign-in;
+   a name this server doesn't have, or a group, is a failed sign-in and is
+   logged), the answer must carry the `mail` scope, and the typed login
+   must be an address of that same account here (its own or an alias). A
+   login that is a group's or a list's address, or that nobody has here,
+   is refused whatever Hearth says: logins are mailbox addresses. The
+   session reaches mail only: reading, writing and sending mail over every
+   mail protocol and the mail parts of JMAP, cut down to what the account
+   itself may do. It never opens the management API, API keys, the
+   account's settings, or impersonation, even for an administrator. The
+   audit log names it `hearthAppPassword`.
+
+The password stored on an account (Hearth sets one when it makes a
+mailbox) signs nothing in, and neither does an app password made on this
+server by an earlier version: a mail program that sends one gets Hearth's
+answer for it. `user%master` is a login like any other: no one signs in as
+someone else.
 
 What each answer does:
 
-| Hearth says | The mail program gets | Counted toward the failed sign-in ban |
-|---|---|---|
-| 200 | signed in | no |
-| 401 `invalid` | wrong password (IMAP `[AUTHENTICATIONFAILED]`, SMTP 535, HTTP 401) | yes, like a wrong password |
-| 429 `locked` | try again later (IMAP `[UNAVAILABLE]`, POP3 `[SYS/TEMP]`, ManageSieve `TRYLATER`, SMTP 454, HTTP 503 with the remaining wait as Retry-After), logged as `auth.sign-in-wait` (until 2026-12-10 as `auth.hearth-unavailable`, which read as an outage) | once, when Hearth announces it |
-| no answer in 2 s, any other status (a redirect too), 401 for the channel's key, 64 sign-ins already waiting for Hearth | the same temporary failure, logged as `auth.hearth-unavailable` | no |
+| Hearth says | The mail program gets |
+|---|---|
+| 200 | signed in |
+| 401 `invalid` | wrong password (IMAP `[AUTHENTICATIONFAILED]`, SMTP 535, HTTP 401) |
+| 429 `locked` | try again later (IMAP `[UNAVAILABLE]`, POP3 `[SYS/TEMP]`, ManageSieve `TRYLATER`, SMTP 454, HTTP 503 with the remaining wait as Retry-After), logged as `auth.sign-in-wait` |
+| no answer in 2 s, any other status (a redirect too), 401 for the channel's key, 64 sign-ins already waiting for Hearth | the same temporary failure, logged as `auth.hearth-unavailable` |
+
+A server without the channel signs no mailbox in: every such sign-in is a
+failed one, logged with the reason. It still receives and delivers mail,
+so a copy started apart from the live Hearth (a restore test) holds and
+takes mail but lets nobody read it.
 
 A lockout is kept here for the Retry-After Hearth sent (60 seconds when it
 sent none; always between 1 second and 1 hour, whatever the header says):
@@ -348,14 +282,11 @@ it: the same login from another network is asked as usual, so one
 address guessing at a login doesn't shut the person's phones out
 elsewhere. At most 64
 sign-ins wait for Hearth at once; the next is the temporary failure at
-once. A Hearth that can't be asked (unreachable, too slow, a 5xx, its
-key refused) never counts toward the ban, even after a stored password
-was refused in step 2: that password may be a good app password, and an
-outage or a restart of Hearth must not ban the addresses of the mail
-programs signing in meanwhile, many behind one NAT. The price: wrong
-stored passwords tried during an outage aren't counted either. Nothing is a
-fallback: Hearth being away never signs anyone in, and never makes a
-stored password work on a `hearthAuthOnly` domain.
+once. Nothing here counts a mailbox's wrong passwords: Hearth's own lockout
+does, per account. A Hearth that can't be asked (unreachable, too slow,
+a 5xx, its key refused) never counts either, so an outage or a restart of
+Hearth bans none of the mail programs signing in meanwhile, many behind
+one NAT. Nothing is a fallback: Hearth being away never signs anyone in.
 
 The cache holds an HMAC (with a random key made at each start and never
 stored) of the protocol, login and secret, and the account; never the
@@ -383,82 +314,29 @@ outside IDLE keeps its session until it closes.
     404 {"error": "not_found"}       no channel to Hearth, or a caller outside the private network
     405 {"error": "method_not_allowed"}
 
-`hearthAuthOnly` also covers the server's own sign-ins, so a stored
-password or an OAuth token is no way to mail on such a domain. "Such an
-account" below is one with its own address or an alias there:
+Other ways in, none of them to a mailbox:
 
-- The OAuth sign-in page refuses a stored password or a passkey for every
-  client except the admin console's built-in client (`hearth-mail-admin`, whose
-  code goes only to its registered redirect), and for that one only an
-  administrator. The device flow signs nobody in on such a domain.
-- The console's session there has the account's permissions without the
-  mail ones and without the ways around them: no impersonation, no
-  reading a stored blob by its hash, and no API key or app password made
-  for oneself. This is the same whether the console signed in with a
-  password or passkey or through Hearth (`HEARTH_MAIL_CONSOLE_SIGNIN=hearth`).
-  An administrator there still runs the server from the console: creates
-  and changes accounts (what may be granted to them is judged by the
-  administrator's own permissions less impersonation, fetching any blob,
-  and reading journals or legal-hold exports, counting the roles a role
-  includes and the default roles), resets other people's passwords, sees
-  domains and the queue. The console adds or changes no credential of
-  the administrator's own account (password, app password, API key,
-  passkey), and reads and sends no mail itself: that takes a Hearth app
-  password. The console administrator is a trusted administrator of the
-  mail server all the same: the console can turn the domain's switch off,
-  and set up server-wide objects such as journals, legal holds and system
-  Sieve scripts. Moving an account's own domain, disabling or removing its
-  alias on the switched domain, adding an account from another domain as
-  a member of a group there, exporting a legal hold that covers the
-  mailbox, or locking the account with a delegate likewise reach that
-  mail without Hearth: they are trusted administrators' actions, and the
-  audit log records them.
-- Impersonation and fetching any blob never reach an account the switch
-  covers, whoever holds them (an administrator of another domain too):
-  over JMAP, IMAP and downloads alike, its mailbox, its blobs and the
-  queued messages it sent or that are addressed to it open only to the
-  account itself or a real member of it. The recovery administrator is
-  the one exception.
-- An OAuth token for an account on such a domain is checked when it is
-  used, whenever it was issued: the console's token of an administrator
-  gets the console session above, every other token is refused. A
-  refresh token from before the switch therefore brings no mail back.
-- A bearer token from an external directory (OIDC) for an account on such
-  a domain is refused.
-- HTTP Basic with a stored password on a path that isn't a mail
-  program's is refused.
-- Signing in as someone else with a master password (`user%master`) is
-  refused when the account signed in as is such an account, whatever the
-  master's domain, and when the master is one. The recovery administrator
-  is the one exception.
-- No new app password or API key of this server is made for such an
-  account, by any session (`x:AppPassword`, `x:ApiKey`, or credentials
-  in `x:Account`).
-- Switching `hearthAuthOnly` either way drops the HTTP sign-ins cached
-  for every account with its own address or an alias in the domain, so every HTTP session (JMAP, ActiveSync, the
-  console) signs in again under the new rule on its next request. IMAP,
-  POP3 and ManageSieve connections already open stay open until they
-  close, as with any password change.
-- Not touched: app passwords made on this server and API keys made before
-  the switch, and the recovery administrator.
+- An API key (HTTP Bearer) signs its account in to the management API,
+  with the key's permissions less the mail ones.
+- The recovery administrator, only in recovery mode or before there is a
+  store, administers the server. It is the one session that impersonation
+  and fetching any blob let into a mailbox.
+- Impersonation and fetching any blob reach no mailbox otherwise: through
+  them, only the account itself (with a Hearth app password) or a real
+  member of it opens its mailbox, its blobs and the queued messages it
+  sent or that are addressed to it.
+- A user name and password on any other HTTP path (the management API)
+  is refused unless it is the recovery administrator's.
 
-`hearthAuthOnly` can't be turned on while the channel to Hearth isn't set,
-nor while the DAV bridge isn't set for Hearth (`HEARTH_MAIL_DAV_URL` with
-`HEARTH_MAIL_DAV_AUTH=passthrough`, `HEARTH_MAIL_DAV_SCHEDULING=server` and
-`HEARTH_MAIL_DAV_MISSING_FOLDERS=leave`): the change is refused with the
-reason, naming what is missing. Without the bridge a phone there signs in
-with its app password and gets an Exchange account whose calendars and
-contacts stay empty. Turning the switch off always works. A server
-started without the channel or the bridge while a domain has it on stops
-at start, naming the domains and what is missing, rather than refuse
-everyone there or hand phones empty calendars: start it with both, and
-turn the switch off first if either is to go.
+`hearthAuthOnly` on `x:Domain` is always on and nothing here reads it:
+it stays because Hearth reads it to know its app passwords open the
+domain's mailboxes. A domain stored with it off is switched on once at
+start; setting it off is refused.
 
 ### Keeping account passwords: Hearth reads the stored hash
 
-Built (2026-12-05) for the day a domain's mail passwords move to Hearth
-(`hearthAuthOnly`). Each person's existing account password keeps
-working: Hearth reads the account password's stored hash once and keeps
+For a mailbox that had a password of its own before Hearth checked every
+sign-in. Each person's existing account password keeps working: Hearth reads the account password's stored hash once and keeps
 it as one ordinary Mail app password of the matching person, checked with
 the same algorithm. Nobody learns the password, and nothing changes here.
 
@@ -512,27 +390,9 @@ the same algorithm. Nobody learns the password, and nothing changes here.
   out as a binary body, which the HTTP trace prints as `[binary data]`:
   no log line holds the hash.
 
-### Web clients and push
+### Web mail and push
 
-- Tidings signs in with OAuth (client `tidings-cloud-example-org`) and keeps
-  the refresh token. On a domain with `hearthAuthOnly` on that no longer
-  opens mail: the sign-in page refuses the stored password for it, and a
-  token it already holds is refused when used (section 6, above).
-- Hearth (phase 3, roadmap): signing in to Hearth opens the mailbox. Hearth
-  is an OAuth client of Hearth Mail like Tidings; the first time, the
-  person authorises it once; afterwards Hearth refreshes the token. Later
-  both can trust the same Zitadel (Hearth Mail supports OIDC providers) so
-  even that one step goes.
-- Push: Hearth keeps one JMAP EventSource (or WebSocket) per signed-in
-  person and forwards state changes on its own event stream to every tab;
-  Tidings keeps its own.
-
-## Order
-
-1. Section 5 (discovery) and 2 (invitations in Tidings): the two things
-   people notice first after the removal. Done on the Hearth Mail side:
-   the `$itip` keyword.
-2. Section 3 in Tidings.
-3. Section 1b: built on the channel to Hearth (2026-12-04); the Tidings
-   endpoint it replaced is not used. Section 4 with Hearth's phases 2
-   and 3.
+Hearth's mail screens sign in to a mailbox over JMAP with a Mail app
+password of Hearth's own for that mailbox, like any mail program, and keep
+one JMAP EventSource (or WebSocket) per signed-in person for push. There
+is no OAuth sign-in on the mail server.

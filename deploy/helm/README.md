@@ -8,54 +8,42 @@ PostgreSQL 14 or later the cluster can reach.
 
     kubectl create namespace mail
     kubectl -n mail create secret generic hearth-mail-pg --from-literal=password='<database password>'
-    # First start only: a recovery administrator to set things up with
-    kubectl -n mail create secret generic hearth-mail-recovery \
-      --from-literal=recovery-admin="admin:$(head -c 18 /dev/urandom | base64 | tr -d '/+=')"
+    # The channel to Hearth: the same key as Hearth's MAIL_SERVICE_KEY_FILE
+    kubectl -n mail create secret generic hearth-mail-hearth --from-file=hearth-key=<the key file>
 
     helm install mail deploy/helm/hearth-mail -n mail \
       --set image.repository=<registry>/hearth-mail,image.tag=<commit> \
       --set hostname=mail.example.org,publicUrl=https://mail.example.org \
       --set postgres.host=postgres.db.svc.cluster.local,postgres.passwordSecret.name=hearth-mail-pg \
-      --set recovery.enabled=true,recovery.adminSecret.name=hearth-mail-recovery
+      --set hearth.url=http://hearth.hearth.svc:8081,hearth.keySecret.name=hearth-mail-hearth
 
-Sign in to the API or the console with the recovery administrator, create
-the domain and the first real administrator, then upgrade with
-`recovery.enabled=false` and delete the recovery Secret.
+The channel to Hearth is required: Hearth signs every mailbox in. To set
+up a new store, install first in recovery mode (`recovery.enabled=true`
+with a Secret holding `admin:<password>`, `recovery.adminSecret.name`) and,
+through the management API as the recovery administrator, create the
+domain, an administrator and an API key for it (`x:ApiKey/set` with the
+administrator's `accountId`). Give that key to Hearth as its provisioning
+key, then upgrade with `recovery.enabled=false` and delete the recovery
+Secret.
 
 - Mail ports: Service `<release>-hearth-mail-mail`, a LoadBalancer by
   default with `externalTrafficPolicy: Local` (the server must see
   senders' real addresses).
-- JMAP, the API and the web pages: Service `<release>-hearth-mail-http`,
-  port 8080, for your ingress at `publicUrl`.
+- JMAP and the management API: Service `<release>-hearth-mail-http`, port
+  8080, for your ingress at `publicUrl`.
 - One replica (below).
 
-No admin console ships with Hearth Mail since 2026-12-06: upstream's
-console speaks upstream's wire names, which this server no longer answers.
-A server of a Hearth installation is administered from Hearth's
-Administration; a server on its own through the management API (JMAP, with
-an administrator's API key). The sign-in settings below still decide who
-may sign a console's client in, for a console built for these names.
+There is no admin console: the server is administered from Hearth's
+Administration, through the management API with an API key.
 
-A console signs administrators in with the server's own sign-in
-page (`console.signIn=own`, the default). For a server that belongs to a
-Hearth installation, `console.signIn=hearth` with `adminUrl`,
-`console.hearth.url` and a Secret holding Hearth's public key
-(`console.hearth.publicKeySecret.name`) lets Hearth's administrators in
-with no second sign-in; the repository's README, "The admin console's
-sign-in", and Hearth's README have the rest.
+Calendars, contacts and tasks on phones come from Hearth through
+ActiveSync's DAV bridge: set `dav.url` to Hearth's DAV root. The bridge
+signs in with the phone's own password, Hearth sends meeting mail, nothing
+is made in Hearth, and with `dav.privateNetwork` only private addresses are
+reached. `activesync: "off"` turns ActiveSync off
+(`HEARTH_MAIL_ACTIVESYNC`).
 
-Calendars, contacts, tasks and notes on phones come from the cloud through
-ActiveSync's DAV bridge: set `dav.url` to the cloud's DAV root. The other
-`dav` values are set for a Hearth in the same cluster (the phone's own
-password, Hearth sends meeting mail, nothing is made in Hearth, private
-addresses only); `values.yaml` says what each is and what Nextcloud takes.
-`activesync: "off"` turns ActiveSync off (`HEARTH_MAIL_ACTIVESYNC`).
-
-`values.yaml` lists every setting. For a server that belongs to a Hearth
-installation, the channel to Hearth (the repository's README,
-`HEARTH_MAIL_HEARTH_URL`) is `hearth.url`, Hearth's internal listener, plus a
-Secret holding the shared key (`hearth.keySecret.name`); the chart
-refuses one without the other.
+`values.yaml` lists every setting.
 
 ## One replica
 
@@ -143,8 +131,8 @@ wrong database peer would cut the server off from its store. With
   `postgres.port` at `networkPolicy.postgres` (required, NetworkPolicy
   peers; policies see the database pod's own port).
 - `networkPolicy.extraEgress` adds egress rules: a Hearth in the cluster
-  on plain http (the channel to Hearth's internal listener, `hearth.url`;
-  the DAV bridge; the console sign-in) or an OTLP collector.
+  on plain http (the channel to Hearth's internal listener, `hearth.url`,
+  and the DAV bridge) or an OTLP collector.
 
 ## DNS
 

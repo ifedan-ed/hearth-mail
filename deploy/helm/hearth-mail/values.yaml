@@ -12,47 +12,19 @@ hostname: ""       # required
 
 # The address people and apps use for JMAP and the web pages.
 publicUrl: ""      # required, e.g. https://mail.example.org
-# The admin console's address (allowed to call the API), if any.
-adminUrl: ""
-# Who signs the admin console in. "own": the server's own sign-in page (a
-# server on its own). "hearth": Hearth's administrators, through Hearth;
-# then adminUrl is required, with Hearth's address and a Secret holding
-# Hearth's Ed25519 public key (PEM). The repository's README, "The admin
-# console's sign-in".
-console:
-  signIn: own
-  hearth:
-    url: ""        # e.g. https://hearth.example.org
-    publicKeySecret:
-      name: ""
-      key: hearth-console.pub
-# "all": JMAP and the API accept passwords as well as tokens.
-httpBasicAuth: ""
 
 # ActiveSync for phones: "on" or "off" (HEARTH_MAIL_ACTIVESYNC). Off, its
 # address is not found and Autodiscover does not offer it.
 activesync: "on"
 
-# Calendars, contacts, tasks and notes on phones (ActiveSync), kept in the
-# cloud and reached through the DAV bridge. Off while url is empty. With a
-# url every other value is required; the example is Hearth in the same
-# cluster. Required, with auth passthrough, scheduling server and
-# missingFolders leave, while any domain has hearthAuthOnly on: the server
-# refuses the switch and stops at its start without them.
+# Calendars, contacts and tasks on phones (ActiveSync), kept in Hearth and
+# reached through the DAV bridge, signed in with the phone's own password.
+# Off while url is empty.
 dav:
-  # The cloud's DAV root, e.g.
+  # Hearth's DAV root, e.g.
   # http://hearth.hearth.svc.cluster.local:8080/remote.php/dav
   url: ""
-  # passthrough: the phone's own password (a Hearth app password of the
-  # Mail scope). app-password: one each person links on /setup (Nextcloud).
-  auth: passthrough
-  # Who sends meeting invitations and answers. server: the cloud (Hearth,
-  # Nextcloud). client: this server, for a cloud that only stores.
-  scheduling: server
-  # When the cloud lists no calendar for tasks or notes. leave: none is
-  # made (Hearth). create: a "Tasks" or "Notes" calendar is made (Nextcloud).
-  missingFolders: leave
-  # true: the cloud is in the cluster's private network. Only then may url
+  # true: Hearth is in the cluster's private network. Only then may url
   # be http, and the server then connects to private addresses only.
   privateNetwork: true
 
@@ -76,15 +48,15 @@ recovery:
     name: ""
     key: recovery-admin
 
-# The channel to Hearth, for a server that belongs to a Hearth
-# installation: Hearth's internal listener (the base only, such as
-# http://hearth.hearth.svc:8081) and a Secret holding the key both sides
-# share (at least 32 characters). Both or neither. Over it the spam filter
-# asks whether a sender is in the recipient's contacts.
+# The channel to Hearth, which signs every mailbox in: Hearth's internal
+# listener (the base only, such as http://hearth.hearth.svc:8081) and a
+# Secret holding the key both sides share (at least 32 characters). Both
+# required. Over it the spam filter also asks whether a sender is in the
+# recipient's contacts.
 hearth:
-  url: ""
+  url: ""          # required
   keySecret:
-    name: ""
+    name: ""       # required
     key: hearth-key
 
 # The mail server's own DNS resolver, a sidecar in the same pod: recursive
@@ -150,7 +122,7 @@ metrics:
     # Labels your Prometheus selects ServiceMonitors by, e.g. release: prom
     labels: {}
 
-# NetworkPolicies for the server and the admin console (off: they need a CNI
+# NetworkPolicies for the server (off: they need a CNI
 # that enforces them, and a wrong peer list silently cuts the database off).
 # On, the server takes the mail ports from anywhere and the HTTP port 8080
 # (JMAP, the API, the pages, the metrics) from httpFrom; it reaches DNS on
@@ -171,7 +143,7 @@ networkPolicy:
   httpFrom: []
   # More egress rules for the server, as NetworkPolicyEgressRule, e.g. a
   # Hearth in the cluster on plain http (hearth.url, its internal listener,
-  # often 8081; dav.url and console.hearth.url on its main port) or an OTLP
+  # often 8081; dav.url on its main port) or an OTLP
   # collector.
   extraEgress: []
 

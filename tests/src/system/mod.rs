@@ -18,12 +18,9 @@ pub mod auto_reload; // Hearth Mail: registry writes apply at once
 pub mod blob_store_change; // Hearth Mail: a change of blob store
 pub mod branding;
 pub mod compliance; // Hearth Mail: the compliance roles
-pub mod console_signin; // Hearth Mail: the admin console through Hearth
 pub mod crypto;
 pub mod deliverability; // Hearth Mail: the deliverability check
 pub mod delivery;
-pub mod directory;
-pub mod front_ends; // Hearth Mail: C-4, where the front ends are
 pub mod hearth_auth; // Hearth Mail: sign-ins with a Hearth app password
 pub mod hearth_password; // Hearth Mail: Hearth reading an account's own password hash
 pub mod journal; // Hearth Mail: journaling
@@ -32,8 +29,6 @@ pub mod mail_rules; // Hearth Mail: DLP and mail flow rules
 pub mod masked_email;
 pub mod masked_secrets; // Hearth Mail: "****" is never saved as a secret
 pub mod monitoring;
-pub mod oidc;
-pub mod passkeys; // Hearth Mail: passkeys
 pub mod purge;
 pub mod quota;
 pub mod relay; // Hearth Mail: Hearth Mail Relay
@@ -96,9 +91,7 @@ pub async fn system_tests() {
         .await;
     test.insert_account(admin);
 
-    directory::test(&test).await;
     authentication::test(&test).await;
-    oidc::test(&mut test).await;
     authorization::test(&mut test).await;
     tenant::test(&mut test).await;
     masked_email::test(&mut test).await;

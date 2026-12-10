@@ -311,6 +311,19 @@ impl Account {
             .await
     }
 
+    /// Hearth Mail: the Authorization header for a request: the API key
+    /// for the management API (`x:` and `hearth-mail:` methods, `/api`),
+    /// the password (a Hearth app password, checked by the test build's
+    /// stand-in for Hearth) for mail. The recovery administrator signs in
+    /// with its password everywhere.
+    pub async fn authorization(&self, management: bool) -> String {
+        if management && !self.is_recovery_admin() {
+            format!("Bearer {}", self.api_key().await)
+        } else {
+            self.basic_auth()
+        }
+    }
+
     pub fn basic_auth(&self) -> String {
         format!(
             "Basic {}",
@@ -335,10 +348,11 @@ impl Account {
     }
 
     pub async fn http_get_raw(&self, url: &str, accept: Option<&str>) -> RawResponse {
+        let auth = self.authorization(url.contains("/api/")).await;
         let mut req = self
             .http_client(5000)
             .get(url)
-            .header(header::AUTHORIZATION, self.basic_auth());
+            .header(header::AUTHORIZATION, auth);
         if let Some(accept) = accept {
             req = req.header(header::ACCEPT, accept);
         }
@@ -351,10 +365,11 @@ impl Account {
         content_type: &str,
         body: impl Into<Vec<u8>>,
     ) -> RawResponse {
+        let auth = self.authorization(url.contains("/api/")).await;
         RawResponse::from_response(
             self.http_client(5000)
                 .post(url)
-                .header(header::AUTHORIZATION, self.basic_auth())
+                .header(header::AUTHORIZATION, auth)
                 .header(header::CONTENT_TYPE, content_type)
                 .body(body.into())
                 .send()
@@ -365,8 +380,23 @@ impl Account {
     }
 
     pub async fn jmap_raw_post(&self, body: impl Into<Vec<u8>>, content_type: &str) -> RawResponse {
-        let url = self.api_url();
-        self.http_post_raw(&url, content_type, body).await
+        let body = body.into();
+        let management = serde_json::from_slice::<Value>(&body)
+            .ok()
+            .and_then(|request| request.get("methodCalls").map(is_management))
+            .unwrap_or(false);
+        let auth = self.authorization(management).await;
+        RawResponse::from_response(
+            self.http_client(5000)
+                .post(self.api_url())
+                .header(header::AUTHORIZATION, auth)
+                .header(header::CONTENT_TYPE, content_type)
+                .body(body)
+                .send()
+                .await
+                .unwrap(),
+        )
+        .await
     }
 
     pub async fn jmap_request(&self, using: &[&str], calls: Value) -> JmapResponse {
@@ -388,7 +418,8 @@ impl Account {
 
         headers.insert(
             header::AUTHORIZATION,
-            header::HeaderValue::from_str(&self.basic_auth()).unwrap(),
+            header::HeaderValue::from_str(&self.authorization(is_management(&calls)).await)
+                .unwrap(),
         );
 
         let body = json!({
@@ -852,4 +883,16 @@ impl<T: IntoIterator<Item = impl Display>> IntoJmapSet for T {
                 .collect::<serde_json::Map<String, Value>>(),
         )
     }
+}
+
+/// Hearth Mail: whether a request's calls use the management API: any
+/// `x:` (registry) or `hearth-mail:` method.
+pub fn is_management(calls: &Value) -> bool {
+    calls.as_array().is_some_and(|calls| {
+        calls.iter().any(|call| {
+            call.get(0)
+                .and_then(|name| name.as_str())
+                .is_some_and(|name| name.starts_with("x:") || name.starts_with("hearth-mail:"))
+        })
+    })
 }

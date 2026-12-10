@@ -6,6 +6,8 @@
 
 use crate::utils::{jmap::JmapUtils, server::TestServer};
 use common::auth::credential::{ApiKey, AppPassword};
+// Hearth Mail: mail sign-ins here are answered by the test build's stand-in
+// for Hearth, from the stored password hash (common::hearth::stand_in)
 use jmap_proto::error::set::SetErrorType;
 use registry::{
     schema::{
@@ -19,7 +21,7 @@ use registry::{
 };
 use serde_json::json;
 use std::str::FromStr;
-use store::write::now;
+
 use types::id::Id;
 
 pub async fn test(test: &TestServer) {
@@ -138,143 +140,47 @@ pub async fn test(test: &TestServer) {
     validate_password("user@example.org", "this is a very strong password", false).await;
     validate_password("user@example.org", "very strong password indeed", true).await;
 
-    // Set password expiration in two seconds and verify it works
-    admin
-        .registry_update_object(
-            ObjectType::Account,
-            user_id,
-            json!({
-               "credentials/0/expiresAt": UTCDateTime::from_timestamp((now() + 2) as i64)
-            }),
-        )
-        .await;
-    let mut user = crate::utils::account::Account::new(
+    // Hearth Mail: an app password made on this server before every
+    // sign-in went through Hearth signs nothing in, whatever its secret
+    let app_password = AppPassword::new(7);
+    let hash = directory::core::secret::hash_secret(
+        registry::schema::enums::PasswordHashAlgorithm::Argon2id,
+        app_password.secret.to_vec(),
+    )
+    .await
+    .unwrap();
+    add_stored_credential(
+        test,
+        user_id,
+        Credential::AppPassword(SecondaryCredential {
+            credential_id: Id::new(7),
+            description: "From before".to_string(),
+            secret: hash,
+            ..Default::default()
+        }),
+    )
+    .await;
+    validate_password("user@example.org", &app_password.build(), false).await;
+    validate_password("user@example.org", "very strong password indeed", true).await;
+
+    let user = crate::utils::account::Account::new(
         "user@example.org",
         "very strong password indeed",
         &[],
         "User",
         user_id,
     );
-    user.registry_query_ids(
-        ObjectType::PublicKey,
-        Vec::<(&str, &str)>::new(),
-        Vec::<&str>::new(),
-    )
-    .await;
-    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-    assert_eq!(
-        user.registry_query(
-            ObjectType::PublicKey,
-            Vec::<(&str, &str)>::new(),
-            Vec::<&str>::new(),
-        )
-        .await
-        .method_response()
-        .text_field("type"),
-        "forbidden"
-    );
-
-    // Password updates should require the old password
-    user.registry_update_object_expect_err(
-        ObjectType::AccountPassword,
-        Id::singleton(),
-        json!({
-            Property::Secret: "12345"
-        }),
-    )
-    .await
-    .assert_type(SetErrorType::Forbidden)
-    .assert_description_contains(
-        "Current secret must be provided to change the password or OTP auth.",
-    );
-
-    // Password policies should be enforced when changing password
-    user.registry_update_object_expect_err(
-        ObjectType::AccountPassword,
-        Id::singleton(),
-        json!({
-            Property::CurrentSecret: "very strong password indeed",
-            Property::Secret: "12345"
-        }),
-    )
-    .await
-    .assert_type(SetErrorType::InvalidProperties)
-    .assert_description_contains("Password must be at least 8 characters long.");
-
-    // Perform a valid password update
-    user.registry_update_object(
-        ObjectType::AccountPassword,
-        Id::singleton(),
-        json!({
-            Property::CurrentSecret: "very strong password indeed",
-            Property::Secret: "user provided strong password"
-        }),
-    )
-    .await;
-    validate_password("user@example.org", "very strong password indeed", false).await;
-    validate_password("user@example.org", "user provided strong password", true).await;
-    user.update_secret("user provided strong password");
-
-    // After a successful password change, the user permissions should be restored
-    user.registry_query_ids(
-        ObjectType::PublicKey,
-        Vec::<(&str, &str)>::new(),
-        Vec::<&str>::new(),
-    )
-    .await;
-
-    // Limit login to specific IPs and set credential quotas
     admin
         .registry_update_object(
             ObjectType::Account,
             user_id,
             json!({
-                "credentials/0/allowedIps": {"192.168.1.1": true},
                 Property::Quotas: {
-                    StorageQuota::MaxApiKeys.as_str(): 1,
-                    StorageQuota::MaxAppPasswords.as_str(): 1,
+                    StorageQuota::MaxApiKeys.as_str(): 2,
                  }
             }),
         )
         .await;
-    validate_password_with_ip(
-        "user@example.org",
-        "user provided strong password",
-        "192.168.1.1",
-        true,
-    )
-    .await;
-    validate_password_with_ip(
-        "user@example.org",
-        "user provided strong password",
-        "192.168.1.2",
-        false,
-    )
-    .await;
-    admin
-        .registry_update_object(
-            ObjectType::Account,
-            user_id,
-            json!({
-                "credentials/0/allowedIps": {},
-            }),
-        )
-        .await;
-
-    // Create an IP-restricted App Password and verify it works
-    let response = user
-        .registry_create([structs::AppPassword {
-            allowed_ips: Map::new(vec![IpAddrOrMask::from_str("10.0.0.2").unwrap()]),
-            description: "My app password".to_string(),
-            ..Default::default()
-        }])
-        .await;
-    let app_password = response.created(0);
-    let app_password_id = app_password.object_id();
-    let app_password_secret = app_password.text_field("secret").to_string();
-    let _ = AppPassword::parse(&app_password_secret).unwrap();
-    validate_password_with_ip("user@example.org", &app_password_secret, "10.0.0.2", true).await;
-    validate_password_with_ip("user@example.org", &app_password_secret, "10.0.0.3", false).await;
 
     // Create an IP-restricted API key and verify it works
     let response = user
@@ -291,53 +197,58 @@ pub async fn test(test: &TestServer) {
     validate_token_with_ip(&api_key_secret, "10.0.0.2", true).await;
     validate_token_with_ip(&api_key_secret, "10.0.0.3", false).await;
 
-    // Creating more API keys or app passwords should fail due to quota
-    user.registry_create_object_expect_err(structs::AppPassword {
-        description: "Another app password".to_string(),
-        ..Default::default()
-    })
-    .await
-    .assert_type(SetErrorType::OverQuota)
-    .assert_description_contains("You have exceeded your quota of 1 app passwords.");
+    // Creating more API keys should fail due to quota (the test harness's
+    // own key for this account is the other one)
     user.registry_create_object_expect_err(structs::ApiKey {
         description: "Another API key".to_string(),
         ..Default::default()
     })
     .await
     .assert_type(SetErrorType::OverQuota)
-    .assert_description_contains("You have exceeded your quota of 1 API keys.");
+    .assert_description_contains("You have exceeded your quota of 2 API keys.");
 
-    // Set a credential expiration in the past and verify it is rejected
-    for (credential_id, object_type) in [
-        (app_password_id, ObjectType::AppPassword),
-        (api_key_id, ObjectType::ApiKey),
-    ] {
-        user.registry_update_object(
-            object_type,
-            credential_id,
+    // Hearth Mail: an API key administers and opens no mail
+    let mail = reqwest::Client::builder()
+        .danger_accept_invalid_certs(true)
+        .build()
+        .unwrap()
+        .post("https://127.0.0.1:8899/jmap")
+        .bearer_auth(&api_key_secret)
+        .header("X-Forwarded-For", "10.0.0.2")
+        .body(
             json!({
-                Property::ExpiresAt: UTCDateTime::now()
-            }),
+                "using": ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"],
+                "methodCalls": [["Mailbox/get", {"accountId": user.id_string()}, "0"]]
+            })
+            .to_string(),
         )
-        .await;
-    }
-    validate_token_with_ip(&api_key_secret, "10.0.0.2", false).await;
-    validate_password_with_ip("user@example.org", &app_password_secret, "10.0.0.2", false).await;
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(mail.contains("forbidden"), "{mail}");
 
-    // Destroy the API key and app password, then verify they no longer work
-    for (credential_id, object_type) in [
-        (app_password_id, ObjectType::AppPassword),
-        (api_key_id, ObjectType::ApiKey),
-    ] {
-        let response = user.registry_destroy(object_type, [credential_id]).await;
-        assert_eq!(
-            vec![credential_id],
-            response.destroyed_ids().collect::<Vec<_>>()
-        );
-    }
+    // Set the key's expiration in the past and verify it is rejected
+    user.registry_update_object(
+        ObjectType::ApiKey,
+        api_key_id,
+        json!({
+            Property::ExpiresAt: UTCDateTime::now()
+        }),
+    )
+    .await;
     validate_token_with_ip(&api_key_secret, "10.0.0.2", false).await;
-    validate_password_with_ip("user@example.org", &app_password_secret, "10.0.0.2", false).await;
-    validate_password("user@example.org", "user provided strong password", true).await;
+
+    // Destroy the API key, then verify it no longer works
+    let response = user.registry_destroy(ObjectType::ApiKey, [api_key_id]).await;
+    assert_eq!(
+        vec![api_key_id],
+        response.destroyed_ids().collect::<Vec<_>>()
+    );
+    validate_token_with_ip(&api_key_secret, "10.0.0.2", false).await;
+    validate_password("user@example.org", "very strong password indeed", true).await;
 
     // Clean up
     assert_eq!(
@@ -348,7 +259,7 @@ pub async fn test(test: &TestServer) {
             .collect::<Vec<_>>(),
         vec![user_id]
     );
-    validate_password("user@example.org", "user provided strong password", false).await;
+    validate_password("user@example.org", "very strong password indeed", false).await;
 
     // Disable X-Forwarded-For processing
     admin
@@ -363,6 +274,29 @@ pub async fn test(test: &TestServer) {
     admin.reload_settings().await;
 
     test.cleanup().await;
+}
+
+/// Hearth Mail: a credential written straight into the stored account, as
+/// one made before a change would be (the registry refuses to make it).
+async fn add_stored_credential(test: &TestServer, id: Id, credential: Credential) {
+    use registry::{schema::prelude::Object, types::id::ObjectId};
+    let old = test
+        .server
+        .registry()
+        .get(ObjectId::new(ObjectType::Account, id))
+        .await
+        .unwrap()
+        .expect("account");
+    let Account::User(mut user) = Account::from(old.clone()) else {
+        panic!("not a person");
+    };
+    user.credentials.push(credential);
+    let new: Object = Account::User(user).into();
+    test.server
+        .registry()
+        .write(store::registry::write::RegistryWrite::update(id, &new, &old))
+        .await
+        .unwrap();
 }
 
 pub async fn validate_password(username: &str, password: &str, is_valid: bool) {

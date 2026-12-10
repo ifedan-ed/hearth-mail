@@ -3,14 +3,9 @@
 {{- if not .Values.publicUrl }}{{ fail "publicUrl is required" }}{{ end }}
 {{- if not .Values.postgres.host }}{{ fail "postgres.host is required" }}{{ end }}
 {{- if not .Values.postgres.passwordSecret.name }}{{ fail "postgres.passwordSecret.name is required" }}{{ end }}
-{{- if and .Values.hearth.url (not .Values.hearth.keySecret.name) }}{{ fail "hearth.url needs hearth.keySecret.name: the channel to Hearth is both or neither" }}{{ end }}
-{{- if and .Values.hearth.keySecret.name (not .Values.hearth.url) }}{{ fail "hearth.keySecret.name needs hearth.url: the channel to Hearth is both or neither" }}{{ end }}
-{{- if not (has .Values.console.signIn (list "own" "hearth")) }}{{ fail "console.signIn is own or hearth" }}{{ end }}
-{{- if and (eq .Values.console.signIn "hearth") (or (not .Values.adminUrl) (not .Values.console.hearth.url)) }}{{ fail "console.signIn hearth needs adminUrl and console.hearth.url" }}{{ end }}
+{{- if not .Values.hearth.url }}{{ fail "hearth.url is required: the channel to Hearth signs every mailbox in" }}{{ end }}
+{{- if not .Values.hearth.keySecret.name }}{{ fail "hearth.keySecret.name is required: the channel to Hearth signs every mailbox in" }}{{ end }}
 {{- if .Values.dav.url }}
-{{- if not (has .Values.dav.auth (list "passthrough" "app-password")) }}{{ fail "dav.auth is passthrough or app-password" }}{{ end }}
-{{- if not (has .Values.dav.scheduling (list "server" "client")) }}{{ fail "dav.scheduling is server or client" }}{{ end }}
-{{- if not (has .Values.dav.missingFolders (list "leave" "create")) }}{{ fail "dav.missingFolders is leave or create" }}{{ end }}
 {{- if and (hasPrefix "http://" .Values.dav.url) (not .Values.dav.privateNetwork) }}{{ fail "dav.url is http: use https, or set dav.privateNetwork for a cloud in the cluster" }}{{ end }}
 {{- end }}
 apiVersion: v1

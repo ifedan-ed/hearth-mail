@@ -10,7 +10,7 @@ cd stalwart-test
 docker compose up -d
 ```
 
-Wait ~30 seconds for all services to initialize (Keycloak takes the longest).
+Wait ~30 seconds for all services to initialize.
 
 ## Connection Reference
 
@@ -23,71 +23,10 @@ Wait ~30 seconds for all services to initialize (Keycloak takes the longest).
 | OpenSearch     | localhost         | 9200            | No auth, security plugin disabled          |
 | Meilisearch    | localhost         | 7700            | Master key: `stalwart-master-key`          |
 | MinIO (S3)     | localhost         | 9000 / 9001     | `minioadmin` / `minioadmin`, bucket: `stalwart` |
-| Keycloak (OIDC)| localhost         | 9080            | Admin: `admin` / `admin`                   |
-| OpenLDAP       | localhost         | 389 / 636 (TLS) | Admin DN: `cn=admin,dc=stalwart,dc=test`, pw: `admin` |
 | Pebble (ACME)  | localhost         | 14000 / 15000   | Self-signed TLS, uses challtestsrv         |
 | Challtestsrv   | localhost         | 8055            | ACME challenge test server (management API)|
 | PowerDNS       | localhost         | 5300 / 8081     | API key: `stalwart-api-key`                |
 | NATS           | localhost         | 4222 / 8222     | No auth                                    |
-
-## OIDC (Keycloak) Details
-
-- **OIDC Discovery**: `http://localhost:9080/realms/stalwart/.well-known/openid-configuration`
-- **Token Endpoint**: `http://localhost:9080/realms/stalwart/protocol/openid-connect/token`
-- **Client ID**: `stalwart`
-- **Client Secret**: `stalwart-secret`
-- **Realm**: `stalwart`
-
-### Test Users
-
-| Username                  | Password                 | Groups                                 |
-|---------------------------|--------------------------|----------------------------------------|
-| john.doe@example.org      | this is an OIDC password | sales@example.org                      |
-| jane.smith@example.org    | this is an OIDC password | sales@example.org, corporate@example.org |
-| bill.foobar@example.org   | this is an OIDC password | corporate@example.org                  |
-
-### Example: Get a Token
-
-```bash
-curl -X POST http://localhost:9080/realms/stalwart/protocol/openid-connect/token \
-  -d "grant_type=password" \
-  -d "client_id=stalwart" \
-  -d "client_secret=stalwart-secret" \
-  -d "username=john.doe@example.org" \
-  -d "password=this is an OIDC password"
-```
-
-## LDAP Details
-
-- **Base DN**: `dc=stalwart,dc=test`
-- **Admin DN**: `cn=admin,dc=stalwart,dc=test`
-- **Admin Password**: `admin`
-- **Read-only DN**: `cn=readonly,dc=stalwart,dc=test`
-- **Read-only Password**: `readonly`
-- **User DN pattern**: `uid={username},ou=users,dc=stalwart,dc=test`
-
-### Test Users
-
-| DN                                             | Mail                     | Password                 |
-|------------------------------------------------|--------------------------|--------------------------|
-| uid=john.doe,ou=users,dc=stalwart,dc=test      | john.doe@example.org     | this is an LDAP password |
-| uid=jane.smith,ou=users,dc=stalwart,dc=test     | jane.smith@example.org   | this is an LDAP password |
-| uid=bill.foobar,ou=users,dc=stalwart,dc=test    | bill.foobar@example.org  | this is an LDAP password |
-
-### Groups
-
-| DN                                          | Mail                    | Members          |
-|---------------------------------------------|-------------------------|------------------|
-| cn=sales,ou=groups,dc=stalwart,dc=test      | sales@example.org       | john.doe, jane.smith |
-| cn=corporate,ou=groups,dc=stalwart,dc=test  | corporate@example.org   | bill.foobar, jane.smith |
-
-### Example: Search by Email
-
-```bash
-ldapsearch -x -H ldap://localhost:389 \
-  -D "cn=admin,dc=stalwart,dc=test" -w admin \
-  -b "dc=stalwart,dc=test" "(mail=john.doe@example.org)"
-```
 
 ## S3 (MinIO) Details
 
@@ -191,7 +130,7 @@ curl -s -X POST http://localhost:8055/clear-request-count
 
 A shared self-signed certificate is generated at startup and mounted into services
 that need it. The cert is valid for:
-- `localhost`, `keycloak`, `openldap`, `pebble`, `*.stalwart.test`, `127.0.0.1`
+- `localhost`, `pebble`, `*.stalwart.test`, `127.0.0.1`
 
 To extract the cert for use with Stalwart:
 
@@ -207,7 +146,7 @@ docker compose cp cert-init:/certs/key.pem ./test-key.pem
 docker compose ps
 
 # View logs for a specific service
-docker compose logs -f keycloak
+docker compose logs -f pebble
 
 # Restart everything fresh
 docker compose down && docker compose up -d

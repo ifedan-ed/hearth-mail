@@ -14,15 +14,11 @@
 //! captured from devices: none were available. Real devices are unproven
 //! until someone runs them (docs/progress.md).
 //!
-//! With a cloud given (`HEARTH_MAIL_DAV_URL` and the bridge's other settings)
-//! the DAV bridge is replayed too. `ACTIVESYNC_CLOUD` says which cloud it
-//! is, `nextcloud` or `hearth`, and so which session is replayed
-//! (nextcloud.txt or hearth.txt: the two list different folders and name
-//! people differently). The suite's people must exist there with the mail
-//! account's password: a cloud that hands out the passwords itself (Hearth
-//! and its app passwords) gives them in `ACTIVESYNC_ANN_SECRET` and
-//! `ACTIVESYNC_BOB_SECRET`. tools/activesync/test-bridge-nextcloud.sh and
-//! test-bridge-hearth.sh set all of it up.
+//! With Hearth given (`HEARTH_MAIL_DAV_URL`) the DAV bridge is replayed too
+//! (hearth.txt). The suite's people must exist there; Hearth hands out
+//! their app passwords, given in `ACTIVESYNC_ANN_SECRET` and
+//! `ACTIVESYNC_BOB_SECRET`. tools/activesync/test-bridge-hearth.sh sets all
+//! of it up.
 
 pub mod bodies;
 pub mod conversations;
@@ -82,17 +78,9 @@ pub async fn activesync_tests() {
         println!("Replaying {file} as {user}...");
         replay::run(file, &script, &test, account).await;
     }
-    // The DAV bridge against a throwaway cloud, when one is given.
+    // The DAV bridge against a throwaway Hearth, when one is given.
     if std::env::var("HEARTH_MAIL_DAV_URL").is_ok() {
-        let cloud = std::env::var("ACTIVESYNC_CLOUD").unwrap_or_default();
-        let file = match cloud.as_str() {
-            "nextcloud" => "nextcloud.txt",
-            "hearth" => "hearth.txt",
-            other => panic!(
-                "HEARTH_MAIL_DAV_URL is set, so ACTIVESYNC_CLOUD must say which cloud it is \
-                 (nextcloud or hearth); it is {other:?}"
-            ),
-        };
+        let file = "hearth.txt";
         let script = std::fs::read_to_string(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("resources/activesync")
@@ -104,7 +92,6 @@ pub async fn activesync_tests() {
 
         // The first-sync measure, when asked for: "<events>,<contacts>".
         if let Ok(sizes) = std::env::var("ACTIVESYNC_SPEED") {
-            assert_eq!(cloud, "hearth", "ACTIVESYNC_SPEED is for Hearth's layout");
             let (events, contacts) = sizes.split_once(',').expect("<events>,<contacts>");
             speed::first_sync(
                 test.account("bob@example.com"),

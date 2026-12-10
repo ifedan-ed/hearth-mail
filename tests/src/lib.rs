@@ -26,15 +26,11 @@ pub mod automation;
 #[cfg(test)]
 pub mod cluster;
 #[cfg(test)]
-pub mod directory;
-#[cfg(test)]
 pub mod imap;
 #[cfg(test)]
 pub mod jmap;
 #[cfg(test)]
 pub mod renamed_identifiers; // Hearth Mail: SPEC.md §2.4
-#[cfg(test)]
-pub mod scim;
 #[cfg(test)]
 pub mod smtp;
 #[cfg(test)]
@@ -47,7 +43,6 @@ pub mod system;
 pub mod telemetry;
 #[cfg(test)]
 pub mod utils;
-#[cfg(test)]
 #[cfg(test)]
 pub trait AssertConfig {
     fn assert_no_errors(self) -> Self;

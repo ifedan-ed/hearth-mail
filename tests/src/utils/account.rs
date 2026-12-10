@@ -25,9 +25,19 @@ use serde_json::json;
 use std::time::Duration;
 use types::id::Id;
 
+/// The recovery administrator every test server has (store's test build).
+pub const RECOVERY_ADMIN_NAME: &str = "admin";
+pub const RECOVERY_ADMIN_SECRET: &str = "popolna_zapora";
+
 pub struct Account {
     name: &'static str,
     secret: &'static str,
+    /// Hearth Mail: the account's API key, made on first use. Every mailbox
+    /// signs in with a Hearth app password, and that session reaches mail
+    /// only; the management API (`x:` and `hearth-mail:` objects, `/api`)
+    /// takes an API key, as Hearth's own administration does
+    /// (`JmapUtils::authorization`).
+    api_key: tokio::sync::OnceCell<String>,
     emails: &'static [&'static str],
     description: &'static str,
     id: Id,
@@ -81,6 +91,7 @@ impl Account {
         Self {
             name,
             secret,
+            api_key: tokio::sync::OnceCell::new(),
             emails,
             description,
             id,
@@ -128,6 +139,48 @@ impl Account {
 
     pub fn secret(&self) -> &'static str {
         self.secret
+    }
+
+    /// The account's API key, made by the recovery administrator the first
+    /// time it is needed (`x:ApiKey/set` for this account). The recovery
+    /// administrator itself has none: it signs in with its password.
+    pub async fn api_key(&self) -> &str {
+        self.api_key
+            .get_or_init(|| async {
+                let body = json!({
+                    "using": ["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap:registry"],
+                    "methodCalls": [["x:ApiKey/set", {
+                        "accountId": self.id_string(),
+                        "create": {"k": {"description": "tests"}}
+                    }, "0"]]
+                });
+                let answer: serde_json::Value = reqwest::Client::builder()
+                    .danger_accept_invalid_certs(true)
+                    .timeout(Duration::from_secs(5))
+                    .build()
+                    .unwrap()
+                    .post(format!("https://127.0.0.1:{}/jmap", self.http_listener_port))
+                    .basic_auth(RECOVERY_ADMIN_NAME, Some(RECOVERY_ADMIN_SECRET))
+                    .body(body.to_string())
+                    .send()
+                    .await
+                    .unwrap()
+                    .json()
+                    .await
+                    .unwrap();
+                answer
+                    .pointer("/methodResponses/0/1/created/k/secret")
+                    .and_then(|secret| secret.as_str())
+                    .unwrap_or_else(|| panic!("No API key made for {}: {answer}", self.name))
+                    .to_string()
+            })
+            .await
+    }
+
+    /// Whether this is the recovery administrator, which signs in with its
+    /// password everywhere.
+    pub fn is_recovery_admin(&self) -> bool {
+        self.name == RECOVERY_ADMIN_NAME
     }
 
     pub fn emails(&self) -> &'static [&'static str] {
