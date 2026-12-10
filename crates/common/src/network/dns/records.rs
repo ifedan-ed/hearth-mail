@@ -22,7 +22,6 @@ use registry::schema::{
 use reqwest::Url;
 use sha2::{Digest, Sha256};
 use store::registry::RegistryQuery;
-use trc::AddContext;
 use types::id::Id;
 use x509_parser::parse_x509_certificate;
 

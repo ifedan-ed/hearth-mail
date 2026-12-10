@@ -645,7 +645,8 @@ impl AccessToken {
     /// Hearth Mail: whether this token may put an uploaded blob into
     /// `account_id` (`POST /jmap/upload/{accountId}/`, and the same rule as
     /// the `Blob/upload` and `Blob/copy` methods ask for): the account is the
-    /// token's own, a group it belongs to now, or reached by impersonation.
+    /// token's own or a group it belongs to now (impersonation counts only
+    /// for the recovery administrator, `is_mail_barred`).
     ///
     /// A share or a lock delegation is not enough, at any level of rights:
     /// an upload is a temporary blob that only the account's members can read
@@ -1360,8 +1361,10 @@ mod upload_rule_tests {
     }
 
     #[test]
-    fn impersonation_may_upload_anywhere() {
-        // Administrators acting for an account, as every JMAP method allows
-        assert!(token(&[], &[], &[], true).may_upload_to(OTHER));
+    fn impersonation_uploads_nowhere_else() {
+        // Every mailbox is reached through Hearth: an administrator's
+        // Impersonate doesn't open another account's mail (is_mail_barred);
+        // only the recovery administrator's token is not barred
+        assert!(!token(&[], &[], &[], true).may_upload_to(OTHER));
     }
 }

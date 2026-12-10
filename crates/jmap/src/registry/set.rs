@@ -34,8 +34,6 @@ use common::{
     Server, auth::AccessToken, cache::invalidate::CacheInvalidationBuilder,
     expr::if_block::BootstrapExprExt, ipc::CacheInvalidation,
 };
-use directory::core::secret::{hash_secret, is_password_hash};
-use http_proto::HttpSessionData;
 use jmap_proto::{
     error::set::{SetError, SetErrorType},
     method::set::{SetRequest, SetResponse, SettingsReload},
@@ -81,7 +79,6 @@ pub trait RegistrySet: Sync + Send {
         object_type: ObjectType,
         request: SetRequest<'_, Registry>,
         access_token: &AccessToken,
-        session: &HttpSessionData,
     ) -> impl Future<Output = trc::Result<SetResponse<Registry>>> + Send;
 
     fn registry_set_from(
@@ -89,7 +86,6 @@ pub trait RegistrySet: Sync + Send {
         object_type: ObjectType,
         request: SetRequest<'_, Registry>,
         access_token: &AccessToken,
-        session: &HttpSessionData,
         origin: SetOrigin,
     ) -> impl Future<Output = trc::Result<SetResponse<Registry>>> + Send;
 }
@@ -121,13 +117,11 @@ impl RegistrySet for Server {
         object_type: ObjectType,
         request: SetRequest<'_, Registry>,
         access_token: &AccessToken,
-        session: &HttpSessionData,
     ) -> trc::Result<SetResponse<Registry>> {
         Box::pin(self.registry_set_from(
             object_type,
             request,
             access_token,
-            session,
             SetOrigin::Jmap,
         ))
         .await
@@ -138,7 +132,6 @@ impl RegistrySet for Server {
         object_type: ObjectType,
         mut request: SetRequest<'_, Registry>,
         access_token: &AccessToken,
-        session: &HttpSessionData,
         origin: SetOrigin,
     ) -> trc::Result<SetResponse<Registry>> {
         // Initial assertions
@@ -199,7 +192,6 @@ impl RegistrySet for Server {
         let mut set = RegistrySetResponse {
             access_token,
             server: self,
-            remote_ip: session.remote_ip,
             account_id: request.account_id.document_id(),
             object_type,
             response,

@@ -48,6 +48,7 @@ use crate::{
     utils::{
         http::HttpRequest,
         imap::{ImapConnection, Type},
+        jmap::JmapUtils,
         server::{TestServer, TestServerBuilder},
     },
 };
@@ -62,7 +63,7 @@ use directory::Credentials;
 use hearth_mail_features::audit::Via;
 use registry::schema::{
     enums::Permission,
-    prelude::ObjectType,
+    prelude::{ObjectType, Property},
     structs::{self, Expression, Imap, MtaStageAuth},
 };
 use reqwest::Method;
@@ -913,7 +914,7 @@ pub async fn hearth_auth_tests() {
                 }),
                 ..Default::default()
             },
-            &[registry::schema::prelude::Property::AuthBanRate],
+            &[Property::AuthBanRate],
         )
         .await;
     admin.reload_settings().await;

@@ -42,7 +42,7 @@ use activesync_proto::{
     items::{self, BodyPreference, BodyType, Context, Omitted},
     wbxml::{Element, Tag, codepages::airsync as sync},
 };
-use dav_client::{Collection, CollectionKind, Components, Condition, DavClient, DavError, Url};
+use dav_client::{Collection, CollectionKind, Condition, DavClient, DavError, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -723,6 +723,7 @@ pub async fn estimate(client: &DavClient, href: &str, folder: &DavFolder) -> Opt
 #[cfg(test)]
 mod tests {
     use super::*;
+    use dav_client::Components;
 
     #[test]
     fn folder_ids_are_short_and_stable() {

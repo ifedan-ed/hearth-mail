@@ -17,7 +17,7 @@ use ahash::AHashSet;
 use common::{
     config::smtp::session::{Milter, MilterVersion, Stage},
     expr::if_block::IfBlock,
-    manager::application::Resource,
+    manager::resource::Resource,
 };
 use http_proto::{ToHttpResponse, request::fetch_body};
 use hyper::{body, server::conn::http1, service::service_fn};
