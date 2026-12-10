@@ -52,26 +52,8 @@ jobs:
           rustup component add rustfmt clippy
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: Swatinem/rust-cache@v2
-      # TEMPORARY (branch remove-standalone): the lock and the formatting are
-      # put right here and handed back as patches, so the later steps still
-      # run; reverted before the branch is merged
-      - name: Lock and formatting, as patches
-        continue-on-error: true
-        run: |
-          mkdir -p /tmp/patches
-          cargo metadata --locked --format-version 1 >/dev/null || cargo update --workspace
-          git diff Cargo.lock > /tmp/patches/lock.patch || true
-          cargo fmt --all
-          git diff -- . ':(exclude)Cargo.lock' > /tmp/patches/fmt.patch || true
-          ls -la /tmp/patches
-      - uses: actions/upload-artifact@v4
-        with:
-          name: patches
-          path: /tmp/patches
-          retention-days: 3
-      - name: The workspace builds (TEMPORARY)
-        continue-on-error: true
-        run: cargo check --workspace --tests --keep-going --features smtp/test_mode 2>&1 | grep -E -A14 '^(error|warning)' | head -6000
+      - name: Formatting
+        run: cargo fmt --all --check
       - name: The console schema
         run: |
           python3 tools/fork/expr-schema.py --check
@@ -96,7 +78,7 @@ jobs:
             args=""
             for package in $changed; do args="$args -p $package"; done
             # smtp's tests need its test_mode feature.
-            case " $changed " in *" smtp "*) args="$args --features smtp/test_mode" ;; esac
+            case " $changed " in *" smtp@"*) args="$args --features smtp/test_mode" ;; esac
             cargo test $args --locked
           fi
 

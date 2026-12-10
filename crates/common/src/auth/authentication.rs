@@ -247,8 +247,10 @@ impl Server {
         {
             // Find credential by credential_id
             let mut authenticated = false;
-            for credential in
-                account.credentials.iter().filter_map(|credential| match credential {
+            for credential in account
+                .credentials
+                .iter()
+                .filter_map(|credential| match credential {
                     Credential::ApiKey(key) => Some(key),
                     _ => None,
                 })

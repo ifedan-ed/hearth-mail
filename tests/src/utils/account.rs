@@ -159,7 +159,10 @@ impl Account {
                     .timeout(Duration::from_secs(5))
                     .build()
                     .unwrap()
-                    .post(format!("https://127.0.0.1:{}/jmap", self.http_listener_port))
+                    .post(format!(
+                        "https://127.0.0.1:{}/jmap",
+                        self.http_listener_port
+                    ))
                     .basic_auth(RECOVERY_ADMIN_NAME, Some(RECOVERY_ADMIN_SECRET))
                     .body(body.to_string())
                     .send()

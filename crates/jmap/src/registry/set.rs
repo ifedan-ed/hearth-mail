@@ -118,13 +118,7 @@ impl RegistrySet for Server {
         request: SetRequest<'_, Registry>,
         access_token: &AccessToken,
     ) -> trc::Result<SetResponse<Registry>> {
-        Box::pin(self.registry_set_from(
-            object_type,
-            request,
-            access_token,
-            SetOrigin::Jmap,
-        ))
-        .await
+        Box::pin(self.registry_set_from(object_type, request, access_token, SetOrigin::Jmap)).await
     }
 
     async fn registry_set_from(
@@ -1084,9 +1078,7 @@ impl RegistrySet for Server {
                 spam_sample_set(set).await.map(|set| set.into_response())
             }
 
-            ObjectType::AccountSettings
-            | ObjectType::ApiKey
-             => Box::pin(account_set(set))
+            ObjectType::AccountSettings | ObjectType::ApiKey => Box::pin(account_set(set))
                 .await
                 .map(|set| set.into_response()),
 

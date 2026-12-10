@@ -380,9 +380,9 @@ impl RegistryGet for Server {
                 .await
                 .map(|get| get.into_response()),
             ObjectType::Bootstrap => bootstrap_get(get).await.map(|get| get.into_response()),
-            ObjectType::AccountSettings
-            | ObjectType::ApiKey
-             => account_get(get).await.map(|get| get.into_response()),
+            ObjectType::AccountSettings | ObjectType::ApiKey => {
+                account_get(get).await.map(|get| get.into_response())
+            }
             ObjectType::Action => Ok(get.not_found_any().into_response()),
             // Hearth Mail: undelete (UD-7, UD-13)
             ObjectType::ArchivedItem => crate::hearth_mail::undelete::get(get)

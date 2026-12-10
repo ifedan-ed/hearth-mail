@@ -273,10 +273,7 @@ impl CacheInvalidationBuilder {
 
 impl Server {
     pub async fn invalidate_caches(&self, changes: CacheInvalidationBuilder) -> trc::Result<()> {
-        let CacheInvalidationBuilder {
-            changes,
-            push_ends,
-        } = changes;
+        let CacheInvalidationBuilder { changes, push_ends } = changes;
         let result = self.invalidate_cached(changes).await;
 
         // Hearth Mail: a failure above may leave an old token cached for

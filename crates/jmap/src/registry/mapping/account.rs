@@ -19,11 +19,7 @@ use crate::{
 };
 use common::{
     Server,
-    auth::{
-        AccessToken, Permissions,
-        credential::ApiKey,
-        permissions::BuildPermissions,
-    },
+    auth::{AccessToken, Permissions, credential::ApiKey, permissions::BuildPermissions},
     cache::invalidate::CacheInvalidationBuilder,
     ipc::CacheInvalidation,
     storage::encryption::{EncryptionMethod, parse_public_key},
@@ -44,11 +40,9 @@ use registry::{
     types::{datetime::UTCDateTime, id::ObjectId},
 };
 use std::str::FromStr;
-use store::{
-    registry::{
-        RegistryFilterOp,
-        write::{RegistryWrite, RegistryWriteResult},
-    },
+use store::registry::{
+    RegistryFilterOp,
+    write::{RegistryWrite, RegistryWriteResult},
 };
 use trc::AddContext;
 use types::id::Id;
@@ -298,9 +292,8 @@ pub(crate) async fn account_set(
                             // Paranoid check, this is verified in the patch implementation
                             set.response.not_updated.append(
                                 id,
-                                SetError::forbidden().with_description(
-                                    "Cannot change the value of an API key.",
-                                ),
+                                SetError::forbidden()
+                                    .with_description("Cannot change the value of an API key."),
                             );
                             continue 'outer;
                         }
@@ -326,15 +319,9 @@ pub(crate) async fn account_set(
 
             // Process deletions
             for id in set.destroy.drain(..) {
-                if let Some(idx) = account
-                    .credentials
-                    .0
-                    .inner
-                    .iter_mut()
-                    .position(|c| {
-                        matches!(c.value, Credential::ApiKey(_)) && c.value.credential_id() == id
-                    })
-                {
+                if let Some(idx) = account.credentials.0.inner.iter_mut().position(|c| {
+                    matches!(c.value, Credential::ApiKey(_)) && c.value.credential_id() == id
+                }) {
                     account.credentials.inner_mut().inner.remove(idx);
                     set.response.destroyed.push(id);
                 } else {
@@ -465,8 +452,7 @@ pub(crate) async fn account_get(
 
             for credential in account.credentials {
                 match credential {
-                    Credential::ApiKey(pass) if ids.contains(&pass.credential_id) =>
-                    {
+                    Credential::ApiKey(pass) if ids.contains(&pass.credential_id) => {
                         let id = pass.credential_id;
                         let mut credential = pass.into_value();
                         credential

@@ -540,7 +540,10 @@ async fn create_admin(
             Key::Property(Property::Username),
             JmapValue::Str(format!("admin@{domain_name}").into()),
         ),
-        (Key::Property(Property::Secret), JmapValue::Str(key.build().into())),
+        (
+            Key::Property(Property::Secret),
+            JmapValue::Str(key.build().into()),
+        ),
     ])))
 }
 
