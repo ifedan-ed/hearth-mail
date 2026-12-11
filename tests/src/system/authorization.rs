@@ -330,8 +330,8 @@ pub async fn test(test: &mut TestServer) {
         }
     }
 
-    // Admin should see all objects
-    for object_type in [ObjectType::PublicKey, ObjectType::MaskedEmail] {
+    // Admin should see all public keys (settings, not mail)
+    for object_type in [ObjectType::PublicKey] {
         let objects = admin
             .registry_query(object_type, Vec::<(&str, &str)>::new(), Vec::<&str>::new())
             .await
@@ -354,6 +354,33 @@ pub async fn test(test: &mut TestServer) {
             .collect::<Vec<_>>();
         assert_eq!(objects, vec![john_ids[&object_type]]);
     }
+
+    // Masked addresses are mail: an administrator reaches no other
+    // account's (impersonation doesn't open them), only its own
+    assert_eq!(
+        admin
+            .registry_query(
+                ObjectType::MaskedEmail,
+                Vec::<(&str, &str)>::new(),
+                Vec::<&str>::new(),
+            )
+            .await
+            .object_ids()
+            .count(),
+        0
+    );
+    assert_eq!(
+        admin
+            .registry_query(
+                ObjectType::MaskedEmail,
+                [(Property::AccountId, john.id().to_string())],
+                Vec::<&str>::new(),
+            )
+            .await
+            .method_response()
+            .text_field("type"),
+        "forbidden"
+    );
 
     // Hearth Mail: an administrator holding fewer permissions than an account used
     // to be able to change it (its password too) or delete it; permissions
