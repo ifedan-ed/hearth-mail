@@ -47,7 +47,9 @@ pub async fn test(test: &TestServer) {
         (&mut john_client, john.id(), "john"),
         (&mut jane_client, jane.id(), "jane"),
         (&mut bill_client, bill.id(), "bill"),
-        (&mut admin.jmap_client().await, sales.id(), "sales"),
+        // Hearth Mail: into the group's mailbox, as only the recovery
+        // administrator may (nobody in it signs in here)
+        (&mut admin.recovery_jmap_client().await, sales.id(), "sales"),
     ] {
         let user_name = client.session().username().to_string();
         let mut ids = Vec::with_capacity(2);

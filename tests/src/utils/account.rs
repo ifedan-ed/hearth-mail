@@ -350,6 +350,24 @@ impl Account {
         imap
     }
 
+    /// Hearth Mail: a JMAP client signed in as the recovery administrator,
+    /// on this account's listener, with this account as its default. The
+    /// only sign-in that reaches other accounts' mail (an administrator's
+    /// own reaches its own mail only: every mailbox goes through Hearth),
+    /// for the suites that file mail into several accounts at once.
+    pub async fn recovery_jmap_client(&self) -> Client {
+        let mut client = Client::new()
+            .credentials(Credentials::basic(RECOVERY_ADMIN_NAME, RECOVERY_ADMIN_SECRET))
+            .timeout(Duration::from_secs(3600))
+            .accept_invalid_certs(true)
+            .follow_redirects(["127.0.0.1"])
+            .connect(&format!("https://127.0.0.1:{}", self.http_listener_port))
+            .await
+            .unwrap();
+        client.set_default_account_id(self.id_string());
+        client
+    }
+
     pub async fn jmap_client(&self) -> Client {
         let mut client = Client::new()
             .credentials(Credentials::basic(self.name(), self.secret()))

@@ -87,8 +87,10 @@ async fn test_scan_limit(test: &TestServer) {
 
 async fn test_single_thread(test_server: &TestServer) {
     println!("Running Email Merge Threads tests...");
+    // Hearth Mail: into six accounts, as only the recovery administrator
+    // may (an administrator's own sign-in reaches its own mail only)
     let account = test_server.account("admin@example.com");
-    let mut client = account.jmap_client().await;
+    let mut client = account.recovery_jmap_client().await;
 
     let mut account_ids = Vec::new();
     for name in [
