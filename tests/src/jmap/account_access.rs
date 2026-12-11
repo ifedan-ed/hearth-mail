@@ -763,8 +763,7 @@ async fn set_member(admin: &Account, person: &Account, group: &Account, member: 
 /// `by`, the account itself or a member of it, files a message into the
 /// account's Inbox.
 async fn import_into(by: &Account, account: &Account, subject: &str) {
-    by
-        .jmap_client()
+    by.jmap_client()
         .await
         .set_default_account_id(account.id_string())
         .email_import(
