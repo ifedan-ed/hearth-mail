@@ -696,10 +696,10 @@ pub async fn test(test: &mut TestServer) {
     let outside = s_user.upload_blob(b"server-level secret 7781").await;
     let inside = p_user.upload_blob(b"tenant P attachment 7781").await;
     for (who, blob, what) in [
-        (&p_admin, &outside, "a tenant's administrator, outside the tenant"),
-        (&p_admin, &inside, "a tenant's administrator, inside the tenant"),
-        (&admin, &outside, "the server's administrator, a server-level blob"),
-        (&admin, &inside, "the server's administrator, a tenant's blob"),
+        (&p_admin, &outside, "tenant administrator, outside"),
+        (&p_admin, &inside, "tenant administrator, inside"),
+        (&admin, &outside, "server administrator, outside"),
+        (&admin, &inside, "server administrator, inside"),
     ] {
         let response = who.download_any_blob(blob).await;
         assert_eq!(

@@ -357,7 +357,10 @@ impl Account {
     /// for the suites that file mail into several accounts at once.
     pub async fn recovery_jmap_client(&self) -> Client {
         let mut client = Client::new()
-            .credentials(Credentials::basic(RECOVERY_ADMIN_NAME, RECOVERY_ADMIN_SECRET))
+            .credentials(Credentials::basic(
+                RECOVERY_ADMIN_NAME,
+                RECOVERY_ADMIN_SECRET,
+            ))
             .timeout(Duration::from_secs(3600))
             .accept_invalid_certs(true)
             .follow_redirects(["127.0.0.1"])
