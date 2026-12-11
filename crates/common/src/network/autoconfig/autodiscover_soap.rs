@@ -17,7 +17,7 @@
 //! (MS-OXWSADISC 3.1.4.4), so ActiveSync clients learn the address from
 //! the POX or JSON dialect. Only domains this server serves get settings.
 
-use crate::{Server, manager::application::Resource};
+use crate::{Server, manager::resource::Resource};
 use quick_xml::{NsReader, XmlVersion, escape::escape, events::Event, name::ResolveResult};
 use registry::schema::{enums::ServiceProtocol, structs::Service};
 use std::fmt::Write;

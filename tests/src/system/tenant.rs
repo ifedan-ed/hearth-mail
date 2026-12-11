@@ -684,8 +684,9 @@ pub async fn test(test: &mut TestServer) {
         "test 10"
     );
 
-    // A tenant administrator's FetchAnyBlob reaches its own tenant's blobs
-    // only: a superuser-class blob id names a blob by its hash alone
+    // FetchAnyBlob reaches no mail blob, inside a tenant or outside it, for
+    // a tenant's administrator or the server's: every mailbox is reached
+    // through Hearth (is_mail_barred). The tenant role still holds it
     assert!(
         test.permissions_of(p_admin.id())
             .await
@@ -694,18 +695,20 @@ pub async fn test(test: &mut TestServer) {
     );
     let outside = s_user.upload_blob(b"server-level secret 7781").await;
     let inside = p_user.upload_blob(b"tenant P attachment 7781").await;
-    for (blob, expected, what) in [(&outside, 404, "outside"), (&inside, 200, "inside")] {
-        let response = p_admin.download_any_blob(blob).await;
+    for (who, blob, what) in [
+        (&p_admin, &outside, "tenant administrator, outside"),
+        (&p_admin, &inside, "tenant administrator, inside"),
+        (&admin, &outside, "server administrator, outside"),
+        (&admin, &inside, "server administrator, inside"),
+    ] {
+        let response = who.download_any_blob(blob).await;
         assert_eq!(
             response.status,
-            expected,
-            "FetchAnyBlob, a blob {what} the tenant: {}",
+            404,
+            "FetchAnyBlob, {what}: {}",
             String::from_utf8_lossy(&response.body)
         );
     }
-    // Server-level administrators keep reaching every blob
-    assert_eq!(admin.download_any_blob(&outside).await.status, 200);
-    assert_eq!(admin.download_any_blob(&inside).await.status, 200);
 
     // Hearth Mail: nobody uploads into an account across a tenant's edge,
     // its administrator included (impersonation stops at the tenant)
@@ -1033,8 +1036,10 @@ pub async fn test(test: &mut TestServer) {
             .is_empty(),
         "MT-5"
     );
-    // The recipient's tenant administrator downloads the queued message by
-    // the blob id the queue gives it; another tenant's can't
+    // Hearth Mail: a queued message is mail, which no administrator's own
+    // sign-in reaches (every mailbox through Hearth): the recipient's
+    // tenant administrator doesn't download it by the queue's blob id
+    // either, and another tenant's can't
     let blob_id = d_admin
         .registry_get_many(ObjectType::QueuedMessage, queued.clone())
         .await
@@ -1042,7 +1047,7 @@ pub async fn test(test: &mut TestServer) {
         .as_str()
         .unwrap()
         .to_string();
-    for (account, expected) in [(&d_admin, 200), (&t_admin, 404)] {
+    for (account, expected) in [(&d_admin, 404), (&t_admin, 404)] {
         let response = account
             .http_get_raw(
                 &format!(

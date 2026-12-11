@@ -20,10 +20,7 @@ pub mod list;
 
 impl<T: SessionStream> Session<T> {
     pub async fn handle_capa(&mut self) -> trc::Result<()> {
-        let mechanisms = if self.stream.is_tls() {
-            vec![Mechanism::Plain, Mechanism::OAuthBearer, Mechanism::XOauth2]
-        } else if self.server.core.imap.allow_plain_auth {
-            // Hearth Mail: bearer tokens are only offered over TLS
+        let mechanisms = if self.stream.is_tls() || self.server.core.imap.allow_plain_auth {
             vec![Mechanism::Plain]
         } else {
             // Hearth Mail: no mechanism is offered where none would be accepted

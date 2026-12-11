@@ -106,9 +106,6 @@ impl Response<'_> {
                         GetResponseMethod::SecurityAcceptance(response) => {
                             response.eval_jptr(path, &mut results)
                         }
-                        GetResponseMethod::Passkey(response) => {
-                            response.eval_jptr(path, &mut results)
-                        }
                         GetResponseMethod::DeliverabilityReport(response) => {
                             response.eval_jptr(path, &mut results)
                         }
@@ -143,9 +140,6 @@ impl Response<'_> {
                             response.eval_jptr(path, &mut results)
                         }
                         GetResponseMethod::SharingPolicy(response) => {
-                            response.eval_jptr(path, &mut results)
-                        }
-                        GetResponseMethod::FrontEnds(response) => {
                             response.eval_jptr(path, &mut results)
                         }
                         GetResponseMethod::Principal(response) => {

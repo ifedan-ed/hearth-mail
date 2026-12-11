@@ -73,26 +73,16 @@ services:
       # The mail host name: EHLO, the default certificate name, the node.
       HEARTH_MAIL_HOSTNAME: ${HEARTH_MAIL_HOSTNAME:?set HEARTH_MAIL_HOSTNAME in .env}
       HEARTH_MAIL_PUBLIC_URL: ${HEARTH_MAIL_PUBLIC_URL:?set HEARTH_MAIL_PUBLIC_URL in .env}
-      HEARTH_MAIL_ADMIN_URL: ${HEARTH_MAIL_ADMIN_URL:-}
-      # Who signs the admin console in: "own" (this server's sign-in page)
-      # or "hearth" (with docker-compose.hearth.yml; README, "The admin
-      # console's sign-in").
-      HEARTH_MAIL_CONSOLE_SIGNIN: ${HEARTH_MAIL_CONSOLE_SIGNIN:?set HEARTH_MAIL_CONSOLE_SIGNIN in .env (own or hearth)}
-      # "all" lets JMAP and the API take passwords too (webmail and tools
-      # that can't use OAuth); unset, they take tokens only.
-      HEARTH_MAIL_HTTP_BASIC_AUTH: ${HEARTH_MAIL_HTTP_BASIC_AUTH:-}
-      # Optional: the channel to Hearth, for a server that belongs to a
-      # Hearth installation (README, "The channel to Hearth"). Both lines
-      # or neither; the URL is Hearth's internal listener on a network the
-      # two share, never a public address.
-      # HEARTH_MAIL_HEARTH_URL: http://hearth:8081
-      # HEARTH_MAIL_HEARTH_KEY_FILE: /run/secrets/hearth-key
+      # The channel to Hearth, which signs every mailbox in (README, "The
+      # channel to Hearth"): Hearth's internal listener on the network the
+      # two share, never a public address, and the key both sides hold
+      HEARTH_MAIL_HEARTH_URL: ${HEARTH_MAIL_HEARTH_URL:?set HEARTH_MAIL_HEARTH_URL in .env, e.g. http://hearth:8081}
+      HEARTH_MAIL_HEARTH_KEY_FILE: /run/secrets/hearth-key
     volumes:
       - ./etc:/etc/hearth-mail
       - ./data:/var/lib/hearth-mail
-      # The channel's key, with the two settings above (the same key as
-      # Hearth's MAIL_SERVICE_KEY_FILE):
-      # - ./secrets/hearth-key:/run/secrets/hearth-key:ro
+      # The channel's key (the same key as Hearth's MAIL_SERVICE_KEY_FILE)
+      - ./secrets/hearth-key:/run/secrets/hearth-key:ro
     ports:
       - "${HEARTH_MAIL_BIND:-0.0.0.0}:${HEARTH_MAIL_PORT_SMTP:-25}:25"
       - "${HEARTH_MAIL_BIND:-0.0.0.0}:${HEARTH_MAIL_PORT_SUBMISSIONS:-465}:465"
@@ -111,7 +101,7 @@ services:
     security_opt: [no-new-privileges:true]
     mem_limit: 3g
     pids_limit: 512
-    networks: [default, dns]
+    networks: [default, dns, hearth]
 
 
 volumes:
@@ -127,3 +117,8 @@ networks:
     ipam:
       config:
         - subnet: "${HEARTH_MAIL_DNS_SUBNET:-172.30.53.0/24}"
+  # The network Hearth's own compose project made: the channel and the DAV
+  # bridge, nothing else.
+  hearth:
+    external: true
+    name: ${HEARTH_MAIL_HEARTH_NETWORK:?set HEARTH_MAIL_HEARTH_NETWORK in .env, the Docker network Hearth is on}

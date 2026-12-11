@@ -61,11 +61,9 @@ const MAX_PROMPT_TAGS: usize = 40;
 /// Objects that aren't settings: queue items, reports, logs, credentials
 /// and the like, which have views and rules of their own.
 const NOT_SETTINGS: &[ObjectType] = &[
-    ObjectType::AccountPassword,
     ObjectType::AccountSettings,
     ObjectType::Action,
     ObjectType::ApiKey,
-    ObjectType::AppPassword,
     ObjectType::ArchivedItem,
     ObjectType::ArfExternalReport,
     ObjectType::Bootstrap,
@@ -782,12 +780,7 @@ mod tests {
         assert!(!enabled.secret);
         assert!(!enabled.description.is_empty());
         // EX-9: a secret, and an object with a secret inside one variant
-        assert!(
-            schema
-                .property("x:AccountPassword", "secret")
-                .unwrap()
-                .secret
-        );
+        assert!(schema.property("x:ApiKey", "secret").unwrap().secret);
         assert!(
             schema
                 .property("x:AcmeProvider", "accountKey")

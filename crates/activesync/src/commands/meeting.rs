@@ -13,15 +13,11 @@
 //! Nextcloud file an invitation from one of their own people themselves),
 //! that copy is the one answered: [`store_answer`].
 //!
-//! Who tells the organizer is `HEARTH_MAIL_DAV_SCHEDULING`
-//! ([`common::dav_bridge::Scheduling`]). With `server` the cloud does, on seeing
-//! the answer written, and nothing is sent from here. With `client`, in
-//! 16.x and when the device asks (`SendResponse`), the server sends the
-//! iTIP REPLY (RFC 5546) itself; in 14.1 the device sends its own, as the
-//! specification has it. An invitation answered from the mail goes to
-//! Deleted Items, as Exchange does.
+//! Hearth tells the organizer, on seeing the answer written; nothing is
+//! sent from here (a second iTIP REPLY would reach the organizer too). An
+//! invitation answered from the mail goes to Deleted Items, as Exchange
+//! does.
 
-use super::send;
 use crate::{
     Ctx, Reply,
     dav::DavFolder,
@@ -33,7 +29,6 @@ use activesync_proto::{
     items::{Context, meeting},
     wbxml::{Element, codepages::meetingresponse as mr},
 };
-use common::dav_bridge::{DavSettings, Scheduling};
 use dav_client::{CollectionKind, Condition, DavClient, DavError, Resource, Url};
 use jmap::blob::download::BlobDownload;
 use serde_json::json;
@@ -189,34 +184,10 @@ async fn respond_one(ctx: &Ctx<'_>, item: &Element) -> Result<(&'static str, Opt
         calendar_id = Some(id);
     }
 
-    // The answer to the organizer, when it is this server's to send.
-    let scheduling = DavSettings::get().map(|settings| settings.scheduling);
-    if scheduling.is_some_and(|scheduling| {
-        bridge_sends_reply(
-            scheduling,
-            ctx.version.is_16(),
-            item.child(mr::SEND_RESPONSE).is_some(),
-        )
-    }) {
-        let reply = meeting::reply(&invitation, response, instance, None, &conv)
-            .map_err(|err| Error::Internal(err.to_string()))?;
-        if let Some(mime) = reply_message(&reply, addresses.first(), response) {
-            send::submit_message(ctx, &mime, true).await?;
-        }
-    }
-
     if from_mail {
         move_to_trash(ctx, folder_id, request_id).await?;
     }
     Ok((status::OK, calendar_id))
-}
-
-/// Whether this server sends the iTIP REPLY for an answer. Never when the
-/// cloud schedules: it sends one REPLY on seeing the answer written, and a
-/// second from here would reach the organizer too. Otherwise only for a
-/// 16.x device that asked: a 14.1 device sends its own.
-fn bridge_sends_reply(scheduling: Scheduling, is_16: bool, asked: bool) -> bool {
-    scheduling == Scheduling::Client && is_16 && asked
 }
 
 /// The name the bridge gives an answered invitation that the calendar
@@ -379,50 +350,6 @@ fn find_calendar_part(part: &serde_json::Value) -> Option<&str> {
         .find_map(find_calendar_part)
 }
 
-/// The organizer's address in an iTIP text.
-fn organizer(itip: &str) -> Option<String> {
-    itip.lines()
-        .find(|line| line.to_ascii_uppercase().starts_with("ORGANIZER"))
-        .and_then(|line| {
-            let lower = line.to_ascii_lowercase();
-            let at = lower.find("mailto:")?;
-            Some(line[at + 7..].trim().to_string())
-        })
-}
-
-/// A mail carrying an iTIP REPLY to the organizer.
-fn reply_message(
-    reply: &str,
-    from: Option<&String>,
-    response: meeting::Response,
-) -> Option<Vec<u8>> {
-    let to = organizer(reply)?;
-    let from = from?.clone();
-    let summary = reply
-        .lines()
-        .find_map(|line| line.strip_prefix("SUMMARY:"))
-        .unwrap_or("Meeting")
-        .trim()
-        .to_string();
-    let verb = match response {
-        meeting::Response::Accepted => "Accepted",
-        meeting::Response::Tentative => "Tentative",
-        meeting::Response::Declined => "Declined",
-    };
-    mail_builder::MessageBuilder::new()
-        .from(from)
-        .to(to)
-        .subject(format!("{verb}: {summary}"))
-        .text_body(format!("{verb}: {summary}"))
-        .attachment(
-            "text/calendar; method=REPLY; charset=utf-8",
-            "invite.ics",
-            reply.as_bytes().to_vec(),
-        )
-        .write_to_vec()
-        .ok()
-}
-
 async fn move_to_trash(ctx: &Ctx<'_>, folder_id: &str, email_id: &str) -> Result<()> {
     let (Some(mailbox), Some(trash)) = (
         folders::mailbox_of(folder_id),
@@ -458,28 +385,12 @@ mod tests {
     use dav_client::{Credentials, Limits};
 
     #[test]
-    fn organizer_and_calendar_part() {
-        assert_eq!(
-            organizer("BEGIN:VEVENT\r\nORGANIZER;CN=Ann:mailto:ann@example.org\r\n").as_deref(),
-            Some("ann@example.org")
-        );
+    fn calendar_part() {
         let structure = json!({ "type": "multipart/mixed", "subParts": [
             { "type": "text/plain", "blobId": "a" },
             { "type": "multipart/alternative", "subParts": [{ "type": "text/calendar", "blobId": "c" }] }
         ]});
         assert_eq!(find_calendar_part(&structure), Some("c"));
-    }
-
-    #[test]
-    fn only_a_cloud_that_does_not_schedule_gets_the_bridges_reply() {
-        // The cloud schedules: never, whatever the device asks.
-        for (is_16, asked) in [(true, true), (true, false), (false, true), (false, false)] {
-            assert!(!bridge_sends_reply(Scheduling::Server, is_16, asked));
-        }
-        // The cloud only stores: for a 16.x device that asked.
-        assert!(bridge_sends_reply(Scheduling::Client, true, true));
-        assert!(!bridge_sends_reply(Scheduling::Client, true, false));
-        assert!(!bridge_sends_reply(Scheduling::Client, false, true));
     }
 
     const UID: &str = "team-sync@example.org";

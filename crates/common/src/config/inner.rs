@@ -18,7 +18,6 @@ use crate::{
             resolver::{Policy, Tlsa},
         },
     },
-    manager::application::WebApplications,
     network::security::BlockedIps,
 };
 use ahash::{AHashMap, AHashSet};
@@ -59,10 +58,6 @@ impl Data {
             panic!("Invalid system time, panicking to avoid data corruption");
         }
 
-        // Initialize apps
-        let applications = WebApplications::new();
-        applications.reload(bp).await;
-
         let blocked_ips = BlockedIps::parse(bp).await;
         let lookup_stores = LookupStores::build(bp).await;
 
@@ -94,7 +89,6 @@ impl Data {
             queue_status: true.into(),
             settings_reload: Default::default(),
             store_health: Default::default(),
-            applications,
             logos: Default::default(),
             smtp_connectors: TlsConnectors::try_new().failed("Failed to build TLS connectors"),
             build_errors: Default::default(),
@@ -115,7 +109,6 @@ impl Caches {
                 (std::mem::size_of::<AccessTokenInner>() + 255) as u64,
             ),
             http_auth: Cache::new(cache.http_auth, (50 + std::mem::size_of::<u32>()) as u64),
-            hearth_checked: Default::default(),
             messages: Cache::new_single_shard(
                 cache.messages,
                 (std::mem::size_of::<u32>()
@@ -222,7 +215,6 @@ impl Default for Data {
             queue_status: true.into(),
             settings_reload: Default::default(),
             store_health: Default::default(),
-            applications: WebApplications::new(),
             logos: Default::default(),
             smtp_connectors: TlsConnectors::try_new().unwrap(),
             build_errors: Default::default(),

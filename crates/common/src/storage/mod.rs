@@ -7,7 +7,6 @@
  */
 
 use crate::Server;
-use directory::Directory;
 use registry::{
     schema::{
         enums::{StorageQuota, TenantStorageQuota},
@@ -15,7 +14,6 @@ use registry::{
     },
     types::EnumImpl,
 };
-use std::sync::Arc;
 use store::{BlobStore, InMemoryStore, RegistryStore, SearchStore, Store};
 
 pub mod archive;
@@ -74,16 +72,6 @@ impl Server {
     #[inline(always)]
     pub fn metrics_store(&self) -> &Store {
         &self.core.storage.metrics
-    }
-
-    #[inline(always)]
-    pub fn get_directory(&self, id: &u32) -> Option<&Arc<Directory>> {
-        self.core.storage.directories.get(id)
-    }
-
-    #[inline(always)]
-    pub fn get_default_directory(&self) -> Option<&Arc<Directory>> {
-        self.core.storage.directory.as_ref()
     }
 
     #[inline(always)]

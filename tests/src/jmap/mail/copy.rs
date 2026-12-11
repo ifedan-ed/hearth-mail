@@ -12,8 +12,10 @@ use types::id::Id;
 
 pub async fn test(test: &TestServer) {
     println!("Running Email Copy tests...");
+    // Hearth Mail: across two accounts, as only the recovery administrator
+    // may (an administrator's own sign-in reaches its own mail only)
     let account = test.account("admin@example.com");
-    let mut client = account.jmap_client().await;
+    let mut client = account.recovery_jmap_client().await;
 
     // Create a mailbox on account 1
     let ac1_mailbox_id = client

@@ -293,7 +293,7 @@ pub(crate) async fn query(mut req: RegistryQueryResponse<'_>) -> trc::Result<Que
     req.request
         .extract_parameters(req.server.core.jmap.query_max_results, None)?;
 
-    // ME-19: one account's masks, or every mask for a server-level
+    // ME-19: one account's masks, or every mask for the recovery
     // administrator who asks for no account in particular
     let data = &req.server.core.storage.data;
     let masks = match filter_account {
@@ -301,8 +301,11 @@ pub(crate) async fn query(mut req: RegistryQueryResponse<'_>) -> trc::Result<Que
             assert_can_manage(req.server, req.access_token, account.document_id()).await?;
             ops::of_account(data, req.server.registry(), account.document_id()).await?
         }
+        // Hearth Mail: only the recovery administrator lists every mask:
+        // impersonation reaches no other account's mail (is_mail_barred)
         None if req.access_token.tenant_id().is_none()
-            && req.access_token.has_permission(Permission::Impersonate) =>
+            && req.access_token.has_permission(Permission::Impersonate)
+            && !req.access_token.is_mail_barred() =>
         {
             ops::all(data, req.server.registry()).await?
         }

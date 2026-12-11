@@ -27,7 +27,6 @@ pub mod error;
 pub mod folders;
 pub mod jmap;
 pub mod mail;
-pub mod setup;
 pub mod state;
 
 use activesync_proto::{
@@ -283,36 +282,6 @@ fn basic_credentials(req: &HttpRequest) -> Option<(String, String)> {
     let decoded = String::from_utf8(STANDARD.decode(encoded.trim()).ok()?).ok()?;
     let (user, password) = decoded.split_once(':')?;
     Some((user.to_string(), password.to_string()))
-}
-
-/// The signed-in account's address and display name, from its first
-/// identity (for pages outside an ActiveSync request).
-pub async fn account_identity(
-    server: &Server,
-    token: &AccessToken,
-    session: &HttpSessionData,
-) -> trc::Result<(String, String)> {
-    let identity = jmap::run(
-        server,
-        token,
-        session,
-        &jmap::USING,
-        vec![jmap::Call::new("Identity/get", "i", serde_json::json!({}))],
-    )
-    .await
-    .ok()
-    .and_then(|answers| answers.get("i").ok().cloned())
-    .and_then(|identities| {
-        identities["list"]
-            .as_array()
-            .and_then(|l| l.first())
-            .cloned()
-    })
-    .unwrap_or_default();
-    Ok((
-        identity["email"].as_str().unwrap_or_default().to_string(),
-        identity["name"].as_str().unwrap_or_default().to_string(),
-    ))
 }
 
 fn header_str<'x>(req: &'x HttpRequest, name: &str) -> Option<&'x str> {

@@ -163,15 +163,6 @@ impl Server {
                 if domain.allow_relaying {
                     flags |= DOMAIN_FLAG_RELAY;
                 }
-                // Hearth Mail: SCIM-15, SCIM-58: the domain is open to SCIM, and SCIM is
-                // authoritative for its accounts
-                if domain.allow_scim_provisioning {
-                    flags |= crate::auth::DOMAIN_FLAG_SCIM;
-                }
-                // Hearth Mail: stored passwords are refused for mail programs
-                if domain.hearth_auth_only {
-                    flags |= crate::auth::DOMAIN_FLAG_HEARTH_AUTH_ONLY;
-                }
                 // Hearth Mail: MT-24: names a tenant hasn't proven it owns
                 if domain.unverified_names.contains(&domain.name) {
                     flags |= crate::auth::DOMAIN_FLAG_UNVERIFIED;
@@ -212,7 +203,6 @@ impl Server {
                         )
                         .collect(),
                     id: domain_id,
-                    id_directory: domain.directory_id.map(|id| id.document_id()),
                     id_tenant: domain.member_tenant_id.map(|id| id.document_id()),
                     catch_all: domain.catch_all_address.map(|s| s.into_boxed_str()),
                     sub_addressing_custom,

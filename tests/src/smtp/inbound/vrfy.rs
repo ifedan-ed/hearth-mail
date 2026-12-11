@@ -103,13 +103,16 @@ async fn vrfy_expn() {
         .cmd("VRFY john@foobar.org", "250 john@foobar.org")
         .await;
 
-    // Successful EXPN
+    // Successful EXPN: every member, one line each, in no promised order
+    // (the last line is "250 ", the others "250-")
     session
         .cmd("EXPN sales@foobar.org", "250")
         .await
-        .assert_contains("250-john@foobar.org")
-        .assert_contains("250-jane@foobar.org")
-        .assert_contains("250 bill@foobar.org");
+        .assert_contains("john@foobar.org")
+        .assert_contains("jane@foobar.org")
+        .assert_contains("bill@foobar.org")
+        .assert_count("250-", 2)
+        .assert_count("250 ", 1);
 
     // Non-existent VRFY
     session.cmd("VRFY robert", "550 5.1.2").await;

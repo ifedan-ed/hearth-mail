@@ -240,22 +240,25 @@ pub async fn hearth_password_tests() {
             .await;
     }
 
-    // App passwords named "Hearth", as Hearth's provisioning makes them,
-    // made by Ann and Eve themselves; their secrets are kept for the log
-    // check
+    // App passwords named "Hearth", as Hearth's provisioning made them
+    // before every sign-in went through Hearth, still stored on Ann's and
+    // Eve's accounts; their secrets are kept for the log check
     let mut app_secrets = Vec::new();
-    for person in [&ann, &eve] {
-        app_secrets.push(
-            person
-                .registry_create([structs::AppPassword {
-                    description: "Hearth".into(),
-                    ..Default::default()
-                }])
-                .await
-                .created(0)
-                .text_field("secret")
-                .to_string(),
-        );
+    for (person, number) in [(&ann, 7u64), (&eve, 8)] {
+        let secret = format!("old-hearth-app-password-{number}");
+        let hash = hash_secret(PasswordHashAlgorithm::Argon2id, secret.clone().into_bytes())
+            .await
+            .unwrap();
+        rewrite_credentials(&test, person.id(), |credentials| {
+            credentials.push(Credential::AppPassword(structs::SecondaryCredential {
+                credential_id: Id::new(number),
+                description: "Hearth".into(),
+                secret: hash,
+                ..Default::default()
+            }));
+        })
+        .await;
+        app_secrets.push(secret);
     }
     // The hashes those app passwords are stored as
     let app_hashes = [ann.id(), eve.id()];

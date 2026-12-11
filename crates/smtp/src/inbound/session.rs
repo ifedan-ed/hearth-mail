@@ -26,7 +26,7 @@ use trc::{NetworkEvent, SecurityEvent, SmtpEvent};
 
 use crate::core::{Session, State};
 
-use super::auth::{AUTH_BEARER, SaslToken};
+use super::auth::SaslToken;
 
 impl<T: SessionStream> Session<T> {
     /// Hearth Mail: TLS on this session, or between the sender and the relay
@@ -112,7 +112,7 @@ impl<T: SessionStream> Session<T> {
                                 mechanism,
                                 initial_response,
                             } => {
-                                // Hearth Mail: no bearer token mechanism on clear text
+                                // Hearth Mail: PLAIN and LOGIN only (inbound::auth)
                                 let auth = self.sasl_mechanisms().await;
                                 if auth == 0 {
                                     trc::event!(
@@ -142,15 +142,6 @@ impl<T: SessionStream> Session<T> {
                                         b"503 5.5.1 AUTH not permitted during a mail transaction.\r\n",
                                     )
                                     .await?;
-                                } else if mechanism & AUTH_BEARER != 0 && !self.stream.is_tls() {
-                                    trc::event!(
-                                        Smtp(SmtpEvent::AuthMechanismNotSupported),
-                                        SpanId = self.data.session_id,
-                                        Details = "Bearer tokens require TLS",
-                                    );
-
-                                    self.write(b"538 5.7.11 Bearer tokens require TLS.\r\n")
-                                        .await?;
                                 } else if let Some(mut token) =
                                     SaslToken::from_mechanism(mechanism & auth)
                                 {

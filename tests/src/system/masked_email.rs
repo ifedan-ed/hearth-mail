@@ -248,10 +248,15 @@ pub async fn test(test: &mut TestServer) {
         "forbidden",
         "test 11: another user"
     );
-    assert!(
-        admin.x_list_for(&alice).await.method_response()["list"]
-            .as_array()
-            .is_some_and(|list| !list.is_empty()),
+    // Hearth Mail: impersonation reaches no other account's mail, masks
+    // included (is_mail_barred)
+    assert_eq!(
+        admin
+            .x_list_for(&alice)
+            .await
+            .method_response()
+            .text_field("type"),
+        "forbidden",
         "test 11: server admin"
     );
     let t_id = admin
