@@ -5,23 +5,12 @@
  */
 
 //! Hearth Mail: what an install from before the rename carries over (SPEC.md
-//! §2.4). The web interface's OAuth client is retired rather than kept as an
-//! alias, and a trained spam filter moves to its new keys.
+//! §2.4): a trained spam filter moves to its new keys.
 
 use crate::utils::server::TestServerBuilder;
-use common::manager::{
-    SPAM_CLASSIFIER_KEY, SPAM_TRAINER_KEY, first_party::WEB_INTERFACE_CLIENT_ID,
-};
-use registry::{
-    schema::{
-        enums::CompressionAlgo,
-        prelude::{ObjectType, Property},
-        structs::{Application, OAuthClient},
-    },
-    types::map::Map,
-};
+use common::manager::{SPAM_CLASSIFIER_KEY, SPAM_TRAINER_KEY};
+use registry::schema::enums::CompressionAlgo;
 
-const OLD_CLIENT_ID: &str = "stalwart-webui";
 const OLD_TRAINER_KEY: &[u8] = b"STALWART_SPAM_TRAIN_DATA.lz4";
 const OLD_CLASSIFIER_KEY: &[u8] = b"STALWART_SPAM_CLASSIFIER_MODEL.lz4";
 /// The keys under inbuxa's name, until 2026-12-07.
@@ -30,51 +19,13 @@ const INBUXA_CLASSIFIER_KEY: &[u8] = b"INBUXA_SPAM_CLASSIFIER_MODEL.lz4";
 
 #[tokio::test(flavor = "multi_thread")]
 async fn renamed_identifiers() {
-    // The web interface registered under upstream's client id, and an
-    // application naming it. Disabled, so nothing is fetched for it.
     let test = TestServerBuilder::new("renamed_identifiers")
-        .await
-        .with_object(OAuthClient {
-            client_id: OLD_CLIENT_ID.to_string(),
-            redirect_uris: Map::new(vec!["https://127.0.0.1/admin/oauth/callback".to_string()]),
-            ..Default::default()
-        })
-        .await
-        .with_object(Application {
-            enabled: false,
-            description: "Web interface".to_string(),
-            resource_url: "https://127.0.0.1/webui.zip".to_string(),
-            url_prefix: Map::new(vec!["/admin".to_string()]),
-            oauth_client_id: Some(OLD_CLIENT_ID.to_string()),
-            ..Default::default()
-        })
         .await
         .disable_services()
         .build()
         .await;
 
     println!("Running renamed identifier tests...");
-    let registry = test.server.registry();
-    assert_eq!(
-        registry
-            .primary_key(
-                ObjectType::OAuthClient.into(),
-                Property::ClientId,
-                OLD_CLIENT_ID.as_bytes().to_vec(),
-            )
-            .await
-            .unwrap(),
-        None,
-        "the pre-rename web interface client is retired on start"
-    );
-    let applications = registry.list::<Application>().await.unwrap();
-    assert_eq!(applications.len(), 1);
-    assert_eq!(
-        applications[0].object.oauth_client_id.as_deref(),
-        Some(WEB_INTERFACE_CLIENT_ID),
-        "an application naming the old client moves to the new one"
-    );
-
     // A trained model under the pre-rename keys moves to the new ones.
     let blobs = test.server.blob_store();
     for (key, data) in [

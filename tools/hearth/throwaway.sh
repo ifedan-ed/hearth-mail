@@ -3,9 +3,13 @@
 #
 # A throwaway Hearth Mail instance for proving an image, never the live
 # server: its own Docker network, a fresh Postgres (the live server's
-# postgres:16-alpine digest), the server, and the admin console, on
-# 127.0.0.1 ports only. State lives in $HM_PROOF_DIR (default
-# /srv/hearth-mail-proof) and goes with `down`.
+# postgres:16-alpine digest), a stand-in for Hearth's internal listener
+# (tools/hearth/e2e/hearth.py) and the server with the channel to it, on
+# 127.0.0.1 ports only. Every mailbox signs in through Hearth, so the
+# stand-in answers the sign-ins: the passwords it accepts are in
+# $HM_PROOF_DIR/hearth/state.json, which smoke.py and e2e.py write. State
+# lives in $HM_PROOF_DIR (default /srv/hearth-mail-proof)
+# and goes with `down`.
 #
 # `up` starts the server in bootstrap mode with a recovery administrator,
 # then tools/hearth/smoke.py does the setup (bootstrap, domains, users) and
@@ -14,11 +18,16 @@
 # 28080, HTTPS 28443.
 #
 # For the end-to-end run (tools/hearth/e2e/run.sh): HM_PROOF_SUBNET makes
-# the network with a fixed subnet, and HM_PROOF_SERVER_ARGS adds docker run
-# arguments to the server (its address, its DNS resolver, more settings).
+# the network with a fixed subnet, HM_PROOF_SERVER_ARGS adds docker run
+# arguments to the server (its address, its DNS resolver, more settings),
+# HM_PROOF_HEARTH_ARGS to the stand-in (its address) and
+# HM_PROOF_HEARTH_URL is where the server reaches it (default by name).
 set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
 dir="${HM_PROOF_DIR:-/srv/hearth-mail-proof}"
 net=hmproof
+python_image='python:3.13-slim'
+hearth_url="${HM_PROOF_HEARTH_URL:-http://hmproof-hearth:8081}"
 pg_image='postgres:16-alpine@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab'
 
 case "${1:-}" in
@@ -30,8 +39,24 @@ up)
   [ -s "$dir/pg-password" ] || (umask 077; head -c 24 /dev/urandom | base64 | tr -d '/+=' > "$dir/pg-password")
   [ -s "$dir/recovery-admin" ] || (umask 077; printf 'admin:%s' "$(head -c 18 /dev/urandom | base64 | tr -d '/+=')" > "$dir/recovery-admin")
   chown -R 2000:2000 "$dir/etc" "$dir/data" "$dir/recovery-admin"
+  # The channel's key, made fresh: one copy for the server (read once as
+  # it starts) and one the stand-in checks requests against, which e2e.py
+  # changes to see a refused key. World-readable because the server's user
+  # (2000) reads its copy; the directory above is ours alone. The
+  # stand-in's state starts empty: it accepts no password until the setup
+  # names them.
+  mkdir -p "$dir/hearth"
+  head -c 36 /dev/urandom | base64 | tr -d '/+=\n' > "$dir/hearth-key"
+  cp "$dir/hearth-key" "$dir/hearth/key"
+  echo '{}' > "$dir/hearth/state.json"
+  chmod 644 "$dir/hearth-key" "$dir/hearth/key"
+  chmod 666 "$dir/hearth/state.json"
+  chmod 777 "$dir/hearth"
   docker network inspect "$net" >/dev/null 2>&1 ||
     docker network create ${HM_PROOF_SUBNET:+--subnet "$HM_PROOF_SUBNET"} "$net" >/dev/null
+  docker run -d --name hmproof-hearth --network "$net" --memory 128m ${HM_PROOF_HEARTH_ARGS:-} \
+    -v "$here/e2e/hearth.py:/hearth.py:ro" -v "$dir/hearth:/state" \
+    "$python_image" python3 -u /hearth.py >/dev/null
   docker run -d --name hmproof-pg --network "$net" --memory 1g \
     -e POSTGRES_DB=hearth_mail -e POSTGRES_USER=hearth_mail -e POSTGRES_PASSWORD_FILE=/run/pg-password \
     -v "$dir/pg-password:/run/pg-password:ro" -v "$dir/pg:/var/lib/postgresql/data" \
@@ -41,9 +66,9 @@ up)
     --read-only --tmpfs /tmp:size=256m,uid=2000,gid=2000 --cap-drop ALL \
     --security-opt no-new-privileges:true --memory 2g --pids-limit 512 \
     -e HEARTH_MAIL_RECOVERY_ADMIN_FILE=/run/recovery-admin \
-    -e HEARTH_MAIL_HTTP_BASIC_AUTH=all \
     -e HEARTH_MAIL_PUBLIC_URL=http://127.0.0.1:28080 \
-    -e HEARTH_MAIL_ADMIN_URL=http://127.0.0.1:28081 \
+    -e HEARTH_MAIL_HEARTH_URL="$hearth_url" -e HEARTH_MAIL_HEARTH_KEY_FILE=/run/hearth-key \
+    -v "$dir/hearth-key:/run/hearth-key:ro" \
     -v "$dir/recovery-admin:/run/recovery-admin:ro" \
     -v "$dir/etc:/etc/hearth-mail" -v "$dir/data:/var/lib/hearth-mail" \
     -p 127.0.0.1:22525:25 -p 127.0.0.1:22465:465 -p 127.0.0.1:22587:587 \

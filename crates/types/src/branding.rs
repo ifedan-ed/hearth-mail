@@ -88,7 +88,7 @@ pub fn env_var(name: &str) -> Result<String, std::env::VarError> {
 /// Hearth Mail: K-S2: the secrets the server takes from its environment. Each can
 /// come instead from a file that `HEARTH_MAIL_<name>_FILE` names (a mounted
 /// Kubernetes or Docker secret), so it never has to be in the environment.
-pub const SECRET_ENV_VARS: &[&str] = &["RECOVERY_ADMIN", "WEBMAIL_CLIENT_SECRET"];
+pub const SECRET_ENV_VARS: &[&str] = &["RECOVERY_ADMIN"];
 
 /// Hearth Mail: K-S2: one of [`SECRET_ENV_VARS`], from `HEARTH_MAIL_<name>` or from the
 /// file `HEARTH_MAIL_<name>_FILE` names. `Ok(None)` when neither is set. Setting

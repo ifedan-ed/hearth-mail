@@ -16,11 +16,13 @@ use common::{
 use directory::Credentials;
 use mail_parser::{HeaderName, HeaderValue, decoders::base64::base64_decode};
 use registry::schema::enums::Permission;
-use smtp_proto::{AUTH_LOGIN, AUTH_OAUTHBEARER, AUTH_PLAIN, AUTH_XOAUTH, AUTH_XOAUTH2, IntoString};
+use smtp_proto::{AUTH_LOGIN, AUTH_PLAIN, IntoString};
 use trc::AuthEvent;
 
-// Hearth Mail: mechanisms that send a bearer token, a credential on its own
-pub const AUTH_BEARER: u64 = AUTH_OAUTHBEARER | AUTH_XOAUTH | AUTH_XOAUTH2;
+// Hearth Mail: the only mechanisms offered: a mail program signs in with a
+// login and a Hearth app password (common::auth::hearth); bearer tokens
+// open no mail
+pub const AUTH_PASSWORD: u64 = AUTH_PLAIN | AUTH_LOGIN;
 
 pub struct SaslToken {
     mechanism: u64,
@@ -35,15 +37,6 @@ impl SaslToken {
                 credentials: Credentials::Basic {
                     username: String::new(),
                     secret: String::new(),
-                    mfa_token: None,
-                },
-            }
-            .into(),
-            AUTH_OAUTHBEARER | AUTH_XOAUTH2 => SaslToken {
-                mechanism,
-                credentials: Credentials::Bearer {
-                    username: None,
-                    token: String::new(),
                 },
             }
             .into(),
@@ -53,8 +46,9 @@ impl SaslToken {
 }
 
 impl<T: SessionStream> Session<T> {
-    /// The mechanisms this session may use: the configured ones, less the
-    /// bearer token ones on clear text whatever the configuration says.
+    /// The mechanisms this session may use: the configured ones that send a
+    /// login and password (PLAIN, LOGIN), whatever else the configuration
+    /// names.
     pub async fn sasl_mechanisms(&self) -> u64 {
         let mechanisms: u64 = self
             .server
@@ -67,11 +61,7 @@ impl<T: SessionStream> Session<T> {
             .unwrap_or_default()
             .into();
 
-        if self.stream.is_tls() {
-            mechanisms
-        } else {
-            mechanisms & !AUTH_BEARER
-        }
+        mechanisms & AUTH_PASSWORD
     }
 
     pub async fn handle_sasl_response(
@@ -81,7 +71,7 @@ impl<T: SessionStream> Session<T> {
     ) -> Result<bool, ()> {
         if response.is_empty() {
             match (token.mechanism, &token.credentials) {
-                (AUTH_PLAIN | AUTH_XOAUTH2 | AUTH_OAUTHBEARER, _) => {
+                (AUTH_PLAIN, _) => {
                     self.write(b"334 \r\n").await?;
                     return Ok(true);
                 }
@@ -120,16 +110,10 @@ impl<T: SessionStream> Session<T> {
                             Credentials::Basic {
                                 username: String::new(),
                                 secret: String::new(),
-                                mfa_token: None,
                             },
                         ))
                         .await
                     };
-                }
-                (AUTH_OAUTHBEARER | AUTH_XOAUTH2, _) => {
-                    if let Some(credentials) = Credentials::decode_sasl_challenge_oauth(&response) {
-                        return self.authenticate(credentials).await;
-                    }
                 }
                 _ => (),
             }
@@ -153,8 +137,8 @@ impl<T: SessionStream> Session<T> {
         // Authenticate
         let result = self
             .server
-            // Hearth Mail: a mail program; on a server with the channel to
-            // Hearth this may be a Hearth app password (common::auth::hearth)
+            // Hearth Mail: a mail program, signing in with a Hearth app
+            // password (common::auth::hearth)
             .authenticate_as(
                 &AuthRequest::from_credentials(
                     credentials,
@@ -205,20 +189,6 @@ impl<T: SessionStream> Session<T> {
                     trc::EventType::Auth(trc::AuthEvent::Failed) => {
                         return self
                             .auth_error(b"535 5.7.8 Authentication credentials invalid.\r\n")
-                            .await;
-                    }
-                    trc::EventType::Auth(trc::AuthEvent::TokenExpired) => {
-                        return self.auth_error(b"535 5.7.8 OAuth token expired.\r\n").await;
-                    }
-                    trc::EventType::Auth(trc::AuthEvent::MfaRequired) => {
-                        return self
-                            .auth_error(
-                                concat!(
-                                    "334 5.7.8 This account requires multi-factor authentication. ",
-                                    "Alternatively, you can use an app password if your account has one.\r\n"
-                                )
-                                .as_bytes(),
-                            )
                             .await;
                     }
                     trc::EventType::Security(trc::SecurityEvent::Unauthorized) => {

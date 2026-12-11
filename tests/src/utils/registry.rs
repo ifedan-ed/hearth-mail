@@ -450,7 +450,7 @@ impl UnwrapRegistryId for RegistryWriteResult {
 /// for a request made with a bearer token (system::hearth_auth).
 pub(crate) fn remove_server_set_props(typ: ObjectType, value: &mut serde_json::Value) {
     if let Value::Object(obj) = value {
-        let is_app_pass = matches!(typ, ObjectType::AppPassword | ObjectType::ApiKey)
+        let is_app_pass = matches!(typ, ObjectType::ApiKey)
             || obj
                 .get("@type")
                 .and_then(|v| v.as_str())

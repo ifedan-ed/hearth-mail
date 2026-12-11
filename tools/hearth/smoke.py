@@ -3,17 +3,19 @@
 
 Run after `tools/hearth/throwaway.sh up IMAGE`. Sets the instance up through
 its own API (bootstrap into Postgres, two domains, four users), then uses it
-the way mail clients do and prints one line per check:
+the way mail clients do and prints one line per check. Every mailbox signs
+in through Hearth: each user's password is a Hearth app password that the
+stand-in for Hearth (tools/hearth/e2e/hearth.py, started by throwaway.sh)
+is told to accept, and the management API takes the administrator's API
+key the bootstrap answers with:
 
   SMTP in (port 25) across both domains, submission on 465 and 587 with
   sign-in, IMAP as Thunderbird uses it (STARTTLS and TLS, CAPABILITY, ID,
   LIST, SELECT, FETCH, APPEND to Sent, MOVE, IDLE seeing new mail), POP3,
   ManageSieve and a Sieve rule filing mail, the spam filter sending GTUBE to
   Junk, JMAP mail (session, query, get, set, EmailSubmission) and JMAP push
-  (an EventSource reporting a delivery), the management API the console
-  uses, the console itself and its own sign-in (the server signing its
-  administrator in with a password, as a server without Hearth does), and
-  that calendars, contacts and files are gone.
+  (an EventSource reporting a delivery), the management API, and that
+  calendars, contacts and files are gone.
 
 Exit status 0 when every check passed. Throwaway passwords are made here
 and printed nowhere.
@@ -47,7 +49,6 @@ PG_HOST = os.environ.get('HM_PROOF_PG_HOST', 'hmproof-pg')
 # (needs the internet: it asks the posteo.de MX for its TLSA records).
 CHECK_DNS = os.environ.get('HM_PROOF_DNS') == '1'
 HTTP = 'http://127.0.0.1:28080'
-CONSOLE = 'http://127.0.0.1:28081'
 HOST = '127.0.0.1'
 PORTS = dict(smtp=22525, submissions=22465, submission=22587, imap=22143, imaps=22993,
              pop3s=22995, sieve=24190)
@@ -72,13 +73,21 @@ def tls():
     return ctx
 
 
+def authorization(auth):
+    """The Authorization header: an API key (a string) as a bearer token, a
+    (login, password) pair as Basic."""
+    if isinstance(auth, str):
+        return 'Bearer ' + auth
+    return 'Basic ' + base64.b64encode(f'{auth[0]}:{auth[1]}'.encode()).decode()
+
+
 def http(method, path, body=None, auth=None, headers=None, base=HTTP):
     req = urllib.request.Request(base + path, method=method,
                                  data=json.dumps(body).encode() if body is not None else None)
     if body is not None:
         req.add_header('Content-Type', 'application/json')
     if auth:
-        req.add_header('Authorization', 'Basic ' + base64.b64encode(f'{auth[0]}:{auth[1]}'.encode()).decode())
+        req.add_header('Authorization', authorization(auth))
     for k, v in (headers or {}).items():
         req.add_header(k, v)
     try:
@@ -115,6 +124,25 @@ def docker(*args):
     return subprocess.run(['docker', *args], capture_output=True, text=True)
 
 
+def hearth_passwords(add):
+    """Tells the stand-in for Hearth to accept these Hearth app passwords
+    ({login: {password: account}}), beside those it accepts already. They
+    are also kept in hearth/base-passwords.json, which e2e.py's changes to
+    the stand-in's state always keep."""
+    base_path, state_path = f'{DIR}/hearth/base-passwords.json', f'{DIR}/hearth/state.json'
+    base = json.load(open(base_path)) if os.path.exists(base_path) else {}
+    for login, passwords in add.items():
+        base.setdefault(login, {}).update(passwords)
+    with open(base_path, 'w') as f:
+        json.dump(base, f)
+    state = json.load(open(state_path)) if os.path.exists(state_path) else {}
+    passwords = state.setdefault('passwords', {})
+    for login, given in base.items():
+        passwords.setdefault(login, {}).update(given)
+    with open(state_path, 'w') as f:
+        json.dump(state, f)
+
+
 # --------------------------------------------------------------- setup ----
 
 def recovery_admin():
@@ -147,7 +175,9 @@ def setup():
     upd = res[1].get('updated', {}).get(sid)
     if not upd:
         sys.exit('bootstrap failed: ' + json.dumps(res)[:500])
-    admin = (upd['username'], upd['secret'])
+    # The permanent administrator's API key: the management API's only way
+    # in once the recovery administrator stops counting
+    admin = upd['secret']
     check(True, 'bootstrap into Postgres (the live store type)')
     docker('restart', SERVER)
     if not wait_http():
@@ -171,12 +201,13 @@ def setup():
     check(set(DOMAINS) <= set(domains), 'two domains', str(domains))
     users = {}
     for name, domain in USERS.items():
-        secret = secrets.token_urlsafe(18)
+        secret = 'hearth-' + secrets.token_urlsafe(18)
         create('Account', {'@type': 'User', 'name': name, 'domainId': domains[domain],
-                           'description': f'{name.title()} Test',
-                           'credentials': {'0': {'@type': 'Password', 'secret': secret}}})
+                           'description': f'{name.title()} Test'})
         users[name] = (f'{name}@{domain}', secret)
     check(len(users) == 4, 'four users across both domains')
+    # Their passwords are Hearth app passwords: Hearth (the stand-in) knows them
+    hearth_passwords({login: {secret: login} for login, secret in users.values()})
     # The bootstrap opens 25, 465, 993, 995 and 4190; the live server also
     # has submission with STARTTLS on 587 and IMAP with STARTTLS on 143,
     # which Thunderbird and phones offer first. Added as an operator would.
@@ -475,7 +506,7 @@ def dns_checks(admin):
     check('cannot validate DNSSEC' not in logs and 'DANE has been disabled' not in logs,
           "the server's resolver validates DNSSEC (DANE stays on)")
     req = urllib.request.Request(HTTP + '/api/live/delivery/posteo.de?timeout=20')
-    req.add_header('Authorization', 'Basic ' + base64.b64encode(f'{admin[0]}:{admin[1]}'.encode()).decode())
+    req.add_header('Authorization', authorization(admin))
     events = b''
     try:
         with urllib.request.urlopen(req, timeout=40) as resp:
@@ -591,43 +622,11 @@ def admin_checks(admin, users):
                                                        'FileStorage'))}
     check(not leftovers, 'console schema has no calendar, contact, file or WebDAV objects',
           str(leftovers))
-
-
-def console_signin_checks(admin):
-    """The console's own sign-in (HEARTH_MAIL_CONSOLE_SIGNIN=own, the default):
-    what the server's sign-in page does when the console sends an
-    administrator there. The password becomes a code for the console's
-    client, the code a token with a refresh token, and the token signs in
-    to the management API; a wrong password gets nothing."""
-    verifier = secrets.token_urlsafe(48)
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b'=').decode()
-    redirect = CONSOLE + '/oauth/callback'
-
-    def sign_in(secret):
-        status, body = http('POST', '/api/auth', {
-            'type': 'authCode', 'accountName': admin[0], 'accountSecret': secret,
-            'clientId': 'hearth-mail-admin', 'redirectUri': redirect,
-            'codeChallenge': challenge, 'codeChallengeMethod': 'S256'})
-        return json.loads(body) if status == 200 else {'status': status}
-
-    refused = sign_in(secrets.token_urlsafe(12))
-    check(refused.get('type') == 'failure', "the console's own sign-in refuses a wrong password", str(refused))
-    answer = sign_in(admin[1])
-    check(answer.get('type') == 'authenticated', "the console's own sign-in takes the administrator's password",
-          str(answer.get('type') or answer))
-    form = urllib.parse.urlencode({
-        'grant_type': 'authorization_code', 'code': answer.get('client_code', ''), 'client_id': 'hearth-mail-admin',
-        'redirect_uri': redirect, 'code_verifier': verifier}).encode()
-    try:
-        with urllib.request.urlopen(urllib.request.Request(HTTP + '/auth/token', data=form), timeout=30) as resp:
-            token = json.loads(resp.read())
-    except urllib.error.HTTPError as err:
-        token = {'error': err.read()[:200].decode(errors='replace')}
-    check(token.get('access_token') and token.get('refresh_token'),
-          "the console's own sign-in: a token and a refresh token", str(token.get('error')))
-    status, body = http('GET', '/jmap/session', headers={'Authorization': f"Bearer {token.get('access_token')}"})
-    name = json.loads(body).get('username') if status == 200 else status
-    check(name == admin[0], "the console's token is the administrator's", str(name))
+    # A mail password is no way into the management API: it takes API keys
+    status, _ = http('GET', '/api/schema', auth=users['alice'])
+    check(status == 401, "management API: a mailbox's Hearth app password is refused", status)
+    status, _ = http('GET', '/api/schema', auth='not-an-api-key')
+    check(status == 401, 'management API: a bearer token that is no API key is refused', status)
 
 
 def main():
@@ -641,14 +640,13 @@ def main():
     itip_checks(users)
     removed_checks(users)
     admin_checks(admin, users)
-    console_signin_checks(admin)
     if CHECK_DNS:
         dns_checks(admin)
     # The administrator's sign-in for the end-to-end bed (e2e.py, load.py),
     # kept in the proof directory only, which `throwaway.sh down` removes.
     with open(f'{DIR}/admin', 'w') as f:
         os.chmod(f'{DIR}/admin', 0o600)
-        f.write(f'{admin[0]}:{admin[1]}')
+        f.write(admin)
     passed = sum(results)
     print(f'\n{passed} of {len(results)} checks passed')
     sys.exit(0 if passed == len(results) else 1)

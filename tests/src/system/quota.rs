@@ -426,9 +426,13 @@ pub async fn test(test: &mut TestServer) {
                 .take_id(),
         );
     }
+    // Hearth Mail: copied from user2's account into user1's by the recovery
+    // administrator, the only sign-in that reaches two accounts' mail
+    // (user1's Impersonate no longer opens another account)
+    let copier = account.recovery_jmap_client().await;
     for id in other_message_ids.iter().take(2) {
         message_ids.push(
-            client
+            copier
                 .email_copy(
                     other_account.id_string(),
                     id,
@@ -442,7 +446,7 @@ pub async fn test(test: &mut TestServer) {
         );
     }
     assert_over_quota(
-        client
+        copier
             .email_copy(
                 other_account.id_string(),
                 &other_message_ids[2],

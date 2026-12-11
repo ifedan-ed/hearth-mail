@@ -94,8 +94,6 @@ pub enum GetResponseMethod {
     SecurityAcceptance(
         GetResponse<crate::object::hearth_mail_security_acceptance::SecurityAcceptance>,
     ),
-    // Hearth Mail: passkeys
-    Passkey(GetResponse<crate::object::hearth_mail_passkey::Passkey>),
     DeliverabilityReport(
         GetResponse<crate::object::hearth_mail_deliverability_report::DeliverabilityReport>,
     ),
@@ -116,7 +114,6 @@ pub enum GetResponseMethod {
         GetResponse<crate::object::hearth_mail_tenant_protocol_policy::TenantProtocolPolicy>,
     ),
     SharingPolicy(GetResponse<crate::object::hearth_mail_sharing_policy::SharingPolicy>),
-    FrontEnds(GetResponse<crate::object::hearth_mail_front_ends::FrontEnds>),
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -152,8 +149,6 @@ pub enum SetResponseMethod {
     SecurityAcceptance(
         Box<SetResponse<crate::object::hearth_mail_security_acceptance::SecurityAcceptance>>,
     ),
-    // Hearth Mail: passkeys
-    Passkey(Box<SetResponse<crate::object::hearth_mail_passkey::Passkey>>),
     DeliverabilityReport(
         Box<SetResponse<crate::object::hearth_mail_deliverability_report::DeliverabilityReport>>,
     ),
@@ -184,7 +179,6 @@ pub enum SetResponseMethod {
         Box<SetResponse<crate::object::hearth_mail_tenant_protocol_policy::TenantProtocolPolicy>>,
     ),
     SharingPolicy(Box<SetResponse<crate::object::hearth_mail_sharing_policy::SharingPolicy>>),
-    FrontEnds(Box<SetResponse<crate::object::hearth_mail_front_ends::FrontEnds>>),
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -391,22 +385,6 @@ impl<'x> From<SetResponse<crate::object::hearth_mail_sharing_policy::SharingPoli
 {
     fn from(value: SetResponse<crate::object::hearth_mail_sharing_policy::SharingPolicy>) -> Self {
         ResponseMethod::Set(SetResponseMethod::SharingPolicy(Box::new(value)))
-    }
-}
-
-impl<'x> From<GetResponse<crate::object::hearth_mail_front_ends::FrontEnds>>
-    for ResponseMethod<'x>
-{
-    fn from(value: GetResponse<crate::object::hearth_mail_front_ends::FrontEnds>) -> Self {
-        ResponseMethod::Get(GetResponseMethod::FrontEnds(value))
-    }
-}
-
-impl<'x> From<SetResponse<crate::object::hearth_mail_front_ends::FrontEnds>>
-    for ResponseMethod<'x>
-{
-    fn from(value: SetResponse<crate::object::hearth_mail_front_ends::FrontEnds>) -> Self {
-        ResponseMethod::Set(SetResponseMethod::FrontEnds(Box::new(value)))
     }
 }
 
@@ -1063,18 +1041,5 @@ impl<'x> From<SetResponse<crate::object::hearth_mail_hold_export::HoldExport>>
 {
     fn from(value: SetResponse<crate::object::hearth_mail_hold_export::HoldExport>) -> Self {
         ResponseMethod::Set(SetResponseMethod::HoldExport(Box::new(value)))
-    }
-}
-
-// Hearth Mail: passkeys
-impl<'x> From<GetResponse<crate::object::hearth_mail_passkey::Passkey>> for ResponseMethod<'x> {
-    fn from(value: GetResponse<crate::object::hearth_mail_passkey::Passkey>) -> Self {
-        ResponseMethod::Get(GetResponseMethod::Passkey(value))
-    }
-}
-
-impl<'x> From<SetResponse<crate::object::hearth_mail_passkey::Passkey>> for ResponseMethod<'x> {
-    fn from(value: SetResponse<crate::object::hearth_mail_passkey::Passkey>) -> Self {
-        ResponseMethod::Set(SetResponseMethod::Passkey(Box::new(value)))
     }
 }

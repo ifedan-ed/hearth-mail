@@ -4,9 +4,10 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-//! Hearth Mail: bearer tokens are never offered or accepted on a clear-text
-//! connection, even with plain-text sign-in allowed. Password sign-in
-//! there keeps following that setting.
+//! Hearth Mail: bearer tokens (OAUTHBEARER, XOAUTH2) are never offered or
+//! accepted: every sign-in is a Hearth app password. Checked here on
+//! clear-text connections, with plain-text sign-in allowed: password
+//! sign-in there keeps following that setting.
 
 use base64::{Engine, engine::general_purpose};
 use tokio::{
@@ -45,14 +46,14 @@ pub async fn test() {
         .await
         .unwrap();
     let reply = read_until(&mut rx, "b ").await.join("\n");
-    if !reply.contains("b NO [PRIVACYREQUIRED]") {
+    if !reply.contains("b NO ") {
         problems.push(format!(
             "IMAP AUTHENTICATE OAUTHBEARER not refused: {reply}"
         ));
     }
     tx.write_all(b"c AUTHENTICATE XOAUTH2\r\n").await.unwrap();
     let reply = rx.next_line().await.unwrap().unwrap();
-    if !reply.starts_with("c NO [PRIVACYREQUIRED]") {
+    if !reply.starts_with("c NO ") {
         problems.push(format!("IMAP AUTHENTICATE XOAUTH2 not refused: {reply}"));
     }
     drop(tx);
@@ -79,7 +80,7 @@ pub async fn test() {
         .unwrap();
         tx.write_all(b"\r\n").await.unwrap();
         let reply = rx.next_line().await.unwrap().unwrap();
-        if !(reply.starts_with("-ERR") && reply.contains("TLS")) {
+        if !reply.starts_with("-ERR") {
             problems.push(format!("POP3 AUTH {mechanism} not refused: {reply}"));
         }
     }
@@ -103,7 +104,7 @@ pub async fn test() {
             .await
             .unwrap();
         let reply = rx.next_line().await.unwrap().unwrap();
-        if !reply.starts_with("NO (ENCRYPT-NEEDED)") {
+        if !reply.starts_with("NO") {
             problems.push(format!(
                 "ManageSieve AUTHENTICATE {mechanism} not refused: {reply}"
             ));

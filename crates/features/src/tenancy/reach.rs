@@ -21,8 +21,6 @@ pub fn can_read(object_type: ObjectType) -> bool {
         || matches!(
             object_type,
             ObjectType::AccountSettings
-                | ObjectType::AccountPassword
-                | ObjectType::AppPassword
                 | ObjectType::ApiKey
                 | ObjectType::QueuedMessage
                 | ObjectType::Tenant
@@ -49,8 +47,6 @@ mod tests {
             ObjectType::DnsServer,
             ObjectType::Role,
             ObjectType::MailingList,
-            ObjectType::OAuthClient,
-            ObjectType::Directory,
             ObjectType::QueuedMessage,
         ] {
             assert!(can_read(t) && can_write(t), "{t:?}");

@@ -25,10 +25,11 @@
 # - hmproof-sink (172.29.77.25): the MX of remote.example.net and
 #   example.net, tools/hearth/e2e/sink.py, with STARTTLS (a self-signed
 #   certificate); it writes what it receives to $HM_PROOF_DIR/sink.
-# - hmproof-hearth (172.29.77.81): a stand-in for Hearth's internal
-#   listener, tools/hearth/e2e/hearth.py. The server is started with the
-#   channel to it (HEARTH_MAIL_HEARTH_URL, HEARTH_MAIL_HEARTH_KEY_FILE); what it
-#   answers and what it was asked are files in $HM_PROOF_DIR/hearth.
+# - hmproof-hearth (172.29.77.81): the stand-in for Hearth's internal
+#   listener that throwaway.sh starts (tools/hearth/e2e/hearth.py), given
+#   a fixed address here. The server is started with the channel to it
+#   (HEARTH_MAIL_HEARTH_URL, HEARTH_MAIL_HEARTH_KEY_FILE); what it answers
+#   and what it was asked are files in $HM_PROOF_DIR/hearth.
 #
 # Then tools/hearth/smoke.py, tools/hearth/e2e/e2e.py,
 # tools/activesync/replay.py and tools/hearth/e2e/load.py run against it.
@@ -48,18 +49,8 @@ python_image='python:3.13-slim'
 case "${1:-}" in
 up)
   image="${2:?image}"
-  mkdir -p "$dir/keys" "$dir/sink" "$dir/hearth"
+  mkdir -p "$dir/keys" "$dir/sink"
   chmod 700 "$dir"
-  # The channel's key, made fresh: one copy for the server (read once as it
-  # starts) and one the stand-in checks requests against, which e2e.py
-  # changes to see a refused key. World-readable because the server's user
-  # (2000) reads its copy; the directory above is ours alone.
-  head -c 36 /dev/urandom | base64 | tr -d '/+=\n' > "$dir/hearth-key"
-  cp "$dir/hearth-key" "$dir/hearth/key"
-  echo '{}' > "$dir/hearth/state.json"
-  chmod 644 "$dir/hearth-key" "$dir/hearth/key"
-  chmod 666 "$dir/hearth/state.json"
-  chmod 777 "$dir/hearth"
   # The test sender's DKIM key and the sink's certificate, made fresh.
   openssl genrsa -out "$dir/keys/outside.key" 2048 2>/dev/null
   pub=$(openssl rsa -in "$dir/keys/outside.key" -pubout -outform DER 2>/dev/null | base64 -w0)
@@ -129,13 +120,10 @@ EOF
   docker run -d --name hmproof-sink --network hmproof --ip "$sink_ip" --memory 128m \
     -v "$here/sink.py:/sink.py:ro" -v "$dir/keys:/certs:ro" -v "$dir/sink:/out" \
     "$python_image" python3 -u /sink.py >/dev/null
-  docker run -d --name hmproof-hearth --network hmproof --ip "$hearth_ip" --memory 128m \
-    -v "$here/hearth.py:/hearth.py:ro" -v "$dir/hearth:/state" \
-    "$python_image" python3 -u /hearth.py >/dev/null
   HM_PROOF_SUBNET="$subnet" \
+  HM_PROOF_HEARTH_ARGS="--ip $hearth_ip" HM_PROOF_HEARTH_URL="http://$hearth_ip:8081" \
   HM_PROOF_SERVER_ARGS="--ip $server_ip --dns $dns_ip -e HEARTH_MAIL_HOSTNAME=mail.alpha.test \
-    -e HEARTH_MAIL_HEARTH_URL=http://$hearth_ip:8081 -e HEARTH_MAIL_HEARTH_KEY_FILE=/run/hearth-key \
-    -v $dir/hearth-key:/run/hearth-key:ro ${HM_E2E_SERVER_ARGS:-}" \
+    ${HM_E2E_SERVER_ARGS:-}" \
     "$here/../throwaway.sh" up "$image"
   ;;
 down)

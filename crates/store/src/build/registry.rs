@@ -62,10 +62,10 @@ impl RegistryStore {
                     eprintln!("   username: admin");
                     eprintln!("   password: {password}");
                     eprintln!();
-                    eprintln!("Use these credentials to complete the initial setup at the");
-                    eprintln!("/admin web UI. Once setup is done, the server will provision a");
-                    eprintln!("permanent administrator and this temporary account will no");
-                    eprintln!("longer apply.");
+                    eprintln!("Use these credentials to complete the initial setup with the");
+                    eprintln!("management API (x:Bootstrap/set). It answers with the permanent");
+                    eprintln!("administrator's API key, and this temporary account no longer");
+                    eprintln!("applies.");
                     eprintln!();
                     eprintln!("This password is shown only once. To pin a credential");
                     eprintln!("instead, set HEARTH_MAIL_RECOVERY_ADMIN=admin:<password> in the");

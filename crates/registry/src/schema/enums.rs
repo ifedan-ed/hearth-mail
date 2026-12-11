@@ -44,7 +44,6 @@ pub enum ActionType {
     ReloadTlsCertificates = 1,
     ReloadLookupStores = 2,
     ReloadBlockedIps = 3,
-    UpdateApps = 4,
     TroubleshootDmarc = 5,
     ClassifySpam = 6,
     InvalidateCaches = 7,
@@ -323,25 +322,6 @@ pub enum DeliveryErrorType {
     RateLimited = 6,
     ConcurrencyLimited = 7,
     Io = 8,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-#[repr(u16)]
-pub enum DirectoryBootstrapType {
-    #[default]
-    Internal = 0,
-    Ldap = 1,
-    Sql = 2,
-    Oidc = 3,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-#[repr(u16)]
-pub enum DirectoryType {
-    #[default]
-    Ldap = 0,
-    Sql = 1,
-    Oidc = 2,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -914,23 +894,6 @@ pub enum JokerAuthType {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[repr(u16)]
-pub enum JwtSignatureAlgorithm {
-    #[default]
-    Es256 = 0,
-    Es384 = 1,
-    Ps256 = 2,
-    Ps384 = 3,
-    Ps512 = 4,
-    Rs256 = 5,
-    Rs384 = 6,
-    Rs512 = 7,
-    Hs256 = 8,
-    Hs384 = 9,
-    Hs512 = 10,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-#[repr(u16)]
 pub enum Locale {
     #[default]
     EnUS = 0,
@@ -1480,17 +1443,6 @@ pub enum NetworkListenerProtocol {
     ManageSieve = 5,
 }
 
-// Hearth Mail: http-directory-services-13: what an OIDC directory does with a
-// bearer token that isn't a JWT
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-#[repr(u16)]
-pub enum OidcOpaqueTokens {
-    #[default]
-    Reject = 0,
-    Userinfo = 1,
-    Introspection = 2,
-}
-
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[repr(u16)]
 pub enum OvhEndpoint {
@@ -1650,12 +1602,9 @@ pub enum Permission {
     SieveRenameScript = 169,
     SieveCheckScript = 170,
     SieveHaveSpace = 171,
-    OAuthClientRegistration = 214,
-    OAuthClientOverride = 215,
     LiveTracing = 216,
     LiveMetrics = 217,
     LiveDeliveryTest = 218,
-    ScimAccess = 660,
     // Hearth Mail: "Explain this" (ai-explain spec)
     SysAiExplain = 661,
     // Hearth Mail: the audit log (audit-hold-lock spec, AU-9)
@@ -1709,17 +1658,11 @@ pub enum Permission {
     // Hearth Mail: a change of blob store, copied and dismissed
     SysBlobStoreChange = 697,
     // Hearth Mail: passkeys
-    SysPasskeyGet = 698,
-    SysPasskeyCreate = 699,
-    SysPasskeyUpdate = 700,
-    SysPasskeyDestroy = 701,
     SysAccountGet = 219,
     SysAccountCreate = 220,
     SysAccountUpdate = 221,
     SysAccountDestroy = 222,
     SysAccountQuery = 223,
-    SysAccountPasswordGet = 224,
-    SysAccountPasswordUpdate = 225,
     SysAccountSettingsGet = 226,
     SysAccountSettingsUpdate = 227,
     SysAcmeProviderGet = 228,
@@ -1731,7 +1674,6 @@ pub enum Permission {
     ActionReloadTlsCertificates = 234,
     ActionReloadLookupStores = 235,
     ActionReloadBlockedIps = 236,
-    ActionUpdateApps = 237,
     ActionTroubleshootDmarc = 238,
     ActionClassifySpam = 239,
     ActionInvalidateCaches = 240,
@@ -1763,16 +1705,6 @@ pub enum Permission {
     SysApiKeyUpdate = 268,
     SysApiKeyDestroy = 269,
     SysApiKeyQuery = 270,
-    SysAppPasswordGet = 271,
-    SysAppPasswordCreate = 272,
-    SysAppPasswordUpdate = 273,
-    SysAppPasswordDestroy = 274,
-    SysAppPasswordQuery = 275,
-    SysApplicationGet = 276,
-    SysApplicationCreate = 277,
-    SysApplicationUpdate = 278,
-    SysApplicationDestroy = 279,
-    SysApplicationQuery = 280,
     SysArchivedItemGet = 281,
     SysArchivedItemCreate = 282,
     SysArchivedItemUpdate = 283,
@@ -1819,11 +1751,6 @@ pub enum Permission {
     SysDataRetentionUpdate = 330,
     SysDataStoreGet = 331,
     SysDataStoreUpdate = 332,
-    SysDirectoryGet = 333,
-    SysDirectoryCreate = 334,
-    SysDirectoryUpdate = 335,
-    SysDirectoryDestroy = 336,
-    SysDirectoryQuery = 337,
     SysDkimReportSettingsGet = 338,
     SysDkimReportSettingsUpdate = 339,
     SysDkimSignatureGet = 340,
@@ -1990,13 +1917,6 @@ pub enum Permission {
     SysNetworkListenerUpdate = 503,
     SysNetworkListenerDestroy = 504,
     SysNetworkListenerQuery = 505,
-    SysOAuthClientGet = 506,
-    SysOAuthClientCreate = 507,
-    SysOAuthClientUpdate = 508,
-    SysOAuthClientDestroy = 509,
-    SysOAuthClientQuery = 510,
-    SysOidcProviderGet = 511,
-    SysOidcProviderUpdate = 512,
     SysPublicKeyGet = 513,
     SysPublicKeyCreate = 514,
     SysPublicKeyUpdate = 515,
@@ -2603,16 +2523,6 @@ pub enum SpfDomainScope {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[repr(u16)]
-pub enum SqlAuthStoreType {
-    #[default]
-    Default = 0,
-    PostgreSql = 1,
-    MySql = 2,
-    Sqlite = 3,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-#[repr(u16)]
 pub enum StorageQuota {
     #[default]
     MaxEmails = 0,
@@ -2622,7 +2532,6 @@ pub enum StorageQuota {
     MaxSieveScripts = 5,
     MaxPushSubscriptions = 6,
     MaxMaskedAddresses = 14,
-    MaxAppPasswords = 15,
     MaxApiKeys = 16,
     MaxPublicKeys = 17,
     MaxDiskQuota = 18,
@@ -2735,10 +2644,8 @@ pub enum TenantStorageQuota {
     MaxDomains = 2,
     MaxMailingLists = 3,
     MaxRoles = 4,
-    MaxOauthClients = 5,
     MaxDkimKeys = 6,
     MaxDnsServers = 7,
-    MaxDirectories = 8,
     MaxAcmeProviders = 9,
     MaxDiskQuota = 10,
 }

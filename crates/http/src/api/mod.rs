@@ -15,16 +15,9 @@ pub mod hearth_signins;
 
 use crate::{
     api::diagnose::{DeliveryStage, parse_delivery_target, spawn_delivery_diagnose},
-    auth::{
-        authenticate::Authenticator, oauth::auth::OAuthApiHandler,
-        passkey::PasskeyRegistrationHandler, permissions::AccountApiHandler,
-    },
+    auth::authenticate::Authenticator,
 };
-use common::{
-    Server,
-    auth::{AccessToken, oauth::GrantType},
-    manager::application::Resource,
-};
+use common::{Server, auth::AccessToken, manager::resource::Resource};
 use http_body_util::{StreamBody, combinators::BoxBody};
 use http_proto::{
     HttpRequest, HttpResponse, HttpSessionData, JsonResponse, ToHttpResponse,
@@ -70,41 +63,6 @@ impl ManagementApi for Server {
         let path = req.uri().path().split('/').skip(2).collect::<Vec<_>>();
 
         match path.first().copied().unwrap_or_default() {
-            // Hearth Mail: passkeys spec, PK-10: a sign-in challenge
-            "auth" if is_post && path.get(1).copied() == Some("passkey") => {
-                self.is_http_anonymous_request_allowed(session.remote_ip)
-                    .await?;
-                crate::auth::passkey::challenge(self).await
-            }
-            "auth" if is_post => {
-                self.is_http_anonymous_request_allowed(session.remote_ip)
-                    .await?;
-                Box::pin(self.handle_login_request(
-                    session,
-                    body.ok_or_else(|| trc::LimitEvent::SizeRequest.into_err())?,
-                ))
-                .await
-            }
-            // Hearth Mail: passkeys: the registration page's two steps (PK-6 to PK-8)
-            "passkey" if is_post && path.get(1).copied() == Some("register") => {
-                self.is_http_anonymous_request_allowed(session.remote_ip)
-                    .await?;
-                Box::pin(self.handle_passkey_registration(
-                    session,
-                    body.ok_or_else(|| trc::LimitEvent::SizeRequest.into_err())?,
-                ))
-                .await
-            }
-            "discover" => {
-                if let Some(email) = path.get(1).copied() {
-                    self.is_http_anonymous_request_allowed(session.remote_ip)
-                        .await?;
-                    self.handle_discover_request(session, decode_path_element(email).as_ref())
-                        .await
-                } else {
-                    Err(trc::ResourceEvent::NotFound.into_err())
-                }
-            }
             // Hearth Mail: EX-23, "Explain this", streamed as the model writes
             "explain" if is_post => {
                 let (in_flight, access_token) = self.authenticate_headers(req, session).await?;
@@ -126,17 +84,6 @@ impl ManagementApi for Server {
                     question,
                     in_flight,
                 ))
-            }
-            // Hearth Mail: try a saved directory before anything signs in through it
-            "directory" if is_post && path.get(1).copied() == Some("test") => {
-                let (_in_flight, access_token) = self.authenticate_headers(req, session).await?;
-                jmap::hearth_mail::directory_test::assert_allowed(&access_token)?;
-                let request = body
-                    .as_deref()
-                    .and_then(|body| serde_json::from_slice::<serde_json::Value>(body).ok())
-                    .unwrap_or_default();
-                let answer = jmap::hearth_mail::directory_test::test(self, &request).await?;
-                Ok(JsonResponse::new(answer).no_cache().into_http_response())
             }
             // Hearth Mail: send one sample event to a saved webhook
             "webhook" if is_post && path.get(1).copied() == Some("test") => {
@@ -171,11 +118,6 @@ impl ManagementApi for Server {
             "hearth" if path.get(1).copied() == Some("end-sign-ins") && path.len() == 2 => {
                 Box::pin(hearth_signins::handle(self, req, session, body)).await
             }
-            "account" => {
-                // Authenticate request
-                let (_in_flight, access_token) = self.authenticate_headers(req, session).await?;
-                self.handle_account_request(&access_token).await
-            }
             "schema" => {
                 // Authenticate request
                 let (_in_flight, access_token) = self.authenticate_headers(req, session).await?;
@@ -195,55 +137,6 @@ impl ManagementApi for Server {
                         .with_header(CONTENT_ENCODING, "gzip"))
                 } else {
                     Ok(HttpResponse::redirect(format!("/api/schema/{SCHEMA_HASH}")))
-                }
-            }
-            "token" => {
-                let access_token = self.management_access_token(req, session).await?;
-                let account_id = access_token.account_id();
-                match path.get(1).copied() {
-                    Some("delivery") => {
-                        // Validate the access token
-                        access_token.enforce_permission(Permission::LiveDeliveryTest)?;
-
-                        // Issue a live telemetry token valid for 60 seconds
-                        Ok(HttpResponse::new(StatusCode::OK)
-                            .with_no_cache()
-                            .with_text_body(
-                                self.encode_access_token(
-                                    GrantType::LiveDelivery,
-                                    account_id,
-                                    self.account(account_id).await?.name(),
-                                    60,
-                                    None,
-                                    None,
-                                )
-                                .await?,
-                            ))
-                    }
-                    // Hearth Mail: MON-23: a live telemetry token, valid 60 seconds
-                    Some(kind @ ("tracing" | "metrics")) => {
-                        let (grant, permission) = if kind == "tracing" {
-                            (GrantType::LiveTracing, Permission::LiveTracing)
-                        } else {
-                            (GrantType::LiveMetrics, Permission::LiveMetrics)
-                        };
-                        access_token.enforce_permission(permission)?;
-                        crate::live::assert_server_level(&access_token)?;
-                        Ok(HttpResponse::new(StatusCode::OK)
-                            .with_no_cache()
-                            .with_text_body(
-                                self.encode_access_token(
-                                    grant,
-                                    account_id,
-                                    self.account(account_id).await?.name(),
-                                    60,
-                                    None,
-                                    None,
-                                )
-                                .await?,
-                            ))
-                    }
-                    _ => Err(trc::ResourceEvent::NotFound.into_err()),
                 }
             }
             // Hearth Mail: the paths upstream's docs name, as aliases (MON-20, MON-22)
@@ -322,45 +215,18 @@ impl ManagementApi for Server {
         }
     }
 
+    /// Hearth Mail: the management API signs in with an API key (or the
+    /// recovery administrator) in the request's headers. The live
+    /// telemetry streams once also took a short-lived token in the URL, for
+    /// the admin console's browser pages; that went with the console.
     async fn management_access_token(
         &self,
         req: &HttpRequest,
         session: &HttpSessionData,
     ) -> trc::Result<AccessToken> {
-        let params = UrlParams::new(req.uri().query());
-        if let Some(token) = params.get("token") {
-            let path = req.uri().path();
-            let grant = if path.starts_with("/api/live/delivery") {
-                Some((GrantType::LiveDelivery, Permission::LiveDeliveryTest))
-            } else if path.starts_with("/api/live/tracing")
-                || path.starts_with("/api/telemetry/traces/live")
-            {
-                // Hearth Mail: MON-23
-                Some((GrantType::LiveTracing, Permission::LiveTracing))
-            } else if path.starts_with("/api/live/metrics")
-                || path.starts_with("/api/telemetry/metrics/live")
-            {
-                Some((GrantType::LiveMetrics, Permission::LiveMetrics))
-            } else {
-                None
-            };
-
-            if let Some((grant_type, permission)) = grant {
-                self.validate_access_token(grant_type.into(), token)
-                    .await
-                    .map(|token_info| {
-                        AccessToken::from_permissions(token_info.account_id, [permission])
-                    })
-            } else {
-                self.authenticate_headers(req, session)
-                    .await
-                    .map(|(_, token)| token)
-            }
-        } else {
-            self.authenticate_headers(req, session)
-                .await
-                .map(|(_, token)| token)
-        }
+        self.authenticate_headers(req, session)
+            .await
+            .map(|(_, token)| token)
     }
 }
 
@@ -391,10 +257,7 @@ pub fn accept_language(req: &HttpRequest) -> &str {
         .unwrap_or("en")
 }
 
-const BEARER_CHALLENGE: &str = concat!(
-    concat!("Bearer realm=\"", types::brand_server!(), "\", "),
-    "resource_metadata=\"/.well-known/oauth-protected-resource\""
-);
+const BEARER_CHALLENGE: &str = concat!("Bearer realm=\"", types::brand_server!(), "\"");
 const BASIC_CHALLENGE: &str = concat!("Basic realm=\"", types::brand_server!(), "\"");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

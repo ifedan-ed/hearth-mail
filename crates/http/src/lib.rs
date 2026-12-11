@@ -18,7 +18,6 @@ pub mod client_ip; // Hearth Mail: trusted proxies
 pub mod form;
 pub mod live; // Hearth Mail: monitoring (MON-20 to MON-24)
 pub mod request;
-pub mod scim; // Hearth Mail: SCIM 2.0 provisioning
 pub mod security_headers; // Hearth Mail: L-2, default security headers
 pub mod source; // Hearth Mail: /.well-known/source
 pub mod timeouts; // Hearth Mail: HTTP-JMAP-PREAUTH-1, stalled clients

@@ -1,38 +1,20 @@
-# Added to docker-compose.yml when phones get calendars, contacts, tasks
-# and notes from Hearth through ActiveSync's DAV bridge (README,
+# Added to docker-compose.yml when phones get calendars, contacts and
+# tasks from Hearth through ActiveSync's DAV bridge (README,
 # "Exchange ActiveSync"; docs/activesync.md, "the DAV bridge"):
 #
 #   docker compose -f docker-compose.yml -f docker-compose.dav.yml up -d
 #
-# The mail server joins the Docker network Hearth is on and reaches it
-# there by its service name, over plain http: the passwords it passes on
+# The mail server reaches Hearth on the network they share (in
+# docker-compose.yml) by its service name, over plain http: the passwords it passes on
 # never leave that network, and the server itself refuses to connect to
 # an address that is not private (HEARTH_MAIL_DAV_PRIVATE_NETWORK).
 #
-# For a cloud reached over the internet instead (https), set
+# For a Hearth reached over the internet instead (https), set
 # HEARTH_MAIL_DAV_URL to its address and HEARTH_MAIL_DAV_PRIVATE_NETWORK to
-# "false" below; for Nextcloud also HEARTH_MAIL_DAV_MISSING_FOLDERS to "create"
-# (its own calendars hold events only).
-#
-# Required, with the values below, while any domain has hearthAuthOnly on:
-# the server refuses the switch and stops at its start without them.
+# "false" below.
 services:
   server:
     environment:
       # Hearth's DAV root on the shared network.
       HEARTH_MAIL_DAV_URL: ${HEARTH_MAIL_DAV_URL:?set HEARTH_MAIL_DAV_URL in .env, e.g. http://hearth:8080/remote.php/dav}
-      # Phones sign in to Hearth with the password they gave the mail
-      # server: a Hearth app password of the Mail scope.
-      HEARTH_MAIL_DAV_AUTH: passthrough
-      # Hearth sends meeting invitations and answers; the bridge sends none.
-      HEARTH_MAIL_DAV_SCHEDULING: server
-      # Hearth lists a to-do list and its Notes itself; nothing is made.
-      HEARTH_MAIL_DAV_MISSING_FOLDERS: leave
       HEARTH_MAIL_DAV_PRIVATE_NETWORK: "true"
-    networks: [default, dns, hearth]
-
-networks:
-  # The network Hearth's own compose project made.
-  hearth:
-    external: true
-    name: ${HEARTH_MAIL_HEARTH_NETWORK:?set HEARTH_MAIL_HEARTH_NETWORK in .env, the Docker network Hearth is on}
