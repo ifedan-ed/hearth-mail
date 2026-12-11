@@ -107,9 +107,14 @@ pub async fn jmap_push_access_tests() {
     let spare = admin
         .create_group_account("spare@example.com", "Spare", &[])
         .await;
+    // Writes into the group come from a member who stays: an
+    // administrator reaches no other account's mail (every mailbox is
+    // reached through Hearth)
+    let writer = user(&admin, "writer@example.com").await;
     set_member(&admin, &listener, &team, true).await;
+    set_member(&admin, &writer, &team, true).await;
 
-    push_after_leaving(&admin, &listener, &team, &spare).await;
+    push_after_leaving(&admin, &listener, &team, &spare, &writer).await;
     sync_wait_ends(&admin, &listener, &spare).await;
 
     test.insert_account(admin);
@@ -195,28 +200,13 @@ async fn uploads(
     team: &Account,
 ) {
     println!("Running upload access tests...");
-    // An administrator uploads through impersonation, and it is recorded
-    // as reaching the account (AU-1.6), as a method call into it is
-    assert_eq!(upload(admin, owner.id_string()).await.0, 200, "admin");
-    let response = admin
-        .jmap_request(
-            USING,
-            json!([
-                ["hearth-mail:AuditEvent/query", {"accountId": admin.id_string(),
-                    "filter": {"action": "accountAccess", "accountId": owner.id_string()}}, "q"]
-            ]),
-        )
-        .await;
+    // An administrator reaches no other account's mail: every mailbox is
+    // reached through Hearth, so impersonation doesn't open uploads
+    let (status, body) = upload(admin, owner.id_string()).await;
+    assert_eq!(status, 403, "admin: {body}");
     // The checks added after review are gathered, so a run on the code
     // before shows every one that fails, not only the first
     let mut failures = Vec::new();
-    let found = response.0.pointer("/methodResponses/0/1/ids").cloned();
-    if found.as_ref().and_then(Value::as_array).map(Vec::len) != Some(1) {
-        failures.push(format!(
-            "the administrator's upload was not audited: {}",
-            response.0
-        ));
-    }
 
     assert_eq!(upload(owner, owner.id_string()).await.0, 200, "owner");
     assert_eq!(upload(member, team.id_string()).await.0, 200, "member");
@@ -356,14 +346,20 @@ async fn uploads_by_delegate(admin: &Account, delegate: &Account, locked: &Accou
 /// group's changes until the listener leaves; then each one ends at once,
 /// a connection opened before idles without the group, and a new stream
 /// covers the listener's own account only.
-async fn push_after_leaving(admin: &Account, listener: &Account, team: &Account, spare: &Account) {
+async fn push_after_leaving(
+    admin: &Account,
+    listener: &Account,
+    team: &Account,
+    spare: &Account,
+    writer: &Account,
+) {
     println!("Running push access tests...");
     let client = listener.jmap_client().await;
     let mut event_source = watch_event_source(&client).await;
     let mut websocket = watch_websocket(&client).await;
 
     // Control: both streams hear of a change in the group's mailbox
-    import_into(admin, team, "Before leaving").await;
+    import_into(writer, team, "Before leaving").await;
     assert!(
         hears_of(&mut event_source, team.id_string()).await,
         "EventSource: no event for the group while a member"
@@ -424,13 +420,13 @@ async fn push_after_leaving(admin: &Account, listener: &Account, team: &Account,
         .assert_read(Type::Continuation, ResponseType::Ok)
         .await;
     let response = call(
-        admin,
+        writer,
         "Mailbox/set",
         json!({"accountId": team.id_string(), "create": {"m": {"name": "After leaving"}}}),
     )
     .await;
     assert!(response["created"]["m"].is_object(), "{response}");
-    import_into(admin, team, "After leaving").await;
+    import_into(writer, team, "After leaving").await;
     let response = call(
         listener,
         "Mailbox/set",
@@ -466,8 +462,8 @@ async fn push_after_leaving(admin: &Account, listener: &Account, team: &Account,
 
     // A stream opened now works, for the listener's own account only
     let mut event_source = watch_event_source(&client).await;
-    import_into(admin, team, "A new stream").await;
-    import_into(admin, listener, "Own mail").await;
+    import_into(writer, team, "A new stream").await;
+    import_into(listener, listener, "Own mail").await;
     let mut accounts = Vec::new();
     while let Ok(Some(Some(changed))) = tokio::time::timeout(QUIET, event_source.recv()).await {
         accounts.extend(changed);
@@ -764,9 +760,10 @@ async fn set_member(admin: &Account, person: &Account, group: &Account, member: 
         .await;
 }
 
-/// The administrator files a message into the account's Inbox.
-async fn import_into(admin: &Account, account: &Account, subject: &str) {
-    admin
+/// `by`, the account itself or a member of it, files a message into the
+/// account's Inbox.
+async fn import_into(by: &Account, account: &Account, subject: &str) {
+    by
         .jmap_client()
         .await
         .set_default_account_id(account.id_string())

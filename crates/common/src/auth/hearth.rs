@@ -70,6 +70,10 @@ const HEARTH_MAIL_PERMISSIONS: &[Permission] = &[
     Permission::AuthenticateWithAlias,
     Permission::EmailSend,
     Permission::EmailReceive,
+    // An account an administrator exempted from the request and upload
+    // limits stays exempt when it signs in (limits, not access)
+    Permission::UnlimitedRequests,
+    Permission::UnlimitedUploads,
     // JMAP for mail
     Permission::JmapPushSubscriptionGet,
     Permission::JmapPushSubscriptionCreate,
