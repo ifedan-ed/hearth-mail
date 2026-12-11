@@ -1036,8 +1036,10 @@ pub async fn test(test: &mut TestServer) {
             .is_empty(),
         "MT-5"
     );
-    // The recipient's tenant administrator downloads the queued message by
-    // the blob id the queue gives it; another tenant's can't
+    // Hearth Mail: a queued message is mail, which no administrator's own
+    // sign-in reaches (every mailbox through Hearth): the recipient's
+    // tenant administrator doesn't download it by the queue's blob id
+    // either, and another tenant's can't
     let blob_id = d_admin
         .registry_get_many(ObjectType::QueuedMessage, queued.clone())
         .await
@@ -1045,7 +1047,7 @@ pub async fn test(test: &mut TestServer) {
         .as_str()
         .unwrap()
         .to_string();
-    for (account, expected) in [(&d_admin, 200), (&t_admin, 404)] {
+    for (account, expected) in [(&d_admin, 404), (&t_admin, 404)] {
         let response = account
             .http_get_raw(
                 &format!(

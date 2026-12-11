@@ -638,8 +638,10 @@ impl TestServer {
 }
 
 impl Account {
+    /// Hearth Mail: as the recovery administrator, the only sign-in that
+    /// reaches another account's mail
     pub async fn destroy_all_mailboxes_for_account(&self, account_id: u32) {
-        let mut client = self.jmap_client().await;
+        let mut client = self.recovery_jmap_client().await;
         client.set_default_account_id(Id::from(account_id));
         client.destroy_all_mailboxes().await;
     }
