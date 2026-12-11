@@ -312,8 +312,10 @@ pub async fn test(test: &mut TestServer) {
     );
 
     // Test 11, AL-4: a Sieve reject is kept instead, and nobody is answered
+    // (the script set as the recovery administrator, the only sign-in that
+    // reaches another account's mail)
     admin
-        .jmap_client()
+        .recovery_jmap_client()
         .await
         .set_default_account_id(owner_id.clone())
         .sieve_script_create(
