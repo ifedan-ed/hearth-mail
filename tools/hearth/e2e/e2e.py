@@ -674,9 +674,12 @@ def hearth_password_checks(users):
     # ActiveSync sign-in and Hearth would never hear 'jmap'
     web = (gina[0], 'hearth-' + secrets.token_urlsafe(24))
     hearth_state({'passwords': {gina[0]: {app[1]: gina[0], web[1]: gina[0]}}})
+    # Only what this section asks: gina's own password (also a Hearth app
+    # password) signed her in for the sections before
+    since = len(hearth_requests())
 
     def asked(protocol=None):
-        return [r for r in hearth_requests() if r['path'] == '/internal/mail/auth'
+        return [r for r in hearth_requests()[since:] if r['path'] == '/internal/mail/auth'
                 and r.get('login') == gina[0] and protocol in (None, r.get('protocol'))]
 
     err = imap_error(app)
@@ -784,8 +787,8 @@ def hearth_password_checks(users):
     logs = server_logs()
     check('Authenticated with a Hearth app password' in logs,
           'hearth passwords: the server logs such a sign-in as one (auth.success)')
-    check('auth.hearth-unavailable' in logs or 'Sign-in could not be checked with Hearth' in logs,
-          'hearth passwords: the server logs the held-back sign-in (auth.hearth-unavailable)')
+    check('auth.sign-in-wait' in logs or 'Sign-in held back after wrong passwords' in logs,
+          "hearth passwords: the server logs the sign-in Hearth held back (auth.sign-in-wait)")
     leaked = [p[1] for p in (app, web, phone, desk, fresh) if p[1] in logs]
     key = open(f'{DIR}/hearth/key').read().strip()
     check(not leaked and key not in logs,
