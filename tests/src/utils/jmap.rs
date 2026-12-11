@@ -885,14 +885,19 @@ impl<T: IntoIterator<Item = impl Display>> IntoJmapSet for T {
     }
 }
 
-/// Hearth Mail: whether a request's calls use the management API: any
-/// `x:` (registry) or `hearth-mail:` method.
+/// Hearth Mail: whether the calls are for an API key rather than a mail
+/// program's Hearth app password: the registry and the fork's own methods,
+/// and Fastmail's Masked Email API (password managers use it with a key).
 pub fn is_management(calls: &Value) -> bool {
     calls.as_array().is_some_and(|calls| {
         calls.iter().any(|call| {
             call.get(0)
                 .and_then(|name| name.as_str())
-                .is_some_and(|name| name.starts_with("x:") || name.starts_with("hearth-mail:"))
+                .is_some_and(|name| {
+                    name.starts_with("x:")
+                        || name.starts_with("hearth-mail:")
+                        || name.starts_with("MaskedEmail/")
+                })
         })
     })
 }
