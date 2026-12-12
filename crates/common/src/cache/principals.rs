@@ -358,6 +358,17 @@ impl Server {
         }
     }
 
+    /// Hearth Mail: an account's own address, its first one (never an
+    /// alias), as `local@domain`: the name Hearth knows the mailbox by on
+    /// the channel (common::hearth). `None` for an account with no
+    /// address, or when it can't be read.
+    pub async fn primary_address(&self, account_id: u32) -> Option<String> {
+        let account = self.account(account_id).await.ok()?;
+        let address = account.addresses.first()?;
+        let domain = self.domain_by_id(address.domain_id).await.ok()??;
+        Some(format!("{}@{}", &*address.local_part, domain.name()))
+    }
+
     pub async fn account(&self, account_id: u32) -> trc::Result<Arc<AccountCache>> {
         if let Some(account) = self.try_account(account_id).await? {
             Ok(account)
