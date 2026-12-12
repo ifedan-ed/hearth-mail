@@ -1301,7 +1301,10 @@ pub async fn hearth_auth_tests_ended_sign_ins_stop_at_once() {
     // Through a reverse proxy from outside the private network, with the
     // key: unknown, whatever the proxy's own address (the listener reads
     // no forwarding header for its limits here; 204 before 2026-12-12)
-    assert_eq!(end_sign_ins_from(key, &ann_ended, Some("8.8.8.8")).await, 404);
+    assert_eq!(
+        end_sign_ins_from(key, &ann_ended, Some("8.8.8.8")).await,
+        404
+    );
     assert!(imap(ANN, "hearth-ann").await.contains(" OK "));
     // From the private network through it: as Hearth's own call
     let nobody = json!({"account": "nobody@example.com"}).to_string();
