@@ -28,10 +28,11 @@
 //!
 //! Nothing is stored or changed in the account, and no secret travels.
 //! As the account-password export, it is answered only from the private
-//! network and only with the channel to Hearth; elsewhere the path is
-//! unknown (404).
+//! network (a trusted reverse proxy's caller counts, not the proxy:
+//! `hearth_password::from_private_network`) and only with the channel to
+//! Hearth; elsewhere the path is unknown (404).
 
-use super::hearth_password::{error, is_private};
+use super::hearth_password::{error, from_private_network};
 use crate::auth::authenticate::Authenticator;
 use common::{Server, ipc::CacheInvalidation};
 use http_proto::{HttpRequest, HttpResponse, HttpSessionData};
@@ -70,7 +71,7 @@ pub async fn handle(
     session: &HttpSessionData,
     body: Option<Vec<u8>>,
 ) -> trc::Result<HttpResponse> {
-    if server.core.hearth.is_none() || !is_private(&session.remote_ip) {
+    if server.core.hearth.is_none() || !from_private_network(server, req, session) {
         trc::event!(
             Security(trc::SecurityEvent::Unauthorized),
             RemoteIp = session.remote_ip,

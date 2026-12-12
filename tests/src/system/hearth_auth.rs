@@ -270,6 +270,23 @@ fn install(test: &mut TestServer, channel: Option<Arc<HearthChannel>>) {
 
 /// The last line of an IMAP sign-in on a new connection.
 async fn imap(user: &str, pass: &str) -> String {
+    let mut imap = imap_sign_in_sent(user, pass).await;
+    imap.read(Type::Tagged).await.pop().unwrap_or_default()
+}
+
+/// As [`imap`], for a sign-in that waits for a slow Hearth: the plain read
+/// gives up after 1.5 s, which is the stand-in's slow answer alone, so
+/// this one waits up to ten seconds for the tagged reply.
+async fn imap_waiting_for_hearth(user: &str, pass: &str) -> String {
+    let mut imap = imap_sign_in_sent(user, pass).await;
+    let (mut lines, _) = imap
+        .read_until(Duration::from_secs(10), |line| line.starts_with("_x "))
+        .await;
+    lines.pop().unwrap_or_default()
+}
+
+/// A new IMAP connection that has sent `AUTHENTICATE PLAIN` (tag `_x`).
+async fn imap_sign_in_sent(user: &str, pass: &str) -> ImapConnection {
     let mut imap = ImapConnection::connect(b"_x ").await;
     let creds = STANDARD.encode(format!("\0{user}\0{pass}"));
     imap.send(&format!(
@@ -277,7 +294,7 @@ async fn imap(user: &str, pass: &str) -> String {
         creds.len()
     ))
     .await;
-    imap.read(Type::Tagged).await.pop().unwrap_or_default()
+    imap
 }
 
 /// An SMTP submission session that has said EHLO over TLS.
@@ -1203,6 +1220,13 @@ pub async fn hearth_auth_tests_an_outage_bans_nobody() {
 /// `POST /api/hearth/end-sign-ins` as Hearth calls it, with `key` as the
 /// bearer token: the answer's status.
 async fn end_sign_ins(key: Option<&str>, body: &str) -> u16 {
+    end_sign_ins_from(key, body, None).await
+}
+
+/// As [`end_sign_ins`], through a reverse proxy that names the caller
+/// `forwarded` in X-Forwarded-For (the test client is on loopback, a
+/// trusted proxy).
+async fn end_sign_ins_from(key: Option<&str>, body: &str, forwarded: Option<&str>) -> u16 {
     let mut request = http()
         .post("https://127.0.0.1:8899/api/hearth/end-sign-ins")
         .header("content-type", "application/json")
@@ -1210,7 +1234,23 @@ async fn end_sign_ins(key: Option<&str>, body: &str) -> u16 {
     if let Some(key) = key {
         request = request.header("authorization", format!("Bearer {key}"));
     }
+    if let Some(forwarded) = forwarded {
+        request = request.header("x-forwarded-for", forwarded);
+    }
     request.send().await.unwrap().status().as_u16()
+}
+
+/// Hearth's provisioning key: an API key of the server's administrator.
+async fn provisioning_key(admin: &crate::utils::account::Account) -> String {
+    admin
+        .registry_create([structs::ApiKey {
+            description: "Hearth provisioning".into(),
+            ..Default::default()
+        }])
+        .await
+        .created(0)
+        .text_field("secret")
+        .to_string()
 }
 
 /// A mailbox's app-password sign-ins end at once when Hearth says so (an
@@ -1241,16 +1281,7 @@ pub async fn hearth_auth_tests_ended_sign_ins_stop_at_once() {
     hearth.grant(ANN, "hearth-ann", ANN);
     hearth.grant(ANN, "hearth-ann-laptop", ANN);
     hearth.grant(BOB, "hearth-bob", BOB);
-    // Hearth's provisioning key: an API key of a server administrator
-    let key = admin
-        .registry_create([structs::ApiKey {
-            description: "Hearth provisioning".into(),
-            ..Default::default()
-        }])
-        .await
-        .created(0)
-        .text_field("secret")
-        .to_string();
+    let key = provisioning_key(&admin).await;
     let key = Some(key.as_str());
 
     // Signed in everywhere; the second round answered from what is
@@ -1284,6 +1315,17 @@ pub async fn hearth_auth_tests_ended_sign_ins_stop_at_once() {
     assert_eq!(end_sign_ins(None, &ann_ended).await, 401);
     assert_eq!(end_sign_ins(key, "{}").await, 400);
     assert_eq!(end_sign_ins(key, "not json").await, 400);
+    // Through a reverse proxy from outside the private network, with the
+    // key: unknown, whatever the proxy's own address (the listener reads
+    // no forwarding header for its limits here; 204 before 2026-12-12)
+    assert_eq!(
+        end_sign_ins_from(key, &ann_ended, Some("8.8.8.8")).await,
+        404
+    );
+    assert!(imap(ANN, "hearth-ann").await.contains(" OK "));
+    // From the private network through it: as Hearth's own call
+    let nobody = json!({"account": "nobody@example.com"}).to_string();
+    assert_eq!(end_sign_ins_from(key, &nobody, Some("10.0.0.7")).await, 204);
     // An address nobody has: nothing to end, and no fault
     let nobody = json!({"account": "nobody@example.com"}).to_string();
     assert_eq!(end_sign_ins(key, &nobody).await, 204);
@@ -1325,6 +1367,55 @@ pub async fn hearth_auth_tests_ended_sign_ins_stop_at_once() {
     let line = imap(BOB, "hearth-bob").await;
     assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "{line}");
     println!("hearth_auth_tests_ended_sign_ins_stop_at_once: ok");
+
+    if test.is_reset() {
+        test.temp_dir.delete();
+    }
+}
+
+/// A yes Hearth gave just before a revoke, for sign-ins still waiting for
+/// it when Hearth said the sign-ins ended, opens those sign-ins (Hearth
+/// said yes to them) and is not kept: the next IMAP and JMAP sign-ins are
+/// refused at once. Before 2026-12-12 the late yes was remembered after
+/// the forgetting had run, by the channel and by the HTTP sign-in cache,
+/// and kept opening the mailbox for five minutes.
+#[tokio::test(flavor = "multi_thread")]
+pub async fn hearth_auth_tests_a_yes_from_before_the_end_is_not_kept() {
+    let mut test = server("hearth_auth_tests_a_yes_from_before_the_end_is_not_kept").await;
+    let admin = test.create_admin_account(ADMIN).await;
+    test.insert_account(admin);
+    let hearth = Hearth::start().await;
+    // An hour: within this test only an ended sign-in refuses a yes
+    let channel = hearth.channel(Duration::from_secs(3600));
+    install(&mut test, Some(channel.clone()));
+    let admin = test.account(ADMIN);
+    admin
+        .create_user_account(ANN, ANN_STORED, "Ann Archer", &[], vec![])
+        .await;
+    hearth.grant(ANN, "hearth-ann", ANN);
+    let key = provisioning_key(&admin).await;
+
+    // Hearth answers a second and a half late, its yes decided when asked
+    hearth.set(Mode::Slow);
+    let asked = hearth.asked();
+    let imap_waiting = tokio::spawn(imap_waiting_for_hearth(ANN, "hearth-ann"));
+    let jmap_waiting = tokio::spawn(jmap(ANN, "hearth-ann"));
+    while hearth.asked() < asked + 2 {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    // Revoked, and Hearth says so, while both wait for the yes
+    hearth.revoke(ANN, "hearth-ann");
+    let ann_ended = json!({"account": ANN}).to_string();
+    assert_eq!(end_sign_ins(Some(&key), &ann_ended).await, 204);
+    assert!(imap_waiting.await.unwrap().contains(" OK "));
+    assert_eq!(jmap_waiting.await.unwrap().status, 200);
+
+    // Hearth is asked again, and its no stands
+    hearth.set(Mode::Up);
+    let line = imap(ANN, "hearth-ann").await;
+    assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "{line}");
+    assert_eq!(jmap(ANN, "hearth-ann").await.status, 401);
+    println!("hearth_auth_tests_a_yes_from_before_the_end_is_not_kept: ok");
 
     if test.is_reset() {
         test.temp_dir.delete();

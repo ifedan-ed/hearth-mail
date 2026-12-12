@@ -35,9 +35,11 @@
 //!   prints "[binary data]" for those), the audit record and the log name
 //!   the format only, and [`Export`]'s `Debug` hides the hash.
 //! - Answer from outside the private network, or on a server without the
-//!   channel to Hearth: there the path is unknown (404).
+//!   channel to Hearth: there the path is unknown (404). Through a
+//!   trusted reverse proxy, the caller is the client its header names
+//!   ([`from_private_network`]).
 
-use crate::auth::authenticate::Authenticator;
+use crate::{auth::authenticate::Authenticator, client_ip};
 use common::Server;
 use directory::core::secret::is_password_hash;
 use hearth_mail_features::audit::{Action, Outcome, Record, Target};
@@ -289,10 +291,41 @@ fn classify<'x>(credentials: impl IntoIterator<Item = &'x Credential>, now: i64)
 
 /// Whether the caller is on a private network (loopback, RFC 1918, unique
 /// local, link local...): Hearth calls from beside this server, never from
-/// the internet. The address is the one the listener settled on (after a
-/// trusted proxy's header, when one is configured).
-pub(super) fn is_private(ip: &IpAddr) -> bool {
+/// the internet.
+fn is_private(ip: &IpAddr) -> bool {
     !utils::public_ip::is_global_ip(ip)
+}
+
+/// Whether the request comes from the private network, for Hearth's own
+/// endpoints (this export, `end-sign-ins`). The caller is the address the
+/// listener settled on, except that a connection from a trusted proxy
+/// carrying the proxy's forwarding header (`client_ip::forwarded_client`,
+/// RFC 7239 or X-Forwarded-For, read only from the trusted proxies) is
+/// the client it names, even when the listener does not read the header
+/// for its limits (`use_forwarded` off). Behind a reverse proxy every
+/// connection comes from the proxy's own private address, so without this
+/// the whole internet would look private here (2026-12-12). Reading the
+/// header can only take a request off the private network: whoever
+/// writes it on the private network is there already.
+pub(super) fn from_private_network(
+    server: &Server,
+    req: &HttpRequest,
+    session: &HttpSessionData,
+) -> bool {
+    let http = &server.core.network.http;
+    let caller = if http.use_forwarded {
+        // Already the forwarded client (http::request)
+        session.remote_ip
+    } else {
+        client_ip::forwarded_client(
+            session.remote_ip,
+            req.headers(),
+            &http.trusted_proxies,
+            http.forwarded_header,
+        )
+        .unwrap_or(session.remote_ip)
+    };
+    is_private(&caller)
 }
 
 /// A JSON answer that is never cached and never printed in the HTTP trace
@@ -320,7 +353,7 @@ pub async fn handle(
     // Outside the private network, or without the channel to Hearth, the
     // path is as unknown as any other: Hearth checking mail passwords
     // needs the channel, so without it there is nothing to export for
-    if server.core.hearth.is_none() || !is_private(&session.remote_ip) {
+    if server.core.hearth.is_none() || !from_private_network(server, req, session) {
         trc::event!(
             Security(trc::SecurityEvent::Unauthorized),
             RemoteIp = session.remote_ip,

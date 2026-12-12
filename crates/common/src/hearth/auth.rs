@@ -34,6 +34,17 @@
 //! ([`HearthChannel::forget_accounts`], from the cache invalidation).
 //! Otherwise, when its entry runs out, five minutes at most.
 //!
+//! Forgetting alone could not end a yes still on its way: a sign-in that
+//! asked Hearth just before a revoke gets its yes after the forgetting ran,
+//! and would put it in the cache for five more minutes. So every end of
+//! sign-ins is also counted ([`Revocations`], a revocation generation): a
+//! sign-in notes the count before it asks ([`HearthChannel::epoch`]), its
+//! yes is remembered with that count, and a remembered yes answers only
+//! while no end of the account's sign-ins came after it
+//! ([`HearthChannel::is_current`], checked on every cached hit, here and
+//! by the HTTP sign-in cache). The yes still opens the one sign-in that
+//! asked: Hearth gave it before the revoke.
+//!
 //! Hearth that can't be reached, is too slow ([`TIMEOUT`]) or answers
 //! something else is [`Verdict::Unavailable`]: never a success and never a
 //! reason to accept anything.
@@ -50,8 +61,13 @@
 //! from Valkey alone; MAX_IN_FLIGHT bounds them.
 
 use super::HearthChannel;
+use ahash::AHashMap;
 use aws_lc_rs::hmac;
-use std::{net::IpAddr, time::Duration};
+use std::{
+    net::IpAddr,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
 use store::write::now;
 use tokio::sync::Semaphore;
 use utils::cache::{CacheItemWeight, CacheWithTtl};
@@ -155,6 +171,50 @@ pub enum Verdict {
 struct Verified {
     account: String,
     until: u64,
+    /// [`Revocations::count`] when Hearth was asked.
+    epoch: u64,
+}
+
+/// The ends of sign-ins announced here, counted, so that a yes asked
+/// before one is never reused, whenever it arrived (the module says why).
+/// Every end adds one to `count` and marks what it ended with the new
+/// count; a yes asked at count `e` is current while every mark that
+/// concerns it is at most `e`.
+#[derive(Default)]
+struct Revocations {
+    /// Ends so far.
+    count: u64,
+    /// The count at the last end of every account's sign-ins
+    /// ([`HearthChannel::forget_all`]).
+    all: u64,
+    /// The count at the last end of each mailbox's sign-ins (its own
+    /// address, lower case), and when it was. A mark older than the cache
+    /// time is dropped: every yes asked before it has run out (each is
+    /// kept at most the cache time from its asking, here and in the HTTP
+    /// sign-in cache), so it can contradict nothing.
+    accounts: AHashMap<String, (u64, Instant)>,
+}
+
+impl Revocations {
+    /// Counts an end of sign-ins and gives its mark.
+    fn next(&mut self) -> u64 {
+        self.count += 1;
+        self.count
+    }
+
+    /// Drops the marks no remembered yes can still be older than.
+    fn prune(&mut self, ttl: Duration) {
+        let keep = ttl + Duration::from_secs(1);
+        self.accounts.retain(|_, (_, at)| at.elapsed() <= keep);
+    }
+
+    fn is_current(&self, account: &str, epoch: u64) -> bool {
+        epoch >= self.all
+            && self
+                .accounts
+                .get(account)
+                .is_none_or(|(mark, _)| epoch >= *mark)
+    }
 }
 
 impl CacheItemWeight for Verified {
@@ -184,6 +244,8 @@ pub(super) struct AuthCache {
     /// here, so a client repeating a held-back password costs Hearth
     /// nothing; another password, or the same from elsewhere, is asked.
     locked: CacheWithTtl<String, Lockout>,
+    /// The ends of sign-ins, counted ([`Revocations`]).
+    revocations: Mutex<Revocations>,
     /// Room for the requests waiting for Hearth (MAX_IN_FLIGHT).
     in_flight: Semaphore,
     /// The key of the cache's digests: random, made at start and never
@@ -198,6 +260,7 @@ impl AuthCache {
         Self {
             entries: CacheWithTtl::new(CACHE_WEIGHT, 200),
             locked: CacheWithTtl::new(CACHE_WEIGHT / 16, 200),
+            revocations: Mutex::default(),
             in_flight: Semaphore::new(MAX_IN_FLIGHT),
             key: hmac::Key::new(hmac::HMAC_SHA256, &store::rand::random::<[u8; 32]>()),
             ttl,
@@ -250,30 +313,77 @@ impl HearthChannel {
         secret: &str,
         protocol: SignInProtocol,
     ) -> Option<(String, u64)> {
+        let key = self.auth.cache_key(protocol, login, secret);
+        let verified = self.auth.entries.get(&key)?;
+        if !self.is_current(&verified.account, verified.epoch) {
+            // Asked before the account's sign-ins ended (the module says
+            // how that can be): never an answer
+            self.auth.entries.remove(&key);
+            return None;
+        }
+        Some((verified.account, verified.until))
+    }
+
+    /// The count of ends of sign-ins so far: what a sign-in notes before
+    /// it asks Hearth, so that whatever it builds on the answer can be
+    /// checked with [`HearthChannel::is_current`] later.
+    pub fn epoch(&self) -> u64 {
+        self.revocations().count
+    }
+
+    /// Whether a yes for the mailbox `account` (its own address, lower
+    /// case) from a sign-in that noted `epoch` before asking may still be
+    /// used: no end of the mailbox's sign-ins, nor of everyone's, since.
+    pub fn is_current(&self, account: &str, epoch: u64) -> bool {
+        self.revocations().is_current(account, epoch)
+    }
+
+    fn revocations(&self) -> std::sync::MutexGuard<'_, Revocations> {
+        // Nothing panics while holding it; a poisoned lock still holds
+        // whole counts
+        self.auth
+            .revocations
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Ends the sign-ins of these mailboxes (their own addresses, lower
+    /// case, as Hearth names a mailbox in its answer): every success
+    /// Hearth gave for them, remembered or still on its way, stops
+    /// answering, so the next sign-in of any of their mail programs asks
+    /// Hearth again. Called when an account's sign-ins end
+    /// (`Server::invalidate_local_caches`): a revoked app password, or a
+    /// person disabled or deleted in Hearth, must not keep opening the
+    /// mailbox for the rest of the cache time. Lockouts are kept: they
+    /// only ever refuse.
+    pub fn forget_accounts(&self, accounts: &ahash::AHashSet<String>) {
+        if accounts.is_empty() {
+            return;
+        }
+        {
+            let mut revocations = self.revocations();
+            let mark = revocations.next();
+            let now = Instant::now();
+            for account in accounts {
+                revocations.accounts.insert(account.clone(), (mark, now));
+            }
+            revocations.prune(self.auth.ttl);
+        }
+        // The entries go too, for their room; the marks alone already
+        // keep them from answering
         self.auth
             .entries
-            .get(&self.auth.cache_key(protocol, login, secret))
-            .map(|verified| (verified.account, verified.until))
+            .retain_values(|_, verified| !accounts.contains(&verified.account));
     }
 
-    /// Forgets every success Hearth gave for these mailboxes (their own
-    /// addresses, lower case, as Hearth names a mailbox in its answer), so
-    /// the next sign-in of any of their mail programs asks Hearth again.
-    /// Called when an account's sign-ins end (`Server::invalidate_local_caches`):
-    /// a revoked app password, or a person disabled or deleted in Hearth,
-    /// must not keep opening the mailbox for the rest of the cache time.
-    /// Lockouts are kept: they only ever refuse.
-    pub fn forget_accounts(&self, accounts: &ahash::AHashSet<String>) {
-        if !accounts.is_empty() {
-            self.auth
-                .entries
-                .retain_values(|_, verified| !accounts.contains(&verified.account));
-        }
-    }
-
-    /// Forgets every success remembered here: for when the accounts whose
+    /// Ends every sign-in remembered here: for when the accounts whose
     /// sign-ins ended can't be told (their records could not be read).
     pub fn forget_all(&self) {
+        {
+            let mut revocations = self.revocations();
+            revocations.all = revocations.next();
+            revocations.prune(self.auth.ttl);
+        }
         self.auth.entries.clear();
     }
 
@@ -307,16 +417,24 @@ impl HearthChannel {
                 "{MAX_IN_FLIGHT} sign-ins already waiting for Hearth"
             ));
         };
+        // Noted before asking: an end of sign-ins from here on outdates
+        // the answer
+        let epoch = self.epoch();
         let verdict = self.ask_auth(login, secret, protocol, remote_ip).await;
         match &verdict {
-            Verdict::Valid { account, until } => self.auth.entries.insert(
-                self.auth.cache_key(protocol, login, secret),
-                Verified {
-                    account: account.clone(),
-                    until: *until,
-                },
-                self.auth.ttl,
-            ),
+            // A yes that is already outdated opens this sign-in only
+            // (remembered() would refuse it anyway; it takes no room)
+            Verdict::Valid { account, until } if self.is_current(account, epoch) => {
+                self.auth.entries.insert(
+                    self.auth.cache_key(protocol, login, secret),
+                    Verified {
+                        account: account.clone(),
+                        until: *until,
+                        epoch,
+                    },
+                    self.auth.ttl,
+                )
+            }
             // `retry_after` is at most MAX_LOCK_WAIT (ask_auth), so the
             // sum can't overflow; saturating all the same, as it is a clock
             Verdict::Locked { retry_after, .. } => self.auth.locked.insert(
@@ -644,6 +762,58 @@ mod tests {
         assert!(
             channel
                 .remembered("bob@example.com", "hearth-app-pw", SignInProtocol::Imap)
+                .is_none()
+        );
+    }
+
+    /// A yes Hearth gave just before a revoke, arriving after the
+    /// account's sign-ins ended here, answers its own sign-in (Hearth said
+    /// yes to it) and is never reused: Hearth is asked again. Before
+    /// 2026-12-12 it went into the cache after the forgetting had run, and
+    /// opened the mailbox for five more minutes.
+    #[tokio::test]
+    async fn a_yes_asked_before_sign_ins_ended_is_not_remembered() {
+        let hearth = StandIn::start(|_| Reply::ok(GRANTED).after(Duration::from_millis(400))).await;
+        let channel = std::sync::Arc::new(
+            hearth
+                .channel()
+                .with_auth_cache_ttl(Duration::from_secs(3600)),
+        );
+        let asking = tokio::spawn({
+            let channel = channel.clone();
+            async move { check(&channel, "ann@example.com", "hearth-app-pw").await }
+        });
+        // The request is with Hearth; meanwhile Ann's sign-ins end
+        while hearth.hits() == 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        channel.forget_accounts(&["ann@example.com".to_string()].into_iter().collect());
+        assert!(matches!(asking.await.unwrap(), Verdict::Valid { .. }));
+        assert!(
+            channel
+                .remembered("ann@example.com", "hearth-app-pw", SignInProtocol::Imap)
+                .is_none(),
+            "a yes from before the end of sign-ins was remembered"
+        );
+        check(&channel, "ann@example.com", "hearth-app-pw").await;
+        assert_eq!(hearth.hits(), 2, "Hearth is asked again");
+        // Asked after the end: remembered as usual
+        check(&channel, "ann@example.com", "hearth-app-pw").await;
+        assert_eq!(hearth.hits(), 2);
+
+        // The same when every yes is forgotten (forget_all)
+        let asking = tokio::spawn({
+            let channel = channel.clone();
+            async move { check(&channel, "ann@example.com", "other-pw").await }
+        });
+        while hearth.hits() == 2 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        channel.forget_all();
+        assert!(matches!(asking.await.unwrap(), Verdict::Valid { .. }));
+        assert!(
+            channel
+                .remembered("ann@example.com", "other-pw", SignInProtocol::Imap)
                 .is_none()
         );
     }
@@ -987,6 +1157,7 @@ mod tests {
             + Verified {
                 account: "user00000@example.com".into(),
                 until: 0,
+                epoch: 0,
             }
             .weight()
             + std::mem::size_of::<std::time::Instant>() as u64;
