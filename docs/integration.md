@@ -82,6 +82,28 @@ The contacts lookup
 - Why not CardDAV from Hearth Mail: it would need every user's app
   password stored here and an address-book query per incoming message.
 
+### Addresses looked up as one types (ActiveSync)
+
+- ResolveRecipients, GAL Search and Find's GAL criterion answer with
+  Hearth's people search: the directory's members, the person's
+  contacts and their Other contacts, best match first, as Hearth's own
+  composer suggests them.
+- The contract: `GET {HEARTH_MAIL_HEARTH_URL}/internal/mail/people?account=<mailbox
+  address>&q=<typed>&limit=<n>`, answered `{"people": [{"name", "email",
+  "kind", "photo"}]}` (Hearth's internal/mailchannel; `limit` at most 100).
+  `account` is the account's own first address, as for the contacts
+  lookup. A mailbox Hearth knows no owner of gets `{"people": []}`, which
+  is an answer: nobody. Code: crates/common/src/hearth/people.rs and
+  crates/activesync/src/commands/search.rs.
+- Not cached (every keystroke asks something new); a 2.5 s limit, a
+  little over Hearth's own two seconds for this answer.
+- Without the channel, or when Hearth can't be reached or answers
+  anything but a clear list (refused, wrong status, bad body, too slow),
+  the phone gets this server's directory (`Principal/query` with the
+  device's permissions), as before, and one line at error level says so
+  (http.error, "Hearth's people search failed; answered from the
+  directory", with the reason).
+
 ## 2. Calendar invitations
 
 An invitation reaching Hearth Mail is delivered as the email it is, its

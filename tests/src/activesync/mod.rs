@@ -22,6 +22,7 @@
 
 pub mod bodies;
 pub mod conversations;
+pub mod people;
 pub mod replay;
 pub mod slots;
 pub mod speed;
@@ -104,6 +105,9 @@ pub async fn activesync_tests() {
     } else {
         println!("HEARTH_MAIL_DAV_URL not set: the DAV bridge replay is skipped");
     }
+
+    println!("Addresses looked up as one types: from Hearth, or the directory with Hearth away...");
+    people::from_hearth_or_the_directory(&test, test.account("bob@example.com")).await;
 
     println!("An Outlook reply chain's bodies as an iPhone fetches them...");
     bodies::outlook_reply_chain(&test, test.account("bob@example.com")).await;

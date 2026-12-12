@@ -18,6 +18,8 @@
 //!   spam filter.
 //! - [`auth`]: "is this a valid Hearth app password for mail?", for every
 //!   mail program's sign-in: this server holds no password that opens mail.
+//! - [`people`]: "who matches what was typed?", for mail programs that
+//!   look addresses up as one types (ActiveSync).
 //!
 //! Without the channel's two settings ([`settings`]) the server still
 //! receives and delivers mail, but signs no mailbox in (auth::hearth).
@@ -27,6 +29,7 @@
 
 pub mod auth;
 pub mod contacts;
+pub mod people;
 pub mod settings;
 // Test builds only: Hearth's answer from the stored password hashes
 #[cfg(feature = "test_mode")]

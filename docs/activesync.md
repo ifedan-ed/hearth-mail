@@ -232,11 +232,11 @@ accepted (the specification's limits; Exchange allows up to 59 minutes).
 | MoveItems | `Email/set` mailboxIds |
 | SendMail, SmartReply, SmartForward | `Email/import` into Sent and `EmailSubmission/set`; SmartReply and SmartForward add the original (quoted, or as attachments when the device sends no `ReplaceMime`) |
 | MeetingResponse | from an invitation in the mail or an event in a calendar: the event is written to the calendar with the attendee's answer (PARTSTAT), or Hearth's own copy of it is answered; the iTIP REPLY (RFC 5546) to the organizer is Hearth's; the invitation's mail is moved to Deleted Items, as Exchange does |
-| Search | Mailbox (JMAP text search in a folder or everywhere) and GAL (the people in the directory the account can see) |
+| Search | Mailbox (JMAP text search in a folder or everywhere) and GAL (Hearth's people search over the channel: members, contacts, Other contacts; this server's directory when Hearth can't answer; integration.md, section 1) |
 | Settings | Oof (JMAP VacationResponse, with the message and the dates), DeviceInformation (kept with the device), UserInformation (the account's addresses) |
 | Ping | above |
 | ResolveRecipients | the GAL search, for addresses typed in a message |
-| Find (16.1) | the Search command's mail part |
+| Find (16.1) | the Search command's mail part, and its GAL criterion as Search's GAL |
 | ValidateCert | not offered: devices check certificates themselves |
 
 ### Autodiscover
