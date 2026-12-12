@@ -270,6 +270,23 @@ fn install(test: &mut TestServer, channel: Option<Arc<HearthChannel>>) {
 
 /// The last line of an IMAP sign-in on a new connection.
 async fn imap(user: &str, pass: &str) -> String {
+    let mut imap = imap_sign_in_sent(user, pass).await;
+    imap.read(Type::Tagged).await.pop().unwrap_or_default()
+}
+
+/// As [`imap`], for a sign-in that waits for a slow Hearth: the plain read
+/// gives up after 1.5 s, which is the stand-in's slow answer alone, so
+/// this one waits up to ten seconds for the tagged reply.
+async fn imap_waiting_for_hearth(user: &str, pass: &str) -> String {
+    let mut imap = imap_sign_in_sent(user, pass).await;
+    let (mut lines, _) = imap
+        .read_until(Duration::from_secs(10), |line| line.starts_with("_x "))
+        .await;
+    lines.pop().unwrap_or_default()
+}
+
+/// A new IMAP connection that has sent `AUTHENTICATE PLAIN` (tag `_x`).
+async fn imap_sign_in_sent(user: &str, pass: &str) -> ImapConnection {
     let mut imap = ImapConnection::connect(b"_x ").await;
     let creds = STANDARD.encode(format!("\0{user}\0{pass}"));
     imap.send(&format!(
@@ -277,7 +294,7 @@ async fn imap(user: &str, pass: &str) -> String {
         creds.len()
     ))
     .await;
-    imap.read(Type::Tagged).await.pop().unwrap_or_default()
+    imap
 }
 
 /// An SMTP submission session that has said EHLO over TLS.
@@ -1381,7 +1398,7 @@ pub async fn hearth_auth_tests_a_yes_from_before_the_end_is_not_kept() {
     // Hearth answers a second and a half late, its yes decided when asked
     hearth.set(Mode::Slow);
     let asked = hearth.asked();
-    let imap_waiting = tokio::spawn(imap(ANN, "hearth-ann"));
+    let imap_waiting = tokio::spawn(imap_waiting_for_hearth(ANN, "hearth-ann"));
     let jmap_waiting = tokio::spawn(jmap(ANN, "hearth-ann"));
     while hearth.asked() < asked + 2 {
         tokio::time::sleep(Duration::from_millis(10)).await;
