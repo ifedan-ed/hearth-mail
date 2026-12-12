@@ -450,8 +450,18 @@ pub async fn hearth_password_tests() {
         assert_eq!(&stored(&test, id).await, was, "{id}");
     }
 
-    // 8. A caller outside the private network: the listener believes
-    // X-Forwarded-For once told to, and an outside address gets 404
+    // 8. A caller outside the private network. Behind a reverse proxy
+    // whose header the listener was not told to read for its limits
+    // (use_x_forwarded off, as here), the proxy's own private address must
+    // not let the internet in: the trusted proxy's header still names the
+    // caller for this check (2026-12-12; it answered 200 before)
+    let (status, body) = ask(key, export(ANN, &mark(1)), Some("8.8.8.8")).await;
+    assert_eq!(
+        (status, &body),
+        (StatusCode::NOT_FOUND, &json!({"error": "not_found"}))
+    );
+    // The listener believes X-Forwarded-For once told to, and an outside
+    // address gets 404
     test.account(ADMIN)
         .registry_update_setting(
             Http {
