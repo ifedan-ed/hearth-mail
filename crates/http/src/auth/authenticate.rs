@@ -46,8 +46,10 @@ impl Authenticator for Server {
                 mail_route.is_some()
                     || !matches!(cached.origin.as_deref(), Some(Via::HearthAppPassword))
             }) {
-                // Make sure the revision is still valid
-                if http_cache.expires > Instant::now() {
+                // Make sure the revision is still valid. Hearth Mail: and
+                // that a Hearth sign-in's yes was not outdated by an end of
+                // the mailbox's sign-ins since (common::hearth::auth)
+                if http_cache.expires > Instant::now() && self.hearth_sign_in_current(&http_cache) {
                     let access_token = AccessToken::renew(
                         self.access_token(http_cache.account_id).await?,
                         http_cache.credential_id,
@@ -110,6 +112,8 @@ impl Authenticator for Server {
             // alive
             let req_auth =
                 AuthRequest::from_credentials(credentials, session.session_id, session.remote_ip);
+            // Noted before Hearth may be asked (HttpAuthCache::hearth_sign_in)
+            let hearth_epoch = self.core.hearth.as_ref().map(|hearth| hearth.epoch());
             let access_token = match mail_route {
                 Some(protocol) => self.authenticate_as(&req_auth, protocol).await?,
                 None => self.authenticate(&req_auth).await?,
@@ -127,7 +131,25 @@ impl Authenticator for Server {
                     .min(lifetime),
                 None => lifetime,
             };
-            if !lifetime.is_zero() {
+            // A Hearth sign-in keeps its mailbox and count, for the check on
+            // every reuse; one whose mailbox can't be read is not kept (it
+            // could not be checked). Without the channel (a test build's
+            // stand-in) there is nothing that ends sign-ins early
+            let via_hearth = matches!(
+                access_token.origin_arc().as_deref(),
+                Some(Via::HearthAppPassword)
+            );
+            let hearth_sign_in = match hearth_epoch {
+                Some(epoch) if via_hearth => self
+                    .try_account(access_token.account_id())
+                    .await
+                    .ok()
+                    .flatten()
+                    .map(|account| (account.name().to_lowercase().into_boxed_str(), epoch)),
+                _ => None,
+            };
+            let keep = !(via_hearth && hearth_epoch.is_some() && hearth_sign_in.is_none());
+            if !lifetime.is_zero() && keep {
                 self.inner.cache.http_auth.insert(
                     token.into(),
                     HttpAuthCache {
@@ -137,6 +159,7 @@ impl Authenticator for Server {
                         expires: Instant::now() + lifetime,
                         origin: access_token.origin_arc(),
                         expires_at: access_token.expires_at(),
+                        hearth_sign_in,
                     },
                 );
             }
@@ -263,4 +286,24 @@ mod tests {
             assert_eq!(mail_program_route(path), None, "{path}");
         }
     }
+}
+
+impl HearthSignInCheck for Server {
+    fn hearth_sign_in_current(&self, cached: &HttpAuthCache) -> bool {
+        match &cached.hearth_sign_in {
+            // Without the channel no Hearth sign-in is good any more
+            Some((mailbox, epoch)) => self
+                .core
+                .hearth
+                .as_ref()
+                .is_some_and(|hearth| hearth.is_current(mailbox, *epoch)),
+            None => true,
+        }
+    }
+}
+
+/// Hearth Mail: whether a cached HTTP sign-in made with a Hearth app
+/// password may still be reused (`HttpAuthCache::hearth_sign_in`).
+trait HearthSignInCheck {
+    fn hearth_sign_in_current(&self, cached: &HttpAuthCache) -> bool;
 }
