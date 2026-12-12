@@ -8,9 +8,14 @@
 //! Find (2.2.1.2, 16.1) in the mailbox, and ResolveRecipients (2.2.1.15).
 //!
 //! Mail search is JMAP `Email/query` with a `text` filter, in one folder or
-//! everywhere; the address list is the directory, read through JMAP
-//! `Principal/query` with the device's own permissions, so a person finds
-//! whom the server lets them see and no one else.
+//! everywhere. The address list (GAL Search, Find's GAL criterion and
+//! ResolveRecipients) is Hearth's people search over the channel
+//! (common::hearth::people): the directory's members, the person's
+//! contacts and their Other contacts, as Hearth's own composer suggests
+//! them. Without the channel, or when Hearth gives no clear answer, it is
+//! this server's directory, read through JMAP `Principal/query` with the
+//! device's own permissions, so a person finds whom the server lets them
+//! see and no one else.
 
 use crate::{
     Ctx, Reply,
@@ -424,12 +429,55 @@ struct Person {
     email: String,
 }
 
-/// People of the directory matching `text`, at most `limit`. A server that
-/// doesn't let this account list people answers with nobody.
+/// People matching `text`, at most `limit`, best first: Hearth's answer
+/// when there is one ([`from_hearth`]), else this server's directory
+/// ([`principals`]).
 async fn directory(ctx: &Ctx<'_>, text: &str, limit: usize) -> Result<Vec<Person>> {
-    if text.trim().is_empty() {
+    let text = text.trim();
+    if text.is_empty() {
         return Ok(Vec::new());
     }
+    if let Some(people) = from_hearth(ctx, text, limit).await {
+        return Ok(people);
+    }
+    principals(ctx, text, limit).await
+}
+
+/// Hearth's people for `text`, asked as the owner of the signed-in
+/// account's own address. `None` without the channel, for an account
+/// with no address, or when Hearth can't be reached or answers anything
+/// but a clear list (logged): the phone then gets this server's
+/// directory, as before the channel. An empty list is Hearth's answer
+/// ("nobody"), not a failure.
+async fn from_hearth(ctx: &Ctx<'_>, text: &str, limit: usize) -> Option<Vec<Person>> {
+    let hearth = ctx.server.core.hearth.clone()?;
+    let account = ctx.server.primary_address(ctx.account_id()).await?;
+    match hearth.people(&account, text, limit).await {
+        Ok(people) => Some(
+            people
+                .into_iter()
+                .map(|person| Person {
+                    name: person.name,
+                    email: person.email,
+                })
+                .collect(),
+        ),
+        Err(reason) => {
+            trc::event!(
+                Http(trc::HttpEvent::Error),
+                SpanId = ctx.session.session_id,
+                Details = "Hearth's people search failed; answered from the directory",
+                Reason = reason,
+                Url = hearth.url().to_string(),
+            );
+            None
+        }
+    }
+}
+
+/// People of this server's directory matching `text`, at most `limit`. A
+/// server that doesn't let this account list people answers with nobody.
+async fn principals(ctx: &Ctx<'_>, text: &str, limit: usize) -> Result<Vec<Person>> {
     let answers = ctx
         .jmap_with(
             &[
