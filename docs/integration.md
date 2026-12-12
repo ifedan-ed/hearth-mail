@@ -322,8 +322,13 @@ on every node. Any change to the account here that drops its token (its
 credentials, as Hearth sets a new password on a departed person's kept
 mailbox) forgets the yeses as well. The next sign-in or request of every
 program asks Hearth again; a revoked password is refused at once on every
-protocol. Without that word (Hearth down at the time) it stops when its
-entry runs out, five minutes at most. An IMAP connection open and busy
+protocol. A yes still on its way when the word came (a sign-in that
+asked just before the revoke) opens that one sign-in and is never kept:
+every end of sign-ins is counted, each remembered yes (the channel's and
+the HTTP sign-in cache's) carries the count from before it was asked, and
+one older than the mailbox's last end is not reused. Without that word
+(Hearth down at the time) it stops when its entry runs out, five minutes
+at most. An IMAP connection open and busy
 outside IDLE keeps its session until it closes.
 
     POST /api/hearth/end-sign-ins
@@ -388,9 +393,14 @@ the same algorithm. Nobody learns the password, and nothing changes here.
 - Only on a server with the channel to Hearth (`HEARTH_MAIL_HEARTH_URL`,
   `HEARTH_MAIL_HEARTH_KEY_FILE`), and only from a private address (loopback,
   RFC 1918, unique local, link local). Elsewhere the path is unknown. The
-  address is the one the listener settled on, after `X-Forwarded-For`
-  only when a trusted proxy is configured; the public proxy should not
-  pass `/api/hearth/` on.
+  caller is the one the listener settled on, except that a connection
+  from a trusted proxy (`HEARTH_MAIL_HTTP_TRUSTED_PROXIES`) carrying its
+  forwarding header is the client the header names, whether or not the
+  listener reads the header for its limits (`useXForwarded`): behind a
+  reverse proxy every connection comes from the proxy's private address,
+  and the proxy's own address must never let the internet in. The same
+  for `end-sign-ins`. The public proxy should still not pass
+  `/api/hearth/` on.
 - Only for a person whose account carries exactly the mark asked for
   (`externalId`, set by Hearth's provisioning or reconcile). No mark,
   another mark (another person, another Hearth instance, the old
