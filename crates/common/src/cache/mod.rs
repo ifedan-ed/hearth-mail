@@ -84,6 +84,10 @@ impl CacheItemWeight for MessageStoreCache {
 
 impl CacheItemWeight for HttpAuthCache {
     fn weight(&self) -> u64 {
-        std::mem::size_of::<HttpAuthCache>() as u64
+        (std::mem::size_of::<HttpAuthCache>()
+            + self
+                .hearth_sign_in
+                .as_ref()
+                .map_or(0, |(mailbox, _)| mailbox.len())) as u64
     }
 }

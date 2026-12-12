@@ -325,6 +325,12 @@ pub struct HttpAuthCache {
     pub origin: Option<Arc<hearth_mail_features::audit::Via>>,
     // Hearth Mail: when the cached bearer token expires
     pub expires_at: Option<u64>,
+    // Hearth Mail: for a sign-in with a Hearth app password, its mailbox
+    // (own address, lower case) and the end-of-sign-ins count noted before
+    // Hearth was asked: on every reuse the channel must still call it
+    // current (`HearthChannel::is_current`), so a yes that arrived after
+    // the mailbox's sign-ins ended is never reused
+    pub hearth_sign_in: Option<(Box<str>, u64)>,
 }
 
 pub struct Ipc {
