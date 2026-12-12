@@ -178,10 +178,8 @@ mod tests {
                 .is_err()
         );
         // Too slow: given up after TIMEOUT
-        let hearth = StandIn::start(|_| {
-            Reply::ok(r#"{"people":[]}"#).after(Duration::from_secs(10))
-        })
-        .await;
+        let hearth =
+            StandIn::start(|_| Reply::ok(r#"{"people":[]}"#).after(Duration::from_secs(10))).await;
         let started = std::time::Instant::now();
         assert!(
             hearth

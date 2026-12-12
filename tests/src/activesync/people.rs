@@ -44,7 +44,8 @@ async fn stand_in() -> (String, Arc<Mutex<Vec<String>>>) {
                 let keyed = request
                     .to_lowercase()
                     .contains(&format!("authorization: bearer {KEY}"));
-                let carol = line.starts_with("GET /internal/mail/people?account=bob%40example.com&")
+                let carol = line
+                    .starts_with("GET /internal/mail/people?account=bob%40example.com&")
                     && (line.contains("&q=car&") || line.contains("&q=carol%40example.org&"));
                 let (status, body) = match (keyed, carol) {
                     (false, _) => ("401 Unauthorized", r#"{"error":"unauthorized"}"#),
@@ -148,9 +149,9 @@ pub async fn from_hearth_or_the_directory(test: &TestServer, account: &Account) 
         // mailbox's own address, with the words and a limit.
         assert_eq!(seen.len(), 5, "{seen:?}");
         assert!(
-            seen.iter()
-                .all(|line| line.starts_with("GET /internal/mail/people?account=bob%40example.com&q=")
-                    && line.contains("&limit=")),
+            seen.iter().all(|line| line
+                .starts_with("GET /internal/mail/people?account=bob%40example.com&q=")
+                && line.contains("&limit=")),
             "{seen:?}"
         );
     }
