@@ -648,6 +648,58 @@ mod tests {
         );
     }
 
+    /// A yes Hearth gave just before a revoke, arriving after the
+    /// account's sign-ins ended here, answers its own sign-in (Hearth said
+    /// yes to it) and is never reused: Hearth is asked again. Before
+    /// 2026-12-12 it went into the cache after the forgetting had run, and
+    /// opened the mailbox for five more minutes.
+    #[tokio::test]
+    async fn a_yes_asked_before_sign_ins_ended_is_not_remembered() {
+        let hearth = StandIn::start(|_| Reply::ok(GRANTED).after(Duration::from_millis(400))).await;
+        let channel = std::sync::Arc::new(
+            hearth
+                .channel()
+                .with_auth_cache_ttl(Duration::from_secs(3600)),
+        );
+        let asking = tokio::spawn({
+            let channel = channel.clone();
+            async move { check(&channel, "ann@example.com", "hearth-app-pw").await }
+        });
+        // The request is with Hearth; meanwhile Ann's sign-ins end
+        while hearth.hits() == 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        channel.forget_accounts(&["ann@example.com".to_string()].into_iter().collect());
+        assert!(matches!(asking.await.unwrap(), Verdict::Valid { .. }));
+        assert!(
+            channel
+                .remembered("ann@example.com", "hearth-app-pw", SignInProtocol::Imap)
+                .is_none(),
+            "a yes from before the end of sign-ins was remembered"
+        );
+        check(&channel, "ann@example.com", "hearth-app-pw").await;
+        assert_eq!(hearth.hits(), 2, "Hearth is asked again");
+        // Asked after the end: remembered as usual
+        check(&channel, "ann@example.com", "hearth-app-pw").await;
+        assert_eq!(hearth.hits(), 2);
+
+        // The same when every yes is forgotten (forget_all)
+        let asking = tokio::spawn({
+            let channel = channel.clone();
+            async move { check(&channel, "ann@example.com", "other-pw").await }
+        });
+        while hearth.hits() == 2 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        channel.forget_all();
+        assert!(matches!(asking.await.unwrap(), Verdict::Valid { .. }));
+        assert!(
+            channel
+                .remembered("ann@example.com", "other-pw", SignInProtocol::Imap)
+                .is_none()
+        );
+    }
+
     /// Hearth's 429 is kept for its Retry-After: until it ends the same
     /// login and password (any protocol, any case of the login) from that
     /// address is answered here and Hearth hears nothing more, so a client
