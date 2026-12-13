@@ -12,339 +12,55 @@ taken out. It is maintained on its own from that point.
 
 ## What it does
 
-- JMAP for mail, with push (EventSource, WebSocket, Web Push).
-- IMAP4rev2 and IMAP4rev1, POP3.
-- SMTP: receiving on port 25, submission on 465 and 587, outbound delivery
-  with queues, DANE, MTA-STS and REQUIRETLS.
-- DKIM, SPF, DMARC and ARC checks and signing; DMARC and TLS reports, sent
-  and received.
-- Sieve filters and vacation replies, managed over ManageSieve or JMAP.
-- A spam filter with rules, DNS blocklists and a learned model. With
-  Hearth, mail from a sender in the recipient's contacts skips the spam
-  folder.
-- Meeting invitations are tagged with the `$itip` keyword, so any client
-  can list them (IMAP `SEARCH KEYWORD $itip`, JMAP `hasKeyword`).
-- Its own validating DNS resolver in the Compose and Helm examples, for
-  DNSSEC, DANE and DNS blocklists.
-- Many users, groups, shared mailboxes, domains and tenants; mailing lists
-  and masked addresses.
-- Disk quotas for accounts and tenants. Mail from another server for a
-  mailbox that is already full is refused with a temporary code
-  (`452 4.2.2`), so the sender retries and nothing is lost.
-- Every mailbox signs in with a Hearth app password, which Hearth checks
-  (IMAP, POP3, SMTP submission, ManageSieve, JMAP and ActiveSync). The
-  management API takes API keys.
-- Undelete for mail and Sieve scripts, legal holds, account locks with
-  delegates, mail rules and data loss prevention, an audit log.
-- Automatic certificates (ACME) and DNS records for its domains: the
-  server publishes a domain's records at its DNS provider and keeps the
-  list of what it published (`publishedRecords` of a domain in the
-  management API).
-  - Removing a domain removes exactly those records from the zone: other
-    values at the same names stay, and so does a record someone changed
-    since. A provider that cannot be reached does not hold the removal
-    up; the clean-up is tried again and reports what it left.
-  - Switching a domain back to manual DNS leaves its records in place.
-  - Credentials the provider refuses, or a zone it does not have, fail
-    the publish at the first answer, with a short reason.
+- JMAP for mail with push, IMAP4rev2 and IMAP4rev1, POP3.
+- SMTP: receiving on port 25, submission on 465 and 587, outbound
+  delivery with queues, DANE, MTA-STS and REQUIRETLS.
+- DKIM, SPF, DMARC and ARC checks and signing; DMARC and TLS reports.
+- Exchange ActiveSync (14.1 and 16.1) for iPhone Mail, Outlook mobile and
+  Android, with calendars, contacts and tasks read from Hearth.
+- Sieve filters and vacation replies (ManageSieve or JMAP).
+- A spam filter with rules, DNS blocklists and a learned model; mail from
+  a sender in the recipient's Hearth contacts skips the spam folder.
+- Users, groups, shared mailboxes, domains and tenants; mailing lists and
+  masked addresses; quotas.
+- Undelete, legal holds, account locks with delegates, data loss
+  prevention rules and an audit log.
+- ACME certificates, and DNS records published at the domain's provider.
 - A management API (JMAP), used by Hearth's Administration.
 
-What it does not do: calendars (CalDAV, JMAP Calendars), contacts (CardDAV,
-JMAP Contacts) and files (WebDAV, JMAP FileNode), and signing anyone in on
-its own: Hearth does those; docs/integration.md shows how they fit
-together.
-
-## Mail clients
-
-Any client that speaks IMAP and SMTP works: Thunderbird, Apple Mail,
-Outlook, K-9 and the other phone apps. Thunderbird and Outlook find the
-settings by themselves from the email address (autoconfig, Autodiscover in
-its POX, SOAP and JSON forms, and SRV records). JMAP clients use `https://<host>/.well-known/jmap`.
-
-Exchange ActiveSync (14.1 and 16.1) is served at
-`https://<host>/Microsoft-Server-ActiveSync`: iPhone Mail, Outlook for iOS
-and Android, and Android's Exchange apps get mail with push, and, through
-the cloud, calendars, contacts, tasks and notes, in one account set up
-from the address and the password. Autodiscover answers in its POX, SOAP and JSON forms, so
-Outlook and phones find the server from the address alone.
-docs/activesync.md has the details.
-
-Calendars, contacts and tasks are not stored in Hearth Mail: the DAV
-bridge reads and writes them in Hearth over CalDAV and CardDAV (settings
-below), so the same items show in Hearth and any DAV client. The phone's
-one password (a Hearth app password of the Mail scope) opens mail,
-calendars, contacts and tasks. Hearth syncs no notes with phones, and
-sends meeting invitations and answers itself, so nobody gets two. Without
-the bridge, ActiveSync serves mail only.
-
-Tested with replayed sessions of iPhone Mail, Outlook mobile and an
-Android client, written from Microsoft's protocol documents, and against a
-throwaway Hearth.
-
-## Limits
-
-No limit that would refuse ordinary use ships: many people behind one
-address (an office, a mobile carrier's NAT, Hearth itself) and busy
-sending servers are never turned away by a default.
-
-- No inbound throttle: any number of SMTP sessions and messages from one
-  address, on port 25 and on submission.
-- No per-address limit on HTTP requests without a sign-in, and no ban
-  for refused recipients.
-- No cap on how many requests or uploads one account has in progress:
-  a phone, a mail program, web mail and Hearth share an account. The
-  machine is protected server-wide: requests run on one worker thread per
-  CPU core and each listener takes 8,192 connections at a time.
-
-Wrong passwords are Hearth's to count: its own lockout holds a mail
-program's password back per account, and Hearth Mail answers that as "try
-again later" (IMAP `[UNAVAILABLE]`, SMTP 454, HTTP 503 with
-`Retry-After`). Nothing here makes an account wait or blocks an address
-for wrong mailbox passwords. The one password checked here, the recovery
-administrator's, waits after wrong tries like an account (1, 2, 4 ...
-minutes after three free ones, at most
-`HEARTH_MAIL_SIGNIN_MAX_WAIT_MINUTES`), and more than 20 different logins
-with a wrong password from one address within an hour block that address
-for an hour (`x:Security` `authBanRate` and `authBanPeriod`). An allowed
-address (`x:AllowedIp`) is never blocked.
-
-What else ships, each one a single setting of the management API:
-
-- A ban after 150 SMTP sessions a day that outlive the session's time
-  limit (10 minutes), and after 30 protocol errors a day or one request
-  for a known attack path (such as `/wp-admin`).
-- Per account: 1,000 HTTP requests a minute, 16 IMAP sessions at a time
-  and 2,000 IMAP commands a minute.
-- Per account: a daily sending limit of 500 recipients in 24 hours, as
-  Gmail sets for its free accounts. Every recipient of every message the
-  account submits counts, over SMTP or JMAP, local ones included; a
-  message that would cross the limit is refused whole (SMTP `550 5.4.5`,
-  JMAP `overQuota`), and a recipient stops counting 24 to 25 hours after
-  it was sent. The default is `x:Email` `maxDailyRecipients` (the
-  Email defaults, Daily Recipients), an account's own is its
-  `maxDailyRecipients` quota, each from 1 to 1,000,000. The count is
-  kept in the store's counters, so every node of a cluster shares it.
-- Per message and session: 100 MB a message, 20 MB an attachment written
-  in JMAP, 100 recipients a message, 100 messages per SMTP session, 5
-  refused recipients before a session is ended.
-- Mailbox and tenant quotas, the outgoing queue's quota (100,000
-  messages, 10 GB) and the spam filter.
-- 8,192 connections at a time on each listener.
-
-An administrator can add inbound throttles (`x:MtaInboundThrottle`: by address, sender, recipient, domain
-and more) and the two per-address limits above (`x:Http`
-`rateLimitAnonymous`, `x:Security` `abuseBanRate`). A connection refused by a throttle or by a full listener
-gets its protocol's "try again later": SMTP `421`, IMAP `* BYE`, POP3
-`-ERR`, ManageSieve `BYE (TRYLATER)`, HTTP `503` with `Retry-After`; a
-request over a per-account limit gets HTTP `429` with `Retry-After`.
-A listener with implicit TLS (465, 993, 995, 443) closes a connection
-it cannot take, since it would have to finish a TLS handshake first.
-
-An installation set up by an earlier version loses, once, at its first
-start of this one, the inbound throttles that version created and the two
-per-address limits above, each only if it is still exactly as shipped;
-anything an administrator made or changed stays. Upgrade every node of a
-cluster before restarting any of them on the old version: an older
-version creates the two throttles again whenever there are none, and
-this one removes them only once. After going back to an older version
-and forward again, delete the two throttles by hand. In the same way,
-once, a stored value that is exactly an earlier default moves to this
-version's: JMAP's 4 requests and 4 uploads at a time go, 50 MB
-attachments become 20 MB, 10 messages per SMTP session become 100. Any
-other value stays, and so does every other field of the same setting.
-The failed sign-in ban shipped before (100 wrong passwords a day, no end
-or 30 days) becomes the block for spraying above in the same way.
+Calendars, contacts, files and sign-in are Hearth's;
+docs/integration.md shows how the two fit together.
 
 ## Running
 
-Hearth Mail runs beside Hearth: a server, PostgreSQL and (advised) a DNS
-resolver of its own, with the channel to Hearth (below) for every sign-in.
-Without the channel it still receives and delivers mail, but signs no
-mailbox in. Two ready examples, each with PostgreSQL and Unbound as the
-server's DNS resolver:
+The examples in deploy/ run the server with PostgreSQL and its own DNS
+resolver, joined to Hearth:
 
-- Docker Compose: deploy/compose. Its README takes a new machine from
-  nothing to a running server joined to Hearth.
-- Kubernetes: the Helm chart in deploy/helm/hearth-mail (deploy/helm/README.md):
-  one replica, everything in PostgreSQL, optional Prometheus metrics with a
-  ServiceMonitor, and optional NetworkPolicies.
+- Docker Compose: deploy/compose/README.md takes a new machine to a
+  running server.
+- Kubernetes: the Helm chart in deploy/helm/hearth-mail
+  (deploy/helm/README.md).
 
-The container image runs as user 2000 and works with a read-only root:
-
-    docker run -d --name hearth-mail --read-only --tmpfs /tmp \
-      -v "$PWD/etc:/etc/hearth-mail" -v "$PWD/data:/var/lib/hearth-mail" \
-      -p 25:25 -p 465:465 -p 587:587 -p 993:993 -p 995:995 -p 4190:4190 \
-      -p 443:443 -p 8080:8080 \
-      hearth-mail:<version>
-
-Settings are read from `HEARTH_MAIL_*` environment variables and from the store
-named in `/etc/hearth-mail/config.json`. The first start without a store
-serves the setup (`x:Bootstrap` on port 8080, with a one-time password
-from the log); it makes the first domain and an administrator, and
-answers the administrator's API key, the way in to the management API
-from then on.
-
-### Stores
-
-Hearth Mail is built, tested and run on PostgreSQL, with the data, the
-search index, the message bodies and the short-lived keys all in it. That
-is what the two examples set up and what every test runs on. The other SQL
-stores are supported too; everything else is not.
-
-| Store | Standing |
-|---|---|
-| PostgreSQL, for everything | Supported and tested |
-| MySQL or MariaDB, SQLite | Supported, not tested: the server says so at start |
-| RocksDB, FoundationDB | Not supported: a warning at start |
-| Search in Elasticsearch or Meilisearch | Not supported: a warning at start |
-| Message bodies on the file system, S3 or Azure, or sharded | Not supported: a warning at start |
-| Short-lived keys in Redis, or sharded | Not supported: a warning at start |
-| Read replicas, a cluster coordinator (NATS, Redis, Kafka, Zenoh) | Not supported: a warning at start |
-
-A store written by another server: Hearth Mail opens a store as inbuxa
-27.1-rc.39 left it, and its own. An older one (Stalwart before 0.16, or one
-still at an in-between layout) is first upgraded with the release it came
-from; the server stops at start and says so.
-
-The release image has PostgreSQL, MySQL, SQLite, RocksDB, S3, Azure, Redis
-and NATS built in; FoundationDB, Kafka and Zenoh need a build of their own.
-
-One combination does not start: ActiveSync with a search store other than
-PostgreSQL or MySQL (so SQLite, RocksDB, FoundationDB, Elasticsearch or
-Meilisearch). There a message delivered just before a device's first sync
-of a folder can be missing from that sync. The server says so and exits.
-To run on such a store, turn ActiveSync off with `HEARTH_MAIL_ACTIVESYNC=off`.
-
-Environment settings added by Hearth Mail:
-
-- `HEARTH_MAIL_SIGNIN_MAX_WAIT_MINUTES` (1 to 1440, 60 when unset): the
-  longest the recovery administrator's login waits after wrong passwords
-  (Limits, above). Any other value stops the start.
-- `HEARTH_MAIL_ACTIVESYNC` (`on` or `off`; on when unset): whether ActiveSync is
-  served. Off, its address is not found and Autodiscover does not offer
-  it.
-
-- `HEARTH_MAIL_HEARTH_URL` and `HEARTH_MAIL_HEARTH_KEY_FILE`: the channel to Hearth.
-  The URL is Hearth's internal listener, the base only
-  (`http://hearth:8081`); the file holds the key both sides share
-  (Hearth's `MAIL_SERVICE_KEY_FILE`), at least 32 characters. Both or
-  neither: with one alone, a URL with a path, or a short or unreadable
-  key, the server stops as it starts and says why. Without them the server
-  says so at start and signs no mailbox in. The channel connects to
-  Hearth directly, never through a proxy from
-  `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`.
-  - Mail programs sign in with a Hearth app password. IMAP, POP3, SMTP
-    submission (PLAIN and LOGIN), ManageSieve, ActiveSync and JMAP (HTTP
-    Basic) ask Hearth whether the password is an app password with the
-    Mail scope, and for which mailbox. The mailbox must already exist
-    here, and be the one signed in as (its address or an alias); a
-    sign-in never makes an account. The session reaches mail only, never
-    the management API, even for an administrator. A yes is kept five
-    minutes per protocol (as a keyed digest, never the password), and
-    ends at once when Hearth says the mailbox's sign-ins ended
-    (`POST /api/hearth/end-sign-ins`); a no is never kept. No password
-    stored here signs a mailbox in, and no bearer token reaches mail.
-    When Hearth can't be reached within 2 seconds the mail program is told
-    to try again later (IMAP `[UNAVAILABLE]`, SMTP 454, HTTP 503), logged
-    as `auth.hearth-unavailable`; Hearth's lockout is answered the same
-    way, logged as `auth.sign-in-wait`, and kept here for that login,
-    password and network until its wait ends (at most an hour).
-  - The spam filter asks over it whether a sender is in the recipient's
-    contacts (Hearth's address books, "Other contacts" and directory), and
-    mail from a known sender skips the spam folder. Answers are kept five
-    minutes; a lookup waits at most 300 ms, and one that fails counts as
-    "not known" and is logged (`spam.contacts-lookup-error`). The spam
-    settings' "Trust contacts" switch turns the check off; "Learn ham from
-    contacts" trains the filter on such mail.
-  - The DAV bridge's requests name the phone's address in
-    `X-Forwarded-For`, for a Hearth that trusts this server as a proxy.
-  - Hearth can read an account's own password hash
-    (`POST /api/hearth/account-password`, with its provisioning key, from
-    the private network only), to keep it as a Mail app password. Only
-    Argon2id hashes are handed out, only for accounts carrying the Hearth
-    mark asked for; anything else is answered "unsupported" with no
-    secret. Nothing on the account changes, each read is in the audit
-    log, and no log line holds the hash (docs/integration.md).
-  - `x:Domain` `hearthAuthOnly` is always on, for Hearth, which reads it.
-
-- The DAV bridge, for ActiveSync's calendars, contacts and tasks, kept in
-  Hearth. Without `HEARTH_MAIL_DAV_URL` it is off and ActiveSync serves
-  mail only.
-  - `HEARTH_MAIL_DAV_URL`: Hearth's CalDAV/CardDAV root
-    (`https://<hearth>/remote.php/dav`). An `http` address is taken only
-    with `HEARTH_MAIL_DAV_PRIVATE_NETWORK=true`.
-  - `HEARTH_MAIL_DAV_PRIVATE_NETWORK` (`true` or `false`; unset is `false`):
-    Hearth is on a private network with the mail server
-    (`http://hearth:8080/remote.php/dav` between two containers). Hearth
-    Mail then connects to private addresses only, so the passwords it
-    passes on cannot leave that network, and follows no redirects.
-  The bridge signs in with the device's own password, lets Hearth send
-  meeting mail, and makes no folders in Hearth.
-
-- The recovery administrator, `HEARTH_MAIL_RECOVERY_ADMIN` (`name:password`,
-  or `HEARTH_MAIL_RECOVERY_ADMIN_FILE`): the break-glass administrator of
-  the management API. It is honoured only while the server runs in
-  recovery mode (`HEARTH_MAIL_RECOVERY_MODE=1`, which serves the
-  management API alone, no mail ports) or has no store yet; on a server
-  running normally it is ignored, with a warning. It opens no mailbox.
-
-- Settings of earlier versions that stop the start, naming the one to
-  remove: `HEARTH_MAIL_HTTP_BASIC_AUTH`, `HEARTH_MAIL_CONSOLE_SIGNIN`,
-  `HEARTH_MAIL_CONSOLE_HEARTH_URL`, `HEARTH_MAIL_CONSOLE_HEARTH_KEY_FILE`,
-  `HEARTH_MAIL_ADMIN_URL`, `HEARTH_MAIL_WEBMAIL_URL`,
-  `HEARTH_MAIL_WEBMAIL_CLIENT_SECRET` (and `_FILE`), `HEARTH_MAIL_DAV_AUTH`,
-  `HEARTH_MAIL_DAV_SCHEDULING`, `HEARTH_MAIL_DAV_MISSING_FOLDERS`,
-  `HEARTH_MAIL_CONTACTS_LOOKUP_URL`, `HEARTH_MAIL_CONTACTS_LOOKUP_SECRET`
-  and `HEARTH_MAIL_CONTACTS_LOOKUP_SECRET_FILE`.
-
-No admin console ships with Hearth Mail: it is administered from Hearth's
-Administration, through the management API (JMAP, with an
-administrator's API key).
+deploy/README.md has the image, the stores, every `HEARTH_MAIL_*`
+setting, mail client setup and the limits the server ships with.
 
 ## Building
 
-Builds run in a pinned toolchain container, with memory and CPU capped:
-
-    ci/cargo.sh build -p hearth-mail --locked        # a dev build
+    ci/cargo.sh build -p hearth-mail --locked   # a dev build
     ci/build-image.sh                           # the release image, hearth-mail:<commit>
+    ci/e2e.sh build                             # end-to-end tests on an image built from the checkout
 
-Outside a git checkout (a source archive), `HM_REVISION=<commit>` names
-the commit for the image.
-
-Tests: while working, run only the tests of what changed, the crate's own
-and the integration suites that touch it, for example:
-
-    ci/cargo.sh test -p activesync-proto -p activesync -p dav-client
-    HM_PG=1 STORE=PostgreSql ci/cargo.sh test -p tests activesync -- --test-threads=1
-    STORE=RocksDb ci/cargo.sh test -p tests activesync -- --test-threads=1   # the same on RocksDB
-    HEARTH_SRC=<a Hearth checkout> STORE=PostgreSql tools/activesync/test-bridge-hearth.sh   # ActiveSync with a throwaway Hearth
-
-A release image is tested end to end on a throwaway test bed with its own
-DNS (test domains with SPF, DKIM and DMARC) and a stand-in remote mail
-server: SMTP in and out with DKIM, SPF and DMARC, IMAP, POP3, JMAP and its
-push, Sieve, the spam filter, big attachments, quotas, search, app
-passwords, discovery, the ActiveSync device replays and a load of
-concurrent clients:
-
-    PYTHON=/path/to/venv/bin/python tools/hearth/e2e/all.sh hearth-mail:<commit>
-    ci/e2e.sh hearth-mail:<commit>      # the same, where you are not root
-    ci/e2e.sh build                     # the same on an image built from the checkout
-
-The integration suites run on RocksDB and on PostgreSQL. The full suite
-(every crate's unit tests and the integration suites) runs
-on GitHub Actions, on demand and before a release or a switch of a live
-server; every push there runs formatting, clippy, the build and the
-changed crates' tests. docs/building.md has the details, and how the public
-copy on GitHub is made.
+docs/building.md has the toolchain, the test suites and CI.
 
 ## Documentation
 
-- docs/integration.md: sign-in, contacts, calendars, files and
-  administration with Hearth.
+- deploy/README.md: running, settings, stores, mail clients, limits.
+- docs/integration.md: sign-in, contacts, calendars and administration
+  with Hearth.
 - docs/activesync.md: Exchange ActiveSync and Autodiscover.
-- docs/building.md: builds, images, tests and CI.
-- docs/spec/: Hearth Mail's own feature specifications, kept for the features
-  that remain.
+- docs/building.md: builds, images, tests, CI and the public copy.
+- docs/spec/: feature specifications.
+- The Hearth suite's documentation: https://docs.hearthsuite.cloud
 
 ## License and credits
 
