@@ -35,6 +35,14 @@ Every build is `--locked`.
     python3 tools/fork/privacy-check.py
     tools/hearth/test-helm-render.sh                       # Helm chart, no cluster
 
+While working, run only the tests of what changed, the crate's own and
+the integration suites that touch it, for example:
+
+    ci/cargo.sh test -p activesync-proto -p activesync -p dav-client
+    HM_PG=1 STORE=PostgreSql ci/cargo.sh test -p tests activesync -- --test-threads=1
+    STORE=RocksDb ci/cargo.sh test -p tests activesync -- --test-threads=1   # the same on RocksDB
+    HEARTH_SRC=<a Hearth checkout> STORE=PostgreSql tools/activesync/test-bridge-hearth.sh   # ActiveSync with a throwaway Hearth
+
 The library tests need `--features smtp/test_mode`: the SMTP crate's tests
 use a mock resolver that only the test feature builds, and with the `tests`
 crate left out nothing else turns it on (upstream's `cargo test --workspace
