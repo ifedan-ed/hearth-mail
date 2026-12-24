@@ -285,6 +285,74 @@ impl<T: SessionStream> Session<T> {
         }
     }
 
+    /// Hearth Mail: whether the signed-in sender may send as `address`
+    /// (lowercase): one of its own addresses, a group's or a live mask of
+    /// its own (ME-11), or an account that lets it send as itself (MA-S,
+    /// AL-8), as JMAP allows.
+    pub async fn may_send_as(&self, address: &str) -> bool {
+        let Some(authenticated) = &self.data.authenticated_as else {
+            return false;
+        };
+        self.authenticated_as() == Some(address)
+            || self.authenticated_emails().iter().any(|e| e == address)
+            || hearth_mail_features::masked_email::ops::sends_as(
+                &self.server.core.storage.data,
+                self.server.registry(),
+                authenticated.account_id,
+                address,
+            )
+            .await
+            .unwrap_or(false)
+            || self.delegate_sends_as(address).await
+    }
+
+    /// Hearth Mail: the first From address of a signed-in sender's message
+    /// that belongs to this server's domains but not to the sender. The
+    /// envelope is checked at MAIL FROM; readers see the From header, and
+    /// the server signs it as its own. An address with a tag
+    /// (name+tag@domain) is its owner's. Addresses of other domains are
+    /// left to the receiving side's DMARC. Off with `mustMatchSender`, as
+    /// the envelope's check.
+    pub async fn foreign_from_address(&self, message: &mail_parser::Message<'_>) -> Option<String> {
+        let account_id = self.data.authenticated_as.as_ref()?.account_id;
+        let must_match = &self.server.core.smtp.session.auth.must_match_sender;
+        if !self
+            .server
+            .eval_if(must_match, self, self.data.session_id)
+            .await
+            .unwrap_or(true)
+        {
+            return None;
+        }
+        let named = message
+            .headers()
+            .iter()
+            .filter(|header| header.name == HeaderName::From)
+            .filter_map(|header| match &header.value {
+                HeaderValue::Address(address) => Some(address),
+                _ => None,
+            })
+            .flat_map(|address| address.iter())
+            .filter_map(|addr| addr.address().map(str::to_lowercase))
+            .collect::<Vec<_>>();
+        for address in named {
+            let Some((_, domain)) = address.rsplit_once('@') else {
+                continue;
+            };
+            if self.may_send_as(&address).await
+                || !matches!(self.server.domain(domain).await, Ok(Some(_)))
+                || matches!(
+                    self.server.account_id_from_email(&address, true).await,
+                    Ok(Some(owner_id)) if owner_id == account_id
+                )
+            {
+                continue;
+            }
+            return Some(address);
+        }
+        None
+    }
+
     /// Hearth Mail: MA-S3: when the message goes out as a shared mailbox the
     /// signed-in account was assigned to, the first From or Reply-To
     /// address that isn't the mailbox's own, as JMAP refuses it.
