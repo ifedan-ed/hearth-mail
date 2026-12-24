@@ -292,11 +292,9 @@ impl Session<NullIo> {
         let Some(mail_from) = self.data.mail_from.as_ref() else {
             return;
         };
-        let mut wrapper = self.server.new_message(
-            mail_from.address.as_str(),
-            source,
-            self.data.session_id,
-        );
+        let mut wrapper =
+            self.server
+                .new_message(mail_from.address.as_str(), source, self.data.session_id);
         if let Some(from) = &lines.mail_from {
             wrapper.message.env_id = from.env_id.as_deref().map(Into::into);
             wrapper.message.flags |= from.flags & (MAIL_RET_FULL | MAIL_RET_HDRS);
