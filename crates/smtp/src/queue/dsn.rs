@@ -322,7 +322,8 @@ impl MessageWrapper {
                 if last_lf < MAX_HEADER_SIZE {
                     buf.truncate(last_lf);
                 }
-                String::from_utf8(buf).unwrap_or_default()
+                // Hearth Mail: one byte that isn't UTF-8 used to leave it empty
+                String::from_utf8_lossy(&buf).into_owned()
             }
             Ok(None) => {
                 trc::event!(
@@ -363,8 +364,11 @@ impl MessageWrapper {
                         ContentType::new("message/delivery-status"),
                         BodyPart::Text(dsn.into()),
                     ),
+                    // Hearth Mail: only the headers are returned, and as text
+                    // they may be encoded, which message/rfc822 forbids
+                    // (RFC 6522, RFC 2045 section 6.4)
                     MimePart::new(
-                        ContentType::new("message/rfc822"),
+                        ContentType::new("text/rfc822-headers"),
                         BodyPart::Text(headers.into()),
                     ),
                 ]),
