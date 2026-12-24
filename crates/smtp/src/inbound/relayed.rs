@@ -34,8 +34,6 @@ use smtp_proto::{
     request::receiver::RequestReceiver,
 };
 use std::{borrow::Cow, net::IpAddr, sync::Arc, time::Duration};
-use store::write::{BatchBuilder, BlobLink, BlobOp, now};
-use types::blob_hash::BlobHash;
 
 /// An address and its SMTP parameters, as the relay passed them on.
 pub type EnvelopeAddress = (String, Vec<(String, Option<String>)>);
@@ -332,38 +330,21 @@ impl Session<NullIo> {
 
         // The DSN quotes the message's headers from the blob store
         let headers = &message[..header_end(message)];
-        wrapper.message.blob_hash = BlobHash::generate(headers);
         wrapper.message.size = message.len() as u64;
-        let mut batch = BatchBuilder::new();
-        batch.set(
-            BlobOp::Link {
-                hash: wrapper.message.blob_hash.clone(),
-                to: BlobLink::Temporary {
-                    until: now() + DSN_HEADERS_FOR,
-                },
-            },
-            vec![],
-        );
-        let stored = match self.server.store().write(batch.build_all()).await {
-            Ok(_) => self
-                .server
-                .blob_store()
-                .put_blob(
-                    wrapper.message.blob_hash.as_slice(),
-                    headers,
-                    self.server.core.email.compression,
-                )
-                .await
-                .map(|_| ()),
-            Err(err) => Err(err),
-        };
-        if let Err(err) = stored {
-            trc::error!(
-                err.details("Failed to store a message's headers for its DSN.")
-                    .span_id(self.data.session_id)
-                    .caused_by(trc::location!())
-            );
-            return;
+        match self
+            .server
+            .put_temporary_blob(0, headers, DSN_HEADERS_FOR)
+            .await
+        {
+            Ok((hash, _)) => wrapper.message.blob_hash = hash,
+            Err(err) => {
+                trc::error!(
+                    err.details("Failed to store a message's headers for its DSN.")
+                        .span_id(self.data.session_id)
+                        .caused_by(trc::location!())
+                );
+                return;
+            }
         }
         self.server.send_dsn(&mut wrapper).await;
     }
