@@ -107,6 +107,19 @@ impl<T: SessionStream> Session<T> {
             .into();
         }
 
+        // Hearth Mail: nobody writes From as somebody else here
+        if let Some(address) = self.foreign_from_address(&parsed_message).await {
+            trc::event!(
+                Smtp(SmtpEvent::MailFromUnauthorized),
+                SpanId = self.data.session_id,
+                From = address.clone(),
+                Details = self.authenticated_as().map(str::to_string),
+            );
+            return format!("550 5.7.1 You are not allowed to send as {address}.\r\n")
+                .into_bytes()
+                .into();
+        }
+
         // Authenticate message
         let mut auth_message = AuthenticatedMessage::from_parsed(
             &parsed_message,

@@ -34,7 +34,8 @@ use jmap_tools::{Key, Map, Value};
 use mail_parser::{HeaderName, MessageParser};
 use smtp::{
     core::{Session, SessionData},
-    queue::spool::SmtpSpool,
+    inbound::relayed::{Lines, header_end},
+    queue::{MessageSource, spool::SmtpSpool},
 };
 use smtp_proto::{MailFrom, RcptTo, request::parser::Rfc5321Parser};
 use std::{borrow::Cow, future::Future};
@@ -805,11 +806,19 @@ impl EmailSubmissionSet for Server {
             let mut responses = Vec::new();
             let mut has_success = false;
             session.params.rcpt_errors_wait = Duration::from_secs(0);
+            // Hearth Mail: the recipients refused, reported to the sender once
+            // the submission is taken
+            let mut refused = Vec::new();
+            let mut lines = Lines::default();
             for rcpt in rcpt_to {
                 let addr = rcpt.address.clone();
+                let line = rcpt.clone().into_owned();
                 let _ = session.handle_rcpt_to(rcpt).await;
                 let response = session.has_failed();
-                if response.is_none() {
+                if let Some(reply) = &response {
+                    refused.push((addr.to_string(), reply.clone()));
+                    lines.rcpt_to.push(line);
+                } else {
                     has_success = true;
                 }
                 responses.push((addr, response));
@@ -817,9 +826,27 @@ impl EmailSubmissionSet for Server {
 
             // DATA
             if has_success {
+                let headers = if refused.is_empty() {
+                    Vec::new()
+                } else {
+                    message[..header_end(&message)].to_vec()
+                };
                 session.data.message = message;
+                // The transaction ends with DATA; the report needs its sender
+                let mail_from = session.data.mail_from.clone();
                 let response = session.queue_message().await;
                 if let smtp::core::State::Accepted(queue_id) = session.state {
+                    if !refused.is_empty() {
+                        session.data.mail_from = mail_from;
+                        session
+                            .report_refused(
+                                MessageSource::Authenticated,
+                                &refused,
+                                &lines,
+                                &headers,
+                            )
+                            .await;
+                    }
                     Ok((responses, Some(queue_id)))
                 } else if let Some(limit) = session.data.send_limit_refusal {
                     // Hearth Mail: the daily sending limit. overQuota is the
@@ -858,6 +885,9 @@ impl EmailSubmissionSet for Server {
                     )
                 }
             } else {
+                session
+                    .report_refused(MessageSource::Authenticated, &refused, &lines, &message)
+                    .await;
                 Ok((responses, None))
             }
         });
