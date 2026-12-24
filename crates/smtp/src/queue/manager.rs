@@ -261,7 +261,13 @@ impl Queue {
             });
 
             // Do not wait for the next scheduled event while there is work left over
-            let mut next_refresh = queue_events.next_refresh.saturating_sub(now);
+            // Hearth Mail: nor past the end of a lock held elsewhere: a scan that
+            // starts after a locked event doesn't see it, and mail a killed
+            // server had in hand waited a whole refresh longer than its lock
+            let mut next_refresh = queue_events
+                .next_refresh
+                .min(first_unlock(&self.locked))
+                .saturating_sub(now);
             if self.has_pending_work {
                 next_refresh = std::cmp::min(next_refresh, FULL_SCAN_INTERVAL.as_secs());
             }
@@ -379,6 +385,15 @@ impl Queue {
             }
         }
     }
+}
+
+/// Hearth Mail: when the first of these locks ends.
+fn first_unlock(locked: &AHashMap<(QueueId, QueueName), LockedMessage>) -> u64 {
+    locked
+        .values()
+        .map(|locked| locked.expires)
+        .min()
+        .unwrap_or(u64::MAX)
 }
 
 impl Message {
@@ -532,5 +547,27 @@ impl QueueStats {
     #[inline]
     pub fn has_capacity(&self) -> bool {
         self.in_flight < self.max_in_flight
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_first_unlock_is_the_earliest() {
+        let mut locked = AHashMap::new();
+        assert_eq!(first_unlock(&locked), u64::MAX);
+        for (queue_id, expires) in [(1, 100 + INFINITE_LOCK), (2, 107), (3, 105)] {
+            locked.insert(
+                (queue_id, QueueName::default()),
+                LockedMessage {
+                    expires,
+                    revision: 1,
+                    due: 0,
+                },
+            );
+        }
+        assert_eq!(first_unlock(&locked), 105);
     }
 }

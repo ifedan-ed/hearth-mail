@@ -266,24 +266,7 @@ impl<T: SessionStream> Session<T> {
                     .unwrap_or(true) =>
             {
                 let address_lcase = self.data.mail_from.as_ref().unwrap().address_lcase.as_str();
-                if authenticated_as != address_lcase
-                    && !self
-                        .authenticated_emails()
-                        .iter()
-                        .any(|e| e == address_lcase)
-                    // Hearth Mail: ME-11: the sender's own live masks are its addresses too
-                    && !hearth_mail_features::masked_email::ops::sends_as(
-                        &self.server.core.storage.data,
-                        self.server.registry(),
-                        self.data.authenticated_as.as_ref().unwrap().account_id,
-                        address_lcase,
-                    )
-                    .await
-                    .unwrap_or(false)
-                    // Hearth Mail: MA-S, AL-8: a delegate allowed to send as the
-                    // account that owns the address, as JMAP allows
-                    && !self.delegate_sends_as(address_lcase).await
-                {
+                if !self.may_send_as(address_lcase).await {
                     trc::event!(
                         Smtp(SmtpEvent::MailFromUnauthorized),
                         SpanId = self.data.session_id,

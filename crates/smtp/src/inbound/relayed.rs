@@ -34,8 +34,6 @@ use smtp_proto::{
     request::receiver::RequestReceiver,
 };
 use std::{borrow::Cow, net::IpAddr, sync::Arc, time::Duration};
-use store::write::{BatchBuilder, BlobLink, BlobOp, now};
-use types::blob_hash::BlobHash;
 
 /// An address and its SMTP parameters, as the relay passed them on.
 pub type EnvelopeAddress = (String, Vec<(String, Option<String>)>);
@@ -68,7 +66,7 @@ pub enum RelayedOutcome {
     },
 }
 
-/// How long a held message's headers stay stored for its DSN.
+/// How long a refused message's headers stay stored for its DSN.
 const DSN_HEADERS_FOR: u64 = 600;
 
 /// Runs `input` through this server's inbound pipeline. A held message's
@@ -138,9 +136,9 @@ pub async fn ingest_relayed(
 
 /// The MAIL FROM and RCPT TO commands as parsed, for a DSN.
 #[derive(Default)]
-struct Lines {
-    mail_from: Option<MailFrom<String>>,
-    rcpt_to: Vec<RcptTo<String>>,
+pub struct Lines {
+    pub mail_from: Option<MailFrom<String>>,
+    pub rcpt_to: Vec<RcptTo<String>>,
 }
 
 impl Session<NullIo> {
@@ -268,17 +266,39 @@ impl Session<NullIo> {
             return;
         }
 
-        let mut wrapper = self.server.new_message(
-            mail_from.address.as_str(),
+        self.report_refused(
             MessageSource::Unauthenticated { dmarc_pass },
-            self.data.session_id,
-        );
+            refused,
+            lines,
+            &self.data.message,
+        )
+        .await;
+    }
+
+    /// Sends the sender a DSN naming the recipients refused at RCPT, each
+    /// with its reply, for a sender who saw no SMTP answer: behind a relay
+    /// that had said 250 already, or over JMAP, where the refusal is in
+    /// the submission's deliveryStatus and few clients look. A NOTIFY=NEVER
+    /// of a recipient's line is kept.
+    pub async fn report_refused(
+        &self,
+        source: MessageSource,
+        refused: &[(String, String)],
+        lines: &Lines,
+        message: &[u8],
+    ) {
+        let Some(mail_from) = self.data.mail_from.as_ref() else {
+            return;
+        };
+        let mut wrapper =
+            self.server
+                .new_message(mail_from.address.as_str(), source, self.data.session_id);
         if let Some(from) = &lines.mail_from {
             wrapper.message.env_id = from.env_id.as_deref().map(Into::into);
             wrapper.message.flags |= from.flags & (MAIL_RET_FULL | MAIL_RET_HDRS);
         }
         wrapper.message.received_from_ip = self.data.remote_ip;
-        wrapper.message.received_via_port = 25;
+        wrapper.message.received_via_port = self.data.local_port;
         for (address, reply) in refused {
             let line = lines
                 .rcpt_to
@@ -309,40 +329,22 @@ impl Session<NullIo> {
         }
 
         // The DSN quotes the message's headers from the blob store
-        let message = &self.data.message;
         let headers = &message[..header_end(message)];
-        wrapper.message.blob_hash = BlobHash::generate(headers);
         wrapper.message.size = message.len() as u64;
-        let mut batch = BatchBuilder::new();
-        batch.set(
-            BlobOp::Link {
-                hash: wrapper.message.blob_hash.clone(),
-                to: BlobLink::Temporary {
-                    until: now() + DSN_HEADERS_FOR,
-                },
-            },
-            vec![],
-        );
-        let stored = match self.server.store().write(batch.build_all()).await {
-            Ok(_) => self
-                .server
-                .blob_store()
-                .put_blob(
-                    wrapper.message.blob_hash.as_slice(),
-                    headers,
-                    self.server.core.email.compression,
-                )
-                .await
-                .map(|_| ()),
-            Err(err) => Err(err),
-        };
-        if let Err(err) = stored {
-            trc::error!(
-                err.details("Failed to store a relayed message's headers for its DSN.")
-                    .span_id(self.data.session_id)
-                    .caused_by(trc::location!())
-            );
-            return;
+        match self
+            .server
+            .put_temporary_blob(0, headers, DSN_HEADERS_FOR)
+            .await
+        {
+            Ok((hash, _)) => wrapper.message.blob_hash = hash,
+            Err(err) => {
+                trc::error!(
+                    err.details("Failed to store a message's headers for its DSN.")
+                        .span_id(self.data.session_id)
+                        .caused_by(trc::location!())
+                );
+                return;
+            }
         }
         self.server.send_dsn(&mut wrapper).await;
     }
@@ -419,7 +421,8 @@ fn enhanced(text: &str) -> Option<[u8; 3]> {
 }
 
 /// Where the headers end: after the blank line, or the whole message.
-fn header_end(message: &[u8]) -> usize {
+/// Where a message's headers end, the empty line after them included.
+pub fn header_end(message: &[u8]) -> usize {
     message
         .windows(4)
         .position(|w| w == b"\r\n\r\n")
