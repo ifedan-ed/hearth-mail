@@ -31,7 +31,7 @@ Remote-MTA: dns;mx2.example.org
 
 
 --mime_boundary
-Content-Type: message/rfc822; charset="utf-8"
+Content-Type: text/rfc822-headers; charset="utf-8"
 Content-Transfer-Encoding: 7bit
 
 Disclose-recipients: prohibited
