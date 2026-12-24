@@ -19,6 +19,7 @@ use jmap_client::{
         response::IdentityGetResponse,
         set::{SetError, SetErrorType, SetObject},
     },
+    email,
     email_submission::{Address, Delivered, DeliveryStatus, Displayed, UndoStatus, query::Filter},
     mailbox::Role,
 };
@@ -441,6 +442,21 @@ pub async fn test(test: &TestServer) {
             ),
         ])
     );
+
+    // Hearth Mail: the address refused at once is also reported by mail, also
+    // when it is the only one
+    assert_reported(&client, "nonexistant@example.com").await;
+    client
+        .email_submission_create_envelope(
+            &email_id,
+            &identity_id,
+            "jdoe@example.com",
+            ["nobody.either@example.com"],
+        )
+        .await
+        .unwrap();
+    assert_reported(&client, "nobody.either@example.com").await;
+    expect_nothing(&mut smtp_rx).await;
 
     // Cancel submission
     client
@@ -926,6 +942,34 @@ pub async fn expect_nothing(event_rx: &mut mpsc::Receiver<MockMessage>) {
             panic!("Received a message when expecting nothing: {:?}", message);
         }
     }
+}
+
+/// Hearth Mail: waits for a delivery report in the mailbox that names `address`.
+async fn assert_reported(client: &Client, address: &str) {
+    for _ in 0..50 {
+        let ids = client
+            .email_query(None::<email::query::Filter>, None::<Vec<_>>)
+            .await
+            .unwrap()
+            .take_ids();
+        for id in ids {
+            let email = client
+                .email_get(
+                    &id,
+                    [email::Property::Subject, email::Property::Preview].into(),
+                )
+                .await
+                .unwrap()
+                .unwrap();
+            if email.subject() == Some("Failed to deliver message")
+                && email.preview().is_some_and(|text| text.contains(address))
+            {
+                return;
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("No delivery report names {address}");
 }
 
 async fn identity_id_by_email(client: &Client, email: &str) -> Option<String> {
