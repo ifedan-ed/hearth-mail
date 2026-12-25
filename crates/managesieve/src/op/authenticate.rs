@@ -98,7 +98,8 @@ impl<T: SessionStream> Session<T> {
 
                 err
             })
-            .and_then(|token| token.assert_has_permission(Permission::SieveAuthenticate))?;
+            // Hearth Mail: #792, NO rather than a closed connection
+            .and_then(|token| token.assert_may_sign_in(Permission::SieveAuthenticate))?;
 
         // Hearth Mail: legacy-protocols LP-10 for a bearer token that named no
         // account, and LP-15: the sign-in is recorded for the impact panel
