@@ -289,6 +289,15 @@ pub async fn test(test: &mut TestServer) {
         .not_updated(&t_domain.to_string());
     assert_eq!(admin.tenant_of(t_user.id()).await, Some(t_id), "test 5");
 
+    // A tenant admin can't have a secret read from the server's own files
+    // or environment, on any object
+    tenant_server_secrets(admin, &t_admin, t_id, t_domain).await;
+    tenant_lock_placed_by_server(admin, &t_admin, &t_user).await;
+
+    // A tenant's domain names only the tenant's own names in its
+    // certificates: not the server's host name or another tenant's domain
+    tenant_certificate_names(test, &admin, &t_admin, t_id, t_domain).await;
+
     // Acceptance test 4: mail between tenants is delivered (MT-4)
     let mut lmtp = SmtpConnection::connect().await;
     lmtp.ingest(
@@ -1064,6 +1073,10 @@ pub async fn test(test: &mut TestServer) {
         .registry_destroy(ObjectType::QueuedMessage, queued)
         .await;
 
+    // One of T's people sends to both tenants: U's administrator sees and
+    // cancels only U's recipient
+    tenant_queue_reach(&admin, &t_admin, &t_user, &u_admin).await;
+
     // hearth-mail-admin#257: an account's disk quota can't exceed its tenant's,
     // whoever sets it, and neither can its accounts' quotas together
     let d_limit = (two + one / 2) as u64;
@@ -1453,6 +1466,398 @@ pub async fn test(test: &mut TestServer) {
             .assert_destroyed(&[tenant]);
     }
     let _ = u_domain;
+}
+
+/// The status code of a queued message's download.
+async fn download_queued(account: &Account, blob_id: &str) -> u16 {
+    account
+        .http_get_raw(
+            &format!(
+                "{}/jmap/download/{}/{blob_id}/queued.eml",
+                account.base_url(),
+                account.id_string()
+            ),
+            None,
+        )
+        .await
+        .status
+}
+
+/// A message one of T's people sends to both tenants (MT-5). T's
+/// administrator has all of it. U's sees only U's recipient: it finds the
+/// message, cancels delivery to that recipient and no other, and can't
+/// download the content, change the message as a whole or delete it.
+async fn tenant_queue_reach(
+    admin: &Account,
+    t_admin: &Account,
+    t_user: &Account,
+    u_admin: &Account,
+) {
+    let created = |response: &Value, method: &str| {
+        response
+            .pointer("/methodResponses/0/1/created")
+            .and_then(|c| c.as_object())
+            .and_then(|c| c.values().next())
+            .and_then(|c| c["id"].as_str())
+            .unwrap_or_else(|| panic!("{method}: {response}"))
+            .to_string()
+    };
+    let account_id = t_user.id_string();
+    let response = t_user
+        .jmap_method_call(
+            "Identity/set",
+            json!({"accountId": account_id,
+                "create": {"i": {"name": "T user", "email": "tuser@t.example.org"}}}),
+        )
+        .await;
+    let identity = created(&response.0, "Identity/set");
+    let response = t_user
+        .jmap_method_call(
+            "Mailbox/set",
+            json!({"accountId": account_id, "create": {"m": {"name": "Queue reach"}}}),
+        )
+        .await;
+    let mailbox = created(&response.0, "Mailbox/set");
+    let response = t_user
+        .jmap_method_call(
+            "Email/set",
+            json!({"accountId": account_id, "create": {"e": {
+                "mailboxIds": {mailbox.as_str(): true},
+                "from": [{"email": "tuser@t.example.org"}],
+                "to": [{"email": "uuser@u.example.org"}],
+                "subject": "Held for a day",
+                "bodyValues": {"b": {"value": "Across tenants, with a blind copy."}},
+                "textBody": [{"partId": "b", "type": "text/plain"}]
+            }}}),
+        )
+        .await;
+    let email = created(&response.0, "Email/set");
+    // Held for a day, so it waits in the queue; T's administrator is the
+    // blind copy
+    let response = t_user
+        .jmap_method_call(
+            "EmailSubmission/set",
+            json!({"accountId": account_id, "create": {"s": {
+                "emailId": email,
+                "identityId": identity,
+                "envelope": {
+                    "mailFrom": {"email": "tuser@t.example.org", "parameters": {"HOLDFOR": "86400"}},
+                    "rcptTo": [{"email": "uuser@u.example.org"}, {"email": "tadmin@t.example.org"}]
+                }
+            }}}),
+        )
+        .await;
+    created(&response.0, "EmailSubmission/set");
+
+    let mut queued = None;
+    for _ in 0..40 {
+        queued = t_admin
+            .registry_get_many(ObjectType::QueuedMessage, Vec::<Id>::new())
+            .await
+            .list()
+            .iter()
+            .find(|m| m["returnPath"] == "tuser@t.example.org")
+            .cloned();
+        if queued.is_some() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    }
+    let queued = queued.expect("T's administrator sees its own person's message");
+    let id = Id::from_str(queued["id"].as_str().unwrap()).unwrap();
+    let recipients = |message: &Value| {
+        let mut names = message["recipients"]
+            .as_object()
+            .unwrap_or_else(|| panic!("{message}"))
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>();
+        names.sort();
+        names
+    };
+    assert_eq!(
+        recipients(&queued),
+        ["tadmin@t.example.org", "uuser@u.example.org"],
+        "the sender's tenant sees every recipient"
+    );
+
+    // U sees the message, and only its own recipient of it
+    let u_view = u_admin
+        .registry_get_many(ObjectType::QueuedMessage, [id])
+        .await;
+    assert_eq!(u_view.list().len(), 1, "U sees mail to its people");
+    assert_eq!(
+        recipients(&u_view.list()[0]),
+        ["uuser@u.example.org"],
+        "U sees only its own recipient"
+    );
+    // ... and not where T's person connected from, which T sees
+    assert_ne!(
+        queued["receivedFromIp"], "0.0.0.0",
+        "the sender's tenant sees the client address: {queued}"
+    );
+    assert_eq!(
+        u_view.list()[0]["receivedFromIp"],
+        "0.0.0.0",
+        "U doesn't see T's person's client address"
+    );
+    for (account, to, found) in [
+        (u_admin, "uuser@u.example.org", true),
+        (u_admin, "tadmin@t.example.org", false),
+        (t_admin, "tadmin@t.example.org", true),
+    ] {
+        assert_eq!(
+            account
+                .registry_query_ids(
+                    ObjectType::QueuedMessage,
+                    [(Property::To.as_str(), to)],
+                    Vec::<&str>::new(),
+                )
+                .await
+                .contains(&id),
+            found,
+            "query by a recipient {to}"
+        );
+    }
+
+    // Hearth Mail: nobody downloads the content: it is mail, which is reached
+    // through Hearth only
+    let blob_id = queued["blobId"].as_str().unwrap().to_string();
+    for (account, expected) in [(t_admin, 404), (u_admin, 404)] {
+        assert_eq!(
+            download_queued(account, &blob_id).await,
+            expected,
+            "queued message download"
+        );
+    }
+
+    // U can't delete it or change it as a whole
+    u_admin
+        .registry_destroy(ObjectType::QueuedMessage, [id])
+        .await
+        .not_destroyed(&id.to_string());
+    u_admin
+        .registry_update(ObjectType::QueuedMessage, [(id, json!({"priority": 50}))])
+        .await
+        .not_updated(&id.to_string());
+
+    // U cancels delivery to all it sees: its own recipient, no other
+    u_admin
+        .registry_update(ObjectType::QueuedMessage, [(id, json!({"recipients": {}}))])
+        .await
+        .updated_id(id);
+    let message = admin
+        .registry_get_many(ObjectType::QueuedMessage, [id])
+        .await
+        .list()
+        .first()
+        .cloned()
+        .expect("the message is still queued for T's recipient");
+    assert_eq!(
+        message["recipients"]["uuser@u.example.org"]["status"]["@type"], "PermanentFailure",
+        "{message}"
+    );
+    assert_eq!(
+        message["recipients"]["tadmin@t.example.org"]["status"]["@type"], "Scheduled",
+        "{message}"
+    );
+    assert_eq!(message["priority"], queued["priority"], "{message}");
+
+    // T deletes it
+    t_admin
+        .registry_destroy(ObjectType::QueuedMessage, [id])
+        .await
+        .assert_destroyed(&[id]);
+}
+
+/// AL-12: a lock a server administrator placed on a tenant's account is a
+/// server administrator's to change or end; a tenant administrator's own
+/// locks stay its own to change and end.
+async fn tenant_lock_placed_by_server(admin: &Account, t_admin: &Account, t_user: &Account) {
+    async fn lock_set(account: &Account, mut arguments: Value) -> Value {
+        arguments["accountId"] = account.id_string().into();
+        let response = account
+            .jmap_request(
+                &["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"],
+                json!([["hearth-mail:AccountLock/set", arguments, "0"]]),
+            )
+            .await;
+        let call = &response.0["methodResponses"][0];
+        assert_eq!(call[0], "hearth-mail:AccountLock/set", "{}", response.0);
+        call[1].clone()
+    }
+    let user = t_user.id_string();
+
+    let response = lock_set(
+        admin,
+        json!({"create": {"l": {"accountId": user, "reason": "Held by the server"}}}),
+    )
+    .await;
+    assert_eq!(response["created"]["l"]["id"], user, "AL-12: {response}");
+    let response = lock_set(
+        t_admin,
+        json!({"reason": "Tenant tries", "update": {user: {"delegates": []}}}),
+    )
+    .await;
+    assert_eq!(
+        response["notUpdated"][user]["type"], "forbidden",
+        "AL-12: a tenant administrator changed a server administrator's lock: {response}"
+    );
+    let response = lock_set(
+        t_admin,
+        json!({"reason": "Tenant tries", "destroy": [user]}),
+    )
+    .await;
+    assert_eq!(
+        response["notDestroyed"][user]["type"], "forbidden",
+        "AL-12: a tenant administrator ended a server administrator's lock: {response}"
+    );
+    let response = lock_set(admin, json!({"reason": "Server done", "destroy": [user]})).await;
+    assert_eq!(response["destroyed"][0], user, "AL-12: {response}");
+
+    // A tenant administrator's own lock
+    let response = lock_set(
+        t_admin,
+        json!({"create": {"l": {"accountId": user, "reason": "Offboarding"}}}),
+    )
+    .await;
+    assert_eq!(response["created"]["l"]["id"], user, "AL-12: {response}");
+    let response = lock_set(
+        t_admin,
+        json!({"reason": "Offboarding changes", "update": {user: {"delegates": []}}}),
+    )
+    .await;
+    assert!(
+        response["updated"].get(user).is_some(),
+        "AL-12: a tenant administrator can't change its own lock: {response}"
+    );
+    let response = lock_set(t_admin, json!({"reason": "Back", "destroy": [user]})).await;
+    assert_eq!(
+        response["destroyed"][0], user,
+        "AL-12: a tenant administrator can't end its own lock: {response}"
+    );
+}
+
+/// A tenant's domain orders certificates only for names that are the
+/// tenant's own: the domain, or a name under one of the tenant's domains.
+/// Anything else is refused when the domain is saved.
+async fn tenant_certificate_names(
+    test: &TestServer,
+    admin: &Account,
+    t_admin: &Account,
+    t_id: Id,
+    t_domain: Id,
+) {
+    use registry::schema::{
+        enums::AcmeChallengeType,
+        structs::{AcmeProvider, CertificateManagementProperties},
+    };
+    use registry::types::id::ObjectId;
+    use store::registry::write::{RegistryWrite, RegistryWriteResult};
+
+    // The tenant's ACME provider, stored as it is: saving one through the
+    // API asks its directory for an account, and this test has no network
+    let registry = test.server.registry();
+    let provider = match registry
+        .write(RegistryWrite::insert(
+            &AcmeProvider {
+                directory: "https://acme.t.example.org/dir".to_string(),
+                contact: Map::new(vec!["mailto:ops@t.example.org".to_string()]),
+                account_key: "not-a-key".to_string(),
+                account_uri: "https://acme.t.example.org/acct/1".to_string(),
+                challenge_type: AcmeChallengeType::Http01,
+                member_tenant_id: Some(t_id),
+                ..Default::default()
+            }
+            .into(),
+        ))
+        .await
+        .unwrap()
+    {
+        RegistryWriteResult::Success(id) => id,
+        other => panic!("ACME provider not stored: {other:?}"),
+    };
+    let automatic = |names: &[&str]| {
+        CertificateManagement::Automatic(CertificateManagementProperties {
+            acme_provider_id: provider,
+            subject_alternative_names: Map::new(names.iter().map(|n| n.to_string()).collect()),
+        })
+    };
+
+    // Refused: the server's own host name, another tenant's domain, and a
+    // name that only ends like the tenant's domain
+    let server_name = test.server.core.network.server_name.to_string();
+    for name in [
+        server_name.as_str(),
+        "u.example.org",
+        "mail.u.example.org",
+        "*.u.example.org",
+        "evilt.example.org",
+    ] {
+        t_admin
+            .registry_update_object_expect_err(
+                ObjectType::Domain,
+                t_domain,
+                json!({ Property::CertificateManagement: automatic(&["mail.t.example.org", name]) }),
+            )
+            .await
+            .assert_type(SetErrorType::InvalidProperties)
+            .assert_description_contains(name);
+        // ... whoever saves the tenant's domain
+        admin
+            .registry_update_object_expect_err(
+                ObjectType::Domain,
+                t_domain,
+                json!({ Property::CertificateManagement: automatic(&[name]) }),
+            )
+            .await
+            .assert_type(SetErrorType::InvalidProperties)
+            .assert_description_contains(name);
+    }
+
+    // Allowed: the domain itself and names under it, here stored as they
+    // are so that saving them orders nothing; a later save keeps them
+    let old = registry
+        .get(ObjectId::new(ObjectType::Domain, t_domain))
+        .await
+        .unwrap()
+        .unwrap();
+    let mut domain = Domain::from(old.clone());
+    domain.certificate_management = automatic(&[
+        "t.example.org",
+        "mail.t.example.org",
+        "*.t.example.org",
+        "webmail",
+    ]);
+    assert!(matches!(
+        registry
+            .write(RegistryWrite::update(t_domain, &domain.into(), &old))
+            .await
+            .unwrap(),
+        RegistryWriteResult::Success(_)
+    ));
+    t_admin
+        .registry_update(
+            ObjectType::Domain,
+            [(t_domain, json!({ Property::Description: "T's own names" }))],
+        )
+        .await
+        .updated_id(t_domain);
+
+    t_admin
+        .registry_update(
+            ObjectType::Domain,
+            [(
+                t_domain,
+                json!({ Property::CertificateManagement: CertificateManagement::Manual }),
+            )],
+        )
+        .await
+        .updated_id(t_domain);
+    admin
+        .registry_destroy(ObjectType::AcmeProvider, [provider])
+        .await
+        .assert_destroyed(&[provider]);
 }
 
 /// A tenant's own ACME and DNS providers only reach public HTTPS addresses,
@@ -1897,4 +2302,123 @@ impl Account {
         session.0["accounts"][self.id_string()]["accountCapabilities"]["urn:hearth-mail:jmap"]["logo"]
             .clone()
     }
+}
+
+/// Hearth Mail: a tenant's administrator can't have a secret read from the server's
+/// files or environment.
+async fn tenant_server_secrets(admin: &Account, t_admin: &Account, t_id: Id, t_domain: Id) {
+    use registry::schema::{
+        enums::{IpProtocol, TsigAlgorithm},
+        structs::{
+            Dkim1Signature, DkimSignature, DnsServer, DnsServerTsig, SecretKey,
+            SecretKeyEnvironmentVariable, SecretKeyFile, SecretKeyValue, SecretText,
+        },
+    };
+    use registry::types::duration::Duration;
+
+    let tsig = |key: SecretKey, member_tenant_id: Option<Id>| {
+        DnsServer::Tsig(DnsServerTsig {
+            host: "8.8.8.8".parse().unwrap(),
+            port: 53,
+            key_name: "update-key".to_string(),
+            key,
+            protocol: IpProtocol::Udp,
+            tsig_algorithm: TsigAlgorithm::HmacSha256,
+            description: "tenant secret test".to_string(),
+            member_tenant_id,
+            timeout: Duration::from_millis(1_000),
+            ttl: Duration::from_millis(60_000),
+            polling_interval: Duration::from_millis(100),
+            propagation_timeout: Duration::from_millis(1_000),
+            propagation_delay: None,
+        })
+    };
+    let file = || {
+        SecretKey::File(SecretKeyFile {
+            file_path: "/etc/hostname".to_string(),
+        })
+    };
+    let env = || {
+        SecretKey::EnvironmentVariable(SecretKeyEnvironmentVariable {
+            variable_name: "HOME".to_string(),
+        })
+    };
+    let value = || {
+        SecretKey::Value(SecretKeyValue {
+            secret: "c2VjcmV0".into(),
+        })
+    };
+
+    // Created with a file or a variable: refused
+    for key in [file(), env()] {
+        t_admin
+            .registry_create_object_expect_err(tsig(key, None))
+            .await
+            .assert_type(SetErrorType::InvalidProperties)
+            .assert_description_contains("read from the server");
+    }
+    // ... on other objects too
+    t_admin
+        .registry_create_object_expect_err(DkimSignature::Dkim1Ed25519Sha256(Dkim1Signature {
+            private_key: SecretText::File(SecretKeyFile {
+                file_path: "/etc/hostname".to_string(),
+            }),
+            domain_id: t_domain,
+            selector: "tenant-secret-test".to_string(),
+            ..Default::default()
+        }))
+        .await
+        .assert_type(SetErrorType::InvalidProperties)
+        .assert_description_contains("read from the server");
+
+    // Created with the secret itself: fine, but it can't be switched later
+    let own = t_admin.registry_create_object(tsig(value(), None)).await;
+    let switched = serde_json::to_value(file()).unwrap();
+    t_admin
+        .registry_update_object_expect_err(
+            ObjectType::DnsServer,
+            own,
+            json!({ Property::Key: switched }),
+        )
+        .await
+        .assert_type(SetErrorType::InvalidProperties)
+        .assert_description_contains("read from the server");
+    t_admin
+        .registry_update(
+            ObjectType::DnsServer,
+            [(
+                own,
+                json!({ Property::Description: "still the secret itself" }),
+            )],
+        )
+        .await
+        .updated_id(own);
+    t_admin
+        .registry_destroy(ObjectType::DnsServer, [own])
+        .await
+        .assert_destroyed(&[own]);
+
+    // A tenant's DNS provider can't use one even when the server admin sets
+    // it up, since the tenant chooses where the provider sends it
+    admin
+        .registry_create_object_expect_err(tsig(env(), Some(t_id)))
+        .await
+        .assert_type(SetErrorType::InvalidProperties)
+        .assert_description_contains("from the server");
+    // The server's own provider still can
+    let key_file = std::env::temp_dir().join("hearth-mail-tenant-secret-test.key");
+    std::fs::write(&key_file, "c2VjcmV0").unwrap();
+    let server_owned = admin
+        .registry_create_object(tsig(
+            SecretKey::File(SecretKeyFile {
+                file_path: key_file.to_string_lossy().into_owned(),
+            }),
+            None,
+        ))
+        .await;
+    admin
+        .registry_destroy(ObjectType::DnsServer, [server_owned])
+        .await
+        .assert_destroyed(&[server_owned]);
+    let _ = std::fs::remove_file(&key_file);
 }
