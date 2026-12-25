@@ -86,8 +86,9 @@ the repository's README lists them.
 
 `terminationGracePeriodSeconds` is 30. On SIGTERM the server hands back
 its task locks (a PostgreSQL delete each), stops its listeners and waits
-one second, so a stop takes a second or two; the rest is room for a slow
-database. Nothing is lost if the pod is killed at the end: a message is
+one second, and up to 25 for messages it is just handing over to another
+mail server, so that they aren't sent again at the next start. A stop
+usually takes a second or two; the rest is room for a slow database. Nothing is lost if the pod is killed at the end: a message is
 acknowledged only once stored, and a lock not handed back expires. There
 is no preStop hook: with one replica no other pod takes the traffic, so a
 wait before SIGTERM would only accept sessions to drop them.

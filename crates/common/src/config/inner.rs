@@ -94,6 +94,7 @@ impl Data {
             build_errors: Default::default(),
             audit: Default::default(),
             relay_senders: Default::default(),
+            outgoing: Default::default(),
             asn_geo_data: Default::default(),
         }
     }
@@ -220,6 +221,7 @@ impl Default for Data {
             build_errors: Default::default(),
             audit: Default::default(),
             relay_senders: Default::default(),
+            outgoing: Default::default(),
             asn_geo_data: Default::default(),
             lookup_stores: Default::default(),
         }
