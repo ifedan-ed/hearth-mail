@@ -1710,6 +1710,7 @@ mod tests {
         let started = std::time::Instant::now();
         let message = MessageParser::new().parse(raw).unwrap();
         let took = started.elapsed();
+        println!("{} bytes parsed in {took:?}", raw.len());
         assert!(
             took < std::time::Duration::from_secs(5),
             "{} bytes took {took:?} to parse",
