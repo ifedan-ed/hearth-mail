@@ -37,8 +37,8 @@ pub mod rcpt;
 pub mod rcpt_quota; // Hearth Mail: a full mailbox is refused at RCPT
 pub mod rewrite;
 pub mod scripts;
-pub mod shipped_limits; // Hearth Mail: no shipped limit refuses ordinary use
 pub mod sender_header; // Hearth Mail: nobody writes From as somebody else here
+pub mod shipped_limits; // Hearth Mail: no shipped limit refuses ordinary use
 pub mod sign;
 pub mod spam_rules;
 pub mod spam_rules_kept; // Hearth Mail: spam rules updates keep admin edits
