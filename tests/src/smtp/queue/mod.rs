@@ -16,6 +16,7 @@ pub mod dsn;
 pub mod manager;
 pub mod panic; // Hearth Mail
 pub mod retry;
+pub mod stop; // Hearth Mail: a stop waits for messages being handed over
 pub mod virtualq;
 
 pub fn build_rcpt(address: &str, retry: u64, notify: u64, expires: u64) -> Recipient {

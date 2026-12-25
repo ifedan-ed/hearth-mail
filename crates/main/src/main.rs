@@ -171,8 +171,12 @@ async fn main() -> std::io::Result<()> {
     let _ = shutdown_tx.send(true);
     inner.data.listener_control.stop_all();
 
-    // Wait for services to finish
-    tokio::time::sleep(Duration::from_secs(1)).await;
+    // Wait for services to finish. Hearth Mail: and for messages just being
+    // handed over, or the next start would send them again
+    tokio::join!(
+        tokio::time::sleep(Duration::from_secs(1)),
+        inner.data.outgoing.finish(common::outgoing::FINISH_LIMIT),
+    );
 
     Ok(())
 }
