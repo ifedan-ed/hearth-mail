@@ -347,7 +347,8 @@ pub async fn test(test: &mut TestServer) {
         .await
         .0;
     assert_eq!(
-        copied["methodResponses"][1][1]["notDestroyed"][email_id.as_str()]["type"], "forbidden",
+        copied["methodResponses"][1][1]["notDestroyed"][email_id.as_str()]["type"],
+        "forbidden",
         "AL-6: an organize delegate moved mail out by Email/copy: {copied}"
     );
 
