@@ -252,7 +252,10 @@ async fn compare(server: &Server, candidate: &Candidate) -> trc::Result<Finding>
     let mut raw = Vec::with_capacity(added + blob.len());
     raw.extend_from_slice(&candidate.raw_headers[..added]);
     raw.extend_from_slice(&blob);
-    let Some(fresh) = MessageParser::new().parse(&raw).map(build_metadata_contents) else {
+    let Some(fresh) = MessageParser::new()
+        .parse(&raw)
+        .map(build_metadata_contents)
+    else {
         return Ok(Finding::Unclear);
     };
     let Some(metadata) = metadata_of(server, candidate).await? else {

@@ -164,10 +164,7 @@ async fn repair(test: &TestServer, account: &Account, id: &str) {
         );
     server.store().write(batch.build_all()).await.unwrap();
     let damaged = read(account, id).await;
-    assert!(
-        !text(&damaged).starts_with("This is the text"),
-        "{damaged}"
-    );
+    assert!(!text(&damaged).starts_with("This is the text"), "{damaged}");
     let uids = || async {
         server
             .get_cached_messages(account_id)
@@ -199,7 +196,12 @@ async fn repair(test: &TestServer, account: &Account, id: &str) {
     // A new UID, so an IMAP program fetches it again
     let new_uids = uids().await;
     assert_eq!(new_uids.len(), old_uids.len());
-    assert!(new_uids.iter().zip(&old_uids).all(|(new, old)| new.0 == old.0 && new.1 > old.1));
+    assert!(
+        new_uids
+            .iter()
+            .zip(&old_uids)
+            .all(|(new, old)| new.0 == old.0 && new.1 > old.1)
+    );
     assert_eq!(repair(server).await.unwrap(), Outcome::default());
 }
 

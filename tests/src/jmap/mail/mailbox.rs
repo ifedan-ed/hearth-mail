@@ -693,7 +693,7 @@ pub async fn test(test: &TestServer) {
         .await;
     response.created(0);
     let too_long = response.not_created(1);
-    assert_eq!(too_long.typ(), "invalidProperties", "{too_long:?}");
+    assert_eq!(too_long["type"], "invalidProperties", "{too_long:?}");
 
     test.destroy_all_mailboxes(account).await;
     test.assert_is_empty().await;
