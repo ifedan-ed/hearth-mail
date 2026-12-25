@@ -217,6 +217,11 @@ ci/e2e.sh: smoke.py, e2e.py, the ActiveSync replays and load.py, every
 mailbox signing in through the stand-in for Hearth); `-f e2e=false`
 leaves it out.
 
+A release for self-hosters is `.github/workflows/release.yml`, started by
+hand (`gh workflow run release -f version=v1.2.3 -f publish=true`): the
+same build and test bed, then `ghcr.io/ifedan-ed/hearth-mail:<version>`
+and `:latest` with a GitHub release. Without `publish` it is a rehearsal.
+
 GitHub Actions (.github/workflows/ci.yml):
 
 - every push and pull request: formatting, the console schema, clippy, the
