@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
 use common::config::smtp::queue::{QueueExpiry, QueueName};
@@ -12,7 +14,9 @@ use store::write::now;
 pub mod concurrent;
 pub mod dsn;
 pub mod manager;
+pub mod panic; // Hearth Mail
 pub mod retry;
+pub mod stop; // Hearth Mail: a stop waits for messages being handed over
 pub mod virtualq;
 
 pub fn build_rcpt(address: &str, retry: u64, notify: u64, expires: u64) -> Recipient {

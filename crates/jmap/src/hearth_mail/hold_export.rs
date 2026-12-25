@@ -267,7 +267,7 @@ async fn accounts(server: &Server, hold: &Hold, asked: &[u32]) -> trc::Result<Ve
         .caused_by(trc::location!())?
     {
         let account_id = id.document_id();
-        if let Some(member) = server.member_of(account_id).await
+        if let Some(member) = server.member_of(account_id).await?
             && hold.scope.covers(&member)
         {
             covered.push(account_id);
@@ -302,7 +302,13 @@ pub async fn build(server: &Server, hold: &Hold, asked: &[u32]) -> trc::Result<(
     for account_id in accounts(server, hold, asked).await? {
         let address = server.audit_account_name(account_id).await;
         let base = format!("{}/", segment(&address));
-        let live = server.account(account_id).await.is_ok();
+        // A lookup that fails stops the export: taken for a deleted account,
+        // its mail would be left out without a word in exceptions.csv
+        let live = server
+            .try_account(account_id)
+            .await
+            .caused_by(trc::location!())?
+            .is_some();
 
         if live {
             // Mail, by the folder it's in

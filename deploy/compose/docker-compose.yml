@@ -60,6 +60,8 @@ services:
     hostname: hearth-mail
     init: true
     restart: unless-stopped
+    # A stop waits up to 25 seconds for messages just being handed over
+    stop_grace_period: 30s
     depends_on:
       postgres:
         condition: service_healthy

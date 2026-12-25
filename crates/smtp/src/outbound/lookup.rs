@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified for Hearth Mail.
  */
 
 use super::NextHop;
@@ -54,6 +56,7 @@ impl DnsLookup for Server {
             IpLookupStrategy::Ipv6thenIpv4 => (true, true, false),
         };
         let mut dnssec_status: Option<DnssecStatus> = None;
+        let mut ipv4_error = None;
 
         let ipv4_addrs = if has_ipv4 {
             let result = if dnssec {
@@ -74,7 +77,10 @@ impl DnsLookup for Server {
                     }
                     addrs.rrset
                 }
-                Err(_) if has_ipv6 => Arc::new([]),
+                Err(err) if has_ipv6 => {
+                    ipv4_error = Some(err);
+                    Arc::new([])
+                }
                 Err(err) => return Err(err),
             }
         } else {
@@ -104,7 +110,7 @@ impl DnsLookup for Server {
                     addrs.rrset
                 }
                 Err(_) if !ipv4_addrs.is_empty() => Arc::new([]),
-                Err(err) => return Err(err),
+                Err(err) => return Err(no_address_error(ipv4_error, err)),
             }
         } else {
             Arc::new([])
@@ -212,6 +218,25 @@ impl DnsLookup for Server {
     }
 }
 
+/// Hearth Mail: why a host has no address when neither lookup gave one. "No
+/// such record" counts only when both say so: it returns the mail to the
+/// sender at once. Most mail hosts have no IPv6 address, so one failed IPv4
+/// lookup (a slow or broken DNS server) used to be reported as "no such
+/// record" by the IPv6 lookup after it, and the mail came back.
+fn no_address_error(ipv4: Option<mail_auth::Error>, ipv6: mail_auth::Error) -> mail_auth::Error {
+    match ipv4 {
+        Some(err)
+            if !matches!(
+                err,
+                mail_auth::Error::Dns(mail_auth::DnsError::RecordNotFound(_))
+            ) =>
+        {
+            err
+        }
+        _ => ipv6,
+    }
+}
+
 pub trait SourceIp {
     fn source_ip(&self, is_v4: bool) -> Option<&IpAndHost>;
 }
@@ -292,5 +317,23 @@ impl ToNextHop for RecordSet<MX> {
             }]
             .into()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::no_address_error;
+    use mail_auth::{DnsError, Error, hickory_resolver::proto::op::ResponseCode};
+
+    #[test]
+    fn a_failed_ipv4_lookup_is_not_a_missing_host() {
+        let missing = || Error::Dns(DnsError::RecordNotFound(ResponseCode::NoError));
+        let failed = || Error::Dns(DnsError::Resolver("timed out".into()));
+        let is_missing = |err: Error| matches!(err, Error::Dns(DnsError::RecordNotFound(_)));
+
+        assert!(!is_missing(no_address_error(Some(failed()), missing())));
+        assert!(!is_missing(no_address_error(Some(missing()), failed())));
+        assert!(is_missing(no_address_error(Some(missing()), missing())));
+        assert!(is_missing(no_address_error(None, missing())));
     }
 }

@@ -77,6 +77,7 @@ impl<'x> Context<'x> {
             num_redirects: 0,
             num_instructions: 0,
             num_out_messages: 0,
+            vacation_sent: false,
             regex_cache: Default::default(),
             scanned_bytes: Default::default(),
             last_message_id: 0,
@@ -653,6 +654,13 @@ impl<'x> Context<'x> {
         self.main_message_id > 0
     }
 
+    // Hearth Mail: the id of the inbound message as the script left it (0, or
+    // the id of its edited copy). A SendMessage for this id is a redirect;
+    // vacation and notify send messages of their own.
+    pub fn main_message_id(&self) -> usize {
+        self.main_message_id
+    }
+
     // Hearth Mail: the account's name and address go into From headers; the
     // value loses any CR, LF or other control
     pub(crate) fn user_from_field(&self) -> String {
@@ -719,6 +727,7 @@ impl<'x> Context<'x> {
             num_redirects: 0,
             num_instructions: 0,
             num_out_messages: 0,
+            vacation_sent: false,
             regex_cache: Default::default(),
             scanned_bytes: Default::default(),
             last_message_id: 0,
