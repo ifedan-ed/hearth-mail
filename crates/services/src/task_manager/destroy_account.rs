@@ -12,7 +12,7 @@ use email::{message::metadata::MessageMetadata, sieve::SieveScript};
 use registry::{
     schema::{
         prelude::{ObjectType, Property},
-        structs::{ArchivedItem, TaskDestroyAccount},
+        structs::{ArchivedItem, SpamTrainingSample, TaskDestroyAccount},
     },
     types::EnumImpl,
 };
@@ -161,12 +161,54 @@ async fn destroy_account(server: &Server, task: &TaskDestroyAccount) -> trc::Res
         server.store().write(batch.build_all()).await?;
     }
 
-    // Remove search index
-    for index in [SearchIndex::Email] {
-        server
-            .search_store()
-            .unindex(SearchQuery::new(index).with_account_id(account_id))
-            .await?;
+    // Hearth Mail: its spam training samples go too, with the links that kept
+    // their messages; otherwise both stayed until the sample's hold ended
+    // (holdSamplesFor, 90 days by default), and the notes that would have
+    // ended a hold early went with undelete's records above
+    let mut batch = BatchBuilder::new();
+    let object_id = ObjectType::SpamTrainingSample.to_id();
+    let ids = server
+        .registry()
+        .query::<Vec<Id>>(
+            RegistryQuery::new(ObjectType::SpamTrainingSample).with_account(account_id),
+        )
+        .await?;
+    for id in ids {
+        let item_id = id.id();
+        if batch.is_large_batch() {
+            server
+                .store()
+                .write(std::mem::take(&mut batch).build_all())
+                .await?;
+        }
+        if let Some(sample) = server
+            .store()
+            .get_value::<SpamTrainingSample>(ValueKey::from(ValueClass::Registry(
+                RegistryClass::Item { object_id, item_id },
+            )))
+            .await?
+        {
+            batch.with_account_id(account_id).clear(BlobOp::Link {
+                hash: sample.blob_id.hash,
+                to: BlobLink::Temporary {
+                    until: sample.expires_at.timestamp() as u64,
+                },
+            });
+        }
+        batch
+            .clear(ValueClass::Registry(RegistryClass::Index {
+                index_id: Property::AccountId.to_id(),
+                object_id,
+                item_id,
+                key: (account_id as u64).serialize(),
+            }))
+            .clear(ValueClass::Registry(RegistryClass::Item {
+                object_id,
+                item_id,
+            }));
+    }
+    if !batch.is_empty() {
+        server.store().write(batch.build_all()).await?;
     }
 
     // Unlink all accounts's blobs
@@ -187,12 +229,25 @@ async fn destroy_account(server: &Server, task: &TaskDestroyAccount) -> trc::Res
     };
     let used = server.get_used_quota_account(account_id).await?.max(0);
 
+    #[cfg(feature = "test_mode")]
+    if test_hooks::take(account_id) {
+        super::index::index_emails_now(server, account_id).await?;
+    }
+
     // Destroy account data
     server
         .store()
         .danger_destroy_account(account_id)
         .await
         .caused_by(trc::location!())?;
+
+    // Remove search index. Hearth Mail: after the data, so an index task that
+    // ran while the account was being destroyed can't have written any of it
+    // back
+    server
+        .search_store()
+        .unindex(SearchQuery::new(SearchIndex::Email).with_account_id(account_id))
+        .await?;
 
     if let Some(tenant_id) = tenant_id
         && used > 0
@@ -209,6 +264,33 @@ async fn destroy_account(server: &Server, task: &TaskDestroyAccount) -> trc::Res
     }
 
     Ok(TaskResult::Success(vec![]))
+}
+
+/// Hearth Mail: tests only: an index task that runs while an account is being
+/// destroyed, just before its data goes.
+#[cfg(feature = "test_mode")]
+pub mod test_hooks {
+    static INDEX_WHILE_DESTROYING: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new());
+
+    /// The account's emails are indexed once more during its destruction.
+    pub fn index_while_destroying(account_id: u32) {
+        INDEX_WHILE_DESTROYING.lock().unwrap().push(account_id);
+    }
+
+    /// Whether that is still to happen for the account.
+    pub fn is_pending(account_id: u32) -> bool {
+        INDEX_WHILE_DESTROYING.lock().unwrap().contains(&account_id)
+    }
+
+    pub(super) fn take(account_id: u32) -> bool {
+        let mut accounts = INDEX_WHILE_DESTROYING.lock().unwrap();
+        if let Some(pos) = accounts.iter().position(|id| *id == account_id) {
+            accounts.swap_remove(pos);
+            true
+        } else {
+            false
+        }
+    }
 }
 
 pub async fn destroy_account_blobs(server: &Server, account_id: u32) -> trc::Result<()> {
