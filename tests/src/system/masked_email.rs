@@ -259,6 +259,30 @@ pub async fn test(test: &mut TestServer) {
         "forbidden",
         "test 11: server admin"
     );
+    // ... nor through a mask's own id, asked for in the administrator's name
+    let others = alice.x_create(json!({})).await;
+    assert!(
+        admin
+            .registry_get_many(ObjectType::MaskedEmail, [others])
+            .await
+            .method_response()["list"]
+            .as_array()
+            .is_none_or(|list| list.is_empty()),
+        "test 11: server admin, by id"
+    );
+    admin
+        .registry_update_object_expect_err(
+            ObjectType::MaskedEmail,
+            others,
+            json!({"enabled": false}),
+        )
+        .await
+        .assert_type(SetErrorType::NotFound);
+    admin
+        .registry_destroy_object_expect_err(ObjectType::MaskedEmail, others)
+        .await
+        .assert_type(SetErrorType::NotFound);
+    assert!(alice.x_mask(others).await.enabled, "test 11: untouched");
     let t_id = admin
         .registry_create_object(registry::schema::structs::Tenant {
             name: "Mask tenant".to_string(),

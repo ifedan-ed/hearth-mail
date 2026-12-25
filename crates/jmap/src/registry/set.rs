@@ -16,7 +16,7 @@ use crate::registry::{
         bootstrap::bootstrap_set,
         dkim::validate_dkim_signature,
         domain::{dns_removal_task, domain_tasks_to_clear, validate_dns_server, validate_domain},
-        map_bootstrap_error,
+        impersonation_barred, map_bootstrap_error,
         principal::{
             AccountUpdate, build_set_error, schedule_account_destruction, validate_account,
             validate_default_roles, validate_role, validate_tenant_quota,
@@ -143,7 +143,8 @@ impl RegistrySet for Server {
         let is_tenant_filtered =
             (object_flags & OBJ_FILTER_TENANT) != 0 && access_token.tenant_id().is_some();
         let can_set_tenant = access_token.tenant_id().is_none();
-        let can_set_account = access_token.has_permission(Permission::Impersonate);
+        let can_set_account = access_token.has_permission(Permission::Impersonate)
+            && !impersonation_barred(object_type, access_token);
         let is_account_filtered = has_account_id && !can_set_account;
 
         // Build response
@@ -357,6 +358,10 @@ impl RegistrySet for Server {
                 // Hearth Mail: MT-17, hearth-mail-admin#257: the tenant write lock the
                 // last write took, released once it's saved or refused
                 let mut tenant_lock: Option<u32> = None;
+                // Hearth Mail: in a block of its own, so an error part way still
+                // drops what the objects saved before it left in the caches:
+                // a right taken away kept working until a restart
+                let saved: trc::Result<()> = Box::pin(async {
                 'outer: for (modification, mut value, mut new_object) in modifications {
                     if let Some(tenant_id) = tenant_lock.take() {
                         self.unlock_tenant_writes(tenant_id).await;
@@ -726,7 +731,7 @@ impl RegistrySet for Server {
                                             &new_object,
                                             object,
                                         ))
-                                        .await?
+                                        .await
                                 } else {
                                     set.response.created(client_id.to_string(), Id::singleton());
                                     continue;
@@ -737,7 +742,7 @@ impl RegistrySet for Server {
                                         object: &new_object,
                                         id: response.id,
                                     })
-                                    .await?
+                                    .await
                             }
                         }
                         Modification::Update { id, object } => {
@@ -745,17 +750,28 @@ impl RegistrySet for Server {
                                 if !(is_singleton && object.revision == 0) {
                                     self.registry()
                                         .write(RegistryWrite::update(*id, &new_object, object))
-                                        .await?
+                                        .await
                                 } else {
                                     self.registry()
                                         .write(RegistryWrite::insert(&new_object))
-                                        .await?
+                                        .await
                                 }
                             } else {
                                 set.response.updated.append(*id, None);
                                 continue;
                             }
                         }
+                    };
+
+                    // Hearth Mail: an object somebody else saved meanwhile is refused
+                    // on its own; the ones before it are saved
+                    let result = match result {
+                        Ok(result) => result,
+                        Err(err) if err.is_assertion_failure() => {
+                            set.failed(modification, changed_meanwhile());
+                            continue 'outer;
+                        }
+                        Err(err) => return Err(err),
                     };
 
                     // Hearth Mail: #327: the queued tasks this save leaves the domain
@@ -942,7 +958,7 @@ impl RegistrySet for Server {
                                 id,
                             )
                             .await?;
-                        match self
+                        let result = match self
                             .registry()
                             .write(RegistryWrite::Delete {
                                 object_id,
@@ -953,15 +969,52 @@ impl RegistrySet for Server {
                                     &[]
                                 },
                             })
-                            .await?
+                            .await
                         {
+                            Ok(result) => result,
+                            Err(err) if err.is_assertion_failure() => {
+                                if role_released {
+                                    common::manager::compliance_roles::tenant_kept(
+                                        self.registry(),
+                                        &self.core.storage.data,
+                                        id,
+                                    )
+                                    .await?;
+                                }
+                                set.response.not_destroyed.append(id, changed_meanwhile());
+                                continue;
+                            }
+                            Err(err) => return Err(err),
+                        };
+                        match result {
                             RegistryWriteResult::Success(_) => {
                                 // Hearth Mail: UD-15, UD-17a: kept for its period, shares suspended
-                                if let ObjectInner::Account(account) = &object.inner
-                                    && let Some(others) =
-                                        crate::hearth_mail::deleted_account::keep(self, id, account)
-                                            .await?
-                                {
+                                let kept = match &object.inner {
+                                    ObjectInner::Account(account) => {
+                                        match crate::hearth_mail::deleted_account::keep(
+                                            self, id, account,
+                                        )
+                                        .await
+                                        {
+                                            Ok(kept) => kept,
+                                            Err(err) => {
+                                                // Not kept: the account is put
+                                                // back, or its mail would have
+                                                // no owner and no end
+                                                cache_invalidator.process_delete(id, &object);
+                                                self.registry()
+                                                    .write(RegistryWrite::Insert {
+                                                        object: &object,
+                                                        id: Some(id),
+                                                    })
+                                                    .await?;
+                                                return Err(err);
+                                            }
+                                        }
+                                    }
+                                    _ => None,
+                                };
+                                if let Some(others) = kept {
                                     for other in others {
                                         cache_invalidator
                                             .invalidate(CacheInvalidation::AccessToken(other));
@@ -1050,8 +1103,17 @@ impl RegistrySet for Server {
                     }
                 }
 
+                Ok(())
+                })
+                .await;
+
                 // Finalize cache invalidation
-                self.invalidate_caches(cache_invalidator).await?;
+                if let Some(tenant_id) = tenant_lock.take() {
+                    self.unlock_tenant_writes(tenant_id).await;
+                }
+                let invalidated = self.invalidate_caches(cache_invalidator).await;
+                saved?;
+                invalidated?;
 
                 // Hearth Mail: personal-data catalog: what the server holds may
                 // have changed, so the inventory's history is brought up to date
@@ -1337,6 +1399,13 @@ async fn release_domain_keys(
         }
     }
     Ok(())
+}
+
+/// Hearth Mail: an object that was saved by somebody else between the reading and
+/// the writing of it.
+fn changed_meanwhile() -> SetError<Property> {
+    SetError::forbidden()
+        .with_description("Somebody else changed this at the same moment, please try again.")
 }
 
 pub(crate) fn map_write_error(err: RegistryWriteResult) -> SetError<Property> {
