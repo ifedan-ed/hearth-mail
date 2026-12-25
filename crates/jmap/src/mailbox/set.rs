@@ -11,7 +11,10 @@ use crate::{
     changes::state::JmapCacheState,
 };
 use common::{
-    Server, auth::AccessToken, sharing::EffectiveAcl, storage::index::ObjectIndexBuilder,
+    Server,
+    auth::AccessToken,
+    sharing::{EffectiveAcl, acl::changed_sharees},
+    storage::index::ObjectIndexBuilder,
 };
 #[allow(unused_imports)]
 use email::mailbox::{INBOX_ID, JUNK_ID, TRASH_ID, UidMailbox};
@@ -132,6 +135,8 @@ impl MailboxSet for Server {
             new_roles: Vec::new(),
         };
         let mut change_id = None;
+        // Hearth Mail: whose rights the request changes, told once it's saved
+        let mut sharees: Vec<u32> = Vec::new();
         let account_info = self.account(account_id).await?;
 
         // Process creates
@@ -165,6 +170,7 @@ impl MailboxSet for Server {
                     let parent_id = builder.changes().unwrap().parent_id;
                     let new_name = builder.changes().unwrap().name.to_lowercase();
                     let new_role = builder.changes().unwrap().role;
+                    sharees.extend(changed_sharees(&builder.changes().unwrap().acls, &[]));
                     if parent_id > 0 {
                         batch
                             .with_document(parent_id - 1)
@@ -196,9 +202,11 @@ impl MailboxSet for Server {
         }
 
         if !batch.is_empty() {
-            change_id = self
-                .commit_batch(batch)
+            let saved = self.commit_batch(batch).await;
+            self.refresh_sharees(sharees.drain(..))
                 .await
+                .caused_by(trc::location!())?;
+            change_id = saved
                 .and_then(|ids| ids.last_change_id(account_id))
                 .caused_by(trc::location!())?
                 .into();
@@ -293,6 +301,13 @@ impl MailboxSet for Server {
                         let parent_id = builder.changes().unwrap().parent_id;
                         let new_name = builder.changes().unwrap().name.to_lowercase();
                         let new_role = builder.changes().unwrap().role;
+                        sharees.extend(changed_sharees(
+                            &builder.changes().unwrap().acls,
+                            builder
+                                .current()
+                                .map(|current| current.inner.acls.as_slice())
+                                .unwrap_or_default(),
+                        ));
                         if parent_id > 0 {
                             batch
                                 .with_document(parent_id - 1)
@@ -319,11 +334,11 @@ impl MailboxSet for Server {
         }
 
         if !batch.is_empty() {
-            match self
-                .commit_batch(batch)
+            let saved = self.commit_batch(batch).await;
+            self.refresh_sharees(sharees.drain(..))
                 .await
-                .and_then(|ids| ids.last_change_id(account_id))
-            {
+                .caused_by(trc::location!())?;
+            match saved.and_then(|ids| ids.last_change_id(account_id)) {
                 Ok(change_id_) => {
                     change_id = Some(change_id_);
                     for id in will_update {
@@ -788,13 +803,6 @@ impl MailboxSet for Server {
             {
                 return Ok(Err(err.into()));
             }
-
-            self.refresh_acls(
-                &changes.acls,
-                current.as_ref().map(|m| m.inner.acls.as_slice()),
-            )
-            .await
-            .caused_by(trc::location!())?;
         }
 
         // Validate
