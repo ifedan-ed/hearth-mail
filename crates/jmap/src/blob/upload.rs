@@ -79,6 +79,25 @@ impl BlobUpload for Server {
         'outer: for (create_id, upload_object) in request.create {
             let mut data = Vec::new();
 
+            // Hearth Mail: as many as the session says (RFC 9404, section 4.1):
+            // each part taken from a stored blob reads that blob again
+            let max_sources = self.core.jmap.request_max_calls;
+            if upload_object
+                .data
+                .iter()
+                .filter(|source| matches!(source, DataSourceObject::Id { .. }))
+                .count()
+                > max_sources
+            {
+                response.not_created.append(
+                    create_id,
+                    SetError::invalid_properties().with_description(format!(
+                        "A blob is made from at most {max_sources} parts of others."
+                    )),
+                );
+                continue 'outer;
+            }
+
             for data_source in upload_object.data {
                 let bytes = match data_source {
                     DataSourceObject::Id { id, length, offset } => {
