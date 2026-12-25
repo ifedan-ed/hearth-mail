@@ -1010,7 +1010,7 @@ impl EmailSet for Server {
                 // Set all current mailboxes as changed if the Seen tag changed
                 if changed_seen {
                     for mailbox_id in new_data.mailboxes.iter() {
-                        changed_mailboxes.insert(mailbox_id.mailbox_id, Vec::new());
+                        changed_mailboxes.entry(mailbox_id.mailbox_id).or_default();
                     }
                 }
             }
@@ -1040,7 +1040,7 @@ impl EmailSet for Server {
                                 train_spam = Some(true);
                             }
 
-                            changed_mailboxes.insert(mailbox_id.mailbox_id, Vec::new());
+                            changed_mailboxes.entry(mailbox_id.mailbox_id).or_default();
                         } else {
                             response.not_updated.append(
                                 id,

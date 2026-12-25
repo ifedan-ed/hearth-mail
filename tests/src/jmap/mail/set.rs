@@ -21,11 +21,16 @@ use jmap_client::{
 };
 use registry::schema::prelude::ObjectType;
 use std::{fs, path::PathBuf, str::FromStr};
+use serde_json::json;
 use store::{
     ValueKey,
+    query::log::Query,
     write::{AlignedBytes, Archive},
 };
-use types::{collection::Collection, id::Id};
+use types::{
+    collection::{Collection, VanishedCollection},
+    id::Id,
+};
 
 pub async fn test(test: &TestServer) {
     println!("Running Email Set tests...");
@@ -408,6 +413,54 @@ async fn update_preserves_uids(
     assert_eq!(uids.len(), 2);
     assert_eq!(uids[&INBOX_ID], inbox_uid);
     assert_ne!(uids[&test_mailbox_document_id], 0);
+
+    // Hearth Mail: a message moved out of a mailbox is on record as gone from it
+    // when another there is marked read in the same request, or an IMAP
+    // program that comes back (QRESYNC) goes on showing it
+    let account = test.account("jdoe@example.com");
+    let mut in_inbox = client
+        .email_query(
+            email::query::Filter::in_mailbox(root_mailbox_id).into(),
+            None::<Vec<_>>,
+        )
+        .await
+        .unwrap()
+        .take_ids();
+    in_inbox.sort_unstable();
+    let (moved, read) = (&in_inbox[0], &in_inbox[1]);
+    let moved_uid =
+        message_uids(test, account_id, Id::from_str(moved).unwrap().document_id()).await[&INBOX_ID];
+    let response = account
+        .jmap_method_calls(json!([[
+            "Email/set",
+            {"update": {
+                moved: {"mailboxIds": {&test_mailbox_id: true}},
+                read: {"keywords/$seen": true}
+            }},
+            "s"
+        ]]))
+        .await;
+    assert_eq!(
+        response.method_response()["updated"]
+            .as_object()
+            .map(|updated| updated.len()),
+        Some(2),
+        "{:?}",
+        response.method_response()
+    );
+    assert!(
+        test.server
+            .store()
+            .vanished::<(u32, u32)>(
+                account_id,
+                VanishedCollection::Email.into(),
+                Query::Since(0)
+            )
+            .await
+            .unwrap()
+            .contains(&(INBOX_ID, moved_uid)),
+        "UID {moved_uid} is not on record as gone from the Inbox"
+    );
 
     client
         .mailbox_destroy(&test_mailbox_id, true)
