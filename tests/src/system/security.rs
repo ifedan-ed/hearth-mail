@@ -589,7 +589,7 @@ async fn send_raw(request: &[u8]) -> Option<Option<u16>> {
 #[ignore]
 #[tokio::test(flavor = "multi_thread")]
 pub async fn ipv6_ban_tests() {
-    let test = crate::utils::server::TestServerBuilder::new("ipv6_ban_tests")
+    let mut test = crate::utils::server::TestServerBuilder::new("ipv6_ban_tests")
         .await
         .with_default_listeners()
         .await
@@ -619,6 +619,7 @@ pub async fn ipv6_ban_tests() {
         )
         .await;
     admin.reload_settings().await;
+    test.reload_core();
     let ip = |ip: &str| ip.parse::<std::net::IpAddr>().unwrap();
     let mut failures = Vec::new();
 
