@@ -50,6 +50,9 @@ impl<T: SessionStream> Session<T> {
         let is_utf8 = self.is_utf8;
         let is_uidonly = self.is_uidonly;
         let use_vanished = self.is_qresync || is_uidonly;
+        // Hearth Mail: with CONDSTORE on, unsolicited STATUS carries HIGHESTMODSEQ
+        // (RFC 7162 3.1)
+        let is_condstore = self.is_condstore;
 
         // Register with push manager
         let mut push_rx = self
@@ -62,6 +65,22 @@ impl<T: SessionStream> Session<T> {
         self.write_bytes(b"+ Idling, send 'DONE' to stop.\r\n".to_vec())
             .await?;
 
+        // Hearth Mail: changes found before IDLE started and not reported yet
+        // are sent now rather than after the next change
+        if mailbox.is_some() {
+            data.write_changes(
+                &mailbox,
+                false,
+                true,
+                use_vanished,
+                is_uidonly,
+                is_rev2,
+                is_utf8,
+                is_condstore,
+            )
+            .await?;
+        }
+
         trc::event!(
             Imap(trc::ImapEvent::IdleStart),
             SpanId = self.session_id,
@@ -69,30 +88,42 @@ impl<T: SessionStream> Session<T> {
         );
 
         let op_start = Instant::now();
-        let mut buf = vec![0; 4];
+        let mut buf = [0u8; DONE.len()];
+        let mut done = 0;
+        // Hearth Mail: one deadline for the whole IDLE, moved only by the
+        // client sending something. Created inside the loop, every push
+        // started it over, so a client that had gone away from a busy
+        // mailbox was never timed out.
+        let timeout_idle = self.server.core.imap.timeout_idle;
+        let deadline = tokio::time::sleep(timeout_idle);
+        tokio::pin!(deadline);
         loop {
             tokio::select! {
-                result = tokio::time::timeout(self.server.core.imap.timeout_idle, self.stream_rx.read_exact(&mut buf)) => {
+                _ = &mut deadline => {
+                    self.write_bytes(&b"* BYE IDLE timed out.\r\n"[..]).await.ok();
+                    return Err(trc::NetworkEvent::Timeout.into_err().details("IMAP IDLE timed out.").id(request.tag));
+                }
+                // Hearth Mail: read() is safe to cancel when another arm wins,
+                // which read_exact() was not (the bytes it had were lost).
+                // It reads no further than DONE could end, so a command
+                // sent right after DONE stays for the session to read.
+                result = self.stream_rx.read(&mut buf[..DONE.len() - done]) => {
                     match result {
-                        Ok(Ok(bytes_read)) => {
-                            if bytes_read > 0 {
-                                if (buf[..bytes_read]).windows(4).any(|w| w == b"DONE") {
-                                    trc::event!(Imap(trc::ImapEvent::IdleStop), SpanId = self.session_id, Elapsed = op_start.elapsed());
-                                    return self.write_bytes(StatusResponse::completed(Command::Idle)
-                                                                    .with_tag(request.tag)
-                                                                    .into_bytes()).await;
-                                }
-                            } else {
-                                return Err(trc::NetworkEvent::Closed.into_err().details("IMAP connection closed by client.").id(request.tag));
+                        Ok(0) => {
+                            return Err(trc::NetworkEvent::Closed.into_err().details("IMAP connection closed by client.").id(request.tag));
+                        }
+                        Ok(bytes_read) => {
+                            deadline.as_mut().reset(tokio::time::Instant::now() + timeout_idle);
+                            if scan_done(&mut done, &buf[..bytes_read]) {
+                                trc::event!(Imap(trc::ImapEvent::IdleStop), SpanId = self.session_id, Elapsed = op_start.elapsed());
+                                return self.write_bytes(StatusResponse::completed(Command::Idle)
+                                                                .with_tag(request.tag)
+                                                                .into_bytes()).await;
                             }
                         },
-                        Ok(Err(err)) => {
+                        Err(err) => {
                             return Err(trc::NetworkEvent::ReadError.into_err().reason(err).details("IMAP connection error.").id(request.tag));
                         },
-                        Err(_) => {
-                            self.write_bytes(&b"* BYE IDLE timed out.\r\n"[..]).await.ok();
-                            return Err(trc::NetworkEvent::Timeout.into_err().details("IMAP IDLE timed out.").id(request.tag));
-                        }
                     }
                 }
                 push_notification = push_rx.recv() => {
@@ -121,7 +152,7 @@ impl<T: SessionStream> Session<T> {
                         }
 
                         if has_mailbox_changes || has_email_changes {
-                            data.write_changes(&mailbox, has_mailbox_changes, has_email_changes, use_vanished, is_uidonly, is_rev2, is_utf8).await?;
+                            data.write_changes(&mailbox, has_mailbox_changes, has_email_changes, use_vanished, is_uidonly, is_rev2, is_utf8, is_condstore).await?;
                         }
                     } else {
                         // Hearth Mail: the server ended the subscription:
@@ -136,6 +167,25 @@ impl<T: SessionStream> Session<T> {
     }
 }
 
+/// What ends IDLE (RFC 9051 6.3.13).
+const DONE: &[u8; 4] = b"DONE";
+
+/// Hearth Mail: matches DONE across reads. `done` is how much of it the bytes so
+/// far end with; true once all of it has come.
+fn scan_done(done: &mut usize, bytes: &[u8]) -> bool {
+    for &byte in bytes {
+        *done = if byte == DONE[*done] {
+            *done + 1
+        } else {
+            usize::from(byte == DONE[0])
+        };
+        if *done == DONE.len() {
+            return true;
+        }
+    }
+    false
+}
+
 impl<T: SessionStream> SessionData<T> {
     #[allow(clippy::too_many_arguments)]
     pub async fn write_changes(
@@ -147,6 +197,7 @@ impl<T: SessionStream> SessionData<T> {
         is_uidonly: bool,
         is_rev2: bool,
         is_utf8: bool,
+        is_condstore: bool,
     ) -> trc::Result<()> {
         // Fetch all changed mailboxes
         if check_mailboxes {
@@ -178,19 +229,24 @@ impl<T: SessionStream> SessionData<T> {
                 .serialize(&mut buf, is_rev2, is_utf8, false);
             }
             // Obtain status of changed mailboxes
+            let items: &[Status] = if is_condstore {
+                &[
+                    Status::Messages,
+                    Status::Unseen,
+                    Status::UidNext,
+                    Status::UidValidity,
+                    Status::HighestModSeq,
+                ]
+            } else {
+                &[
+                    Status::Messages,
+                    Status::Unseen,
+                    Status::UidNext,
+                    Status::UidValidity,
+                ]
+            };
             for mailbox_name in changes.changed {
-                if let Ok(status) = self
-                    .status(
-                        mailbox_name,
-                        &[
-                            Status::Messages,
-                            Status::Unseen,
-                            Status::UidNext,
-                            Status::UidValidity,
-                        ],
-                    )
-                    .await
-                {
+                if let Ok(status) = self.status(mailbox_name, items).await {
                     status.serialize(&mut buf, is_utf8);
                 }
             }
@@ -260,7 +316,17 @@ impl<T: SessionStream> SessionData<T> {
                                         .map(|uid| Sequence::Number { value: uid })
                                         .collect(),
                                 },
-                                attributes: vec![fetch::Attribute::Flags, fetch::Attribute::Uid],
+                                // Hearth Mail: with CONDSTORE on, flag changes
+                                // carry MODSEQ (RFC 7162 3.2)
+                                attributes: if is_condstore {
+                                    vec![
+                                        fetch::Attribute::Flags,
+                                        fetch::Attribute::Uid,
+                                        fetch::Attribute::ModSeq,
+                                    ]
+                                } else {
+                                    vec![fetch::Attribute::Flags, fetch::Attribute::Uid]
+                                },
                                 changed_since: None,
                                 include_vanished: false,
                             },
@@ -281,5 +347,28 @@ impl<T: SessionStream> SessionData<T> {
         }
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::scan_done;
+
+    fn feed(reads: &[&[u8]]) -> bool {
+        let mut done = 0;
+        reads.iter().any(|read| scan_done(&mut done, read))
+    }
+
+    #[test]
+    fn done_is_found_however_it_arrives() {
+        assert!(feed(&[b"DONE"]));
+        assert!(feed(&[b"D", b"O", b"N", b"E"]));
+        assert!(feed(&[b"DO", b"NE"]));
+        assert!(feed(&[b"xx", b"DON", b"E"]));
+        assert!(feed(&[b"DDON", b"E"]));
+        assert!(feed(&[b"DODONE"]));
+        assert!(!feed(&[b"DON", b"x", b"E"]));
+        assert!(!feed(&[b"done"]));
+        assert!(!feed(&[b"\r\n"]));
     }
 }

@@ -279,7 +279,15 @@ pub async fn imap_tests() {
     copy_move::test(&mut imap, &mut imap_check).await;
     thread::test(&mut imap, &mut imap_check, &test).await;
     idle::test(&mut imap, &mut imap_check, false).await;
+    idle::test_pending_changes(&mut imap, &mut imap_check).await;
+    idle::test_pending_expunge_numbers(&mut imap, &mut imap_check).await;
+    idle::test_concurrent_expunge(&test).await;
+    idle::test_condstore_status(&test).await;
+    idle::test_condstore_fetch(&test).await;
+    idle::test_timeout(&test).await;
+    mailbox::test_failed_select(&mut imap).await;
     condstore::test(&mut imap, &mut imap_check).await;
+    condstore::test_select_enables(&test).await;
     acl::test(&mut imap, &mut imap_check, &test).await;
     uidbatches::test(&mut imap, &mut imap_check).await;
     messagelimit::test(&mut imap, &mut imap_check).await;
@@ -287,7 +295,9 @@ pub async fn imap_tests() {
 
     // UIDONLY cannot be disabled once enabled, so it uses its own connection
     uidonly::test(&test).await;
+    acl::test_permissions(&test).await;
 
+    append::test_no_delivery_push(&test).await;
     // Logout
     for imap in [&mut imap, &mut imap_check] {
         imap.send("UNAUTHENTICATE").await;
@@ -311,6 +321,9 @@ pub async fn imap_tests() {
 
     // Hearth Mail: clients that stop reading are dropped
     write_stall::test(&test).await;
+
+    // Hearth Mail: shuts the listeners down, keep last
+    pop::test_shutdown(&test).await;
 
     // Print elapsed time
     let elapsed = start_time.elapsed();

@@ -190,6 +190,83 @@ impl Ctx<'_> {
         Ok(result)
     }
 
+    /// Applies `Email/set` patches, as many calls as the server's limit
+    /// needs. Returns the messages it refused, and whether each is gone.
+    pub async fn update_emails(
+        &self,
+        update: serde_json::Map<String, Value>,
+    ) -> Result<Vec<(String, bool)>> {
+        let limit = self.server.core.jmap.set_max_objects.max(1);
+        let mut patches = update.into_iter();
+        let mut failed = Vec::new();
+        loop {
+            let chunk: serde_json::Map<String, Value> = patches.by_ref().take(limit).collect();
+            if chunk.is_empty() {
+                return Ok(failed);
+            }
+            failed.extend(self.set_emails(json!({ "update": chunk })).await?);
+        }
+    }
+
+    /// Deletes messages from `mailbox` for good. One that is in other
+    /// mailboxes too only leaves this one: destroying it would take it out
+    /// of all of them. Returns the messages the server refused to delete,
+    /// and whether each is gone.
+    pub async fn remove_emails(
+        &self,
+        mailbox: &str,
+        emails: &[String],
+    ) -> Result<Vec<(String, bool)>> {
+        let jmap = &self.server.core.jmap;
+        let mut failed = Vec::new();
+        for chunk in emails.chunks(jmap.set_max_objects.min(jmap.get_max_objects).max(1)) {
+            let mut answers = self
+                .jmap(vec![Call::new(
+                    "Email/get",
+                    "g",
+                    json!({ "ids": chunk, "properties": ["mailboxIds"] }),
+                )])
+                .await?;
+            let got = answers.take("g")?;
+            let mut update = serde_json::Map::new();
+            let mut destroy = Vec::new();
+            for email in got["list"].as_array().into_iter().flatten() {
+                let Some(id) = email["id"].as_str() else {
+                    continue;
+                };
+                if email["mailboxIds"]
+                    .as_object()
+                    .is_some_and(|all| all.keys().any(|other| other != mailbox))
+                {
+                    let mut patch = serde_json::Map::new();
+                    patch.insert(format!("mailboxIds/{mailbox}"), Value::Null);
+                    update.insert(id.to_string(), Value::Object(patch));
+                } else {
+                    destroy.push(id.to_string());
+                }
+            }
+            if !update.is_empty() || !destroy.is_empty() {
+                failed.extend(
+                    self.set_emails(json!({ "update": update, "destroy": destroy }))
+                        .await?,
+                );
+            }
+        }
+        Ok(failed)
+    }
+
+    /// One `Email/set`: the messages it refused, and whether each is gone.
+    async fn set_emails(&self, args: Value) -> Result<Vec<(String, bool)>> {
+        let answers = self.jmap(vec![Call::new("Email/set", "s", args)]).await?;
+        let set = answers.get("s")?;
+        Ok(["notUpdated", "notDestroyed"]
+            .into_iter()
+            .filter_map(|refused| set[refused].as_object())
+            .flatten()
+            .map(|(id, error)| (id.clone(), error["type"].as_str() == Some("notFound")))
+            .collect())
+    }
+
     /// Lists the folder and compares it with what the device holds: the
     /// first sync, or after the server lost track of the changes.
     async fn mail_full_scan(&self, mailbox: &str, state: &mut MailState) -> Result<Changes> {
@@ -203,6 +280,10 @@ impl Ctx<'_> {
         while listed.len() < MAX_LISTED {
             let mut answers = self
                 .jmap(vec![
+                    // The state from before the listing: what arrives between
+                    // the two is listed and named by the next Email/changes,
+                    // never missed by both.
+                    Call::new("Email/get", "s", json!({ "ids": [], "properties": ["id"] })),
                     Call::new(
                         "Email/query",
                         "q",
@@ -213,8 +294,6 @@ impl Ctx<'_> {
                             "limit": page,
                         }),
                     ),
-                    // The state the listing is consistent with.
-                    Call::new("Email/get", "s", json!({ "ids": [], "properties": ["id"] })),
                 ])
                 .await?;
             if new_state.is_empty() {
