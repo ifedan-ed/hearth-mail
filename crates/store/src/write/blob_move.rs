@@ -141,6 +141,7 @@ impl MovingBlobStore {
             return Ok(Some(data));
         }
         let old = self.old.load_full();
+        let mut failed = None;
         for old in old.iter() {
             match Box::pin(old.store.raw_get(key)).await {
                 Ok(Some(data)) => {
@@ -161,18 +162,25 @@ impl MovingBlobStore {
                 }
                 Ok(None) => {}
                 Err(err) => {
-                    // An old store that fails is skipped, not fatal: the
-                    // current store answered, and it had nothing
-                    trc::error!(
-                        err.details("An old blob store failed to read")
-                            .ctx(trc::Key::Id, old.change_id)
-                            .ctx(trc::Key::Key, key)
-                            .caused_by(trc::location!())
-                    );
+                    // The next old store may have it
+                    let err = err
+                        .details("An old blob store failed to read")
+                        .ctx(trc::Key::Id, old.change_id)
+                        .ctx(trc::Key::Key, key)
+                        .caused_by(trc::location!());
+                    if let Some(earlier) = failed.replace(err) {
+                        trc::error!(earlier);
+                    }
                 }
             }
         }
-        Ok(None)
+        // Not found, and one couldn't say: it may be there. "No such blob"
+        // would pass a message off as empty, or leave it out of the search
+        // index for good, over an old store that is away for a moment
+        match failed {
+            Some(err) => Err(err),
+            None => Ok(None),
+        }
     }
 
     /// Whether a read would find the blob: in the current store or in an
@@ -243,6 +251,50 @@ mod tests {
         })
         .await
         .unwrap()
+    }
+
+    /// Replaces every file under `dir` with a directory: a read of it fails.
+    fn make_unreadable(dir: &std::path::Path) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                make_unreadable(&path);
+            } else {
+                std::fs::remove_file(&path).unwrap();
+                std::fs::create_dir(&path).unwrap();
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn an_old_store_that_fails_is_not_an_absent_blob() {
+        let root =
+            std::env::temp_dir().join(format!("hearth-mail-blob-fails-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let old = fs_store(&root.join("old")).await;
+        old.put_blob(b"unreadable", b"hello", CompressionAlgo::None)
+            .await
+            .unwrap();
+        make_unreadable(&root.join("old"));
+        let moving = fs_store(&root.join("new"))
+            .await
+            .wrapped(vec![OldBlobStore {
+                change_id: 7,
+                store: old,
+            }]);
+
+        assert!(
+            moving
+                .get_blob(b"unreadable", 0..usize::MAX)
+                .await
+                .is_err()
+        );
+        assert_eq!(
+            moving.get_blob(b"nowhere", 0..usize::MAX).await.unwrap(),
+            None
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[tokio::test]

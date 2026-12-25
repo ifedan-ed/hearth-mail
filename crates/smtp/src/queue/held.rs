@@ -32,6 +32,16 @@ use mail_builder::{
 };
 use store::{ahash::AHashSet, write::now};
 
+/// The store didn't take the change, so the review stays open. Closed, it
+/// would leave the message in the queue, due in a century, with nobody left
+/// who could see it.
+fn not_changed(what: &str) -> trc::Error {
+    trc::StoreEvent::UnexpectedError
+        .into_err()
+        .details(format!("Failed to {what} a held message; it stays held"))
+        .caused_by(trc::location!())
+}
+
 /// Puts a held message back on its way. False when it's no longer queued.
 pub async fn release(server: &Server, queue_id: u64) -> trc::Result<bool> {
     let Some(archive) = server.read_message_archive(queue_id).await? else {
@@ -59,19 +69,28 @@ pub async fn release(server: &Server, queue_id: u64) -> trc::Result<bool> {
     let saved = MessageWrapper::new(message, queue_id, QueueName::default())
         .save_registry_changes(server, prev_events, modified)
         .await;
+    if !saved {
+        return Err(not_changed("release"));
+    }
     held::delete(server.store(), queue_id).await?;
     let _ = server.inner.ipc.queue_tx.send(QueueEvent::Refresh).await;
-    Ok(saved)
+    Ok(true)
 }
 
 /// Takes a held message out of the queue and tells its sender, with the
 /// reviewer's note if there is one. False when it's no longer queued.
 pub async fn reject(server: &Server, record: &Held, note: Option<&str>) -> trc::Result<bool> {
-    let removed = match server
-        .read_message(record.queue_id, QueueName::default())
-        .await
-    {
-        Some(message) => message.remove(server, None).await,
+    let removed = match server.read_message_archive(record.queue_id).await? {
+        Some(archive) => {
+            let message = archive.deserialize::<Message>()?;
+            if !MessageWrapper::new(message, record.queue_id, QueueName::default())
+                .remove(server, None)
+                .await
+            {
+                return Err(not_changed("reject"));
+            }
+            true
+        }
         None => false,
     };
     held::delete(server.store(), record.queue_id).await?;
