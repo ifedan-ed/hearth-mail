@@ -65,7 +65,11 @@ impl MeiliSearchStore {
             .get(format!("{}/indexes/{}", self.url, index_uid))
             .send()
             .await
-            .map_err(|err| trc::StoreEvent::MeilisearchError.reason(err))?;
+            .map_err(|err| {
+                trc::StoreEvent::MeilisearchError
+                    .into_err()
+                    .http_reason(err)
+            })?;
 
         match response.status().as_u16() {
             200..=299 => Ok(true),
@@ -205,7 +209,11 @@ impl MeiliSearchStore {
                 .delete(format!("{}/indexes/{}", self.url, index.index_name()))
                 .send()
                 .await
-                .map_err(|err| trc::StoreEvent::MeilisearchError.reason(err))?;
+                .map_err(|err| {
+                    trc::StoreEvent::MeilisearchError
+                        .into_err()
+                        .http_reason(err)
+                })?;
 
             match response.status().as_u16() {
                 200..=299 => {
@@ -231,7 +239,8 @@ impl MeiliSearchStore {
     pub(crate) async fn wait_for_task(&self, response: Response) -> trc::Result<bool> {
         let response_body = response.text().await.map_err(|err| {
             trc::StoreEvent::MeilisearchError
-                .reason(err)
+                .into_err()
+                .http_reason(err)
                 .details("Request failed")
         })?;
         let task_uid = serde_json::from_str::<TaskUid>(&response_body)
@@ -244,10 +253,11 @@ impl MeiliSearchStore {
         while loop_count < self.task_poll_retries {
             let resp = assert_success(self.client.get(&url).send().await).await?;
 
-            let text = resp
-                .text()
-                .await
-                .map_err(|err| trc::StoreEvent::MeilisearchError.reason(err))?;
+            let text = resp.text().await.map_err(|err| {
+                trc::StoreEvent::MeilisearchError
+                    .into_err()
+                    .http_reason(err)
+            })?;
 
             let task = serde_json::from_str::<Task>(&text).map_err(|err| {
                 trc::StoreEvent::MeilisearchError
@@ -312,6 +322,8 @@ pub(crate) async fn assert_success(response: Result<Response, Error>) -> trc::Re
                     .ctx(trc::Key::Code, status.as_u16()))
             }
         }
-        Err(err) => Err(trc::StoreEvent::MeilisearchError.reason(err)),
+        Err(err) => Err(trc::StoreEvent::MeilisearchError
+            .into_err()
+            .http_reason(err)),
     }
 }

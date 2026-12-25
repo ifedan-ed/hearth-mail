@@ -169,7 +169,8 @@ pub fn build_http_headers(
     let mut headers = HeaderMap::new();
 
     if let Some(content_type) = content_type {
-        headers.insert(CONTENT_TYPE, HeaderValue::from_str(content_type).unwrap());
+        headers.insert(CONTENT_TYPE, HeaderValue::from_str(content_type)
+                .map_err(|err| format!("Invalid content type: {err}"))?);
     }
 
     for (header, value) in raw_headers
@@ -178,8 +179,10 @@ pub fn build_http_headers(
             Ok((
                 HeaderName::from_str(k.trim())
                     .map_err(|err| format!("Invalid header {k:?}: {err}",))?,
+                // Hearth Mail: the header, never its value: it is where an API
+                // key or an Authorization value goes
                 HeaderValue::from_str(v.trim())
-                    .map_err(|err| format!("Invalid value {v:?}: {err}",))?,
+                    .map_err(|err| format!("Invalid value for header {k:?}: {err}",))?,
             ))
         })
         .collect::<Result<Vec<(HeaderName, HeaderValue)>, String>>()?
@@ -195,11 +198,42 @@ pub fn build_http_headers(
                 general_purpose::STANDARD.encode(format!("{}:{}", name, secret))
             )
             .parse()
-            .unwrap(),
+            .map_err(|_| "The user name and password can't be sent as a header".to_string())?,
         );
     } else if let Some(token) = token {
-        headers.insert(AUTHORIZATION, format!("Bearer {}", token).parse().unwrap());
+        // Hearth Mail: said, not a panic: a token from a file or the environment
+        // can end in a line break
+        headers.insert(
+            AUTHORIZATION,
+            format!("Bearer {}", token).parse().map_err(|_| {
+                "The token holds a line break or a character that can't be sent".to_string()
+            })?,
+        );
     }
 
     Ok(headers)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::build_http_headers;
+
+    // Hearth Mail: a header value that can't be sent is named by its header,
+    // never echoed: it is where an API key goes. The same for a token.
+    #[test]
+    fn an_unusable_header_value_is_not_echoed() {
+        let err = build_http_headers(
+            [("X-Api-Key".to_string(), "key-secret\u{7f}".to_string())],
+            None,
+            None,
+            None,
+            None,
+        )
+        .unwrap_err();
+        assert!(err.contains("X-Api-Key"), "{err}");
+        assert!(!err.contains("key-secret"), "{err}");
+
+        let err = build_http_headers([], None, None, Some("token-secret\n"), None).unwrap_err();
+        assert!(!err.contains("token-secret"), "{err}");
+    }
 }

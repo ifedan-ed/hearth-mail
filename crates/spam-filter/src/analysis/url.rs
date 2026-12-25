@@ -410,9 +410,10 @@ async fn http_get_header(
         .send()
         .await
         .map_err(|err| {
+            // Hearth Mail: the URL under Url, where a key or token in it is masked
             trc::SieveEvent::RuntimeError
                 .into_err()
-                .reason(err)
+                .http_reason(err)
                 .details("Failed to send request")
         })
         .map(|response| {
