@@ -239,7 +239,7 @@ password and protocol was given in the last minutes:
 
     POST {HEARTH_MAIL_HEARTH_URL}/internal/mail/auth
     Authorization: Bearer <key>
-    {"login": "<as typed>", "secret": "<as typed>",
+    {"login": "<the mailbox's own address>", "secret": "<as typed>",
      "protocol": "imap|smtp|pop3|sieve|activesync|jmap", "remoteIp": "<client>"}
 
     200 {"account": "<mailbox address>", "scopes": ["mail"]}
@@ -251,6 +251,15 @@ IMAP, POP3, SMTP submission (PLAIN and LOGIN), ManageSieve, and HTTP Basic
 on the paths mail programs use (ActiveSync and its Autodiscover, and
 JMAP's API, session, upload, download and push). Bearer tokens
 (OAUTHBEARER, XOAUTH2) are not offered on the mail protocols.
+
+Hearth knows a mailbox by its own address, never by an alias. A typed
+login that is an alias of a person's mailbox here (the address it had
+before it was renamed, which phones and mail programs set up then go on
+sending) is therefore asked about by the mailbox's own address, and
+ActiveSync's bridge signs in to Hearth's CalDAV and CardDAV with that
+address too. All of a mailbox's addresses count as one for Hearth's
+lockout and the one kept here. A login that is no person's here is asked
+about as it was typed: Hearth counts those tries as well.
 
 1. A yes Hearth gave for the same login, password and protocol in the
    last five minutes is used as it stands. The protocol is part of the

@@ -541,7 +541,8 @@ pub async fn hearth_auth_tests() {
         hearth.grant(ANN, secret, account);
     }
     hearth.grant(BOB, "hearth-bob", BOB);
-    hearth.grant(BOBBY, "hearth-bobby", BOB);
+    // Hearth knows Bob's mailbox by its own address only, never by an alias
+    hearth.grant(BOB, "hearth-bobby", BOB);
     hearth.grant(ADMIN, "hearth-admin", ADMIN);
     hearth.grant(CLEO, "hearth-cleo", CLEO);
 
@@ -765,7 +766,27 @@ pub async fn hearth_auth_tests() {
             .await
             .is_err()
     );
+    // An alias of his own opens it too (the address the mailbox had before
+    // it was renamed): Hearth is asked with the mailbox's own address
     assert!(imap(BOBBY, "hearth-bobby").await.contains(" OK "));
+    assert_eq!(hearth.last()["login"], BOB);
+    // but not with a wrong password, nor with another person's, and a
+    // lockout is the mailbox's whichever address was typed
+    assert!(
+        imap(BOBBY, "hearth-imap")
+            .await
+            .contains("NO [AUTHENTICATIONFAILED]")
+    );
+    hearth.set(Mode::Locked);
+    let asked = hearth.asked();
+    for login in [BOBBY, BOB] {
+        let err = sign_in(&server, login, "bob guesses", "127.0.0.1")
+            .await
+            .unwrap_err();
+        assert!(is_wait(&err), "{login}: {err:?}");
+    }
+    assert_eq!(hearth.asked(), asked + 1);
+    hearth.set(Mode::Up);
     assert!(imap(BOB, "hearth-bob").await.contains(" OK "));
 
     // 6c. The recovery administrator is this server's own: Hearth never

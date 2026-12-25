@@ -388,7 +388,8 @@ impl HearthChannel {
     }
 
     /// Asks Hearth whether `secret` is a valid mail app password for
-    /// `login` (what the client typed, unchanged), or answers from what is
+    /// `login` (the mailbox's own address, or what the client typed when
+    /// that is no mailbox here), or answers from what is
     /// remembered: a success less than the cache time ago, or a lockout of
     /// this login and secret from this network that hasn't ended. With MAX_IN_FLIGHT requests already waiting for
     /// Hearth, the answer is `Unavailable` at once.

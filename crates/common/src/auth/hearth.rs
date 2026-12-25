@@ -11,7 +11,10 @@
 //! their mail program. This server holds no password that opens mail, so
 //! it asks Hearth over the channel (`common::hearth::auth`) every time,
 //! unless a yes for the same login, password and protocol was given in
-//! the last minutes. What this file decides is what each answer means:
+//! the last minutes. It asks with the mailbox's own address, whichever of
+//! its addresses was typed: Hearth knows no aliases, and a renamed mailbox
+//! keeps its old address as one, which the mail programs set up before go
+//! on sending. What this file decides is what each answer means:
 //!
 //! - A yes names the mailbox. It must be an existing person's account here
 //!   (a sign-in never makes one), and the typed login must be an address
@@ -234,7 +237,6 @@ impl Server {
         secret: &str,
         protocol: SignInProtocol,
     ) -> trc::Result<AccessToken> {
-        // What the client typed, unchanged, is what Hearth is asked with
         let typed = req.username().unwrap_or_default();
 
         let Some(hearth) = self.core.hearth.clone() else {
@@ -259,8 +261,19 @@ impl Server {
                 ));
         };
 
+        // Hearth knows a mailbox by its own address, not by its aliases: a
+        // mail program set up before the mailbox was renamed still sends
+        // the old address, an alias here now. So Hearth is asked with the
+        // mailbox's own address, and its lockout, and the one kept here,
+        // count every address of a mailbox as one. A login that is no
+        // person's here goes as typed: Hearth counts those tries too.
+        let own = match self.local_account_of(login).await? {
+            Some(account_id) => self.primary_address(account_id).await,
+            None => None,
+        };
+        let asked = own.as_deref().unwrap_or(typed);
         match hearth
-            .check_app_password(typed, secret, protocol, req.remote_ip)
+            .check_app_password(asked, secret, protocol, req.remote_ip)
             .await
         {
             Verdict::Valid { account, until } => {

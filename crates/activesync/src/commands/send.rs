@@ -15,6 +15,10 @@
 //! attachments for a forward. With `ReplaceMime` the device's message is
 //! sent as it is.
 //!
+//! A device that lost the answer sends the same message again, under the
+//! same `ClientId`: one accepted already is answered as sent and not sent
+//! a second time.
+//!
 //! The `Bcc` header is taken out of the message that is stored and sent;
 //! its addresses stay in the envelope.
 
@@ -50,6 +54,9 @@ pub enum Smart {
 /// What the device asked to send.
 struct Outgoing {
     mime: Vec<u8>,
+    /// The device's own id for this message, the same on each try. The
+    /// plain form has none.
+    client_id: Option<String>,
     save: bool,
     replace_mime: bool,
     /// The original's message id (SmartReply, SmartForward).
@@ -61,6 +68,7 @@ fn read_request(ctx: &Ctx<'_>, body: Body, root: activesync_proto::wbxml::Tag) -
         // The plain form: the message itself, options in the query.
         Body::Mime(mime) => Ok(Outgoing {
             mime,
+            client_id: None,
             save: ctx.line.save_in_sent,
             replace_mime: false,
             source: ctx
@@ -76,6 +84,10 @@ fn read_request(ctx: &Ctx<'_>, body: Body, root: activesync_proto::wbxml::Tag) -
                     .child(cm::MIME)
                     .map(|mime| mime.as_bytes().to_vec())
                     .unwrap_or_default(),
+                client_id: request
+                    .child_str(cm::CLIENT_ID)
+                    .filter(|id| !id.is_empty())
+                    .map(str::to_string),
                 save: request.child(cm::SAVE_IN_SENT_ITEMS).is_some() || ctx.line.save_in_sent,
                 replace_mime: request.child(cm::REPLACE_MIME).is_some(),
                 source: source
@@ -93,7 +105,11 @@ fn read_request(ctx: &Ctx<'_>, body: Body, root: activesync_proto::wbxml::Tag) -
 
 pub async fn send_mail(ctx: &Ctx<'_>, body: Body) -> Result<Reply> {
     let outgoing = read_request(ctx, body, cm::SEND_MAIL)?;
+    if sent_before(ctx, &outgoing).await? {
+        return Ok(result(cm::SEND_MAIL, None));
+    }
     let code = submit(ctx, &outgoing.mime, outgoing.save, None).await?;
+    remember(ctx, &outgoing, code).await;
     Ok(result(cm::SEND_MAIL, code))
 }
 
@@ -103,6 +119,9 @@ pub async fn smart(ctx: &Ctx<'_>, body: Body, kind: Smart) -> Result<Reply> {
         Smart::Forward => cm::SMART_FORWARD,
     };
     let outgoing = read_request(ctx, body, root)?;
+    if sent_before(ctx, &outgoing).await? {
+        return Ok(result(root, None));
+    }
     let Some(source) = outgoing.source.clone() else {
         return Ok(result(root, Some(status::NOT_FOUND)));
     };
@@ -122,6 +141,7 @@ pub async fn smart(ctx: &Ctx<'_>, body: Body, kind: Smart) -> Result<Reply> {
         Smart::Forward => "$forwarded",
     };
     let code = submit(ctx, &mime, outgoing.save, Some((&source, keyword))).await?;
+    remember(ctx, &outgoing, code).await;
     // A failed submission of a reply has its own code.
     let code = code.map(|code| {
         if code == status::SUBMISSION_FAILED && kind == Smart::Reply {
@@ -131,6 +151,21 @@ pub async fn smart(ctx: &Ctx<'_>, body: Body, kind: Smart) -> Result<Reply> {
         }
     });
     Ok(result(root, code))
+}
+
+/// Whether this very message was accepted before.
+async fn sent_before(ctx: &Ctx<'_>, outgoing: &Outgoing) -> Result<bool> {
+    match &outgoing.client_id {
+        Some(id) => ctx.was_sent(id).await,
+        None => Ok(false),
+    }
+}
+
+/// Keeps an accepted message's id; one refused may be sent again under it.
+async fn remember(ctx: &Ctx<'_>, outgoing: &Outgoing, code: Option<&str>) {
+    if let (None, Some(id)) = (code, &outgoing.client_id) {
+        ctx.remember_sent(id).await;
+    }
 }
 
 /// Success is an empty answer; a failure names its status.

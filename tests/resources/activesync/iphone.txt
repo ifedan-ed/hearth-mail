@@ -250,6 +250,24 @@ Sent from my iPhone</Mime>
 </SendMail>
 <<< 200 empty
 
+# The answer to it got lost and the phone sends it again under the same
+# ClientId: told it is sent, and it is not sent twice (Sent holds one, below).
+>>> SendMail
+? X-MS-PolicyKey: $policy
+<SendMail xmlns="ComposeMail:">
+<ClientId>iphone-1</ClientId>
+<SaveInSentItems/>
+<Mime>From: Ann Archer &lt;ann@example.com&gt;
+To: Bob Baker &lt;bob@example.com&gt;
+Subject: Hello Bob
+Message-ID: &lt;hello-bob@example.com&gt;
+Date: Mon, 23 Nov 2026 11:00:00 +0000
+Content-Type: text/plain; charset=utf-8
+
+Sent from my iPhone</Mime>
+</SendMail>
+<<< 200 empty
+
 # One the server won't take (the address is none): the phone is told, and
 # Sent holds the message above only, not a copy of what never went out.
 >>> SendMail
