@@ -52,6 +52,9 @@ const TEXT: &str = "Belle wanted to undeceive them: a separate shape, a stud and
 
 #[tokio::test(flavor = "multi_thread")]
 pub async fn postgres_search_languages() {
+    if !crate::utils::storage::run_is_on_postgres("postgres_search_languages") {
+        return;
+    }
     println!("Running PostgreSQL search language test...");
 
     // Work in a schema of our own so the shared search tables are untouched
