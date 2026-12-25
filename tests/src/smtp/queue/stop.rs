@@ -82,6 +82,9 @@ async fn a_stop_waits_for_a_message_being_handed_over() {
         .with_http_listener(19092)
         .await
         .disable_services()
+        // The queue below is the only one: the server's own, which is not
+        // stopping, would take the second message
+        .capture_queue()
         .build()
         .await;
     let admin = local.account("admin");
