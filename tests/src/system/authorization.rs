@@ -289,6 +289,77 @@ pub async fn test(test: &mut TestServer) {
         .await
         .assert_destroyed(&[narrower_role_id]);
 
+    // Hearth Mail: one request that changes two accounts, the second to a role that
+    // doesn't exist: the second is refused, and what the first lost is gone
+    // at once
+    let no_rights_role_id = admin
+        .registry_create_object(Role {
+            description: "No rights".to_string(),
+            ..Default::default()
+        })
+        .await;
+    let other_id = admin
+        .registry_create_object(structs::Account::User(UserAccount {
+            name: "other".to_string(),
+            domain_id,
+            credentials: List::from_iter([Credential::Password(PasswordCredential {
+                secret: "this is a very strong password too".to_string(),
+                ..Default::default()
+            })]),
+            ..Default::default()
+        }))
+        .await;
+    let gone_role_id = admin
+        .registry_create_object(Role {
+            description: "Soon gone".to_string(),
+            ..Default::default()
+        })
+        .await;
+    admin
+        .registry_destroy(ObjectType::Role, [gone_role_id])
+        .await
+        .assert_destroyed(&[gone_role_id]);
+    let custom = |role_id: Id| {
+        json!({
+            Property::Roles: UserRoles::Custom(CustomRoles {
+                role_ids: Map::new(vec![role_id]),
+            })
+        })
+    };
+    let response = admin
+        .registry_update(
+            ObjectType::Account,
+            [
+                (user_id, custom(no_rights_role_id)),
+                (other_id, custom(gone_role_id)),
+            ],
+        )
+        .await;
+    response.updated_id(user_id);
+    response
+        .not_updated(&other_id.to_string())
+        .to_set_error()
+        .assert_type(SetErrorType::InvalidForeignKey);
+    assert!(
+        !reads_settings(&user).await,
+        "a right taken away in a request that failed for another account"
+    );
+    admin
+        .registry_update_object(
+            ObjectType::Account,
+            user_id,
+            json!({ Property::Roles: UserRoles::User }),
+        )
+        .await;
+    admin
+        .registry_destroy(ObjectType::Account, [other_id])
+        .await
+        .assert_destroyed(&[other_id]);
+    admin
+        .registry_destroy(ObjectType::Role, [no_rights_role_id])
+        .await
+        .assert_destroyed(&[no_rights_role_id]);
+
     // Deleting a linked role should not be allowed
     admin
         .registry_destroy_object_expect_err(ObjectType::Role, l2_role_id)
