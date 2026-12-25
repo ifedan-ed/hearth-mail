@@ -68,15 +68,15 @@ impl SearchStore {
                 .sub_query(query.index, &query.filters, &query.comparators)
                 .await
                 .map(|results| {
-                    if !results.is_empty() || has_external_filters {
-                        results
-                            .into_iter()
-                            .filter(|id| query.mask.contains(*id))
-                            .collect()
-                    } else {
-                        // Database sort is broken, return masked results
-                        query.mask.iter().collect()
+                    let mut mask = query.mask;
+                    let mut results: Vec<u32> =
+                        results.into_iter().filter(|id| mask.remove(*id)).collect();
+                    if !has_external_filters {
+                        // Hearth Mail: only sorted, so nothing is left out:
+                        // what isn't in the index yet comes last
+                        results.extend(mask);
                     }
+                    results
                 })
                 .caused_by(trc::location!());
         }

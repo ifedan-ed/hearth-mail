@@ -790,6 +790,7 @@ async fn accept_milter(
     // Hearth Mail: "raw_header": reject once the raw Subject arrives
     let mut check_raw_subject = false;
     let mut raw_subject = false;
+    let mut first_header = Vec::new();
 
     'outer: loop {
         let br = tokio::select! {
@@ -824,10 +825,17 @@ async fn accept_milter(
                             if name == b"Subject" && value == b"Caf\xe9 offer" {
                                 raw_subject = true;
                             }
+                            if first_header.is_empty() {
+                                first_header = [name, b":"].concat();
+                            }
                             Response::Action(Action::Accept)
                         }
-                        Command::Body { .. }
-                        | Command::Data
+                        // Hearth Mail: the headers used to be sent again with the body
+                        Command::Body { value } => {
+                            assert!(!value.starts_with(&first_header));
+                            Response::Action(Action::Accept)
+                        }
+                        Command::Data
                         | Command::Connect { .. }
                         | Command::Helo { .. }
                         | Command::Rcpt { .. }

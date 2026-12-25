@@ -277,6 +277,20 @@ async fn data() {
     test.assert_no_events();
     size_session.rset().await;
 
+    // So does a message refused as too big after DATA: the next message on
+    // the same connection is taken without a RSET
+    size_session.mail_from("bill@doe.org", "250").await;
+    size_session.rcpt_to("mike@test.com", "250").await;
+    size_session.ingest(b"DATA\r\n").await.unwrap();
+    size_session.response().assert_code("354");
+    let mut message = b"Subject: big\r\n\r\n".to_vec();
+    message.extend_from_slice(&[b'A'; 200]);
+    message.extend_from_slice(b"\r\n.\r\n");
+    size_session.ingest(&message).await.unwrap();
+    size_session.response().assert_code("552 5.3.4");
+    size_session.mail_from("bill@doe.org", "250").await;
+    size_session.rset().await;
+
     // A maximum message size of zero disables the limit
     size_session.data.remote_ip_str = "10.0.0.5".into();
     size_session.eval_session_params().await;

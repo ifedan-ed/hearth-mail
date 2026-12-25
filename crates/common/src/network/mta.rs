@@ -143,6 +143,10 @@ impl Server {
                     resolution @ (RcptResolution::Expand(_) | RcptResolution::Rewrite(_)) => {
                         resolution
                     }
+                    // Hearth Mail: the catch-all's own mailbox is gone. Taking
+                    // the mail would only bounce it later, to whoever the
+                    // sender claimed to be
+                    RcptResolution::UnknownRecipient => RcptResolution::UnknownRecipient,
                     _ => RcptResolution::Rewrite(catch_all.to_string()),
                 },
             );

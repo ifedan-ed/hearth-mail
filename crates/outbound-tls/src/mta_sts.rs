@@ -26,7 +26,7 @@ impl Policy {
     /// Parses a policy file (RFC 8461 §3.2), as fetched; `id` is the
     /// policy id from the TXT record.
     pub fn parse(mut data: &str, id: String) -> Result<Policy, String> {
-        let mut mode = Mode::None;
+        let mut mode = None;
         let mut max_age: u64 = 86400;
         let mut mx = Vec::new();
 
@@ -55,12 +55,12 @@ impl Policy {
                         }
                     }
                     "mode" => {
-                        mode = match value {
+                        mode = Some(match value {
                             "enforce" => Mode::Enforce,
                             "testing" => Mode::Testing,
                             "none" => Mode::None,
                             _ => return Err(format!("Unsupported mode {value:?}.")),
-                        };
+                        });
                     }
                     "version" if !value.eq_ignore_ascii_case("STSv1") => {
                         return Err(format!("Unsupported version {value:?}."));
@@ -72,10 +72,13 @@ impl Policy {
             }
         }
 
-        if !mx.is_empty() {
+        // Hearth Mail: a domain that takes its policy back says "mode: none"
+        // and may leave the hosts out. Refusing that kept the policy it had
+        // before in force until its max_age ran out, up to a year
+        if !mx.is_empty() || mode == Some(Mode::None) {
             Ok(Policy {
                 id,
-                mode,
+                mode: mode.unwrap_or_default(),
                 mx: mx.into_boxed_slice(),
                 max_age,
             })
@@ -139,5 +142,27 @@ mod test {
         assert!(policy.verify("mail.xn--eebajf.xn--9dbq2a"));
         assert!(!policy.verify("mx.example.org"));
         assert!(policy.enforce());
+    }
+
+    #[test]
+    fn a_withdrawn_policy_needs_no_hosts() {
+        let policy = Policy::parse(
+            "version: STSv1\nmode: none\nmax_age: 86400\n",
+            "id".to_string(),
+        )
+        .unwrap();
+        assert!(policy.verify("mx.example.org"));
+        assert!(!policy.enforce());
+
+        for no_hosts in [
+            "version: STSv1\nmode: enforce\nmax_age: 86400\n",
+            "version: STSv1\nmax_age: 86400\n",
+            "<html>\n<p style=\"color: red\">Not found</p>\n",
+        ] {
+            assert!(
+                Policy::parse(no_hosts, "id".to_string()).is_err(),
+                "{no_hosts:?}"
+            );
+        }
     }
 }
