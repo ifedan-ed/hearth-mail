@@ -33,7 +33,7 @@ pub async fn test(test: &TestServer) {
 
     // Hearth Mail: an email in another account, for the Email/copy check below
     let jane = test.account("jane.smith@example.com");
-    let mut admin_client = test.account("admin@example.com").jmap_client().await;
+    let mut admin_client = jane.recovery_jmap_client().await;
     let jane_email_id = admin_client
         .set_default_account_id(jane.id_string())
         .email_import(
