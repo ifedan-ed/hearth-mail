@@ -177,7 +177,7 @@ async fn fetch_attachment(
         None => None,
         Some(range) => match parse_range(range) {
             Some((start, end)) if start < total || total == 0 => {
-                Some((start.min(total), (end + 1).min(total)))
+                Some((start.min(total), end.saturating_add(1).min(total)))
             }
             _ => return Ok(failed(status::BAD_RANGE)),
         },
@@ -232,26 +232,29 @@ async fn empty_folder(ctx: &Ctx<'_>, request: &Element) -> Result<Element> {
     let Some(mailbox) = folders::mailbox_of(folder_id) else {
         return Ok(failed(status::PROTOCOL));
     };
+    let mut kept = 0;
     loop {
         let answers = ctx
-            .jmap(vec![
-                Call::new(
-                    "Email/query",
-                    "q",
-                    json!({ "filter": { "inMailbox": mailbox }, "limit": 500 }),
-                ),
-                Call::new(
-                    "Email/set",
-                    "d",
-                    json!({ "#destroy": { "resultOf": "q", "name": "Email/query", "path": "/ids" } }),
-                ),
-            ])
+            .jmap(vec![Call::new(
+                "Email/query",
+                "q",
+                json!({ "filter": { "inMailbox": mailbox }, "position": kept, "limit": 500 }),
+            )])
             .await?;
-        let found = answers.get("q")?["ids"].as_array().map_or(0, Vec::len);
-        answers.get("d")?;
-        if found < 500 {
+        let ids: Vec<String> = answers.get("q")?["ids"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect();
+        if ids.is_empty() {
             break;
         }
+        // One the server keeps (a hold, a lock) stays listed: passed over
+        // next time, or the same messages would be tried for ever.
+        let refused = ctx.remove_emails(mailbox, &ids).await?;
+        kept += refused.iter().filter(|(_, gone)| !gone).count();
     }
     Ok(Element::new(io::EMPTY_FOLDER_CONTENTS)
         .with(Element::text(io::STATUS, status::OK))

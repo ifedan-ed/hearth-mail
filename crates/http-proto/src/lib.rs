@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified for Hearth Mail.
  */
 
 #![warn(clippy::large_futures)]
@@ -48,6 +50,7 @@ pub struct HttpContext<'x> {
     pub req: &'x HttpRequest,
 }
 
+#[derive(Clone)]
 pub struct HttpSessionData {
     pub instance: Arc<ServerInstance>,
     pub local_ip: IpAddr,

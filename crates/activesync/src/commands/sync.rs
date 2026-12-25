@@ -41,6 +41,7 @@ pub mod status {
     pub const PROTOCOL_ERROR: &str = "4";
     pub const SERVER_ERROR: &str = "5";
     pub const CONVERSION: &str = "6";
+    pub const CONFLICT: &str = "7";
     pub const NOT_FOUND: &str = "8";
     pub const HIERARCHY_CHANGED: &str = "12";
     pub const INCOMPLETE: &str = "13";
@@ -207,6 +208,12 @@ pub async fn sync(ctx: &Ctx<'_>, body: Body) -> Result<Reply> {
             }
             return Ok(Reply::Wbxml(Element::new(sync::SYNC).with(list)));
         }
+        // A request with changes of the device's own is answered now: looking
+        // again would apply them a second time, up to an hour later, over
+        // whatever was changed elsewhere meanwhile.
+        if requests.iter().any(|request| request.commands.is_some()) {
+            return Ok(Reply::Empty);
+        }
         let woke = match (&mut watch, deadline) {
             (Some(watch), Some(deadline)) => watch.wait(deadline).await,
             _ => Woke::TimedOut,
@@ -306,6 +313,7 @@ async fn sync_dav(
         class,
         href,
         &mut folder,
+        (&request.id, &request.key),
         request.commands,
         request.get_changes != Some(false),
         request.window,
@@ -581,34 +589,31 @@ async fn apply_mail_commands(
     for (id, patch) in moves {
         update.insert(id, patch);
     }
-    if !update.is_empty() || !destroy.is_empty() {
-        let answers = ctx
-            .jmap(vec![Call::new(
-                "Email/set",
-                "s",
-                json!({ "update": update, "destroy": destroy }),
-            )])
-            .await?;
-        let set = answers.get("s")?;
-        for (id, _) in set["notUpdated"].as_object().into_iter().flatten() {
-            let tag = if folder.mail.have.contains_key(id) {
-                sync::CHANGE
-            } else {
-                sync::DELETE
-            };
-            responses.push(
-                Element::new(tag)
-                    .with(Element::text(sync::SERVER_ID, id.as_str()))
-                    .with(Element::text(sync::STATUS, status::NOT_FOUND)),
-            );
+    let mut failed = ctx.update_emails(update).await?;
+    failed.extend(ctx.remove_emails(mailbox, &destroy).await?);
+    for (id, gone) in failed {
+        let tag = if folder.mail.have.remove(&id).is_some() {
+            sync::CHANGE
+        } else {
+            sync::DELETE
+        };
+        // Refused, and the message is still here: the server's copy goes
+        // down again, or the device would show for good what isn't so.
+        if !gone && !folder.mail.pending.contains(&id) {
+            folder.mail.pending.push(id.clone());
         }
-        for (id, _) in set["notDestroyed"].as_object().into_iter().flatten() {
-            responses.push(
-                Element::new(sync::DELETE)
-                    .with(Element::text(sync::SERVER_ID, id.as_str()))
-                    .with(Element::text(sync::STATUS, status::NOT_FOUND)),
-            );
-        }
+        responses.push(
+            Element::new(tag)
+                .with(Element::text(sync::SERVER_ID, id))
+                .with(Element::text(
+                    sync::STATUS,
+                    if gone {
+                        status::NOT_FOUND
+                    } else {
+                        status::CONFLICT
+                    },
+                )),
+        );
     }
 
     if !fetch.is_empty() {

@@ -19,8 +19,11 @@ use compact_str::ToCompactString;
 use email::known_accounts::KnownAccounts;
 use imap_proto::{
     Command, ResponseCode, StatusResponse,
-    protocol::acl::{
-        Arguments, GetAclResponse, ListRightsResponse, ModRightsOp, MyRightsResponse, Rights,
+    protocol::{
+        SerializeResponse,
+        acl::{
+            Arguments, GetAclResponse, ListRightsResponse, ModRightsOp, MyRightsResponse, Rights,
+        },
     },
     receiver::Request,
 };
@@ -32,7 +35,7 @@ use store::{
 };
 use trc::AddContext;
 use types::{
-    acl::{Acl, AclGrant},
+    acl::{Acl, AclGrant, grants_beyond},
     collection::Collection,
 };
 use utils::map::bitmap::Bitmap;
@@ -432,6 +435,23 @@ impl<T: SessionStream> Session<T> {
                     .id(arguments.tag.to_string()));
             }
 
+            // Hearth Mail: a sharee passes on only the rights it holds itself,
+            // as over JMAP (Mailbox/set); with the right to share alone it
+            // could give itself all the others
+            if access_token.is_shared(mailbox_id.account_id)
+                && grants_beyond(
+                    &current_mailbox.inner.acls.effective_acl(&access_token),
+                    &mailbox.acls,
+                    &current_mailbox.inner.acls,
+                )
+            {
+                return Err(trc::ImapEvent::Error
+                    .into_err()
+                    .details("You can only share rights you hold yourself.")
+                    .code(ResponseCode::NoPerm)
+                    .id(arguments.tag.to_string()));
+            }
+
             if mailbox.acls.len() > data.server.core.sharing.max_shares_per_item {
                 return Err(trc::ImapEvent::Error
                     .into_err()
@@ -529,14 +549,38 @@ impl<T: SessionStream> Session<T> {
         .await
     }
 
+    // Hearth Mail: a command the account may not use is refused with NO [NOPERM]
+    // and the session goes on (RFC 9051 7.1). The denial is wrapped in an
+    // IMAP error, since a security event is neither written nor survived by
+    // the session; the command loop gives it the command's tag.
     pub fn assert_has_permission(&self, permission: Permission) -> trc::Result<bool> {
         match &self.state {
             State::Authenticated { data } | State::Selected { data, .. } => data
                 .access_token
                 .enforce_permission(permission)
-                .map(|_| true),
+                .map(|_| true)
+                .map_err(|err| {
+                    err.wrap(trc::EventType::Imap(trc::ImapEvent::Error))
+                        .details("You do not have permission to use this command.")
+                        .code(ResponseCode::NoPerm)
+                }),
             State::NotAuthenticated { .. } => Ok(false),
         }
+    }
+
+    // Hearth Mail: refuses every command of a batch (FETCH, STATUS, CREATE or
+    // DELETE commands run together), each with its own tag
+    pub async fn refuse_each(
+        &self,
+        requests: &[Request<Command>],
+        err: trc::Error,
+    ) -> trc::Result<()> {
+        for request in requests {
+            self.write_bytes(err.clone().id(request.tag.clone()).serialize())
+                .await?;
+        }
+        trc::error!(err.span_id(self.session_id));
+        Ok(())
     }
 }
 

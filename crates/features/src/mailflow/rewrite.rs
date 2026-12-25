@@ -23,9 +23,13 @@ use mail_parser::{HeaderName, MessageParser, PartType};
 use super::rules::Position;
 
 /// A header value, as an RFC 2047 encoded word when it isn't plain ASCII.
+/// Control characters become spaces: a subject read from a message is
+/// decoded, and an encoded word can hold line breaks that would start
+/// headers of the sender's own (another From) in the message written.
 pub fn header_value(value: &str) -> String {
+    let value = value.replace(char::is_control, " ");
     if value.is_ascii() {
-        value.to_string()
+        value
     } else {
         format!("=?utf-8?B?{}?=", STANDARD.encode(value))
     }
@@ -65,27 +69,30 @@ pub fn remove_header(message: &[u8], name: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// The Subject header replaced by `subject` (added if there was none).
+/// The Subject header replaced by `subject` (added if there was none). Every
+/// Subject the message has is replaced: a reader shows one of them, and not
+/// all readers the same one.
 pub fn set_subject(message: &[u8], subject: &str) -> Vec<u8> {
     let line = format!("Subject: {}\r\n", header_value(subject));
-    let parsed = MessageParser::new().parse_headers(message);
-    match parsed
-        .as_ref()
-        .and_then(|p| p.headers().iter().find(|h| h.name == HeaderName::Subject))
-    {
-        Some(header) => {
-            let mut out = Vec::with_capacity(message.len() + line.len());
-            out.extend_from_slice(&message[..header.offset_field as usize]);
-            out.extend_from_slice(line.as_bytes());
-            out.extend_from_slice(&message[header.offset_end as usize..]);
-            out
-        }
-        None => {
-            let mut out = line.into_bytes();
-            out.extend_from_slice(message);
-            out
-        }
-    }
+    // Where the first one starts, which taking them all out doesn't move
+    let at = MessageParser::new()
+        .parse_headers(message)
+        .and_then(|parsed| {
+            parsed
+                .headers()
+                .iter()
+                .filter(|h| h.name == HeaderName::Subject)
+                .map(|h| h.offset_field as usize)
+                .min()
+        })
+        .unwrap_or(0);
+    let without = remove_header(message, "Subject");
+    let rest = without.as_deref().unwrap_or(message);
+    let mut out = Vec::with_capacity(rest.len() + line.len());
+    out.extend_from_slice(&rest[..at]);
+    out.extend_from_slice(line.as_bytes());
+    out.extend_from_slice(&rest[at..]);
+    out
 }
 
 /// `prefix` put before the subject, unless it's already there.
@@ -259,6 +266,40 @@ mod tests {
         assert!(accented.is_ascii(), "encoded as an RFC 2047 word");
         let none = set_subject(b"From: a@example.com\r\n\r\nBody\r\n", "New");
         assert_eq!(parse(&none).subject(), Some("New"));
+    }
+
+    /// A subject's encoded word can hold line breaks; written back as they
+    /// were, they made headers and a body of the sender's own, after the
+    /// real From had been checked.
+    #[test]
+    fn a_subject_adds_no_headers() {
+        let message = b"Subject: =?utf-8?Q?Hi=0D=0AFrom:_Boss_<boss@example.com>=0D=0A=0D=0ANew_body?=\r\nFrom: a@elsewhere.org\r\nTo: b@example.com\r\n\r\nReal body\r\n";
+        for out in [
+            prefix_subject(message, "[External]").unwrap(),
+            set_subject(message, parse(message).subject().unwrap()),
+        ] {
+            let parsed = parse(&out);
+            let froms = parsed
+                .headers()
+                .iter()
+                .filter(|h| h.name == HeaderName::From)
+                .count();
+            assert_eq!(froms, 1, "{}", String::from_utf8_lossy(&out));
+            assert_eq!(
+                parsed.from().unwrap().first().unwrap().address(),
+                Some("a@elsewhere.org")
+            );
+            assert_eq!(parsed.body_text(0).unwrap().trim_end(), "Real body");
+        }
+    }
+
+    #[test]
+    fn every_subject_is_replaced() {
+        let message = b"Subject: One\r\nFrom: a@elsewhere.org\r\nSubject: Two\r\n\r\nBody\r\n";
+        assert_eq!(
+            prefix_subject(message, "[External]").unwrap(),
+            b"Subject: [External] Two\r\nFrom: a@elsewhere.org\r\n\r\nBody\r\n"
+        );
     }
 
     #[test]

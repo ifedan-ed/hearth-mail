@@ -22,6 +22,7 @@
 
 pub mod bodies;
 pub mod conversations;
+pub mod keeping;
 pub mod people;
 pub mod replay;
 pub mod slots;
@@ -137,6 +138,9 @@ pub async fn activesync_tests() {
         test.account("eve@example.com"),
     )
     .await;
+
+    println!("Nothing lost or sent twice: two folders, two tries, out of office...");
+    keeping::nothing_lost_or_doubled(&test, test.account("eve@example.com")).await;
 
     // An account with a request limit (the replays' have none): waits must
     // not use up its concurrent-request slots. Four slots, the old default,
