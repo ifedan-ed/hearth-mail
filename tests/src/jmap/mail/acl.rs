@@ -981,6 +981,33 @@ pub async fn test(test: &TestServer) {
         jane_client.mailbox_destroy(mailbox_id, true).await.unwrap();
     }
 
+    // Hearth Mail: an account that had the mailbox and was deleted since doesn't
+    // keep the owner from changing who else has it
+    let leaver = admin
+        .create_user_account("leaver@example.com", "a leaver's long secret", "", &[], vec![])
+        .await;
+    let left_id = jane_client
+        .mailbox_create("Left behind", None::<String>, Role::None)
+        .await
+        .unwrap()
+        .take_id();
+    let share = |account_id: Id| {
+        jane.jmap_update(
+            "Mailbox",
+            [(
+                &left_id,
+                json!({format!("shareWith/{account_id}"): {"mayReadItems": true}}),
+            )],
+            Vec::<(&str, &str)>::new(),
+        )
+    };
+    let response = share(leaver.id()).await;
+    response.updated(&left_id);
+    admin.destroy_account(leaver).await;
+    let response = share(john.id()).await;
+    response.updated(&left_id);
+    jane_client.mailbox_destroy(&left_id, true).await.unwrap();
+
     // Destroy test account data
     for account in [john, bill, jane, sales] {
         admin
