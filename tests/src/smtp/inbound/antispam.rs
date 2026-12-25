@@ -896,6 +896,32 @@ async fn antispam() {
         assert_eq!(spam_ctx.output.urls.len(), DOMAINS);
         assert!(looked_up > 0, "no link domain was looked up");
         assert!(looked_up <= 50, "{looked_up} link domains looked up");
+
+        // Hearth Mail: so were the domains of the addresses in the text, by the
+        // domain checks and again by the classifier
+        println!("===== domain (many addresses) =====");
+        let text = (0..DOMAINS)
+            .map(|i| format!("x@post{i}.com "))
+            .collect::<String>();
+        let message = format!(
+            "From: a@sender.net\r\nTo: b@example.org\r\nSubject: addresses\r\n\r\n{text}"
+        );
+        let parsed_message = MessageParser::new().parse(&message).unwrap();
+        let spam_input = session.build_spam_input(&parsed_message, &[], None, None, None, None);
+        let mut spam_ctx = test.server.spam_filter_init(spam_input);
+        test.server.spam_filter_analyze_domain(&mut spam_ctx).await;
+        test.server.spam_build_tokens(&spam_ctx).await;
+        let negative = &test.server.inner.cache.domain_names_negative;
+        let looked_up = (0..DOMAINS)
+            .filter(|i| negative.get(format!("post{i}.com").as_str()).is_some())
+            .count();
+        assert!(looked_up > 0, "no address domain was looked up");
+        // 50 of the addresses, 50 of the domains, 50 for the classifier
+        assert!(looked_up <= 150, "{looked_up} address domains looked up");
+        assert!(
+            negative.get("sender.net").is_some(),
+            "the sender's domain wasn't looked up"
+        );
     }
 }
 

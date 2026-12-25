@@ -6,7 +6,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-use super::{ElementLocation, is_trusted_domain};
+use super::{ElementLocation, TrustLookups, lookup_order};
 use crate::{
     Email, Hostname, Recipient, SpamFilterContext, TextPart,
     modules::{
@@ -23,6 +23,10 @@ use mail_auth::DkimResult;
 use mail_parser::{HeaderName, HeaderValue, Host, parsers::MessageStream};
 use nlp::tokenizers::types::TokenType;
 use std::{collections::HashSet, future::Future};
+
+// Hearth Mail: the most addresses of a message's text looked at, and as many in its
+// mailto links
+const MAX_TEXT_EMAILS: usize = 5_000;
 
 pub trait SpamFilterAnalyzeDomain: Sync + Send {
     fn spam_filter_analyze_domain(
@@ -154,7 +158,7 @@ impl SpamFilterAnalyzeDomain for Server {
                     html_tokens,
                     ..
                 } => {
-                    emails.extend(html_tokens.iter().filter_map(|token| {
+                    let mailto = html_tokens.iter().filter_map(|token| {
                         if let HtmlToken::StartTag {
                             name: A,
                             attributes,
@@ -183,7 +187,13 @@ impl SpamFilterAnalyzeDomain for Server {
                         } else {
                             None
                         }
-                    }));
+                    });
+                    for email in mailto {
+                        if emails.len() >= MAX_TEXT_EMAILS {
+                            break;
+                        }
+                        emails.insert(email);
+                    }
                     tokens
                 }
                 TextPart::None => continue,
@@ -195,7 +205,7 @@ impl SpamFilterAnalyzeDomain for Server {
                         ctx.result.add_tag("RCPT_IN_BODY");
                     }
 
-                    if email.is_valid() {
+                    if email.is_valid() && emails.len() < 2 * MAX_TEXT_EMAILS {
                         emails.insert(ElementLocation::new(
                             Recipient {
                                 email: email.clone(),
@@ -216,15 +226,20 @@ impl SpamFilterAnalyzeDomain for Server {
 
         if !ctx.input.is_train {
             // Validate email
-            for email in &emails {
+            // Hearth Mail: the sender's addresses first, and the look-ups limited
+            let mut trust = TrustLookups::default();
+            let mut ordered = emails.iter().collect::<Vec<_>>();
+            ordered.sort_by_key(|email| lookup_order(email.location));
+            for email in ordered {
                 // Skip trusted domains
                 if !email.element.email.is_valid()
-                    || is_trusted_domain(
-                        self,
-                        &email.element.email.domain_part.fqdn,
-                        ctx.input.span_id,
-                    )
-                    .await
+                    || trust
+                        .is_trusted(
+                            self,
+                            &email.element.email.domain_part.fqdn,
+                            ctx.input.span_id,
+                        )
+                        .await
                 {
                     continue;
                 }
@@ -239,9 +254,15 @@ impl SpamFilterAnalyzeDomain for Server {
             }
 
             // Validate domains
-            for domain in &domains {
+            let mut trust = TrustLookups::default();
+            let mut ordered = domains.iter().collect::<Vec<_>>();
+            ordered.sort_by_key(|domain| lookup_order(domain.location));
+            for domain in ordered {
                 // Skip trusted domains
-                if !is_trusted_domain(self, &domain.element, ctx.input.span_id).await {
+                if !trust
+                    .is_trusted(self, &domain.element, ctx.input.span_id)
+                    .await
+                {
                     // Check Domain DNSBL
                     check_dnsbl(
                         self,

@@ -8,7 +8,7 @@
 
 use crate::analysis::domain::SpamFilterAnalyzeDomain;
 use crate::analysis::init::SpamFilterInit;
-use crate::analysis::is_trusted_domain;
+use crate::analysis::TrustLookups;
 use crate::analysis::url::SpamFilterAnalyzeUrl;
 use crate::modules::html::{A, ALT, HREF, HtmlToken, IMG, SRC, TITLE};
 use crate::{Email, SpamFilterContext, TextPart};
@@ -726,6 +726,7 @@ impl SpamClassifier for Server {
         }
 
         // Add Email addresses
+        let mut trust = TrustLookups::default();
         for email in &ctx.output.emails {
             let is_sender = match &email.location {
                 Location::HeaderReplyTo | Location::HeaderDnt => true,
@@ -737,21 +738,25 @@ impl SpamClassifier for Server {
             };
 
             if is_sender
-                || !is_trusted_domain(
-                    self,
-                    email.element.email.domain_part.sld_or_default(),
-                    ctx.input.span_id,
-                )
-                .await
+                || !trust
+                    .is_trusted(
+                        self,
+                        email.element.email.domain_part.sld_or_default(),
+                        ctx.input.span_id,
+                    )
+                    .await
             {
                 tokens.insert_email(&email.element.email, is_sender);
             }
         }
 
         // Add URLs
+        let mut trust = TrustLookups::default();
         for url in &ctx.output.urls {
             if let Some(url) = &url.element.url_parsed
-                && !is_trusted_domain(self, url.host.sld_or_default(), ctx.input.span_id).await
+                && !trust
+                    .is_trusted(self, url.host.sld_or_default(), ctx.input.span_id)
+                    .await
             {
                 if let Some(host) = &url.host.sld {
                     tokens.insert(Token::Url { value: host.into() });
@@ -782,6 +787,7 @@ impl SpamClassifier for Server {
         }
 
         // Add hostnames
+        let mut trust = TrustLookups::default();
         for domain in &ctx.output.domains {
             if matches!(
                 domain.location,
@@ -790,7 +796,10 @@ impl SpamClassifier for Server {
                 let host = Hostname::new(&domain.element);
                 let host_sld = host.sld_or_default();
 
-                if !is_trusted_domain(self, host_sld, ctx.input.span_id).await {
+                if !trust
+                    .is_trusted(self, host_sld, ctx.input.span_id)
+                    .await
+                {
                     if !host_sld.is_empty() && host_sld != host.fqdn {
                         tokens.insert(Token::Hostname {
                             value: host_sld.to_string().into(),

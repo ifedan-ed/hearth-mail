@@ -46,6 +46,10 @@ const MAX_HOMOGRAPH_LOOKUPS: usize = 10;
 // redirectors; their DNSBL checks stay within the DNSBL limits.
 const MAX_LINK_DOMAIN_LOOKUPS: usize = 50;
 
+// Hearth Mail: the most distinct links looked at in one message, and as many of the
+// names that only look like links
+const MAX_LINKS: usize = 10_000;
+
 // Hearth Mail: how many of those trust lookups run at once
 const LINK_DOMAIN_LOOKUP_CONCURRENCY: usize = 8;
 
@@ -529,10 +533,13 @@ fn collect_url(
     url: UrlParts<'static>,
     location: Location,
 ) {
-    if url.is_explicit_link() {
-        urls.insert(ElementLocation::new(url, location));
+    let urls = if url.is_explicit_link() {
+        urls
     } else {
-        inferred_urls.insert(ElementLocation::new(url, location));
+        inferred_urls
+    };
+    if urls.len() < MAX_LINKS {
+        urls.insert(ElementLocation::new(url, location));
     }
 }
 
