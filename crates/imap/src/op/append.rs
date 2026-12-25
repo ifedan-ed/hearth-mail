@@ -146,7 +146,7 @@ impl<T: SessionStream> SessionData<T> {
                     access_token: &access_token,
                     mailbox_ids: vec![mailbox_id],
                     keywords,
-                    received_at: message.received_at.map(|d| d as u64),
+                    received_at: message.received_at.map(|d| d.max(0) as u64),
                     source: IngestSource::Imap { train_classifier },
                     session_id: self.session_id,
                 })

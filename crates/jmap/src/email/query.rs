@@ -192,11 +192,12 @@ impl EmailQuery for Server {
                             None => SearchFilter::lt(EmailSearchField::ReceivedAt, date),
                         })
                     }
+                    // Hearth Mail: the same second counts (RFC 8621, 4.4.1)
                     EmailFilter::After(date) => {
                         let date = date.timestamp().max(0) as u64;
-                        filters.push(match cached_messages.received_between(date + 1, u64::MAX) {
+                        filters.push(match cached_messages.received_between(date, u64::MAX) {
                             Some(set) => SearchFilter::is_in_set(set),
-                            None => SearchFilter::gt(EmailSearchField::ReceivedAt, date),
+                            None => SearchFilter::ge(EmailSearchField::ReceivedAt, date),
                         })
                     }
                     EmailFilter::MinSize(size) => {

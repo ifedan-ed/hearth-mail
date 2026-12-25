@@ -10,7 +10,7 @@ use super::Request;
 use crate::{
     error::request::{RequestError, RequestErrorType, RequestLimitError},
     object::AnyId,
-    request::{Call, deserialize::DeserializeArguments},
+    request::{Call, deserialize::DeserializeArguments, parser::parse_error_details},
     response::{Response, ResponseMethod, serialize::serialize_hex, status::PushObject},
 };
 use serde::{
@@ -38,9 +38,10 @@ pub struct WebSocketResponse<'x> {
     #[serde(serialize_with = "serialize_hex")]
     session_state: u32,
 
-    #[serde(rename(deserialize = "createdIds"))]
-    #[serde(skip_serializing_if = "HashMap::is_empty")]
-    created_ids: HashMap<String, AnyId>,
+    // Hearth Mail: whenever the request had createdIds, even empty
+    #[serde(rename = "createdIds")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    created_ids: Option<HashMap<String, AnyId>>,
 
     #[serde(rename = "requestId")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -125,9 +126,10 @@ impl<'x> WebSocketMessage<'x> {
                     Err(trc::LimitEvent::CallsIn.into_err())
                 }
                 Ok(msg) => Ok(msg),
-                Err(err) => Err(trc::JmapEvent::NotRequest
-                    .into_err()
-                    .details(format!("Invalid WebSocket JMAP request {err}"))),
+                Err(err) => Err(trc::JmapEvent::NotRequest.into_err().details(format!(
+                    "Invalid WebSocket JMAP request {}",
+                    parse_error_details(err)
+                ))),
             }
         } else {
             Err(trc::LimitEvent::SizeRequest.into_err())
@@ -243,7 +245,7 @@ impl<'x> WebSocketResponse<'x> {
             _type: WebSocketResponseType::Response,
             method_responses: response.method_responses,
             session_state: response.session_state,
-            created_ids: response.created_ids,
+            created_ids: response.echo_created_ids.then_some(response.created_ids),
             request_id,
         }
     }

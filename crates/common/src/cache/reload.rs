@@ -13,8 +13,8 @@ use crate::{
         storage::Storage,
         telemetry::Telemetry,
     },
-    ipc::{BroadcastEvent, QueueEvent, RegistryChange},
-    network::security::{BlockedIps, IpWithTtl},
+    ipc::{BroadcastEvent, CacheInvalidation, QueueEvent, RegistryChange},
+    network::security::BlockedIps,
 };
 use ahash::AHashMap;
 use registry::{
@@ -51,14 +51,12 @@ impl Server {
                             .unwrap_or(u64::MAX);
 
                         if expires_at > now() {
-                            let mut ips = self.inner.data.blocked_ips.write();
-                            if let Some(ip) = ip.address.try_to_ip() {
-                                // Hearth Mail: also when an earlier ban is remembered
-                                ips.block(IpWithTtl::new(ip, expires_at));
-                            } else {
-                                ips.blocked_ip_networks
-                                    .push(IpWithTtl::new(ip.address, expires_at));
-                            }
+                            // Hearth Mail: networks too take effect at once
+                            self.inner
+                                .data
+                                .blocked_ips
+                                .write()
+                                .insert(ip.address, expires_at);
                         }
                     }
                     return Ok(bootstrap.into());
@@ -72,13 +70,7 @@ impl Server {
 
         match object {
             ObjectType::Certificate => {
-                let mut certificates = AHashMap::new();
-                parse_certificates(&mut bootstrap, &mut certificates, &mut Default::default())
-                    .await;
-                self.inner
-                    .data
-                    .tls_certificates
-                    .store(Arc::new(certificates));
+                self.reload_certificates(&mut bootstrap).await;
             }
             ObjectType::MemoryLookupKey
             | ObjectType::MemoryLookupKeyValue
@@ -131,8 +123,34 @@ impl Server {
                         .await;
 
                     if !self.has_new_build_errors(&bootstrap.errors) {
+                        // Hearth Mail: an account on the default roles keeps the
+                        // old ones in its cached access token
+                        let defaults_changed = {
+                            let running = self.inner.shared_core.load();
+                            let (old, new) = (&running.network.security, &core.network.security);
+                            old.default_role_ids_user != new.default_role_ids_user
+                                || old.default_role_ids_group != new.default_role_ids_group
+                                || old.default_role_ids_tenant != new.default_role_ids_tenant
+                                || old.default_role_ids_admin != new.default_role_ids_admin
+                        };
+
                         // Update core
                         self.inner.shared_core.store(core.into());
+
+                        // Hearth Mail: #659: the default certificate is picked while
+                        // the certificates are parsed, so changing it in the
+                        // system settings did nothing until a certificate
+                        // reload or a restart. Rebuild them with the settings:
+                        // writes that arrive together share one reload, named
+                        // after the first, so this can't wait for a
+                        // SystemSettings reload in particular.
+                        self.reload_certificates(&mut bootstrap).await;
+                        if defaults_changed {
+                            // A tenant's ceiling holds a copy of the default roles
+                            self.inner.cache.tenants.clear();
+                            self.invalidate_local_caches(&[CacheInvalidation::AllAccessTokens])
+                                .await;
+                        }
 
                         // Update tracers
                         tracers.update();
@@ -198,6 +216,30 @@ impl Server {
             );
         }
     }
+}
+
+impl Server {
+    /// Hearth Mail: reads the stored certificates again. When the store can't
+    /// be read there are none to be seen, and the ones in use stay: every
+    /// mail program would otherwise be shown the self-signed certificate
+    /// until the next reload. A certificate that is broken in itself holds
+    /// nothing back.
+    async fn reload_certificates(&self, bootstrap: &mut Bootstrap) {
+        let mut certificates = AHashMap::new();
+        parse_certificates(bootstrap, &mut certificates, &mut Default::default()).await;
+        if !has_store_errors(&bootstrap.errors) {
+            self.inner
+                .data
+                .tls_certificates
+                .store(Arc::new(certificates));
+        }
+    }
+}
+
+fn has_store_errors(errors: &[Error]) -> bool {
+    errors
+        .iter()
+        .any(|error| matches!(error, Error::Internal { .. }))
 }
 
 impl ReloadResult {
@@ -559,4 +601,25 @@ pub fn describe_reload_errors(errors: &[Error]) -> String {
         description.push_str(&format!(" ({more} more in the server log.)"));
     }
     description
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_broken_certificate_is_no_store_error() {
+        let object_id = ObjectType::Certificate.singleton();
+        assert!(!has_store_errors(&[Error::Build {
+            object_id,
+            message: "expired".into()
+        }]));
+        assert!(has_store_errors(&[
+            Error::NotFound { object_id },
+            Error::Internal {
+                object_id: None,
+                error: trc::StoreEvent::UnexpectedError.into_err()
+            }
+        ]));
+    }
 }

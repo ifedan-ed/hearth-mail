@@ -779,6 +779,15 @@ impl EmailSet for Server {
             let mut raw_message = Vec::with_capacity((4 * size_attachments / 3) + 1024);
             builder.write_to(&mut raw_message).unwrap_or_default();
 
+            // Hearth Mail: a created message trains the spam classifier only when
+            // the client says what it is ($Junk, $NotJunk) or puts it in Junk,
+            // as Email/import and IMAP APPEND do. A plain create in the Inbox
+            // (a migration, say) is no verdict on the message.
+            let train_classifier = keywords
+                .iter()
+                .any(|k| matches!(k, Keyword::Junk | Keyword::NotJunk))
+                || mailboxes.contains(&JUNK_ID);
+
             // Ingest message
             match self
                 .email_ingest(IngestEmail {
@@ -789,9 +798,7 @@ impl EmailSet for Server {
                     mailbox_ids: mailboxes,
                     keywords,
                     received_at,
-                    source: IngestSource::Jmap {
-                        train_classifier: true,
-                    },
+                    source: IngestSource::Jmap { train_classifier },
                     session_id: session.session_id,
                 })
                 .await
@@ -1010,7 +1017,7 @@ impl EmailSet for Server {
                 // Set all current mailboxes as changed if the Seen tag changed
                 if changed_seen {
                     for mailbox_id in new_data.mailboxes.iter() {
-                        changed_mailboxes.insert(mailbox_id.mailbox_id, Vec::new());
+                        changed_mailboxes.entry(mailbox_id.mailbox_id).or_default();
                     }
                 }
             }
@@ -1040,7 +1047,7 @@ impl EmailSet for Server {
                                 train_spam = Some(true);
                             }
 
-                            changed_mailboxes.insert(mailbox_id.mailbox_id, Vec::new());
+                            changed_mailboxes.entry(mailbox_id.mailbox_id).or_default();
                         } else {
                             response.not_updated.append(
                                 id,

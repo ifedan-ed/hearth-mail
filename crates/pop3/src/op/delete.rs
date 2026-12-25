@@ -6,13 +6,17 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-use std::time::Instant;
+use std::{collections::HashMap, time::Instant};
 
-use common::network::SessionStream;
-use email::message::delete::EmailDeletion;
+use common::{network::SessionStream, storage::index::ObjectIndexBuilder};
+use email::{
+    mailbox::INBOX_ID,
+    message::{delete::EmailDeletion, metadata::MessageData},
+};
 use registry::schema::enums::Permission;
 use store::{roaring::RoaringBitmap, write::BatchBuilder};
 use trc::AddContext;
+use types::collection::{Collection, VanishedCollection};
 
 use crate::{Session, State, protocol::response::Response};
 
@@ -79,9 +83,11 @@ impl<T: SessionStream> Session<T> {
 
         if let State::Authenticated { mailbox, .. } = &self.state {
             let mut deleted = RoaringBitmap::new();
+            let mut uids = HashMap::new();
             for message in &mailbox.messages {
                 if message.deleted {
                     deleted.insert(message.id);
+                    uids.insert(message.id, message.uid);
                     deleted_docs.push(trc::Value::from(message.id));
                 }
             }
@@ -89,13 +95,61 @@ impl<T: SessionStream> Session<T> {
             if !deleted.is_empty() {
                 let num_deleted = deleted.len();
                 let mut batch = BatchBuilder::new();
+
+                // Hearth Mail: a POP3 program sees and deletes the inbox
+                // only. A message filed elsewhere since the session began
+                // stays where it is, and one that is in another folder too
+                // only leaves the inbox; both were deleted outright before
+                batch
+                    .with_account_id(mailbox.account_id)
+                    .with_collection(Collection::Email);
+                let mut inbox_only = RoaringBitmap::new();
+                self.server
+                    .archives(
+                        mailbox.account_id,
+                        Collection::Email,
+                        &deleted,
+                        |document_id, data_| {
+                            let data = data_
+                                .to_unarchived::<MessageData>()
+                                .caused_by(trc::location!())?;
+                            let Some(uid) = data
+                                .inner
+                                .message_uid(INBOX_ID)
+                                .filter(|uid| uids.get(&document_id) == Some(uid))
+                            else {
+                                return Ok(true);
+                            };
+                            if data.inner.mailboxes.len() == 1 {
+                                inbox_only.insert(document_id);
+                            } else {
+                                let mut new_data = data.inner.to_builder();
+                                new_data.remove_mailbox(INBOX_ID);
+                                batch.with_document(document_id);
+                                batch.log_vanished_item(VanishedCollection::Email, (INBOX_ID, uid));
+                                batch
+                                    .custom(
+                                        ObjectIndexBuilder::new()
+                                            .with_current(data)
+                                            .with_changes(new_data.seal()),
+                                    )
+                                    .caused_by(trc::location!())?
+                                    .commit_point();
+                            }
+
+                            Ok(true)
+                        },
+                    )
+                    .await
+                    .caused_by(trc::location!())?;
+
                 let not_deleted = self
                     .server
                     .emails_delete(
                         mailbox.account_id,
                         self.state.access_token().tenant_id(),
                         &mut batch,
-                        deleted,
+                        inbox_only,
                     )
                     .await
                     .caused_by(trc::location!())?;

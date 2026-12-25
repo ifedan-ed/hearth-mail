@@ -237,7 +237,7 @@ const PHONE_WORDS: &[&str] = &[
 ];
 
 fn phone_numbers(text: &str, findings: &mut Findings) {
-    let mut international = Vec::new();
+    let mut international: Vec<std::ops::Range<usize>> = Vec::new();
     for m in PHONE_INTL.find_iter(text) {
         let number = digits(m.as_str());
         if (8..=15).contains(&number.len()) && stands_alone(text, m.start() + 1, m.end()) {
@@ -247,8 +247,14 @@ fn phone_numbers(text: &str, findings: &mut Findings) {
     }
     for m in PHONE_NATIONAL.find_iter(text) {
         let number = digits(m.as_str());
-        // Not the tail of an international number already counted
-        if international.iter().any(|r| r.contains(&m.start())) {
+        // Not the tail of an international number already counted. Hearth Mail:
+        // they are in order, so the one it could be in is looked up; going
+        // through all of them took minutes on a long list of numbers
+        let next = international.partition_point(|r| r.end <= m.start());
+        if international
+            .get(next)
+            .is_some_and(|r| r.contains(&m.start()))
+        {
             continue;
         }
         if (9..=11).contains(&number.len())
@@ -475,6 +481,18 @@ mod tests {
         assert_eq!(count("phone-numbers", "invoice 020 7946 0958"), 0);
         // One number, not also its national tail
         assert_eq!(count("phone-numbers", "Tel: +44 20 7946 0958"), 1);
+    }
+
+    // Hearth Mail: half a megabyte of numbers took minutes
+    #[test]
+    fn a_long_list_of_numbers_is_quick() {
+        let list = (0..30_000)
+            .map(|n| format!("+1 202 5{:02} {:04}", n / 10_000, n % 10_000))
+            .collect::<Vec<_>>()
+            .join(" ; ");
+        let started = std::time::Instant::now();
+        assert_eq!(count("phone-numbers", &list), 30_000);
+        assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
     }
 
     #[test]

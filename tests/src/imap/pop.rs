@@ -7,11 +7,12 @@
  */
 
 use crate::utils::{
-    imap::AssertResult,
-    pop3::{Pop3Connection, ResponseType},
+    imap::{AssertResult, ImapConnection, Type},
+    pop3::{Pop3Connection, ResponseType as PopResponse},
     server::TestServer,
     smtp::SmtpConnection,
 };
+use imap_proto::ResponseType;
 use registry::schema::{prelude::Property, structs::Imap};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
@@ -50,26 +51,26 @@ pub async fn test(test: &TestServer) {
 
     // Capabilities
     pop3.send("CAPA").await;
-    pop3.assert_read(ResponseType::Multiline)
+    pop3.assert_read(PopResponse::Multiline)
         .await
         .assert_contains("SASL PLAIN")
         .assert_contains("IMPLEMENTATION");
 
     // Noop
     pop3.send("NOOP").await;
-    pop3.assert_read(ResponseType::Ok).await;
+    pop3.assert_read(PopResponse::Ok).await;
 
     // Authenticate user/pass
     pop3.send("PASS secret").await;
-    pop3.assert_read(ResponseType::Err).await;
+    pop3.assert_read(PopResponse::Err).await;
     pop3.send("USER popper@example.com").await;
-    pop3.assert_read(ResponseType::Ok).await;
+    pop3.assert_read(PopResponse::Ok).await;
     pop3.send("PASS wrong_secret").await;
-    pop3.assert_read(ResponseType::Err).await;
+    pop3.assert_read(PopResponse::Err).await;
     pop3.send("USER popper@example.com").await;
-    pop3.assert_read(ResponseType::Ok).await;
+    pop3.assert_read(PopResponse::Ok).await;
     pop3.send(&format!("PASS {}", account.secret())).await;
-    pop3.assert_read(ResponseType::Ok).await;
+    pop3.assert_read(PopResponse::Ok).await;
     pop3.send("QUIT").await;
 
     // Authenticate using AUTH PLAIN
@@ -78,110 +79,110 @@ pub async fn test(test: &TestServer) {
 
     // STAT
     pop3.send("STAT").await;
-    pop3.assert_read(ResponseType::Ok)
+    pop3.assert_read(PopResponse::Ok)
         .await
         .assert_contains("+OK 3 609");
 
     // UTF8
     pop3.send("UTF8").await;
-    pop3.assert_read(ResponseType::Ok).await;
+    pop3.assert_read(PopResponse::Ok).await;
 
     // LIST
     pop3.send("LIST").await;
-    pop3.assert_read(ResponseType::Multiline)
+    pop3.assert_read(PopResponse::Multiline)
         .await
         .assert_contains("+OK 3 messages")
         .assert_contains("1 203")
         .assert_contains("2 203")
         .assert_contains("3 203");
     pop3.send("LIST 2").await;
-    pop3.assert_read(ResponseType::Ok)
+    pop3.assert_read(PopResponse::Ok)
         .await
         .assert_contains("+OK 2 203");
 
     // UIDL
     pop3.send("UIDL").await;
-    pop3.assert_read(ResponseType::Multiline)
+    pop3.assert_read(PopResponse::Multiline)
         .await
         .assert_contains("+OK 3 messages")
         .assert_contains("1 ")
         .assert_contains("2 ")
         .assert_contains("3 ");
     pop3.send("UIDL 2").await;
-    pop3.assert_read(ResponseType::Ok)
+    pop3.assert_read(PopResponse::Ok)
         .await
         .assert_contains("+OK 2 ");
 
     // RETR
     pop3.send("RETR 1").await;
-    pop3.assert_read(ResponseType::Multiline)
+    pop3.assert_read(PopResponse::Multiline)
         .await
         .assert_contains("+OK 203 octets")
         .assert_contains("I'm going to need those TPS 0 reports ASAP.")
         .assert_contains("So, if you could do that, that'd be great.");
     pop3.send("RETR 3").await;
-    pop3.assert_read(ResponseType::Multiline)
+    pop3.assert_read(PopResponse::Multiline)
         .await
         .assert_contains("+OK 203 octets")
         .assert_contains("I'm going to need those TPS 2 reports ASAP.")
         .assert_contains("So, if you could do that, that'd be great.");
     pop3.send("RETR 4").await;
-    pop3.assert_read(ResponseType::Err).await;
+    pop3.assert_read(PopResponse::Err).await;
 
     // TOP
     pop3.send("TOP 1 0").await;
-    pop3.assert_read(ResponseType::Multiline)
+    pop3.assert_read(PopResponse::Multiline)
         .await
         .assert_contains("Subject: TPS Report 0")
         .assert_contains("X-Spam-Status: No")
         .assert_not_contains("I'm going to need those TPS 0 reports ASAP.");
     pop3.send("TOP 1 1").await;
-    pop3.assert_read(ResponseType::Multiline)
+    pop3.assert_read(PopResponse::Multiline)
         .await
         .assert_contains("Subject: TPS Report 0")
         .assert_contains("I'm going to need those TPS 0 reports ASAP.")
         .assert_not_contains("So, if you could do that, that'd be great.");
     pop3.send("TOP 3 0").await;
-    pop3.assert_read(ResponseType::Multiline)
+    pop3.assert_read(PopResponse::Multiline)
         .await
         .assert_contains("Subject: TPS Report 2")
         .assert_not_contains("I'm going to need those TPS 2 reports ASAP.");
     pop3.send("TOP 3 100").await;
-    pop3.assert_read(ResponseType::Multiline)
+    pop3.assert_read(PopResponse::Multiline)
         .await
         .assert_contains("+OK 203 octets")
         .assert_contains("Subject: TPS Report 2")
         .assert_contains("I'm going to need those TPS 2 reports ASAP.")
         .assert_contains("So, if you could do that, that'd be great.");
     pop3.send("TOP 4 1").await;
-    pop3.assert_read(ResponseType::Err).await;
+    pop3.assert_read(PopResponse::Err).await;
 
     // Hearth Mail: message numbers start at 1, there is no message 0
     for cmd in ["LIST 0", "UIDL 0", "RETR 0", "TOP 0 0", "DELE 0"] {
         pop3.send(cmd).await;
-        pop3.assert_read(ResponseType::Err).await;
+        pop3.assert_read(PopResponse::Err).await;
     }
 
     // DELE + RSET + QUIT (should not delete messages)
     pop3.send("DELE 1").await;
-    pop3.assert_read(ResponseType::Ok).await;
+    pop3.assert_read(PopResponse::Ok).await;
     pop3.send("DELE 4").await;
-    pop3.assert_read(ResponseType::Err).await;
+    pop3.assert_read(PopResponse::Err).await;
 
     // Hearth Mail: a message marked as deleted is not listed, counted or served,
     // and the others keep their numbers
     for cmd in ["LIST 1", "UIDL 1", "RETR 1", "TOP 1 0", "DELE 1"] {
         pop3.send(cmd).await;
-        pop3.assert_read(ResponseType::Err).await;
+        pop3.assert_read(PopResponse::Err).await;
     }
     pop3.send("STAT").await;
-    pop3.assert_read(ResponseType::Ok)
+    pop3.assert_read(PopResponse::Ok)
         .await
         .assert_contains("+OK 2 406");
     for cmd in ["LIST", "UIDL"] {
         pop3.send(cmd).await;
         let lines = pop3
-            .assert_read(ResponseType::Multiline)
+            .assert_read(PopResponse::Multiline)
             .await
             .assert_contains("+OK 2 messages");
         let numbers = lines[1..lines.len() - 1]
@@ -191,61 +192,94 @@ pub async fn test(test: &TestServer) {
         assert_eq!(numbers, ["2", "3"], "{cmd}: {lines:?}");
     }
     pop3.send("LIST 2").await;
-    pop3.assert_read(ResponseType::Ok)
+    pop3.assert_read(PopResponse::Ok)
         .await
         .assert_contains("+OK 2 203");
 
     pop3.send("RSET").await;
-    pop3.assert_read(ResponseType::Ok).await;
+    pop3.assert_read(PopResponse::Ok).await;
     pop3.send("LIST 1").await;
-    pop3.assert_read(ResponseType::Ok)
+    pop3.assert_read(PopResponse::Ok)
         .await
         .assert_contains("+OK 1 203");
     pop3.send("STAT").await;
-    pop3.assert_read(ResponseType::Ok)
+    pop3.assert_read(PopResponse::Ok)
         .await
         .assert_contains("+OK 3 609");
     pop3.send("QUIT").await;
     let mut pop3 = Pop3Connection::connect().await;
     pop3.authenticate(account.name(), account.secret()).await;
     pop3.send("STAT").await;
-    pop3.assert_read(ResponseType::Ok)
+    pop3.assert_read(PopResponse::Ok)
         .await
         .assert_contains("+OK 3 609");
 
     // DELE + QUIT (should delete messages)
     pop3.send("DELE 2").await;
-    pop3.assert_read(ResponseType::Ok).await;
+    pop3.assert_read(PopResponse::Ok).await;
     pop3.send("QUIT").await;
-    pop3.assert_read(ResponseType::Ok).await;
+    pop3.assert_read(PopResponse::Ok).await;
     let mut pop3 = Pop3Connection::connect().await;
     pop3.authenticate(account.name(), account.secret()).await;
     pop3.send("STAT").await;
-    pop3.assert_read(ResponseType::Ok)
+    pop3.assert_read(PopResponse::Ok)
         .await
         .assert_contains("+OK 2 406");
     pop3.send("TOP 1 4").await;
-    pop3.assert_read(ResponseType::Multiline)
+    pop3.assert_read(PopResponse::Multiline)
         .await
         .assert_contains("TPS Report 0");
     pop3.send("TOP 2 4").await;
-    pop3.assert_read(ResponseType::Multiline)
+    pop3.assert_read(PopResponse::Multiline)
         .await
         .assert_contains("TPS Report 2");
 
     // DELE using pipelining
     pop3.send("DELE 1\r\nDELE 2").await;
-    pop3.assert_read(ResponseType::Ok).await;
-    pop3.assert_read(ResponseType::Ok).await;
+    pop3.assert_read(PopResponse::Ok).await;
+    pop3.assert_read(PopResponse::Ok).await;
     pop3.send("QUIT").await;
-    pop3.assert_read(ResponseType::Ok).await;
+    pop3.assert_read(PopResponse::Ok).await;
     let mut pop3 = Pop3Connection::connect().await;
     pop3.authenticate(account.name(), account.secret()).await;
     pop3.send("STAT").await;
-    pop3.assert_read(ResponseType::Ok)
+    pop3.assert_read(PopResponse::Ok)
         .await
         .assert_contains("+OK 0 0");
     pop3.send("QUIT").await;
+
+    // Hearth Mail: deleting over POP3 takes a message out of the inbox only. One
+    // that is in another folder too keeps its place there, and one filed
+    // elsewhere while the session was open is left alone
+    let mut imap = ImapConnection::connect(b"_p ").await;
+    imap.assert_read(Type::Untagged, ResponseType::Ok).await;
+    imap.authenticate(account.name(), account.secret()).await;
+    imap.send_ok("CREATE Filed").await;
+    for subject in ["Both", "Moved", "Inbox only"] {
+        imap.append("INBOX", &format!("Subject: {subject}\r\n\r\nBody\r\n"))
+            .await;
+    }
+    imap.send_ok("SELECT INBOX").await;
+    imap.send_ok("COPY 1 Filed").await;
+    let mut pop3 = Pop3Connection::connect().await;
+    pop3.authenticate(account.name(), account.secret()).await;
+    for num in 1..=3 {
+        pop3.send(&format!("DELE {num}")).await;
+        pop3.assert_read(PopResponse::Ok).await;
+    }
+    imap.send_ok("MOVE 2 Filed").await;
+    pop3.send("QUIT").await;
+    pop3.assert_read(PopResponse::Ok).await;
+    imap.send("STATUS INBOX (MESSAGES)").await;
+    imap.assert_read(Type::Tagged, ResponseType::Ok)
+        .await
+        .assert_contains("MESSAGES 0");
+    imap.send("STATUS Filed (MESSAGES)").await;
+    imap.assert_read(Type::Tagged, ResponseType::Ok)
+        .await
+        .assert_contains("MESSAGES 2");
+    imap.send_ok("DELETE Filed").await;
+    imap.send_ok("LOGOUT").await;
 
     // Hearth Mail: with plain-text sign-in turned off, a clear-text connection is
     // offered no mechanism and accepts none, bearer tokens included
@@ -311,7 +345,7 @@ pub async fn test_shutdown(test: &TestServer) {
 
     let mut pop3 = Pop3Connection::connect().await;
     test.shutdown();
-    pop3.assert_read(ResponseType::Err)
+    pop3.assert_read(PopResponse::Err)
         .await
         .assert_contains("-ERR Server shutting down.");
 }

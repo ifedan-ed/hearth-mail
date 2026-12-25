@@ -195,6 +195,8 @@ pub struct Data {
     pub settings_reload: cache::reload::SettingsReloadGate,
     // Hearth Mail: the readiness probe's cached answer
     pub store_health: storage::ready::StoreHealth,
+    // Hearth Mail: when each account's open sessions were last ended
+    pub session_ends: auth::session_ends::SessionEnds,
 
     pub logos: Mutex<AHashMap<Box<str>, LogoCache>>,
 
@@ -336,6 +338,9 @@ pub struct HttpAuthCache {
     // current (`HearthChannel::is_current`), so a yes that arrived after
     // the mailbox's sign-ins ended is never reused
     pub hearth_sign_in: Option<(Box<str>, u64)>,
+    // Hearth Mail: the count of ends of sessions noted before the sign-in
+    // was checked (auth::session_ends)
+    pub session_epoch: u64,
 }
 
 pub struct Ipc {

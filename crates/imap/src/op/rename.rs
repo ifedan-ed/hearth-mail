@@ -11,7 +11,7 @@ use crate::{
     spawn_op,
 };
 use common::{network::SessionStream, sharing::EffectiveAcl, storage::index::ObjectIndexBuilder};
-use email::cache::MessageCacheFetch;
+use email::cache::{MessageCacheFetch, mailbox::MailboxCacheAccess};
 use imap_proto::{
     Command, ResponseCode, StatusResponse,
     protocol::{ObjectId, rename::Arguments},
@@ -106,6 +106,35 @@ impl<T: SessionStream> SessionData<T> {
                     .id(arguments.tag));
             }
         };
+
+        // Hearth Mail: a mailbox can't be moved into itself or a mailbox below
+        // it (RENAME A A/B): it would be its own parent, and mail programs
+        // that show a tree would no longer find it or what is in it
+        {
+            let cache = self
+                .server
+                .get_cached_messages(params.account_id)
+                .await
+                .imap_ctx(&arguments.tag, trc::location!())?;
+            let mut parent_id = params.parent_mailbox_id;
+            // As many steps as there are mailboxes, should one already be
+            // its own parent
+            for _ in 0..=cache.mailboxes.items.len() {
+                match parent_id {
+                    Some(id) if id == mailbox_id => {
+                        return Err(trc::ImapEvent::Error
+                            .into_err()
+                            .details("A mailbox cannot be moved into itself.")
+                            .code(ResponseCode::Cannot)
+                            .id(arguments.tag));
+                    }
+                    Some(id) => {
+                        parent_id = cache.mailbox_by_id(&id).and_then(|m| m.parent_id());
+                    }
+                    None => break,
+                }
+            }
+        }
 
         // Obtain mailbox
         let mailbox_ = self

@@ -258,6 +258,11 @@ impl<T: SessionStream> SessionData<T> {
             limited_uid = Some(lowest_uid);
         }
 
+        // Hearth Mail: in the order they have in the source, so they keep it in
+        // the destination; the map's own order is random
+        let mut ids = ids.into_iter().collect::<Vec<_>>();
+        ids.sort_unstable_by_key(|(_, imap_id)| imap_id.uid);
+
         let response = StatusResponse::completed(if is_move {
             Command::Move(is_uid)
         } else {
@@ -279,7 +284,7 @@ impl<T: SessionStream> SessionData<T> {
                 copied_ids.clear();
                 did_move = false;
 
-                for (&id, imap_id) in &ids {
+                for &(id, imap_id) in &ids {
                     // Obtain mailbox tags
                     let data_ = if let Some(result) = self
                         .get_message_data(account_id, id)
@@ -744,14 +749,17 @@ impl<T: SessionStream> SessionData<T> {
             .map(|m| m.uid_validity as u32)
             .unwrap_or_default();
 
+        // Hearth Mail: each UID beside its copy's (RFC 4315, section 3): the two
+        // sets were sorted on their own, and a mail program that keeps what
+        // it knows of a message under its new UID showed one message's
+        // subject and flags on another
+        copied_ids.sort_unstable();
         let mut src_uids = Vec::with_capacity(copied_ids.len());
         let mut dest_uids = Vec::with_capacity(copied_ids.len());
         for (src_uid, dest_uid) in copied_ids {
             src_uids.push(src_uid);
             dest_uids.push(dest_uid);
         }
-        src_uids.sort_unstable();
-        dest_uids.sort_unstable();
 
         trc::event!(
             Imap(if is_move {

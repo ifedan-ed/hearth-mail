@@ -22,14 +22,29 @@ pub(crate) enum Graph<'x> {
     None,
 }
 
+/// Hearth Mail: in one pass over the creates and their references. Each used to
+/// be looked up by going through all of them, so a request of the largest
+/// size kept a processor busy for minutes, before its number of creates was
+/// checked.
 fn topological_sort<T>(
     create: &mut VecMap<String, T>,
     graph: HashMap<String, Vec<String>>,
 ) -> trc::Result<VecMap<String, T>> {
+    let mut items = std::mem::take(create)
+        .into_iter()
+        .map(Some)
+        .collect::<Vec<_>>();
+    let mut positions = HashMap::with_capacity(items.len());
+    for (pos, item) in items.iter().enumerate() {
+        if let Some((id, _)) = item {
+            positions.entry(id.clone()).or_insert(pos);
+        }
+    }
+
     // Make sure all references exist
     for (from_id, to_ids) in graph.iter() {
         for to_id in to_ids {
-            if !create.contains_key(to_id) {
+            if !positions.contains_key(to_id) {
                 return Err(trc::JmapEvent::InvalidResultReference.into_err().details(
                     format_compact!(
                         "Invalid reference to non-existing object {to_id:?} from {from_id:?}"
@@ -39,43 +54,40 @@ fn topological_sort<T>(
         }
     }
 
-    let mut sorted_create = VecMap::with_capacity(create.len());
+    let mut sorted_create = VecMap::with_capacity(items.len());
     let mut it_stack = Vec::new();
     let keys = graph.keys().cloned().collect::<Vec<_>>();
     let mut it = keys.iter();
 
-    'main: loop {
+    loop {
         while let Some(from_id) = it.next() {
             // Already placed: its references were placed before it, so
             // walking them again only repeats work (exponentially so when
             // creates share references).
-            if !create.contains_key(from_id) {
+            let Some(pos) = positions
+                .get(from_id)
+                .copied()
+                .filter(|pos| items[*pos].is_some())
+            else {
                 continue;
-            }
+            };
             if let Some(to_ids) = graph.get(from_id) {
-                it_stack.push((it, from_id));
+                it_stack.push((it, pos));
                 if it_stack.len() > 1000 {
                     return Err(trc::JmapEvent::InvalidArguments
                         .into_err()
                         .details("Cyclical references are not allowed."));
                 }
                 it = to_ids.iter();
-                continue;
-            } else if let Some((id, value)) = create.remove_entry(from_id) {
+            } else if let Some((id, value)) = items[pos].take() {
                 sorted_create.append(id, value);
-                if create.is_empty() {
-                    break 'main;
-                }
             }
         }
 
-        if let Some((prev_it, from_id)) = it_stack.pop() {
+        if let Some((prev_it, pos)) = it_stack.pop() {
             it = prev_it;
-            if let Some((id, value)) = create.remove_entry(from_id) {
+            if let Some((id, value)) = items[pos].take() {
                 sorted_create.append(id, value);
-                if create.is_empty() {
-                    break 'main;
-                }
             }
         } else {
             break;
@@ -83,16 +95,50 @@ fn topological_sort<T>(
     }
 
     // Add remaining items
-    if !create.is_empty() {
-        for (id, value) in std::mem::take(create) {
-            sorted_create.append(id, value);
-        }
+    for (id, value) in items.into_iter().flatten() {
+        sorted_create.append(id, value);
     }
     Ok(sorted_create)
 }
 
 #[cfg(test)]
 mod tests {
+    // Hearth Mail: as many creates as a request can hold, each referring to
+    // the first, take no longer than reading them
+    #[test]
+    fn topological_sort_of_many_creates_is_quick() {
+        const N: usize = 200_000;
+        let mut create = utils::map::vec_map::VecMap::new();
+        let mut graph = std::collections::HashMap::new();
+        for i in 0..N {
+            create.append(format!("b{i}"), i);
+            if i > 0 {
+                graph.insert(format!("b{i}"), vec!["b0".to_string()]);
+            }
+        }
+        let started = std::time::Instant::now();
+        let sorted = super::topological_sort(&mut create, graph).unwrap();
+        assert!(started.elapsed() < std::time::Duration::from_secs(10));
+        assert_eq!(sorted.len(), N);
+        assert_eq!(sorted.into_iter().next().unwrap().1, 0);
+
+        // Leftovers keep their order, and a missing reference is refused
+        let mut create = utils::map::vec_map::VecMap::new();
+        for i in 0..4 {
+            create.append(format!("b{i}"), i);
+        }
+        let graph = std::collections::HashMap::from([("b1".to_string(), vec!["b3".to_string()])]);
+        let sorted = super::topological_sort(&mut create, graph).unwrap();
+        assert_eq!(
+            sorted.into_iter().map(|(_, v)| v).collect::<Vec<_>>(),
+            [3, 1, 0, 2]
+        );
+        let graph = std::collections::HashMap::from([("b1".to_string(), vec!["x".to_string()])]);
+        let mut create = utils::map::vec_map::VecMap::new();
+        create.append("b1".to_string(), 0);
+        assert!(super::topological_sort(&mut create, graph).is_err());
+    }
+
     #[test]
     fn topological_sort_visits_each_create_once() {
         // b0 -> {b1, b2}, b1 -> {b2, b3}, ...: an acyclic graph that a walk

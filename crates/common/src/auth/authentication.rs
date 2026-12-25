@@ -80,8 +80,12 @@ impl Server {
         if let Some(guard) = &guard {
             guard.check_wait(self).await?;
         }
+        // Noted before anything is checked: an end of the account's sessions
+        // from here on ends the one opened below (auth::session_ends)
+        let session_epoch = self.inner.data.session_ends.epoch();
         match Box::pin(self.route_auth_request(req, protocol))
             .await
+            .map(|token| token.with_session_epoch(Some(session_epoch)))
             // Hearth Mail: AL-2: a locked account fails as a wrong password does,
             // so the right password learns nothing
             .and_then(|token| {
@@ -94,7 +98,8 @@ impl Server {
                     Ok(token)
                 }
             })
-            .and_then(|token| token.assert_has_permission(Permission::Authenticate))
+            // Hearth Mail: #792, answered as a wrong password, not a disconnect
+            .and_then(|token| token.assert_may_sign_in(Permission::Authenticate))
         {
             Ok(token) => {
                 // Hearth Mail: AU-1.4, AU-1.5

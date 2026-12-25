@@ -150,19 +150,9 @@ pub async fn keep(server: &Server, id: Id, account: &Account) -> trc::Result<Opt
         .into_iter()
         .map(|(_, address)| address)
         .collect();
-    let (domain_id, name, account_type, tenant) = match account {
-        Account::User(a) => (
-            a.domain_id,
-            a.name.clone(),
-            AccountType::User,
-            a.member_tenant_id,
-        ),
-        Account::Group(a) => (
-            a.domain_id,
-            a.name.clone(),
-            AccountType::Group,
-            a.member_tenant_id,
-        ),
+    let (name, tenant) = match account {
+        Account::User(a) => (a.name.clone(), a.member_tenant_id),
+        Account::Group(a) => (a.name.clone(), a.member_tenant_id),
     };
 
     // UD-17a: its shares are suspended both ways
@@ -180,7 +170,7 @@ pub async fn keep(server: &Server, id: Id, account: &Account) -> trc::Result<Opt
     let task_id = SnowflakeIdGenerator::global_id().unwrap_or_default();
     let kept = KeptAccount {
         record: inner.to_pickled_vec(),
-        name: name.clone(),
+        name,
         addresses,
         member_tenant_id: tenant.map(|id| id.id()),
         deleted_at,
@@ -191,13 +181,7 @@ pub async fn keep(server: &Server, id: Id, account: &Account) -> trc::Result<Opt
     let mut batch = BatchBuilder::new();
     batch.schedule_task_with_id(
         task_id,
-        Task::DestroyAccount(TaskDestroyAccount {
-            account_domain_id: domain_id,
-            account_id: id,
-            account_name: name,
-            account_type,
-            status: TaskStatus::at(kept_until as i64),
-        }),
+        destroy_task(id, account, TaskStatus::at(kept_until as i64)),
     );
     data::set_kept_account(&mut batch, account_id, &kept)?;
     data.write(batch.build_all())
@@ -205,6 +189,31 @@ pub async fn keep(server: &Server, id: Id, account: &Account) -> trc::Result<Opt
         .caused_by(trc::location!())?;
     server.notify_task_queue();
     Ok(Some(others))
+}
+
+/// The task that wipes a deleted account's data.
+fn destroy_task(id: Id, account: &Account, status: TaskStatus) -> Task {
+    let (account_domain_id, account_name, account_type) = match account {
+        Account::User(a) => (a.domain_id, a.name.clone(), AccountType::User),
+        Account::Group(a) => (a.domain_id, a.name.clone(), AccountType::Group),
+    };
+    Task::DestroyAccount(TaskDestroyAccount {
+        account_domain_id,
+        account_id: id,
+        account_name,
+        account_type,
+        status,
+    })
+}
+
+/// The account as it was when deleted.
+fn kept_record(kept: &KeptAccount) -> Option<Account> {
+    PickledStream::new(&kept.record)
+        .and_then(|mut stream| ObjectInner::unpickle(ObjectType::Account, &mut stream))
+        .and_then(|inner| match inner {
+            ObjectInner::Account(account) => Some(account),
+            _ => None,
+        })
 }
 
 /// Who may see or act on a kept account: server administrators, and tenant
@@ -364,6 +373,22 @@ pub async fn set(
                 );
             }
             Some(kept) if may_reach(access_token, &kept, Permission::SysAccountDestroy) => {
+                // Hearth Mail: only by one who holds every permission it had, as
+                // for a live account
+                if let Some(account) = kept_record(&kept)
+                    && server
+                        .can_set_permissions(access_token, &account)
+                        .await?
+                        .is_err()
+                {
+                    response.not_destroyed.append(
+                        id,
+                        SetError::forbidden().with_description(
+                            "You don't hold every permission this account had.",
+                        ),
+                    );
+                    continue;
+                }
                 destroy_now(server, id, &kept).await?;
                 response.destroyed.push(id);
             }
@@ -391,9 +416,7 @@ async fn restore_account(
     kept: KeptAccount,
     password: Option<String>,
 ) -> trc::Result<Result<(), SetError<P>>> {
-    let Some(ObjectInner::Account(mut account)) = PickledStream::new(&kept.record)
-        .and_then(|mut stream| ObjectInner::unpickle(ObjectType::Account, &mut stream))
-    else {
+    let Some(mut account) = kept_record(&kept) else {
         return Ok(Err(
             SetError::forbidden().with_description("The kept record can't be read.")
         ));
@@ -492,30 +515,47 @@ async fn restore_checked(
         return Ok(Err(failed(err)));
     }
 
-    // Its addresses are free for it alone
-    let mut batch = BatchBuilder::new();
-    data::clear_kept_account(&mut batch, account_id, &kept);
+    // Hearth Mail: its destruction is called off first and its kept record goes
+    // last, so a restore that stops half way leaves the account in the list
+    // of deleted ones, to be restored again. The other way round it was in
+    // neither place, and its data was wiped when the task came due
     let data = &server.core.storage.data;
+    let mut batch = BatchBuilder::new();
+    batch
+        .clear(ValueClass::TaskQueue(TaskQueueClass::Task {
+            id: kept.task_id,
+        }))
+        .clear(ValueClass::TaskQueue(TaskQueueClass::Due {
+            id: kept.task_id,
+            due: kept.kept_until,
+        }));
     data.write(batch.build_all())
         .await
         .caused_by(trc::location!())?;
 
-    match server
+    let written = server
         .registry()
         .write(RegistryWrite::Insert {
             object: &object,
             id: Some(id),
         })
-        .await?
+        .await;
+    if !matches!(written, Ok(RegistryWriteResult::Success(_)))
+        && let ObjectInner::Account(account) = &object.inner
     {
+        // Not restored: its destruction is due as before
+        let mut batch = BatchBuilder::new();
+        batch.schedule_task_with_id(
+            kept.task_id,
+            destroy_task(id, account, TaskStatus::at(kept.kept_until as i64)),
+        );
+        data.write(batch.build_all())
+            .await
+            .caused_by(trc::location!())?;
+    }
+    match written? {
         RegistryWriteResult::Success(_) => {}
         err => {
-            // Put the hold back
-            let mut batch = BatchBuilder::new();
-            data::set_kept_account(&mut batch, account_id, &kept)?;
-            data.write(batch.build_all())
-                .await
-                .caused_by(trc::location!())?;
             return Ok(Err(match err {
                 RegistryWriteResult::PrimaryKeyConflict { property, .. } => {
                     SetError::new(SetErrorType::PrimaryKeyViolation).with_description(format!(
@@ -535,16 +575,9 @@ async fn restore_checked(
         }
     }
 
-    // Its destruction is off
+    // It is an account again, and its addresses are its own
     let mut batch = BatchBuilder::new();
-    batch
-        .clear(ValueClass::TaskQueue(TaskQueueClass::Task {
-            id: kept.task_id,
-        }))
-        .clear(ValueClass::TaskQueue(TaskQueueClass::Due {
-            id: kept.task_id,
-            due: kept.kept_until,
-        }));
+    data::clear_kept_account(&mut batch, account_id, &kept);
     data.write(batch.build_all())
         .await
         .caused_by(trc::location!())?;
@@ -584,10 +617,15 @@ async fn destroy_now(server: &Server, id: Id, kept: &KeptAccount) -> trc::Result
     let data = &server.core.storage.data;
     let task_key = ValueClass::TaskQueue(TaskQueueClass::Task { id: kept.task_id });
     let mut batch = BatchBuilder::new();
-    if let Some(mut task) = data
+    // A restore that stopped half way may have taken the task with it
+    let task = match data
         .get_value::<Task>(store::ValueKey::from(task_key))
         .await?
     {
+        Some(task) => Some(task),
+        None => kept_record(kept).map(|account| destroy_task(id, &account, TaskStatus::now())),
+    };
+    if let Some(mut task) = task {
         task.set_status(TaskStatus::now());
         batch
             .clear(ValueClass::TaskQueue(TaskQueueClass::Due {

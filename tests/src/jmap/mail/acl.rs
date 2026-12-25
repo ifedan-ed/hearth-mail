@@ -857,6 +857,24 @@ pub async fn test(test: &TestServer) {
             .await,
     );
 
+    // Hearth Mail: a folder shared with a group is there at once for a member who
+    // is signed in, and gone at once when the share ends
+    john_client.refresh_session().await.unwrap();
+    assert!(john_client.session().account(bill.id_string()).is_none());
+    bill_client
+        .set_default_account_id(bill.id_string())
+        .mailbox_update_acl(&inbox_id, sales.id_string(), [ACL::Read, ACL::ReadItems])
+        .await
+        .unwrap();
+    john_client.refresh_session().await.unwrap();
+    assert!(john_client.session().account(bill.id_string()).is_some());
+    bill_client
+        .mailbox_update_acl(&inbox_id, sales.id_string(), [])
+        .await
+        .unwrap();
+    john_client.refresh_session().await.unwrap();
+    assert!(john_client.session().account(bill.id_string()).is_none());
+
     // Remove John from the sales group
     admin
         .registry_update_object(
@@ -981,6 +999,33 @@ pub async fn test(test: &TestServer) {
             .unwrap();
         jane_client.mailbox_destroy(mailbox_id, true).await.unwrap();
     }
+
+    // Hearth Mail: an account that had the mailbox and was deleted since doesn't
+    // keep the owner from changing who else has it
+    let leaver = admin
+        .create_user_account("leaver@example.com", "a leaver's long secret", "", &[], vec![])
+        .await;
+    let left_id = jane_client
+        .mailbox_create("Left behind", None::<String>, Role::None)
+        .await
+        .unwrap()
+        .take_id();
+    let share = |account_id: Id| {
+        jane.jmap_update(
+            "Mailbox",
+            [(
+                &left_id,
+                json!({format!("shareWith/{account_id}"): {"mayReadItems": true}}),
+            )],
+            Vec::<(&str, &str)>::new(),
+        )
+    };
+    let response = share(leaver.id()).await;
+    response.updated(&left_id);
+    admin.destroy_account(leaver).await;
+    let response = share(john.id()).await;
+    response.updated(&left_id);
+    jane_client.mailbox_destroy(&left_id, true).await.unwrap();
 
     // Destroy test account data
     for account in [john, bill, jane, sales] {

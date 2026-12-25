@@ -174,6 +174,15 @@ pub async fn test(imap: &mut ImapConnection, imap_check: &mut ImapConnection) {
         .assert_contains("plain text version of message goes here")
         .assert_contains("This is implicitly typed plain US-ASCII text.");
 
+    // Hearth Mail: RFC822.TEXT is the body without the headers, as BODY[TEXT]
+    let mut answers = Vec::new();
+    for item in ["RFC822.TEXT", "BODY.PEEK[TEXT]"] {
+        imap.send(&format!("FETCH 1 ({item})")).await;
+        let lines = imap.assert_read(Type::Tagged, ResponseType::Ok).await;
+        answers.push(lines[0].rsplit(' ').next().unwrap().to_string());
+    }
+    assert_eq!(answers[0], answers[1], "the sizes of the two bodies");
+
     // A failing command in a pipelined batch does not swallow the tagged completion of the commands queued behind it
     imap.send_raw(concat!(
         "_p UID FETCH 1:* (UID) (CHANGEDSINCE 1 VANISHED)\r\n",

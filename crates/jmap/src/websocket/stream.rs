@@ -321,10 +321,10 @@ impl WebSocketHandler for Server {
 }
 
 /// Hearth Mail: the WebSocket's access token as it stands now. The socket
-/// outlives the request that opened it, so it ends when the bearer token it
-/// signed in with expires, the account is locked or removed, the password
-/// changes, or the app password or API key it used goes; and each request
-/// sees the account's current permissions and shares.
+/// outlives the request that opened it, so it ends when the sign-in it was
+/// opened with runs out (five minutes for a Hearth app password) or stops
+/// holding (`Server::renew_session_token`), and each request sees the
+/// account's current permissions and shares.
 async fn current_websocket_token(
     server: &Server,
     signed_in: &AccessToken,
@@ -336,26 +336,7 @@ async fn current_websocket_token(
     {
         return Err(trc::AuthEvent::TokenExpired.into_err());
     }
-    let inner = server.access_token(signed_in.account_id()).await?;
-    if inner.is_locked() {
-        return Err(trc::AuthEvent::Failed
-            .into_err()
-            .details("Account is locked"));
-    }
-    // A session that signed in with an app password or API key ends when
-    // that credential goes, which renewing it below checks
-    if signed_in.credential_id().is_none()
-        && inner.credential_version() != signed_in.credential_version()
-    {
-        return Err(trc::AuthEvent::TokenExpired
-            .into_err()
-            .details("Credentials changed"));
-    }
-    AccessToken::renew(inner, signed_in.credential_id(), remote_ip).map(|access_token| {
-        access_token
-            .with_origin_arc(signed_in.origin_arc())
-            .with_expires_at(signed_in.expires_at())
-    })
+    server.renew_session_token(signed_in, remote_ip).await
 }
 
 /// Hearth Mail: tells the client its session is over and closes the socket.

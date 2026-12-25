@@ -44,10 +44,25 @@ use trc::AddContext;
 use types::id::Id;
 
 pub(crate) async fn task_set(
-    mut set: RegistrySetResponse<'_>,
+    set: RegistrySetResponse<'_>,
 ) -> trc::Result<RegistrySetResponse<'_>> {
-    let mut batch = BatchBuilder::new();
+    // Hearth Mail: the locks taken are given back however the request ends, as
+    // for reports; a held lock is renewed, so a leaked one would keep the
+    // task from running until a restart
+    let server = set.server;
     let mut locked_tasks = Vec::new();
+    let result = task_set_locked(set, &mut locked_tasks).await;
+    for task_id in locked_tasks {
+        server.remove_index_lock(task_id).await;
+    }
+    result
+}
+
+async fn task_set_locked<'x>(
+    mut set: RegistrySetResponse<'x>,
+    locked_tasks: &mut Vec<u64>,
+) -> trc::Result<RegistrySetResponse<'x>> {
+    let mut batch = BatchBuilder::new();
     let mut renewing_domains = HashSet::new();
 
     // Process creations
@@ -287,10 +302,6 @@ pub(crate) async fn task_set(
             continue;
         }
 
-        locked_tasks.push(task_id);
-
-        let due = task.due_timestamp();
-
         if let Task::DestroyAccount(_) = task {
             set.response.not_destroyed.append(
                 id,
@@ -306,6 +317,19 @@ pub(crate) async fn task_set(
             continue;
         }
 
+        // Hearth Mail: a task that is running now is left alone; its lock was
+        // given back without having been taken, and a second one could start
+        if !set.server.try_lock_task(task_id).await {
+            set.response.not_destroyed.append(
+                id,
+                SetError::forbidden()
+                    .with_description("Task is currently being processed and cannot be destroyed"),
+            );
+            continue;
+        }
+        locked_tasks.push(task_id);
+
+        let due = task.due_timestamp();
         batch
             .clear(ValueClass::TaskQueue(TaskQueueClass::Task { id: task_id }))
             .clear(ValueClass::TaskQueue(TaskQueueClass::Due {
@@ -324,10 +348,6 @@ pub(crate) async fn task_set(
             .write(batch.build_all())
             .await
             .caused_by(trc::location!())?;
-    }
-
-    for task_id in locked_tasks {
-        set.server.remove_index_lock(task_id).await;
     }
 
     if has_changes {

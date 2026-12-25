@@ -70,11 +70,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 fn csv(field: &str) -> String {
-    if field.contains([',', '"', '\n', '\r']) {
-        format!("\"{}\"", field.replace('"', "\"\""))
-    } else {
-        field.to_string()
-    }
+    super::audit_log::csv_field(field)
 }
 
 /// A path segment that's safe in a ZIP: no separators, no leading dots.

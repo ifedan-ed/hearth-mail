@@ -152,6 +152,7 @@ impl EmailGet for Server {
             }
         }
 
+        let mut budget = AnswerBudget::default();
         for ids in ids.chunks(READ_BATCH_SIZE) {
             // Hearth Mail: the metadata of a batch of messages in one round trip
             let keys = ids
@@ -440,6 +441,7 @@ impl EmailGet for Server {
                                         _ => unreachable!(),
                                     };
 
+                                    budget.take(value.len())?;
                                     body_values.insert_unchecked(
                                         Key::Owned(part_id.to_string()),
                                         Map::with_capacity(3)

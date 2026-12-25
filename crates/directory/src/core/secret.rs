@@ -33,6 +33,11 @@ static HASHERS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| {
     ))
 });
 
+/// Hearth Mail: what an error says about a stored secret it can't read. Never the
+/// value itself: errors are logged, and the value is a password hash, or a
+/// plaintext password that happens to start with `$` or `{`.
+const UNREADABLE_HASH: &str = "Unrecognized password hash format";
+
 async fn run_hasher<T: Send + 'static>(
     hasher: impl FnOnce() -> T + Send + 'static,
 ) -> trc::Result<T> {
@@ -86,7 +91,7 @@ async fn verify_hash_prefix(hashed_secret: &str, secret: &[u8]) -> trc::Result<b
 
                 Ok(result.is_ok())
             }
-            Err(err) => Err(trc::AuthEvent::Error.reason(err).details(hashed_secret)),
+            Err(err) => Err(trc::AuthEvent::Error.reason(err).details(UNREADABLE_HASH)),
         })
         .await?
     } else if hashed_secret.starts_with("$2") {
@@ -105,9 +110,7 @@ async fn verify_hash_prefix(hashed_secret: &str, secret: &[u8]) -> trc::Result<b
         // MD5 based hash
         verify_crypt(|s, h| md5_crypt::verify(s, h), hashed_secret, secret).await
     } else {
-        Err(trc::AuthEvent::Error
-            .into_err()
-            .details(hashed_secret.to_string()))
+        Err(trc::AuthEvent::Error.into_err().details(UNREADABLE_HASH))
     }
 }
 
@@ -209,12 +212,10 @@ pub async fn verify_secret_hash(hashed_secret: &str, secret: &[u8]) -> trc::Resu
                 "PLAIN" | "CLEAR" => Ok(hashed_secret.as_bytes() == secret),
                 _ => Err(trc::AuthEvent::Error
                     .ctx(trc::Key::Reason, "Unsupported algorithm")
-                    .details(hashed_secret.to_string())),
+                    .details(UNREADABLE_HASH)),
             }
         } else {
-            Err(trc::AuthEvent::Error
-                .into_err()
-                .details(hashed_secret.to_string()))
+            Err(trc::AuthEvent::Error.into_err().details(UNREADABLE_HASH))
         }
     } else if !hashed_secret.is_empty() {
         Ok(hashed_secret.as_bytes() == secret)
@@ -411,6 +412,22 @@ fn b64_decode_loose(s: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Hearth Mail: a stored secret that can't be read is never copied into the
+    // error, which is logged
+    #[tokio::test]
+    async fn unreadable_secrets_are_not_logged() {
+        for stored in [
+            "$Leaked-plaintext-1",
+            "$argon2id$not-a-phc-string-Leaked",
+            "{LeakedScheme}hash-body-Leaked",
+            "{no-closing-brace-Leaked",
+        ] {
+            let err = verify_secret_hash(stored, b"attempt").await.unwrap_err();
+            let logged = format!("{err:?} {err}");
+            assert!(!logged.contains("Leaked"), "{stored}: {logged}");
+        }
+    }
 
     fn b64(bytes: &[u8]) -> String {
         String::from_utf8(Base64Encoder::new().encode(bytes).unwrap()).unwrap()

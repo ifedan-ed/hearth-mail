@@ -409,6 +409,16 @@ async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
     }
 
     if is_new_install {
+        // Hearth Mail: noted before the first role is made, so a start that is
+        // interrupted from here on is finished by the next one; it left the
+        // server without its default roles or some of its ports for good
+        set_first_boot_pending(bp, true).await?;
+        let made = bp
+            .registry
+            .list::<Role>()
+            .await
+            .caused_by(trc::location!())?;
+
         let permissions = DefaultPermissions::default();
         let mut role_ids = Vec::with_capacity(4);
 
@@ -434,6 +444,10 @@ async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
                 ..Default::default()
             },
         ] {
+            if let Some(made) = made.iter().find(|made| made.object == role) {
+                role_ids.push(made.id.id());
+                continue;
+            }
             match bp
                 .registry
                 .write(RegistryWrite::insert(&role.into()))
@@ -463,8 +477,6 @@ async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
                 ))
                 .await?;
         }
-
-        set_first_boot_pending(bp, false).await?;
     }
 
     // Hearth Mail: administrator roles stored before a permission existed get it once
@@ -480,36 +492,49 @@ async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
     let default_listeners = super::listener_ports::default_listeners(listener_ports.as_deref())
         .unwrap_or_else(|err| utils::failed(&err));
 
-    if bp
+    let made = bp
         .registry
-        .count_object(ObjectType::NetworkListener)
-        .await?
-        == 0
-    {
-        for (name, port, tls_implicit) in default_listeners {
-            let protocol = match name {
+        .list::<NetworkListener>()
+        .await
+        .caused_by(trc::location!())?;
+    let default_listeners = default_listeners
+        .into_iter()
+        .map(|(name, port, tls_implicit)| NetworkListener {
+            bind: Map::new(vec![
+                SocketAddr::from_str(&format!("[::]:{port}")).unwrap(),
+            ]),
+            name: name.to_string(),
+            protocol: match name {
                 "smtp" | "submissions" => NetworkListenerProtocol::Smtp,
                 "imaps" => NetworkListenerProtocol::Imap,
                 "pop3s" => NetworkListenerProtocol::Pop3,
                 "sieve" => NetworkListenerProtocol::ManageSieve,
                 _ => NetworkListenerProtocol::Http,
-            };
-            bp.registry
-                .write(RegistryWrite::insert(
-                    &NetworkListener {
-                        bind: Map::new(vec![
-                            SocketAddr::from_str(&format!("[::]:{port}")).unwrap(),
-                        ]),
-                        name: name.to_string(),
-                        protocol,
-                        use_tls: true,
-                        tls_implicit,
-                        ..Default::default()
-                    }
-                    .into(),
-                ))
-                .await?;
+            },
+            use_tls: true,
+            tls_implicit,
+            ..Default::default()
+        })
+        .collect::<Vec<_>>();
+    // Hearth Mail: all of them on a server with none, or the rest of them when a
+    // first start was interrupted between two
+    if made.is_empty()
+        || (is_new_install
+            && made
+                .iter()
+                .all(|made| default_listeners.contains(&made.object)))
+    {
+        for listener in default_listeners {
+            if made.iter().all(|made| made.object != listener) {
+                bp.registry
+                    .write(RegistryWrite::insert(&listener.into()))
+                    .await?;
+            }
         }
+    }
+
+    if is_new_install {
+        set_first_boot_pending(bp, false).await?;
     }
 
     #[cfg(not(any(feature = "dev_mode", feature = "test_mode")))]

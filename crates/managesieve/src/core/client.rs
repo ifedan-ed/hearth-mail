@@ -76,6 +76,21 @@ impl<T: SessionStream> Session<T> {
         }
 
         for request in requests {
+            // Hearth Mail: a session ends at its next command once its sign-in
+            // no longer holds, or the account has lost permissions the session
+            // has
+            if let State::Authenticated { access_token, .. } = &self.state
+                && let Err(err) = self
+                    .server
+                    .assert_session_current(access_token, self.remote_addr)
+                    .await
+            {
+                trc::error!(err.span_id(self.session_id));
+                let _ = self
+                    .write(b"BYE \"Session ended, please sign in again.\"\r\n")
+                    .await;
+                return SessionResult::Close;
+            }
             // Hearth Mail: each command is checked against the state it runs in,
             // not the one the buffer was read in: a command pipelined after
             // UNAUTHENTICATE ran signed out, past the check, and panicked
@@ -264,12 +279,20 @@ impl<T: AsyncWrite + AsyncRead + Unpin> Session<T> {
                 .caused_by(trc::location!())
         })?;
 
-        trc::event!(
-            ManageSieve(trc::ManageSieveEvent::RawInput),
-            SpanId = self.session_id,
-            Size = len,
-            Contents = trc::Value::from_maybe_string(bytes.get(0..len).unwrap_or_default()),
-        );
+        // Hearth Mail: without the credentials of AUTHENTICATE and the SASL
+        // responses that follow it
+        if let Some(contents) = self.raw_input.contents(
+            trc::EventType::ManageSieve(trc::ManageSieveEvent::RawInput),
+            bytes.get(0..len).unwrap_or_default(),
+            self.receiver.request.command == Command::Authenticate,
+        ) {
+            trc::event!(
+                ManageSieve(trc::ManageSieveEvent::RawInput),
+                SpanId = self.session_id,
+                Size = len,
+                Contents = contents,
+            );
+        }
 
         Ok(len)
     }

@@ -337,8 +337,11 @@ every end of sign-ins is counted, each remembered yes (the channel's and
 the HTTP sign-in cache's) carries the count from before it was asked, and
 one older than the mailbox's last end is not reused. Without that word
 (Hearth down at the time) it stops when its entry runs out, five minutes
-at most. An IMAP connection open and busy
-outside IDLE keeps its session until it closes.
+at most. Every other session the mailbox has open (IMAP outside IDLE,
+POP3, ManageSieve, a WebSocket) ends at its next command, told to sign in
+again; so does one whose account lost a permission, group or share the
+session has (`Server::assert_session_current`). Without the word an open
+session goes on: the five minutes are for the next sign-in, not for it.
 
     POST /api/hearth/end-sign-ins
     Authorization: Bearer <Hearth's provisioning key>
