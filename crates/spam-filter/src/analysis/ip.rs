@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
 use super::ElementLocation;
@@ -58,8 +60,8 @@ impl SpamFilterAnalyzeIp for Server {
         // Obtain IP addresses from the message body
         for (part_id, part) in ctx.output.text_parts.iter().enumerate() {
             let part_id = part_id as u32;
-            let is_body = ctx.input.message.text_body.contains(&part_id)
-                || ctx.input.message.html_body.contains(&part_id);
+            let is_body = ctx.output.text_ids.contains(&part_id)
+                || ctx.output.html_ids.contains(&part_id);
             match part {
                 TextPart::Plain { tokens, .. } | TextPart::Html { tokens, .. } => {
                     ips.extend(tokens.iter().filter_map(|t| {

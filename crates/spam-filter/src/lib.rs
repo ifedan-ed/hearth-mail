@@ -88,6 +88,12 @@ pub struct SpamFilterOutput<'x> {
     pub domains: HashSet<ElementLocation<String>>,
 
     pub text_parts: Vec<TextPart<'x>>,
+
+    // Hearth Mail: which parts are the text, the HTML and the attachments, as the
+    // message's lists have it, but found without reading a list for each part
+    pub text_ids: AHashSet<u32>,
+    pub html_ids: AHashSet<u32>,
+    pub attachment_ids: AHashSet<u32>,
 }
 
 #[derive(Debug)]

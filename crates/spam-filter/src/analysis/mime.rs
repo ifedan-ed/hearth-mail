@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
 use std::{collections::HashSet, future::Future, vec};
@@ -106,7 +108,7 @@ impl SpamFilterAnalyzeMime for Server {
             let mut ct_type = String::new();
             let mut ct_subtype = String::new();
             let mut cte = String::new();
-            let mut is_attachment = ctx.input.message.attachments.contains(&part_id);
+            let mut is_attachment = ctx.output.attachment_ids.contains(&part_id);
             let mut has_content_id = false;
 
             for header in part.headers() {
@@ -246,7 +248,7 @@ impl SpamFilterAnalyzeMime for Server {
                                     .unwrap_or_default();
 
                                 if ctype.eq_ignore_ascii_case("text")
-                                    && !ctx.input.message.attachments.contains(&sub_part_id)
+                                    && !ctx.output.attachment_ids.contains(&sub_part_id)
                                 {
                                     num_text_parts += 1;
                                 } else if !ctype.eq_ignore_ascii_case("multipart") {
@@ -309,8 +311,8 @@ impl SpamFilterAnalyzeMime for Server {
                         .text_parts
                         .get(part_id as usize)
                         .filter(|_| {
-                            ctx.input.message.text_body.contains(&part_id)
-                                || ctx.input.message.html_body.contains(&part_id)
+                            ctx.output.text_ids.contains(&part_id)
+                                || ctx.output.html_ids.contains(&part_id)
                         })
                         .is_some_and(|p| match p {
                             TextPart::Plain { text_body, .. } => text_body.is_mixed_charset(),

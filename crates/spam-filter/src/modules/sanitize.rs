@@ -2,11 +2,18 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
 use std::net::IpAddr;
 
 use crate::{Email, Hostname};
+
+// Hearth Mail: the longest label a name has in DNS, in bytes. A longer one names no
+// host and is taken as it is: the time to decode an "xn--" label grows with the
+// square of its length.
+const MAX_LABEL_LEN: usize = 63;
 
 impl Hostname {
     pub fn new(host: &str) -> Self {
@@ -23,6 +30,7 @@ impl Hostname {
 
                 if let Some(puny) = part
                     .strip_prefix("xn--")
+                    .filter(|_| part.len() <= MAX_LABEL_LEN)
                     .and_then(idna::punycode::decode_to_string)
                     .filter(|puny| {
                         idna::domain_to_ascii(puny).is_ok_and(|reencoded| reencoded == part)
@@ -112,6 +120,20 @@ mod test {
             assert_eq!(parsed.fqdn, fqdn, "fqdn of {host:?}");
             assert_eq!(parsed.sld.as_deref(), sld, "sld of {host:?}");
         }
+    }
+
+    #[test]
+    fn overlong_punycode_label_is_taken_as_it_is() {
+        let label = format!("xn--{}", "a9b".repeat(100_000));
+        let started = std::time::Instant::now();
+        let parsed = Hostname::new(&format!("{label}.com"));
+        assert_eq!(parsed.fqdn, format!("{label}.com"));
+        assert!(started.elapsed() < std::time::Duration::from_secs(1));
+
+        // The longest label there is still gets decoded
+        let host = idna::domain_to_ascii(&"\u{5de}\u{5d9}".repeat(24)).unwrap();
+        assert!(host.starts_with("xn--") && host.len() <= super::MAX_LABEL_LEN);
+        assert_eq!(Hostname::new(&host).fqdn, "\u{5de}\u{5d9}".repeat(24));
     }
 
     #[test]

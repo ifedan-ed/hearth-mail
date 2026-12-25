@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
 use std::future::Future;
@@ -10,6 +12,10 @@ use common::Server;
 use mail_parser::HeaderName;
 
 use crate::{Hostname, SpamFilterContext};
+
+// Hearth Mail: how much of the Message-ID is searched for each address; a header
+// line holds 998 characters at most
+const MAX_SEARCHED_ID: usize = 1_000;
 
 pub trait SpamFilterAnalyzeMid: Sync + Send {
     fn spam_filter_analyze_message_id(
@@ -60,6 +66,7 @@ impl SpamFilterAnalyzeMid for Server {
                 }
 
                 // From address present in Message-ID checks
+                let mid = &mid[..mid.floor_char_boundary(MAX_SEARCHED_ID)];
                 for (part, sender) in [
                     ("FROM", &ctx.output.from.email),
                     ("ENV_FROM", &ctx.output.env_from_addr),
