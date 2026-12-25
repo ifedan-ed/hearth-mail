@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified for Hearth Mail.
  */
 
 use crate::search::*;
@@ -47,7 +49,11 @@ pub(crate) fn split_filters(filters_in: Vec<SearchFilter>) -> Option<Vec<SplitFi
             }
             SearchFilter::DocumentSet(docs) => match document_sets.entry(op_stack.len()) {
                 Entry::Occupied(mut entry) => {
-                    if matches!(op_stack.last(), Some(SearchFilter::Or)) {
+                    // Hearth Mail: NOT means none of its conditions match
+                    if matches!(
+                        op_stack.last(),
+                        Some(SearchFilter::Or | SearchFilter::Not)
+                    ) {
                         entry.get_mut().bitor_assign(&docs);
                     } else {
                         entry.get_mut().bitand_assign(&docs);
@@ -72,6 +78,9 @@ pub(crate) fn split_filters(filters_in: Vec<SearchFilter>) -> Option<Vec<SplitFi
     }
 
     let mut split: Vec<SplitFilter> = Vec::new();
+    // Hearth Mail: for each group open in `split`, whether any one of its
+    // conditions decides it (OR, and NOT, which means none of them match)
+    let mut any_of: Vec<bool> = Vec::new();
     let mut i = 0;
 
     'outer: while i < filters.len() {
@@ -90,6 +99,7 @@ pub(crate) fn split_filters(filters_in: Vec<SearchFilter>) -> Option<Vec<SplitFi
                             break;
                         } else {
                             split.push(SplitFilter::Internal(SearchFilter::End));
+                            any_of.pop();
                             i += 1;
                             continue 'outer;
                         }
@@ -100,6 +110,11 @@ pub(crate) fn split_filters(filters_in: Vec<SearchFilter>) -> Option<Vec<SplitFi
                     if depth == 0 && j > i {
                         break;
                     } else {
+                        match &filters[i] {
+                            SearchFilter::And => any_of.push(false),
+                            SearchFilter::Or | SearchFilter::Not => any_of.push(true),
+                            _ => {}
+                        }
                         split.push(SplitFilter::Internal(std::mem::take(&mut filters[i])));
                         i += 1;
                         continue 'outer;
@@ -114,8 +129,7 @@ pub(crate) fn split_filters(filters_in: Vec<SearchFilter>) -> Option<Vec<SplitFi
             op: SearchOperator::Equal,
             value: SearchValue::Uint(account_id),
         }];
-        let add_or =
-            matches!(split.last(), Some(SplitFilter::Internal(SearchFilter::Or))) && j > i + 1;
+        let add_or = any_of.last().is_some_and(|any_of| *any_of) && j > i + 1;
         if add_or {
             external_filters.push(SearchFilter::Or);
         }
@@ -453,6 +467,61 @@ mod tests {
                     SplitFilter::Internal(SearchFilter::End),
                     SplitFilter::External(vec![account_id(42), other_op("post")]),
                     SplitFilter::Internal(doc_set(&[1, 2])),
+                ],
+            ),
+            // NOT means none: its conditions are joined as in an OR
+            (
+                "NOT(operators, document sets)",
+                vec![
+                    account_id(42),
+                    SearchFilter::Not,
+                    other_op("a"),
+                    other_op("b"),
+                    doc_set(&[1, 2]),
+                    doc_set(&[2, 3]),
+                    SearchFilter::End,
+                ],
+                vec![
+                    SplitFilter::Internal(SearchFilter::Not),
+                    SplitFilter::External(vec![
+                        account_id(42),
+                        SearchFilter::Or,
+                        other_op("a"),
+                        other_op("b"),
+                        SearchFilter::End,
+                    ]),
+                    SplitFilter::Internal(doc_set(&[1, 2, 3])),
+                    SplitFilter::Internal(SearchFilter::End),
+                ],
+            ),
+            // The operators of an OR stay joined by it after a group of its own
+            (
+                "OR(AND(operator, document set), operators)",
+                vec![
+                    account_id(42),
+                    SearchFilter::Or,
+                    SearchFilter::And,
+                    other_op("a"),
+                    doc_set(&[1, 2]),
+                    SearchFilter::End,
+                    other_op("b"),
+                    other_op("c"),
+                    SearchFilter::End,
+                ],
+                vec![
+                    SplitFilter::Internal(SearchFilter::Or),
+                    SplitFilter::Internal(SearchFilter::And),
+                    SplitFilter::External(vec![account_id(42), other_op("a")]),
+                    SplitFilter::Internal(doc_set(&[1, 2])),
+                    SplitFilter::Internal(SearchFilter::End),
+                    SplitFilter::External(vec![
+                        account_id(42),
+                        SearchFilter::Or,
+                        other_op("b"),
+                        other_op("c"),
+                        SearchFilter::End,
+                    ]),
+                    SplitFilter::Internal(SearchFilter::End),
                 ],
             ),
             // Test 16: Alternating doc sets and operators

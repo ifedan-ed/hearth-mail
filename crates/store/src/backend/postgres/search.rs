@@ -325,6 +325,7 @@ impl PostgresStore {
         }
         query.push_str(" WHERE ");
         let mut operator_stack = Vec::new();
+        let mut group_ends = Vec::new();
         let mut operator = &SearchFilter::And;
         let mut is_first = true;
         let mut values = Vec::new();
@@ -450,6 +451,7 @@ impl PostgresStore {
                     }
 
                     operator_stack.push((operator, is_first));
+                    group_ends.push(")");
                     operator = filter;
                     is_first = true;
                     query.push('(');
@@ -466,15 +468,20 @@ impl PostgresStore {
                     }
 
                     operator_stack.push((operator, is_first));
-                    operator = &SearchFilter::And;
+                    group_ends.push("), FALSE)");
+                    // Hearth Mail: none of its conditions match. A message
+                    // without a Cc has no value there, and what is asked of
+                    // it is neither true nor false: it doesn't match, so NOT
+                    // finds the message
+                    operator = &SearchFilter::Or;
                     is_first = true;
-                    query.push_str("NOT (");
+                    query.push_str("NOT COALESCE((");
                 }
                 SearchFilter::End => {
                     let p = operator_stack.pop().unwrap_or((&SearchFilter::And, true));
                     operator = p.0;
                     is_first = p.1;
-                    query.push(')');
+                    query.push_str(group_ends.pop().unwrap_or(")"));
                 }
                 SearchFilter::DocumentSet(_) => {
                     debug_assert!(
