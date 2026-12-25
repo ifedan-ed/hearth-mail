@@ -253,12 +253,7 @@ impl Session<NullIo> {
     /// RL-18: a DSN for recipients refused after the relay had said 250,
     /// only when the sender passed SPF or DMARC here, so a forged sender
     /// gets none and the relay is no backscatter source.
-    async fn bounce_held(
-        &mut self,
-        refused: &[(String, String)],
-        lines: &Lines,
-        headers: &[u8],
-    ) {
+    async fn bounce_held(&mut self, refused: &[(String, String)], lines: &Lines, headers: &[u8]) {
         let Some(mail_from) = self.data.mail_from.as_ref() else {
             return;
         };
