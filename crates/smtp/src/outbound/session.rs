@@ -15,6 +15,7 @@ use crate::queue::{Error, MessageWrapper, Recipient, Status, is_smtp_path, xtext
 use crate::queue::{ErrorDetails, HostResponse, UnexpectedResponse};
 use common::Server;
 use common::config::smtp::queue::ConnectionStrategy;
+use common::outgoing::Handover;
 use directory::Credentials;
 use smtp_proto::{
     EXT_8BIT_MIME, EXT_BINARY_MIME, EXT_CHUNKING, EXT_DSN, EXT_REQUIRE_TLS, EXT_SIZE,
@@ -35,6 +36,8 @@ pub struct SessionParams<'x> {
     pub local_hostname: &'x str,
     pub conn_strategy: &'x ConnectionStrategy,
     pub session_id: u64,
+    /// Hearth Mail: asked before the message is sent
+    pub handover: &'x Handover,
 }
 
 impl MessageWrapper {
@@ -289,6 +292,14 @@ impl MessageWrapper {
 
         // Send message
         if !accepted_rcpts.is_empty() {
+            // Hearth Mail: from here the other server may have the message
+            // before we know it. A server that is stopping doesn't start:
+            // the recipients stay as they are and are due at the next start
+            if !params.handover.begin() {
+                smtp_client.quit().await;
+                return;
+            }
+
             let time = Instant::now();
             let mut bdat_cmd = capabilities.has_capability(EXT_CHUNKING).then(String::new);
 
