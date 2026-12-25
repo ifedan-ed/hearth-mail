@@ -16,17 +16,14 @@ every mailbox in, over the channel between the two (below).
   `autodiscover`, `mta-sts` and `ua-auto-config`, each under the mail
   domain (`mail.example.org` and so on). All five go into the server's
   certificate, and it gets none while one of them is missing.
-- The image. None is published yet: build it once, on a machine
-  with Docker, 16 GB of memory and 20 GB of disk. It takes about half an
-  hour on 8 cores:
+- An x86-64 machine: the published image,
+  `ghcr.io/ifedan-ed/hearth-mail`, is for that kind only. To build it
+  yourself, run `ci/build-image.sh` on a machine with Docker, 16 GB of
+  memory and 20 GB of disk; it ends with `built hearth-mail:<commit>`.
+- This repository, for the folder with the settings:
 
       git clone https://github.com/ifedan-ed/hearth-mail.git
       cd hearth-mail
-      ci/build-image.sh             # ends with: built hearth-mail:<commit>
-      docker save hearth-mail:<commit> | gzip > hearth-mail-image.tar.gz
-
-  Keep that file: a restore on a new machine needs the image again
-  (`gunzip -c hearth-mail-image.tar.gz | docker load`).
 
 ## Start
 
@@ -35,8 +32,9 @@ every mailbox in, over the channel between the two (below).
    its network `hearth_mail-channel` and the key file
    `mail-service-key`.
 
-2. Copy this folder to its own place and fill in `.env`: the image's
-   name, the mail host name and its https address. The channel's lines
+2. Copy this folder to its own place and fill in `.env`: the image
+   (the newest [release](https://github.com/ifedan-ed/hearth-mail/releases)),
+   the mail host name and its https address. The channel's lines
    are right as they stand for a Hearth from its quick start.
 
        sudo mkdir /srv/hearth-mail && sudo chown "$(id -u):$(id -g)" /srv/hearth-mail
