@@ -200,7 +200,7 @@ impl EmailSubmissionQuery for Server {
                         filters.push(SearchFilter::is_in_set(RoaringBitmap::from_iter(
                             submissions
                                 .iter()
-                                .filter(|s| s.send_at > after)
+                                .filter(|s| s.send_at >= after)
                                 .map(|s| s.document_id),
                         )));
                     }
