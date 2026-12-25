@@ -770,6 +770,7 @@ async fn accept_milter(
     let mut receiver = Receiver::with_max_frame_len(5000000);
     let mut action = None;
     let mut modifications = None;
+    let mut first_header = Vec::new();
 
     'outer: loop {
         let br = tokio::select! {
@@ -800,10 +801,19 @@ async fn accept_milter(
 
                     let response = match cmd {
                         Command::Abort | Command::Macro { .. } => continue,
-                        Command::Body { .. }
-                        | Command::Data
+                        // Hearth Mail: the headers used to be sent again with the body
+                        Command::Body { value } => {
+                            assert!(!value.starts_with(&first_header));
+                            Response::Action(Action::Accept)
+                        }
+                        Command::Header { name, .. } => {
+                            if first_header.is_empty() {
+                                first_header = [name, b":"].concat();
+                            }
+                            Response::Action(Action::Accept)
+                        }
+                        Command::Data
                         | Command::Connect { .. }
-                        | Command::Header { .. }
                         | Command::Helo { .. }
                         | Command::Rcpt { .. }
                         | Command::QuitNewConnection
