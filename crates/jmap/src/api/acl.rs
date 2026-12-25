@@ -308,7 +308,10 @@ impl JmapAcl for Server {
             }
         }
 
-        for grant in grants {
+        // Hearth Mail: an account that has the item already is left as it is:
+        // one deleted since would otherwise keep the owner from sharing with
+        // anyone else, or from ending another share
+        for grant in grants.iter().filter(|g| !previous.contains(g.account_id)) {
             if !principal_ids.contains(grant.account_id)
                 || self
                     .try_account(grant.account_id)
