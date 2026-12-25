@@ -59,13 +59,24 @@ pub async fn test(test: &TestServer) {
     )
     .await;
 
-    let query = account
-        .jmap_method_calls(json!([["Email/query", {}, "q"]]))
-        .await;
-    let id = query.method_response()["ids"][0]
-        .as_str()
-        .unwrap()
-        .to_string();
+    let mut id = None;
+    for _ in 0..30 {
+        let query = account
+            .jmap_method_calls(json!([[
+                "Email/query",
+                {"accountId": account.id_string()},
+                "q"
+            ]]))
+            .await;
+        id = query.method_response()["ids"][0]
+            .as_str()
+            .map(str::to_string);
+        if id.is_some() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+    let id = id.expect("the message was not delivered");
     let delivered = read(account, &id).await;
     assert!(
         text(&delivered).starts_with("This is the text of the delivered message"),
@@ -113,7 +124,10 @@ async fn import(account: &Account, from: &Value) -> String {
     let response = account
         .jmap_method_calls(json!([[
             "Email/import",
-            {"emails": {"i0": {"blobId": from["blobId"], "mailboxIds": mailbox_ids}}},
+            {
+                "accountId": account.id_string(),
+                "emails": {"i0": {"blobId": from["blobId"], "mailboxIds": mailbox_ids}}
+            },
             "i"
         ]]))
         .await;
@@ -128,6 +142,7 @@ async fn read(account: &Account, id: &str) -> Value {
         .jmap_method_calls(json!([[
             "Email/get",
             {
+                "accountId": account.id_string(),
                 "ids": [id],
                 "properties": ["blobId", "subject", "textBody", "attachments", "bodyValues"],
                 "fetchTextBodyValues": true
