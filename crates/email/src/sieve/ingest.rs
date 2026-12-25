@@ -741,14 +741,19 @@ impl SieveScriptIngest for Server {
             }))
         } else {
             // Deserialization failed, probably because the script compiler version changed
-            match self.core.sieve.untrusted_compiler.compile(
-                script_bytes.get(0..script_offset).ok_or_else(|| {
+            let vacation_compiler = unarchived_script
+                .vacation_response
+                .is_some()
+                .then(|| self.core.sieve.vacation_compiler());
+            match vacation_compiler
+                .as_ref()
+                .unwrap_or(&self.core.sieve.untrusted_compiler)
+                .compile(script_bytes.get(0..script_offset).ok_or_else(|| {
                     trc::StoreEvent::NotFound
                         .into_err()
                         .caused_by(trc::location!())
                         .document_id(document_id)
-                })?,
-            ) {
+                })?) {
                 Ok(sieve) => {
                     // Store updated compiled sieve script
                     let sieve = Archiver::new(sieve).untrusted();
