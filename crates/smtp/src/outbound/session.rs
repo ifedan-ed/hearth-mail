@@ -309,6 +309,10 @@ impl MessageWrapper {
                 return;
             }
 
+            // Hearth Mail: the answer to the message has its own, longer time (ten
+            // minutes, RFC 5321, 4.5.3.2.6): one given up on too early is sent
+            // again, and arrives twice
+            smtp_client.timeout = params.conn_strategy.timeout_data;
             if params.is_smtp {
                 // Handle SMTP response
                 match smtp_client
