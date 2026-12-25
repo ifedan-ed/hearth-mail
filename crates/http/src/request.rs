@@ -18,7 +18,10 @@ use common::{
     BuildServer, Inner, KV_ACME, Server,
     ipc::PushEvent,
     manager::resource::Resource,
-    network::{SessionData, SessionManager, SessionStream},
+    network::{
+        SessionData, SessionManager, SessionStream,
+        autoconfig::autodiscover_soap::MAX_REQUEST as SOAP_MAX_REQUEST,
+    },
 };
 use http_proto::{
     DownloadResponse, HttpContext, HttpRequest, HttpResponse, HttpResponseBody, HttpSessionData,
@@ -406,7 +409,7 @@ impl ParseHttp for Server {
 
                     return self
                         .handle_autodiscover_soap_request(
-                            fetch_body(&mut req, 65536, session.session_id).await,
+                            fetch_body(&mut req, SOAP_MAX_REQUEST, session.session_id).await,
                         )
                         .await
                         .map(|(status, resource)| {
