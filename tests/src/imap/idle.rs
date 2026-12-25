@@ -464,9 +464,8 @@ fn numbered(num: u32) -> String {
     format!("From: test@domain.com\nSubject: Message {num}\n\nTest message {num}\n")
 }
 
-/// Hearth Mail: IDLE ends after the IDLE timeout although the sign-in recheck
-/// (every second in tests) runs meanwhile, and DONE is found when it comes
-/// in pieces or with a command right behind it.
+/// Hearth Mail: IDLE ends after the IDLE timeout, and DONE is found when it
+/// comes in pieces or with a command right behind it.
 pub async fn test_timeout(test: &TestServer) {
     println!("Running IDLE timeout tests...");
 
@@ -484,7 +483,7 @@ pub async fn test_timeout(test: &TestServer) {
 
     let mut imap = test.account("jdoe@example.com").imap_client().await;
 
-    // DONE in two pieces, with a sign-in recheck between them
+    // DONE in two pieces
     imap.send("IDLE").await;
     imap.assert_read(Type::Continuation, ResponseType::Ok).await;
     imap.send_raw("DO").await;
