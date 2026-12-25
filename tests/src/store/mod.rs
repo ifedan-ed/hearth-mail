@@ -24,6 +24,8 @@ pub mod replica_mysql; // Hearth Mail: read replicas on MySQL
 pub mod scaleout; // Hearth Mail: scale-out storage
 #[cfg(feature = "postgres")]
 pub mod search_gin; // Hearth Mail: GIN indexes without a pending list
+#[cfg(feature = "postgres")]
+pub mod search_languages; // Hearth Mail: search finds words in documents of any language
 #[cfg(any(feature = "postgres", feature = "mysql"))]
 pub mod sql_timeout;
 pub mod task_locks; // Hearth Mail: task locks across nodes
