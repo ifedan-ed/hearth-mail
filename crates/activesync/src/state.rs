@@ -32,10 +32,18 @@ use store::dispatch::lookup::KeyValue;
 /// How long state is kept after its last use: a device away longer syncs
 /// again from the start.
 pub const STATE_TTL: u64 = 60 * 24 * 60 * 60;
+/// How long the id of a sent message is kept, to know a retry by: a phone
+/// that lost the answer tries again within minutes, or when it next has a
+/// network.
+const SENT_TTL: u64 = 24 * 60 * 60;
+/// The longest `ClientId` ([MS-ASCMD] 2.2.3.29.2 allows 40 characters).
+/// A longer one is not kept.
+const MAX_CLIENT_ID: usize = 64;
 
 // The second byte of a key: what it holds.
 const KIND_DEVICE: u8 = 0;
 const KIND_COLLECTION: u8 = 1;
+const KIND_SENT: u8 = 2;
 
 /// A device's own record.
 #[derive(Serialize, Deserialize, Default, Debug, Clone)]
@@ -136,6 +144,14 @@ fn collection_key(ctx: &Ctx<'_>, collection_id: &str) -> Vec<u8> {
     key
 }
 
+/// The key of a message this device sent, by the device's own id for it.
+fn sent_key(ctx: &Ctx<'_>, client_id: &str) -> Vec<u8> {
+    let mut key = device_key(ctx);
+    key[0] = KIND_SENT;
+    key.extend_from_slice(client_id.as_bytes());
+    key
+}
+
 async fn load<T: DeserializeOwned>(ctx: &Ctx<'_>, key: Vec<u8>) -> Result<Option<T>> {
     let value = ctx
         .server
@@ -186,6 +202,42 @@ impl Ctx<'_> {
         collection: &Collection<T>,
     ) -> Result<()> {
         save(self, collection_key(self, id), collection).await
+    }
+
+    /// Whether this device's message `client_id` was accepted already: the
+    /// device lost the answer and sends it again.
+    pub async fn was_sent(&self, client_id: &str) -> Result<bool> {
+        Ok(self
+            .server
+            .in_memory_store()
+            .key_exists(KeyValue::<()>::build_key(
+                KV_ACTIVESYNC,
+                sent_key(self, client_id),
+            ))
+            .await?)
+    }
+
+    /// Remembers that this device's message `client_id` was accepted. A
+    /// failure is only logged: the message has gone, and an error now
+    /// would have the device send it again.
+    pub async fn remember_sent(&self, client_id: &str) {
+        if client_id.len() > MAX_CLIENT_ID {
+            return;
+        }
+        if let Err(err) = self
+            .server
+            .in_memory_store()
+            .key_set(
+                KeyValue::with_prefix(KV_ACTIVESYNC, sent_key(self, client_id), vec![])
+                    .expires(SENT_TTL),
+            )
+            .await
+        {
+            trc::error!(
+                err.span_id(self.session.session_id)
+                    .details("ActiveSync: a sent message's id was not kept")
+            );
+        }
     }
 
     /// Forgets a folder's state (the device started it again from 0, or the

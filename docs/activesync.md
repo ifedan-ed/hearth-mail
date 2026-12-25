@@ -201,6 +201,11 @@ the start (status 3 or 9, as the specification provides). The previous
 key's state is kept until the device uses the new one, so a device that
 lost a response repeats the request and gets the same answer.
 
+The `ClientId` of each message a device sent (SendMail, SmartReply,
+SmartForward) is kept the same way, for a day after the server accepted
+it. A device that lost the answer sends the message again under the same
+id: it is told it was sent, and it is not sent twice.
+
 A mail folder's state records the item format its messages were sent in
 (`MAIL_ITEM_FORMAT`, crates/activesync/src/commands/sync.rs). When a
 change must replace what devices already hold (the format is raised;

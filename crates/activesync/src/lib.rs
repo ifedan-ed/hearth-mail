@@ -66,7 +66,8 @@ pub struct Ctx<'a> {
     /// `X-MS-PolicyKey`, or the base64 query's policy key.
     pub policy_key: Option<u32>,
     /// The Basic credentials the device signed in with, for the DAV
-    /// bridge's `passthrough` sign-in; `None` for a token.
+    /// bridge's `passthrough` sign-in, the user being the mailbox's own
+    /// address whichever of its addresses was typed; `None` for a token.
     pub basic: Option<(String, String)>,
     /// The account's concurrent-request slot this request holds (JMAP's
     /// maxConcurrentRequests, none by default), given back by
@@ -202,7 +203,14 @@ pub async fn handle(
     };
 
     let command = line.command;
-    let basic = basic_credentials(req);
+    let mut basic = basic_credentials(req);
+    // Hearth knows the mailbox by its own address only; a phone set up
+    // before the mailbox was renamed still sends the old one
+    if let Some((user, _)) = &mut basic
+        && let Some(own) = server.primary_address(token.account_id()).await
+    {
+        *user = own;
+    }
     let ctx = Ctx {
         server,
         token,
