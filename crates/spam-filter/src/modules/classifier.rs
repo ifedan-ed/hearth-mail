@@ -317,10 +317,13 @@ impl SpamClassifier for Server {
                 Elapsed = started.elapsed()
             );
 
+            // Hearth Mail: only the duplicates; the others haven't been learned yet, and
+            // one meant to go after its use would be lost, so a server with few
+            // samples never had enough
             return if duplicate_samples.is_empty() {
                 Ok(())
             } else {
-                delete_samples(self, samples, duplicate_samples).await
+                delete_samples(self, Vec::new(), duplicate_samples).await
             };
         }
 
