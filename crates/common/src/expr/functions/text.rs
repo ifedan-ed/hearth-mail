@@ -265,6 +265,8 @@ pub(crate) fn fn_split_n(v: Vec<Variable>) -> Variable {
 
     fn split_n<'x, 'y>(s: &'x str, arg: &'y str, num: usize, mut f: impl FnMut(&'x str)) {
         let mut s = s;
+        // Hearth Mail: an empty separator never uses the text up
+        let num = if arg.is_empty() { 0 } else { num };
         for _ in 0..num {
             if let Some((a, b)) = s.split_once(arg) {
                 f(a);

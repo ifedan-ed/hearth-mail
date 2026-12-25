@@ -76,6 +76,7 @@ impl Server {
             let safe_protocol: String = protocol
                 .chars()
                 .filter(|c| c.is_ascii_alphanumeric())
+                .take(32)
                 .collect();
             let err = format!(
                 "{{\"ErrorCode\":\"InvalidProtocol\",\
