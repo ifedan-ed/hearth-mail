@@ -219,19 +219,18 @@ impl Security {
 }
 
 impl Server {
-    pub async fn is_rcpt_fail2banned(&self, ip: IpAddr, rcpt: &str) -> trc::Result<bool> {
+    /// Hearth Mail: counted by the sender's address only. Counted by recipient as
+    /// well, anybody could use up the count of an unknown address, and the
+    /// next server that wrote to it, a large provider's perhaps, was banned
+    /// at its first try.
+    pub async fn is_rcpt_fail2banned(&self, ip: IpAddr) -> trc::Result<bool> {
         if let Some(rate) = &self.core.network.security.rcpt_fail_rate {
             let is_allowed = self.is_ip_allowed(ip)
-                || (self
+                || self
                     .in_memory_store()
                     .is_rate_allowed(KV_RATE_LIMIT_RCPT, &ip_rate_key(&ip), rate, false)
                     .await?
-                    .is_none()
-                    && self
-                        .in_memory_store()
-                        .is_rate_allowed(KV_RATE_LIMIT_RCPT, rcpt.as_bytes(), rate, false)
-                        .await?
-                        .is_none());
+                    .is_none();
 
             if !is_allowed {
                 return self
