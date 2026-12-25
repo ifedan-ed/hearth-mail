@@ -48,6 +48,7 @@ pub struct HttpContext<'x> {
     pub req: &'x HttpRequest,
 }
 
+#[derive(Clone)]
 pub struct HttpSessionData {
     pub instance: Arc<ServerInstance>,
     pub local_ip: IpAddr,
