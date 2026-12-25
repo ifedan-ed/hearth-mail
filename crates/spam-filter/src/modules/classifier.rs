@@ -6,9 +6,9 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
+use crate::analysis::TrustLookups;
 use crate::analysis::domain::SpamFilterAnalyzeDomain;
 use crate::analysis::init::SpamFilterInit;
-use crate::analysis::TrustLookups;
 use crate::analysis::url::SpamFilterAnalyzeUrl;
 use crate::modules::html::{A, ALT, HREF, HtmlToken, IMG, SRC, TITLE};
 use crate::{Email, SpamFilterContext, TextPart};
