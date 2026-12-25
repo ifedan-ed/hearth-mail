@@ -84,7 +84,7 @@ Environment settings added by Hearth Mail:
 
 - `HEARTH_MAIL_HEARTH_URL` and `HEARTH_MAIL_HEARTH_KEY_FILE`: the channel to Hearth.
   The URL is Hearth's internal listener, the base only
-  (`http://hearth:8081`); the file holds the key both sides share
+  (`http://172.31.187.2:8081`); the file holds the key both sides share
   (Hearth's `MAIL_SERVICE_KEY_FILE`), at least 32 characters. Both or
   neither: with one alone, a URL with a path, or a short or unreadable
   key, the server stops as it starts and says why. Without them the server
@@ -133,11 +133,18 @@ Environment settings added by Hearth Mail:
     with `HEARTH_MAIL_DAV_PRIVATE_NETWORK=true`.
   - `HEARTH_MAIL_DAV_PRIVATE_NETWORK` (`true` or `false`; unset is `false`):
     Hearth is on a private network with the mail server
-    (`http://hearth:8080/remote.php/dav` between two containers). Hearth
+    (`http://172.31.187.2:8080/remote.php/dav` between two containers). Hearth
     Mail then connects to private addresses only, so the passwords it
     passes on cannot leave that network, and follows no redirects.
   The bridge signs in with the device's own password, lets Hearth send
   meeting mail, and makes no folders in Hearth.
+
+- `HEARTH_MAIL_HTTP_USE_FORWARDED` (`true` or `false`; unset, the store's
+  `x:Http` `useXForwarded`, which ships off): read the visitor's address
+  from `X-Forwarded-For`, from proxies at private addresses only. Set it to
+  `true` behind a reverse proxy, as compose/ does. Without it every visitor
+  counts as the proxy, and the first scanner that asks for a known attack
+  path gets the proxy blocked for 30 days.
 
 - The recovery administrator, `HEARTH_MAIL_RECOVERY_ADMIN` (`name:password`,
   or `HEARTH_MAIL_RECOVERY_ADMIN_FILE`): the break-glass administrator of
