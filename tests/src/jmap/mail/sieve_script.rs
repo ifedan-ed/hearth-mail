@@ -17,6 +17,7 @@ use jmap_client::{
     sieve::query::{Comparator, Filter},
 };
 use registry::schema::{prelude::ObjectType, structs::SieveUserScript};
+use serde_json::json;
 use std::{
     fs,
     path::PathBuf,
