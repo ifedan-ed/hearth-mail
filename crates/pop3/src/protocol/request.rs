@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified for Hearth Mail.
  */
 
 use std::borrow::Cow;
@@ -110,7 +112,20 @@ impl Parser {
                     last_is_space,
                 } => match byte {
                     b' ' | b'\t' => {
-                        *last_is_space = true;
+                        // Hearth Mail: a password may hold spaces, PASS takes
+                        // the rest of the line (RFC 1939, section 7)
+                        match request {
+                            Command::Pass { string } if !string.is_empty() => {
+                                if string.len() < MAX_ARG_LEN {
+                                    string.push(byte);
+                                } else {
+                                    self.state = State::Error {
+                                        reason: "Too many arguments".into(),
+                                    };
+                                }
+                            }
+                            _ => *last_is_space = true,
+                        }
                     }
                     b'\r' => {}
                     b'\n' => {
@@ -232,7 +247,10 @@ impl Command<Vec<u8>, Vec<u8>> {
                 into_string(name).map(|name| Command::User { name })
             }
             Command::Pass { string } if num_args == 1 => {
-                into_string(string).map(|string| Command::Pass { string })
+                // Hearth Mail: spaces after the password are not part of it
+                into_string(string).map(|string| Command::Pass {
+                    string: string.trim_end_matches([' ', '\t']).to_string(),
+                })
             }
             Command::Apop { name, digest } if num_args == 2 => {
                 let name = into_string(name)?;
@@ -355,6 +373,13 @@ mod tests {
                 "PASS secret",
                 Command::Pass {
                     string: "secret".to_string(),
+                },
+            ),
+            // Hearth Mail: a password with spaces in it
+            (
+                "PASS  my  secret words ",
+                Command::Pass {
+                    string: "my  secret words".to_string(),
                 },
             ),
             (
