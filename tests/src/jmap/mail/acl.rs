@@ -857,6 +857,24 @@ pub async fn test(test: &TestServer) {
             .await,
     );
 
+    // Hearth Mail: a folder shared with a group is there at once for a member who
+    // is signed in, and gone at once when the share ends
+    john_client.refresh_session().await.unwrap();
+    assert!(john_client.session().account(bill.id_string()).is_none());
+    bill_client
+        .set_default_account_id(bill.id_string())
+        .mailbox_update_acl(&inbox_id, sales.id_string(), [ACL::Read, ACL::ReadItems])
+        .await
+        .unwrap();
+    john_client.refresh_session().await.unwrap();
+    assert!(john_client.session().account(bill.id_string()).is_some());
+    bill_client
+        .mailbox_update_acl(&inbox_id, sales.id_string(), [])
+        .await
+        .unwrap();
+    john_client.refresh_session().await.unwrap();
+    assert!(john_client.session().account(bill.id_string()).is_none());
+
     // Remove John from the sales group
     admin
         .registry_update_object(
