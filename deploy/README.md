@@ -168,6 +168,12 @@ management API).
   values at the same names stay, and so does a record someone changed
   since. A provider that cannot be reached does not hold the removal
   up; the clean-up is tried again and reports what it left.
+- `autoconfig`, `autodiscover`, `mta-sts`, `ua-auto-config` and JMAP's
+  service record lead to the host of the public address
+  (`HEARTH_MAIL_PUBLIC_URL`) when that is `https` on port 443, otherwise to
+  the server's own name. Such a record that somebody made by hand and that
+  leads elsewhere is left as it is (the log says so); remove it to have the
+  server's published. An upgrade publishes nothing by itself.
 - Switching a domain back to manual DNS leaves its records in place.
 - Credentials the provider refuses, or a zone it does not have, fail
   the publish at the first answer, with a short reason.

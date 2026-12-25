@@ -9,7 +9,7 @@
 
 use super::*;
 use dns_update::{MXRecord, SRVRecord};
-use published::stored_name;
+use published::to_published;
 use std::sync::Mutex;
 
 // #292: a CAA record binds every name under the domain to this server's
@@ -241,7 +241,7 @@ fn domain_rrsets() -> Vec<Rrset> {
 }
 
 async fn publish(provider: &Provider, rrsets: Vec<Rrset>) -> PublishOutcome {
-    publish_rrsets(provider, "example.org", rrsets).await
+    publish_rrsets(provider, "example.org", rrsets, &List::default()).await
 }
 
 /// Cloudflare's answers to a well-formed token it does not know.
@@ -259,7 +259,8 @@ fn too_many_failures() -> DnsUpdateError {
 
 // SPEED: what a publish asks of the provider. One write per record set, and
 // a read before it for the two sets that share their name with records of
-// others (the domain's own TXT and MX). The same as before the fix.
+// others (the domain's own TXT and MX), and for the five that say where the
+// public web address is, which somebody may have pointed elsewhere by hand.
 #[tokio::test]
 async fn a_publish_asks_once_per_record_set() {
     let provider = Provider::working(vec![]);
@@ -267,7 +268,7 @@ async fn a_publish_asks_once_per_record_set() {
     assert!(outcome.report.is_empty(), "{}", outcome.report.reason());
     assert_eq!(outcome.written.len(), 15);
     let requests = provider.requests();
-    assert_eq!(requests.len(), 17, "{requests:#?}");
+    assert_eq!(requests.len(), 22, "{requests:#?}");
     assert_eq!(
         requests
             .iter()
@@ -280,7 +281,15 @@ async fn a_publish_asks_once_per_record_set() {
             .iter()
             .filter(|r| r.starts_with("list "))
             .collect::<Vec<_>>(),
-        vec!["list example.org/MX", "list example.org/TXT"]
+        vec![
+            "list _jmap._tcp.example.org/SRV",
+            "list autoconfig.example.org/CNAME",
+            "list autodiscover.example.org/CNAME",
+            "list example.org/MX",
+            "list example.org/TXT",
+            "list mta-sts.example.org/CNAME",
+            "list ua-auto-config.example.org/CNAME",
+        ]
     );
     assert_eq!(provider.zone().len(), 15);
 }
@@ -725,4 +734,51 @@ async fn a_removal_never_touches_a_name_outside_the_domain() {
     expected.sort_by(|a, b| (&a.name, &a.record_type).cmp(&(&b.name, &b.record_type)));
     assert_eq!(left, expected);
     assert!(!outcome.report.retry());
+}
+
+// Hearth Mail: a name that leads to the public web address is moved only when the
+// server's own record is there
+#[tokio::test]
+async fn a_name_pointed_elsewhere_by_hand_stays() {
+    let rrsets = || {
+        group_rrsets(
+            [
+                ("autoconfig.example.org.", cname("web.example.org.")),
+                ("autodiscover.example.org.", cname("web.example.org.")),
+                ("mta-sts.example.org.", cname("web.example.org.")),
+            ]
+            .into_iter()
+            .map(|(name, record)| NamedDnsRecord {
+                name: name.to_string(),
+                record,
+            })
+            .collect(),
+        )
+    };
+    let provider = Provider::working(vec![
+        // Made by hand, and the server's own from before
+        ("autodiscover.example.org.", cname("outlook.example.com.")),
+        ("mta-sts.example.org.", cname("Mail.example.org")),
+    ]);
+    let list = List::from(vec![to_published(
+        "mta-sts.example.org.",
+        &cname("mail.example.org."),
+    )]);
+    let outcome = publish_rrsets(&provider, "example.org", rrsets(), &list).await;
+    assert!(outcome.report.is_empty(), "{}", outcome.report.reason());
+    assert_eq!(
+        provider.zone(),
+        [
+            "autoconfig.example.org CNAME web.example.org.",
+            "autodiscover.example.org CNAME outlook.example.com.",
+            "mta-sts.example.org CNAME web.example.org.",
+        ]
+    );
+    // What stays by hand is not on the list of what the server may remove
+    let list = merge_published(&list, &outcome.written).unwrap();
+    assert!(
+        list.iter()
+            .all(|entry| entry.name != "autodiscover.example.org")
+    );
+    assert_eq!(list.len(), 2);
 }
