@@ -200,6 +200,13 @@ impl CacheInvalidationBuilder {
                     self.invalidate_negative_email(&new_object.inner);
                 }
             }
+
+            // Hearth Mail: the account keeps the key it encrypts mail with
+            (ObjectInner::PublicKey(current), ObjectInner::PublicKey(new)) => {
+                for key in [current, new] {
+                    self.invalidate(CacheInvalidation::Account(key.account_id.document_id()));
+                }
+            }
             _ => {}
         }
     }
@@ -401,7 +408,10 @@ impl Server {
             }
         }
 
-        let changes = changes.into_iter().collect::<Vec<_>>();
+        // Hearth Mail: tokens last: dropped before the role or tenant they are
+        // built from, one could be built again from the old one and kept
+        let mut changes = changes.into_iter().collect::<Vec<_>>();
+        changes.sort_by_key(is_token);
         self.invalidate_local_caches(&changes).await;
         self.cluster_broadcast(BroadcastEvent::CacheInvalidate(changes))
             .await;
@@ -457,6 +467,12 @@ impl Server {
                     cache.domains.remove(id);
                     cache.dkim_signers.remove(id);
                     cache.domain_names.inner().retain(|_, v| v != id);
+                    // Hearth Mail: an account's cached name ends in its domain's
+                    // name, and Hearth's yeses are told apart by it
+                    cache
+                        .accounts
+                        .inner()
+                        .retain(|_, v| v.addresses.iter().all(|a| a.domain_id != *id));
                 }
                 CacheInvalidation::Account(id) => {
                     cache.accounts.remove(id);
@@ -571,6 +587,13 @@ impl Server {
     }
 }
 
+fn is_token(change: &CacheInvalidation) -> bool {
+    matches!(
+        change,
+        CacheInvalidation::AccessToken(_) | CacheInvalidation::AllAccessTokens
+    )
+}
+
 #[inline(always)]
 fn hash_local_part(local_part: &str) -> u32 {
     xxhash_rust::xxh3::xxh3_64(local_part.as_bytes()) as u32
@@ -627,6 +650,21 @@ mod push_end_tests {
         let mut builder = CacheInvalidationBuilder::default();
         builder.process_delete(Id::new(20), &Account::Group(Default::default()).into());
         assert!(builder.push_ends.is_empty());
+    }
+
+    #[test]
+    fn a_changed_encryption_key_is_read_again() {
+        use registry::schema::structs::PublicKey;
+        let key = |key: &str| {
+            Object::from(PublicKey {
+                account_id: Id::new(7),
+                key: key.to_string(),
+                ..Default::default()
+            })
+        };
+        let mut builder = CacheInvalidationBuilder::default();
+        builder.process_update(Id::new(1), &key("old"), &key("new"));
+        assert!(builder.changes.contains(&CacheInvalidation::Account(7)));
     }
 
     #[test]
