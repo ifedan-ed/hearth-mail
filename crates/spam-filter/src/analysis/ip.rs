@@ -60,8 +60,8 @@ impl SpamFilterAnalyzeIp for Server {
         // Obtain IP addresses from the message body
         for (part_id, part) in ctx.output.text_parts.iter().enumerate() {
             let part_id = part_id as u32;
-            let is_body = ctx.output.text_ids.contains(&part_id)
-                || ctx.output.html_ids.contains(&part_id);
+            let is_body =
+                ctx.output.text_ids.contains(&part_id) || ctx.output.html_ids.contains(&part_id);
             match part {
                 TextPart::Plain { tokens, .. } | TextPart::Html { tokens, .. } => {
                     ips.extend(tokens.iter().filter_map(|t| {
