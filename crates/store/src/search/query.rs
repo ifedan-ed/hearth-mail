@@ -14,6 +14,7 @@ use crate::{
         SearchValue,
         bm_u32::{BitmapCache, range_to_bitmap, sort_order},
         bm_u64::{TreemapCache, range_to_treemap},
+        local::skip_to_end,
     },
     write::SEARCH_INDEX_MAX_FIELD_LEN,
 };
@@ -262,13 +263,7 @@ impl Store {
 
                 // And short circuit
                 if matches!(state.op, SearchFilter::And) && state.bm.as_ref().unwrap().is_empty() {
-                    while let Some(filter) = filters.peek() {
-                        if matches!(filter, SearchFilter::End) {
-                            break;
-                        } else {
-                            filters.next();
-                        }
-                    }
+                    skip_to_end(&mut filters);
                 }
             }
 
@@ -400,13 +395,7 @@ impl Store {
 
             // And short circuit
             if matches!(state.op, SearchFilter::And) && state.bm.as_ref().unwrap().is_empty() {
-                while let Some(filter) = filters.peek() {
-                    if matches!(filter, SearchFilter::End) {
-                        break;
-                    } else {
-                        filters.next();
-                    }
-                }
+                skip_to_end(&mut filters);
             }
         }
 

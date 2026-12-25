@@ -198,11 +198,32 @@ impl Store {
 
         state.finalize(BlobHash::default());
 
-        // Delete expired or unlinked blobs
-        for (_, op) in &state.delete_keys {
-            if let BlobOp::Commit { hash } = op {
+        // Delete expired or unlinked blobs. Hearth Mail: one at a time, the
+        // commit marker first, and only if still nothing links the blob: the
+        // same content stored again while the purge ran found the marker,
+        // didn't write the blob, and lost it to the purge. Once the marker is
+        // gone a new copy is written
+        let mut delete_links = Vec::new();
+        for (account_id, op) in state.delete_keys {
+            let BlobOp::Commit { hash } = &op else {
+                delete_links.push((account_id, op));
+                continue;
+            };
+            let mut batch = BatchBuilder::new();
+            batch.clear(op.clone());
+            self.write(batch.build_all())
+                .await
+                .caused_by(trc::location!())?;
+
+            if self.blob_holders(hash).await?.is_empty() {
                 blob_store
                     .delete_blob(hash.as_ref())
+                    .await
+                    .caused_by(trc::location!())?;
+            } else {
+                let mut batch = BatchBuilder::new();
+                batch.set(op.clone(), Vec::new());
+                self.write(batch.build_all())
                     .await
                     .caused_by(trc::location!())?;
             }
@@ -210,7 +231,7 @@ impl Store {
 
         // Delete hashes
         let mut batch = BatchBuilder::new();
-        for (account_id, op) in state.delete_keys {
+        for (account_id, op) in delete_links {
             if batch.is_large_batch() {
                 self.write(batch.build_all())
                     .await

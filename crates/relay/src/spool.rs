@@ -26,7 +26,7 @@ use hearth_mail_relay_proto::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashSet},
     fs, io,
     path::{Path, PathBuf},
 };
@@ -122,6 +122,8 @@ impl Spool {
             bytes: 0,
         };
         let mut msgs = Vec::new();
+        // Their messages are kept, for a start that can read them
+        let mut unreadable = HashSet::new();
         for entry in fs::read_dir(dir)? {
             let entry = entry?;
             let name = entry.file_name().to_string_lossy().into_owned();
@@ -136,6 +138,7 @@ impl Spool {
                     Some(meta) => meta,
                     None => {
                         eprintln!("hearth-mail-relay: unreadable spool entry {id}, skipped");
+                        unreadable.insert(id.to_string());
                         continue;
                     }
                 };
@@ -162,7 +165,9 @@ impl Spool {
         }
         for (name, path) in msgs {
             let id = name.split('.').next().unwrap_or("");
-            if name.ends_with(".tmp") || !spool.entries.contains_key(id) {
+            if name.ends_with(".tmp")
+                || !(spool.entries.contains_key(id) || unreadable.contains(id))
+            {
                 let _ = fs::remove_file(path);
             }
         }
@@ -566,6 +571,10 @@ mod tests {
         // An uncommitted file from a crash.
         fs::write(d.join(format!("{}.msg", new_id())), b"junk").unwrap();
         fs::write(d.join(format!("{}.msg.tmp", new_id())), b"junk").unwrap();
+        // Properties that can't be read (a disk error, a newer format).
+        let unread = new_id();
+        fs::write(d.join(format!("{unread}.msg")), b"sealed").unwrap();
+        fs::write(d.join(format!("{unread}.json")), b"{").unwrap();
 
         let raw = fs::read(spool.msg_path(&id)).unwrap();
         assert!(!raw.windows(9).any(|w| w == b"MARKER-91"));
@@ -577,7 +586,8 @@ mod tests {
         let spool = Spool::open(&d).unwrap();
         assert_eq!(spool.count(), 1);
         assert_eq!(spool.get(&id, 100).unwrap().state, InboundState::Held);
-        assert_eq!(fs::read_dir(&d).unwrap().count(), 2);
+        assert!(spool.msg_path(&unread).exists(), "accepted mail is kept");
+        assert_eq!(fs::read_dir(&d).unwrap().count(), 4);
         fs::remove_dir_all(d).unwrap();
     }
 

@@ -2,10 +2,13 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified for Hearth Mail.
  */
 
 use crate::search::*;
 use roaring::RoaringBitmap;
+use std::{iter::Peekable, vec::IntoIter};
 
 struct State {
     pub op: SearchFilter,
@@ -142,13 +145,7 @@ impl SearchQuery {
 
             // And short-circuit
             if matches!(state.op, SearchFilter::And) && state.bm.as_ref().unwrap().is_empty() {
-                while let Some(filter) = filters.peek() {
-                    if matches!(filter, SearchFilter::End) {
-                        break;
-                    } else {
-                        filters.next();
-                    }
-                }
+                skip_to_end(&mut filters);
             }
         }
 
@@ -159,6 +156,23 @@ impl SearchQuery {
             results,
             comparators: self.comparators,
         }
+    }
+}
+
+/// Hearth Mail: passes over what is left of a group, up to its own End. The
+/// Ends of groups inside it are passed over with them: stopping at the first
+/// one closed the wrong group, and the conditions after it counted for the
+/// group around.
+pub(super) fn skip_to_end(filters: &mut Peekable<IntoIter<SearchFilter>>) {
+    let mut depth = 0;
+    while let Some(filter) = filters.peek() {
+        match filter {
+            SearchFilter::And | SearchFilter::Or | SearchFilter::Not => depth += 1,
+            SearchFilter::End if depth == 0 => break,
+            SearchFilter::End => depth -= 1,
+            _ => {}
+        }
+        filters.next();
     }
 }
 
@@ -224,5 +238,35 @@ impl QueryResults {
         }
 
         results
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn set(ids: &[u32]) -> SearchFilter {
+        SearchFilter::is_in_set(ids.iter().copied().collect())
+    }
+
+    #[test]
+    fn a_group_with_no_match_ends_at_its_own_end() {
+        // OR(AND(nothing, OR(1), 2), 3)
+        let ids = SearchQuery::new(SearchIndex::Email)
+            .with_filters(vec![
+                SearchFilter::Or,
+                SearchFilter::And,
+                set(&[]),
+                SearchFilter::Or,
+                set(&[1]),
+                SearchFilter::End,
+                set(&[2]),
+                SearchFilter::End,
+                set(&[3]),
+                SearchFilter::End,
+            ])
+            .with_mask((1..=4).collect())
+            .filter();
+        assert_eq!(ids.results(), &[3u32].into_iter().collect::<RoaringBitmap>());
     }
 }

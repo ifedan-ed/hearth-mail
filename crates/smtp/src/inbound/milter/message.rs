@@ -284,7 +284,9 @@ impl<T: SessionStream> Session<T> {
                 .assert_continue()?;
 
             // Message body
-            let (action, modifications) = client.body(message.raw_message()).await?;
+            // Hearth Mail: the body alone; the headers were sent before it, and with
+            // them in the body as well a filter can't verify a DKIM signature
+            let (action, modifications) = client.body(message.raw_body()).await?;
             action.assert_continue()?;
 
             // Quit

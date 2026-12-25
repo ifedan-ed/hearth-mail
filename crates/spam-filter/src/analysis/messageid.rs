@@ -85,6 +85,10 @@ impl SpamFilterAnalyzeMid for Server {
 
                 // To/Cc addresses present in Message-ID checks
                 for rcpt in ctx.output.all_recipients() {
+                    // Hearth Mail: a name without an address is in no Message-ID
+                    if rcpt.email.address.is_empty() {
+                        continue;
+                    }
                     if mid.contains(rcpt.email.address.as_str()) {
                         ctx.result.add_tag("MID_CONTAINS_TO");
                     } else if mid_host.fqdn == rcpt.email.domain_part.fqdn {

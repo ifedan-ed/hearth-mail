@@ -260,7 +260,15 @@ impl Session<'_> {
             send_message(&mut conn, self.message)
                 .await
                 .map_err(|e| host_failure(format!("Sending to {} failed: {e}", self.mx)))?;
-            read_reply(&mut conn, DATA_TIMEOUT).await?
+            // The whole message is with the server, which may have taken it:
+            // no other host gets it now, only a later attempt
+            match read_reply(&mut conn, DATA_TIMEOUT).await {
+                Ok(reply) => reply,
+                Err(failure) => Reply {
+                    code: 451,
+                    text: format!("4.4.2 No answer to the message: {}", failure.reason),
+                },
+            }
         } else {
             reply
         };
@@ -487,8 +495,12 @@ async fn send_message<S: AsyncRead + AsyncWrite + Unpin>(
     }
     out.clear();
     stuffer.finish(&mut out);
-    stream.write_all(&out).await?;
-    stream.flush().await
+    tokio::time::timeout(COMMAND_TIMEOUT, async {
+        stream.write_all(&out).await?;
+        stream.flush().await
+    })
+    .await
+    .map_err(|_| std::io::Error::other("the server stopped reading"))?
 }
 
 /// Doubles a dot that starts a line, across chunk boundaries.
