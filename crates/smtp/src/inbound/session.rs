@@ -103,6 +103,8 @@ impl<T: SessionStream> Session<T> {
                                 }
                             }
                             Request::Data => {
+                                // Hearth Mail: also between MAIL and DATA
+                                self.assert_sign_in_current().await?;
                                 if let Some(response) = self.can_send_data().await {
                                     self.write(response).await?;
                                 } else {
@@ -117,6 +119,7 @@ impl<T: SessionStream> Session<T> {
                                 chunk_size,
                                 is_last,
                             } => {
+                                self.assert_sign_in_current().await?;
                                 state = if let Some(response) = self.can_send_data().await {
                                     State::SkipData(
                                         DummyDataReceiver::new_bdat(chunk_size),
@@ -162,6 +165,10 @@ impl<T: SessionStream> Session<T> {
 
                                     self.write(b"503 5.5.1 AUTH not allowed.\r\n").await?;
                                 } else if let Some(authenticated_as) = self.authenticated_as() {
+                                    // Hearth Mail: a session whose sign-in no longer
+                                    // holds is closed rather than told it is in
+                                    let authenticated_as = authenticated_as.to_string();
+                                    self.assert_sign_in_current().await?;
                                     trc::event!(
                                         Smtp(SmtpEvent::AlreadyAuthenticated),
                                         SpanId = self.data.session_id,
