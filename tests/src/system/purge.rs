@@ -31,8 +31,8 @@ use store::{
     IterateParams, LogKey, U32_LEN, U64_LEN, ValueKey,
     registry::RegistryQuery,
     write::{
-        BatchBuilder, BlobLink, BlobOp, IndexPropertyClass, ValueClass,
-        key::DeserializeBigEndian, now,
+        BatchBuilder, BlobLink, BlobOp, IndexPropertyClass, ValueClass, key::DeserializeBigEndian,
+        now,
     },
 };
 use types::{blob_hash::BlobHash, collection::Collection, field::EmailSubmissionField, id::Id};
