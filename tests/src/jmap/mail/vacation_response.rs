@@ -194,6 +194,54 @@ pub async fn test(test: &TestServer) {
     )
     .await;
 
+    // Hearth Mail: a formatted reply with a signature is longer than the limits
+    // for people's own Sieve scripts; one past the limit is told so
+    let long_reply = "Grüße aus Kokomo. ".repeat(1500);
+    let mut request = client.build();
+    request
+        .set_vacation_response()
+        .update("singleton")
+        .html_body(Some(format!("<p>{long_reply}</p>")))
+        .text_body(Some(long_reply));
+    request
+        .send_single::<VacationResponseSetResponse>()
+        .await
+        .unwrap()
+        .updated("singleton")
+        .unwrap();
+    let response = account
+        .jmap_method_calls(json!([[
+            "VacationResponse/set",
+            {"update": {"singleton": {"textBody": "x".repeat(70_000)}}},
+            "v"
+        ]]))
+        .await;
+    assert_eq!(
+        response.method_response()["notUpdated"]["singleton"]["type"],
+        "tooLarge",
+        "{:?}",
+        response.method_response()
+    );
+    let mut lmtp = SmtpConnection::connect().await;
+    lmtp.ingest(
+        "carol@remote.org",
+        &["jdoe@example.com"],
+        concat!(
+            "From: carol@remote.org\r\n",
+            "To: jdoe@example.com\r\n",
+            "Subject: Another question\r\n",
+            "\r\n",
+            "Are you there?",
+        ),
+    )
+    .await;
+    lmtp.quit().await;
+    assert_message_delivery(
+        &mut smtp_rx,
+        MockMessage::new("<jdoe@example.com>", ["<carol@remote.org>"], "@Kokomo"),
+    )
+    .await;
+
     // Hearth Mail: a bigger vacation script counts against quota, as a Sieve
     // script's does
     let admin = test.account("admin@example.com");

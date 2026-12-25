@@ -262,6 +262,20 @@ fn script_by_name<'x>(
         .or_else(|| scripts.get(name.to_lowercase().as_str()))
 }
 
+impl Scripting {
+    /// Hearth Mail: the compiler for the script the server writes itself for an
+    /// out-of-office reply. Its text is one string of that script, encoded
+    /// for mail, and the limits for people's own scripts (4,096 bytes a
+    /// string) refused a reply with an ordinary signature.
+    pub fn vacation_compiler(&self) -> Compiler {
+        const MAX_STRING: usize = 1024 * 1024;
+        let mut compiler = self.untrusted_compiler.clone();
+        compiler.set_max_string_size(MAX_STRING);
+        compiler.set_max_script_size(2 * MAX_STRING);
+        compiler
+    }
+}
+
 impl Clone for Scripting {
     fn clone(&self) -> Self {
         Self {

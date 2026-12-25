@@ -34,6 +34,10 @@ use types::{
     id::Id,
 };
 
+/// Hearth Mail: the longest reply, in bytes, for its text and for its HTML
+/// (2,047 before, which a formatted signature passes).
+const MAX_REPLY_LEN: usize = 64 * 1024;
+
 pub trait VacationResponseSet: Sync + Send {
     fn vacation_response_set(
         &self,
@@ -160,13 +164,13 @@ impl VacationResponseSet for Server {
                         vacation.subject = Some(value.into_owned());
                     }
                     (Key::Property(VacationResponseProperty::HtmlBody), Value::Str(value))
-                        if value.len() < 2048 =>
+                        if value.len() <= MAX_REPLY_LEN =>
                     {
                         build_script = true;
                         vacation.html_body = Some(value.into_owned());
                     }
                     (Key::Property(VacationResponseProperty::TextBody), Value::Str(value))
-                        if value.len() < 2048 =>
+                        if value.len() <= MAX_REPLY_LEN =>
                     {
                         build_script = true;
                         vacation.text_body = Some(value.into_owned());
@@ -233,6 +237,22 @@ impl VacationResponseSet for Server {
                                     .with_description("The id property is immutable."),
                             ));
                         }
+                    }
+                    (
+                        Key::Property(
+                            VacationResponseProperty::HtmlBody | VacationResponseProperty::TextBody,
+                        ),
+                        Value::Str(_),
+                    ) => {
+                        return Ok(set_error(
+                            response,
+                            create_id,
+                            SetError::too_large()
+                                .with_property(property.into_owned())
+                                .with_description(format!(
+                                    "The reply is longer than {MAX_REPLY_LEN} bytes."
+                                )),
+                        ));
                     }
                     _ => {
                         return Ok(set_error(
@@ -441,7 +461,7 @@ impl VacationResponseSet for Server {
             script.extend_from_slice(b"}\r\n");
         }
 
-        match self.core.sieve.untrusted_compiler.compile(&script) {
+        match self.core.sieve.vacation_compiler().compile(&script) {
             Ok(compiled_script) => {
                 // Update blob length
                 obj.size = script.len() as u32;

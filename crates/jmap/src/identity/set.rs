@@ -32,6 +32,9 @@ use types::{
 };
 use utils::sanitize_email;
 
+/// Hearth Mail: the longest signature, in bytes (2,047 before).
+const MAX_SIGNATURE_LEN: usize = 64 * 1024;
+
 pub trait IdentitySet: Sync + Send {
     fn identity_set(
         &self,
@@ -276,10 +279,10 @@ fn validate_identity_value(
                     .with_description("Invalid e-mail address.")
             })?;
         }
-        (IdentityProperty::TextSignature, Value::Str(value)) if value.len() < 2048 => {
+        (IdentityProperty::TextSignature, Value::Str(value)) if value.len() <= MAX_SIGNATURE_LEN => {
             identity.text_signature = value.into_owned();
         }
-        (IdentityProperty::HtmlSignature, Value::Str(value)) if value.len() < 2048 => {
+        (IdentityProperty::HtmlSignature, Value::Str(value)) if value.len() <= MAX_SIGNATURE_LEN => {
             identity.html_signature = value.into_owned();
         }
         (IdentityProperty::ReplyTo | IdentityProperty::Bcc, Value::Array(value)) => {
