@@ -186,6 +186,14 @@ server starts on those stores. The gap itself is not fixed.
   second one: Hearth's refusal of the duplicate names the copy (403
   `no-uid-conflict` with its address); a server whose refusal names
   nothing (400) has the copy found by its UID with one calendar-query.
+- The answered event comes to the device with the next Sync of its
+  calendar, under the id the answer named ([MS-ASCMD] 4.17).
+- A 16.1 device names the occurrence of a series it changes or deletes
+  (`InstanceId`): only that one is changed, as an override or an `EXDATE`.
+- When Hearth cannot be reached, FolderSync keeps the cloud folders the
+  device has, and a change it sent is answered with an error so that it
+  sends it again. A change Hearth refuses for good is answered once, and
+  Hearth's copy goes down again.
 - The bridge speaks plain CalDAV and CardDAV.
 
 ### Device state
@@ -204,7 +212,10 @@ lost a response repeats the request and gets the same answer.
 The `ClientId` of each message a device sent (SendMail, SmartReply,
 SmartForward) is kept the same way, for a day after the server accepted
 it. A device that lost the answer sends the message again under the same
-id: it is told it was sent, and it is not sent twice.
+id: it is told it was sent, and it is not sent twice. One that comes
+while the first try is still being sent waits for it, and a device that
+hangs up does not stop a message half-way. An item a device adds to Hearth
+gets the same name there on each try, so it is not made twice either.
 
 A mail folder's state records the item format its messages were sent in
 (`MAIL_ITEM_FORMAT`, crates/activesync/src/commands/sync.rs). When a

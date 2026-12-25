@@ -109,13 +109,12 @@ impl ParseHttp for Server {
                             }
                         }
 
+                        // Hearth Mail: read no more than a request may be; the
+                        // upload limit, or none for UnlimitedUploads, is
+                        // for uploads
                         let bytes = fetch_body(
                             &mut req,
-                            if !access_token.has_permission(Permission::UnlimitedUploads) {
-                                self.core.jmap.upload_max_size
-                            } else {
-                                0
-                            },
+                            self.core.jmap.request_max_size,
                             session.session_id,
                         )
                         .await
@@ -585,8 +584,13 @@ impl ParseHttp for Server {
         }
 
         // Block dangerous URLs
+        // Hearth Mail: HTTP-JMAP-PREAUTH-2: not when the browser says a page on
+        // another site sent it (an <img> pointing at /x.php, say): that would
+        // ban the page's visitors, not a scanner. It still gets the 404
         let path = req.uri().path();
-        if self.is_http_banned_path(path, session.remote_ip).await? {
+        if !is_caused_by_another_site(req.headers())
+            && self.is_http_banned_path(path, session.remote_ip).await?
+        {
             trc::event!(
                 Security(SecurityEvent::ScanBan),
                 SpanId = session.session_id,
@@ -597,6 +601,16 @@ impl ParseHttp for Server {
 
         Err(trc::ResourceEvent::NotFound.into_err())
     }
+}
+
+/// Hearth Mail: HTTP-JMAP-PREAUTH-2: the browser marks the requests a page on
+/// another site, or on another host of this site, made it send. Any client
+/// can claim that too, but it only spares that request the scan ban.
+fn is_caused_by_another_site(headers: &header::HeaderMap) -> bool {
+    headers.get("sec-fetch-site").is_some_and(|value| {
+        let value = value.as_bytes();
+        value.eq_ignore_ascii_case(b"cross-site") || value.eq_ignore_ascii_case(b"same-site")
+    })
 }
 
 // Hearth Mail: one HTTP/1 connection, as every HTTP listener serves it. hyper
@@ -787,7 +801,10 @@ async fn handle_session<T: SessionStream>(inner: Arc<Inner>, session: SessionDat
     .await
         && !http_err.is_timeout()
     {
-        if http_err.is_parse() {
+        // Hearth Mail: a head too large to parse (answered 414 or 431) counts
+        // nothing: a page on any site can make its visitors' browsers send
+        // one, with a long enough URL in an `<img>`
+        if http_err.is_parse() && !http_err.is_parse_too_large() {
             let server = inner.build_server();
             // Hearth Mail: a trusted proxy's address stands for many clients
             if !(server.core.network.http.use_forwarded
@@ -834,6 +851,34 @@ impl SessionManager for HttpSessionManager {
     fn shutdown(&self) -> impl std::future::Future<Output = ()> + Send {
         async {
             let _ = self.inner.ipc.push_tx.send(PushEvent::Stop).await;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // Hearth Mail: HTTP-JMAP-PREAUTH-2
+    #[test]
+    fn requests_another_site_caused_are_told_apart() {
+        for (value, expected) in [
+            (Some("cross-site"), true),
+            (Some("same-site"), true),
+            (Some("Cross-Site"), true),
+            (Some("same-origin"), false),
+            (Some("none"), false),
+            (Some(""), false),
+            (Some("cross-site, none"), false),
+            (None, false),
+        ] {
+            let mut headers = hyper::header::HeaderMap::new();
+            if let Some(value) = value {
+                headers.insert("sec-fetch-site", value.parse().unwrap());
+            }
+            assert_eq!(
+                super::is_caused_by_another_site(&headers),
+                expected,
+                "{value:?}"
+            );
         }
     }
 }

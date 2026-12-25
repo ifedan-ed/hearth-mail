@@ -8,18 +8,24 @@
 
 use crate::{
     system::authentication::validate_password_with_ip,
-    utils::{http::HttpRequest, server::TestServer},
+    utils::{http::HttpRequest, registry::UnwrapRegistryId, server::TestServer},
 };
+use common::ipc::RegistryChange;
 use jmap_client::{
     client::{Client, Credentials},
     mailbox::{self},
 };
-use registry::schema::{
-    prelude::{ObjectType, Property},
-    structs::{Action, Http, Jmap},
+use registry::{
+    schema::{
+        enums::BlockReason,
+        prelude::{ObjectType, Property},
+        structs::{Action, BlockedIp, Http, Jmap},
+    },
+    types::ipmask::IpAddrOrMask,
 };
 use serde_json::json;
-use std::{sync::Arc, time::Duration};
+use std::{net::Ipv4Addr, sync::Arc, time::Duration};
+use store::registry::write::RegistryWrite;
 use types::id::Id;
 
 pub async fn test(test: &mut TestServer) {
@@ -405,4 +411,194 @@ async fn sign_in_status(username: &str, password: &str, ip: &str) -> (u16, Optio
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse().ok());
     (response.status().as_u16(), retry_after)
+}
+
+/// Hearth Mail: HTTP-JMAP-PREAUTH-2. A page on any other site can make its
+/// visitors' browsers fetch a scan-ban path, with `<img src=".../x.php">`
+/// say. The browser marks such a request `Sec-Fetch-Site: cross-site` or
+/// `same-site`: it gets the 404 and its address isn't banned. A request
+/// without the header, as a scanner sends it, is still banned.
+///
+/// Runs alone: `cargo test -p tests scan_ban_tests -- --ignored`.
+#[ignore]
+#[tokio::test(flavor = "multi_thread")]
+pub async fn scan_ban_tests() {
+    let test = crate::utils::server::TestServerBuilder::new("scan_ban_tests")
+        .await
+        .with_default_listeners()
+        .await
+        .build()
+        .await;
+    println!("Running scan ban tests...");
+
+    let localhost: std::net::IpAddr = Ipv4Addr::LOCALHOST.into();
+    let ban = || async {
+        test.server
+            .registry()
+            .primary_key(
+                ObjectType::BlockedIp.into(),
+                Property::Address,
+                IpAddrOrMask::from_ip(localhost).to_index_key(),
+            )
+            .await
+            .unwrap()
+    };
+    assert!(ban().await.is_none(), "not banned before the test");
+
+    // `/x.php` is answered with a redirect to `/x.php/`, which the browser
+    // follows with the same Sec-Fetch-Site
+    for site in ["cross-site", "same-site", "CROSS-SITE"] {
+        for path in ["/x.php", "/wp-admin/setup-config.php"] {
+            let status = get_scan_path(path, Some(site))
+                .await
+                .unwrap_or_else(|err| panic!("{site} {path}: {err}"));
+            assert_eq!(status, 404, "{site} {path}");
+            assert!(
+                ban().await.is_none() && !test.server.is_ip_blocked(localhost),
+                "a {site} request for {path} banned its address"
+            );
+        }
+    }
+
+    // The browser's own navigations and fetches from this origin, and
+    // requests that say nothing, are banned as before
+    for site in [Some("same-origin"), Some("none"), None] {
+        let status = get_scan_path("/x.php", site)
+            .await
+            .unwrap_or_else(|err| panic!("{site:?}: {err}"));
+        assert_eq!(status, 404, "{site:?}");
+        let blocked_id = ban()
+            .await
+            .unwrap_or_else(|| panic!("a {site:?} scan request should ban its address"));
+        let blocked_ip = test
+            .server
+            .registry()
+            .object::<BlockedIp>(blocked_id.id())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(blocked_ip.reason, BlockReason::PortScanning, "{site:?}");
+        assert!(test.server.is_ip_blocked(localhost), "{site:?}");
+        assert!(
+            get_scan_path("/", None).await.is_err(),
+            "{site:?}: the banned address is turned away"
+        );
+
+        // Lift ban
+        test.server
+            .registry()
+            .write(RegistryWrite::delete(blocked_id))
+            .await
+            .unwrap()
+            .unwrap_id(trc::location!());
+        test.server
+            .reload_registry(RegistryChange::Delete(blocked_id))
+            .await
+            .unwrap();
+        assert!(!test.server.is_ip_blocked(localhost), "{site:?}: lifted");
+    }
+
+    if test.is_reset() {
+        test.temp_dir.delete();
+    }
+}
+
+/// Hearth Mail: a request too large to parse, a URI over the server's limit or a
+/// head over its buffer, gets its 414 or 431 and counts nothing toward the
+/// scan ban. A page on any site can make its visitors' browsers send one,
+/// with an `<img src>` URL of 100 KB. Requests that don't parse for any
+/// other reason still count.
+///
+/// Runs alone: `cargo test -p tests parse_error_ban_tests -- --ignored`.
+#[ignore]
+#[tokio::test(flavor = "multi_thread")]
+pub async fn parse_error_ban_tests() {
+    let test = crate::utils::server::TestServerBuilder::new("parse_error_ban_tests")
+        .await
+        .with_default_listeners()
+        .await
+        .build()
+        .await;
+    println!("Running parse error ban tests...");
+    let localhost: std::net::IpAddr = Ipv4Addr::LOCALHOST.into();
+
+    // More than the default scan ban rate, 30 a day
+    let uri_too_long = format!(
+        "GET /{} HTTP/1.1\r\nHost: localhost\r\n\r\n",
+        "a".repeat(70_000)
+    );
+    for n in 0..35 {
+        let status = send_raw(uri_too_long.as_bytes())
+            .await
+            .unwrap_or_else(|| panic!("URI too long #{n}: turned away"));
+        assert_eq!(status, Some(414), "URI too long #{n}");
+        assert!(
+            !test.server.is_ip_blocked(localhost),
+            "URI too long #{n} banned its address"
+        );
+    }
+    let head_too_large = format!(
+        "GET / HTTP/1.1\r\nHost: localhost\r\nX-Padding: {}\r\n\r\n",
+        "a".repeat(500_000)
+    );
+    for n in 0..5 {
+        // The server may close before it read everything, so the 431 can
+        // be lost; the address must not be banned either way
+        send_raw(head_too_large.as_bytes())
+            .await
+            .unwrap_or_else(|| panic!("head too large #{n}: turned away"));
+        assert!(
+            !test.server.is_ip_blocked(localhost),
+            "head too large #{n} banned its address"
+        );
+    }
+
+    // A head that isn't HTTP still counts
+    let mut banned = false;
+    for _ in 0..35 {
+        if send_raw(b"\x01\x02 not http\r\n\r\n").await.is_none()
+            || test.server.is_ip_blocked(localhost)
+        {
+            banned = true;
+            break;
+        }
+    }
+    assert!(banned, "malformed requests no longer count toward the ban");
+
+    if test.is_reset() {
+        test.temp_dir.delete();
+    }
+}
+
+/// Sends `request` on a new TLS connection to the HTTP listener: None when
+/// the connection was turned away, else the response status if one came
+async fn send_raw(request: &[u8]) -> Option<Option<u16>> {
+    use tokio::io::AsyncWriteExt;
+    let mut stream = crate::utils::http::raw_https_connect().await.ok()?;
+    let _ = stream.write_all(request).await;
+    let _ = stream.flush().await;
+    Some(crate::utils::http::read_http_status(&mut stream, Duration::from_secs(5)).await)
+}
+
+/// GETs `path` on a new connection, with `Sec-Fetch-Site: site` when given,
+/// following redirects; the final status, or an error when the server
+/// turned the connection away
+async fn get_scan_path(path: &str, site: Option<&str>) -> Result<u16, String> {
+    let mut request = reqwest::Client::builder()
+        .timeout(Duration::from_secs(5))
+        .danger_accept_invalid_certs(true)
+        .pool_max_idle_per_host(0)
+        .build()
+        .unwrap()
+        .get(format!("https://127.0.0.1:8899{path}"));
+    if let Some(site) = site {
+        request = request.header("Sec-Fetch-Site", site);
+    }
+    let response = request.send().await.map_err(|err| err.to_string())?;
+    match response.status().as_u16() {
+        // Hearth Mail: a banned address is turned away when it connects, or with
+        // a 403 on a connection it already had
+        403 => Err("forbidden".to_string()),
+        status => Ok(status),
+    }
 }

@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
 use std::future::Future;
@@ -99,50 +101,36 @@ impl SpamFilterAnalyzeSubject for Server {
             ctx.result.add_tag("SUBJ_ALL_CAPS");
         }
 
+        // Hearth Mail: looked up in sets; each address and link of the Subject used to
+        // be compared with every recipient
+        let rcpt_emails = ctx.output.recipient_emails();
+        let rcpt_domains = ctx.output.recipient_domains();
+
         for token in &ctx.output.subject_tokens {
             match token {
                 TokenType::Url(url) => {
                     // Subject contains URL
                     ctx.result.add_tag("URL_IN_SUBJECT");
 
-                    if let Some(url_parsed) = &url.url_parsed {
-                        let host = url_parsed.host.sld_or_default();
-                        for rcpt in ctx.output.all_recipients() {
-                            if rcpt.email.domain_part.sld_or_default() == host {
-                                ctx.result.add_tag("RCPT_DOMAIN_IN_SUBJECT");
-                                break;
-                            }
-                        }
+                    if let Some(url_parsed) = &url.url_parsed
+                        && rcpt_domains.contains(url_parsed.host.sld_or_default())
+                    {
+                        ctx.result.add_tag("RCPT_DOMAIN_IN_SUBJECT");
                     }
                 }
                 TokenType::UrlNoScheme(url) => {
-                    if let Some(url_parsed) = &url.url_parsed {
-                        let host = url_parsed.host.sld_or_default();
-                        for rcpt in ctx.output.all_recipients() {
-                            if rcpt.email.domain_part.sld_or_default() == host {
-                                ctx.result.add_tag("RCPT_DOMAIN_IN_SUBJECT");
-                                break;
-                            }
-                        }
+                    if let Some(url_parsed) = &url.url_parsed
+                        && rcpt_domains.contains(url_parsed.host.sld_or_default())
+                    {
+                        ctx.result.add_tag("RCPT_DOMAIN_IN_SUBJECT");
                     }
                 }
                 TokenType::Email(email) => {
                     // Subject contains recipient
-                    if ctx.output.env_to_orig_addr.contains(email)
-                        || ctx.output.all_recipients().any(|r| &r.email == email)
-                    {
+                    if ctx.output.env_to_orig_addr.contains(email) || rcpt_emails.contains(email) {
                         ctx.result.add_tag("RCPT_IN_SUBJECT");
-                    } else {
-                        let host = email.domain_part.sld_or_default();
-                        for rcpt in ctx.output.all_recipients() {
-                            if &rcpt.email == email {
-                                ctx.result.add_tag("RCPT_IN_SUBJECT");
-                                break;
-                            } else if rcpt.email.domain_part.sld_or_default() == host {
-                                ctx.result.add_tag("RCPT_DOMAIN_IN_SUBJECT");
-                                break;
-                            }
-                        }
+                    } else if rcpt_domains.contains(email.domain_part.sld_or_default()) {
+                        ctx.result.add_tag("RCPT_DOMAIN_IN_SUBJECT");
                     }
                 }
                 _ => {}

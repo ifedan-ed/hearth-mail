@@ -106,6 +106,13 @@ impl<'x> Iterator for TypesTokenizer<'x> {
 // Hearth Mail: "[ffff:ffff:ffff:ffff:ffff:ffff:255.255.255.255]"
 const IPV6_LITERAL_MAX_LEN: usize = 47;
 
+// Hearth Mail: how far, in bytes, the end of a link is looked for. Every token up to
+// it is kept meanwhile, some forty bytes for a dash or a dot, so a run of them
+// took gigabytes.
+const URL_AUTHORITY_MAX_LEN: usize = 1_024;
+const URL_MAX_LEN: usize = 65_536;
+const HOSTNAME_MAX_LEN: usize = 255;
+
 impl<'x> TypesTokenizer<'x> {
     pub fn new(text: &'x str) -> Self {
         Self {
@@ -259,7 +266,12 @@ impl<'x> TypesTokenizer<'x> {
         if has_scheme {
             let restore_pos = self.peek_pos;
             let mut has_user_info = false;
+            let mut user_info_start = usize::MAX;
             while let Some(token) = self.peek() {
+                user_info_start = user_info_start.min(token.from);
+                if token.to - user_info_start > URL_AUTHORITY_MAX_LEN {
+                    break;
+                }
                 match token.word {
                     TokenType::Punctuation('@') => {
                         has_user_info = true;
@@ -294,8 +306,13 @@ impl<'x> TypesTokenizer<'x> {
             let mut is_ipv6 = false;
 
             let mut last_label_is_tld = false;
+            let mut authority_start = usize::MAX;
 
             while let Some(token) = self.peek() {
+                authority_start = authority_start.min(token.from);
+                if token.to - authority_start > URL_AUTHORITY_MAX_LEN {
+                    break;
+                }
                 match token.word {
                     TokenType::Alphabetic(text) | TokenType::Alphanumeric(text) => {
                         last_label_is_tld = text.len() >= 2
@@ -397,6 +414,9 @@ impl<'x> TypesTokenizer<'x> {
             let mut c_count = 0;
             let mut seen_quote = false;
             while let Some(token) = self.peek() {
+                if token.to - start_pos > URL_MAX_LEN {
+                    break;
+                }
                 match token.word {
                     TokenType::Alphabetic(_)
                     | TokenType::Alphanumeric(_)
@@ -522,6 +542,9 @@ impl<'x> TypesTokenizer<'x> {
                     continue;
                 }
                 TokenType::Punctuation('-') if last_ch == 0 || last_ch == b'-' => {
+                    if token.to - start_pos > HOSTNAME_MAX_LEN {
+                        break;
+                    }
                     last_ch = b'-';
                     continue;
                 }
@@ -564,7 +587,7 @@ impl<'x> TypesTokenizer<'x> {
             end_pos = token.to;
             restore_pos = self.peek_pos;
 
-            if end_pos - start_pos > 255 {
+            if end_pos - start_pos > HOSTNAME_MAX_LEN {
                 return None;
             }
         }
@@ -740,7 +763,7 @@ impl<T, E, U, I> TokenType<T, E, U, I> {
 #[cfg(test)]
 mod test {
 
-    use super::{TokenType, TypesTokenizer};
+    use super::{HOSTNAME_MAX_LEN, TokenType, TypesTokenizer, URL_AUTHORITY_MAX_LEN, URL_MAX_LEN};
 
     #[test]
     fn type_tokenizer() {
@@ -2881,6 +2904,36 @@ mod test {
                 print!("TokenType::{:?}", item);
             }
             println!("]),");*/
+        }
+    }
+
+    // Hearth Mail: a link or a name that never ends used to have everything after it
+    // kept, forty times its size in memory
+    #[test]
+    fn unended_links_are_not_kept() {
+        for (prefix, run, limit) in [
+            ("http://", "-", URL_AUTHORITY_MAX_LEN),
+            ("http://a", ":", URL_AUTHORITY_MAX_LEN),
+            ("a@b", "-", HOSTNAME_MAX_LEN),
+            ("a.com", "-", HOSTNAME_MAX_LEN),
+            ("http://a.com/", "=", URL_MAX_LEN),
+        ] {
+            let text = format!("{prefix}{}", run.repeat(1_000_000));
+            let mut tokenizer = TypesTokenizer::new(&text);
+            assert!(tokenizer.next().is_some());
+            let kept = tokenizer.tokens.len();
+            assert!(kept <= limit + 10, "{prefix}{run}: {kept} tokens kept");
+        }
+
+        // The longest name, and a long link, still parse
+        let host = format!("{}com", "abcdefg.".repeat(31));
+        let url = format!("https://{host}/{}", "path/".repeat(1_000));
+        for (text, expected) in [
+            (host.as_str(), TokenType::UrlNoScheme(host.as_str())),
+            (url.as_str(), TokenType::Url(url.as_str())),
+        ] {
+            let mut tokenizer = TypesTokenizer::new(text);
+            assert_eq!(tokenizer.next().map(|t| t.word), Some(expected));
         }
     }
 

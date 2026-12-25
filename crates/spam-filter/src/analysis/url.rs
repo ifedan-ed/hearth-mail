@@ -46,6 +46,10 @@ const MAX_HOMOGRAPH_LOOKUPS: usize = 10;
 // redirectors; their DNSBL checks stay within the DNSBL limits.
 const MAX_LINK_DOMAIN_LOOKUPS: usize = 50;
 
+// Hearth Mail: the most distinct links looked at in one message, and as many of the
+// names that only look like links
+const MAX_LINKS: usize = 10_000;
+
 // Hearth Mail: how many of those trust lookups run at once
 const LINK_DOMAIN_LOOKUP_CONCURRENCY: usize = 8;
 
@@ -178,10 +182,11 @@ impl SpamFilterAnalyzeUrl for Server {
                 );
             }
         }
+        let rcpt_domains = ctx.output.recipient_domains();
         for (part_id, part) in ctx.output.text_parts.iter().enumerate() {
             let part_id = part_id as u32;
-            let is_body = ctx.input.message.text_body.contains(&part_id)
-                || ctx.input.message.html_body.contains(&part_id);
+            let is_body =
+                ctx.output.text_ids.contains(&part_id) || ctx.output.html_ids.contains(&part_id);
             let text_location = if is_body {
                 Location::BodyText
             } else {
@@ -226,16 +231,10 @@ impl SpamFilterAnalyzeUrl for Server {
                     TokenType::Url(url) | TokenType::UrlNoScheme(url) => {
                         if !ctx.input.is_train
                             && is_body
-                            && !ctx.result.has_tag("RCPT_DOMAIN_IN_BODY")
                             && let Some(url_parsed) = &url.url_parsed
+                            && rcpt_domains.contains(url_parsed.host.sld_or_default())
                         {
-                            let host = url_parsed.host.sld_or_default();
-                            for rcpt in ctx.output.all_recipients() {
-                                if rcpt.email.domain_part.sld_or_default() == host {
-                                    ctx.result.add_tag("RCPT_DOMAIN_IN_BODY");
-                                    break;
-                                }
-                            }
+                            ctx.result.add_tag("RCPT_DOMAIN_IN_BODY");
                         }
 
                         collect_url(&mut urls, &mut inferred_urls, url.to_owned(), text_location);
@@ -260,6 +259,8 @@ impl SpamFilterAnalyzeUrl for Server {
                 }
             }
         }
+
+        drop(rcpt_domains);
 
         urls.extend(inferred_urls);
 
@@ -532,10 +533,13 @@ fn collect_url(
     url: UrlParts<'static>,
     location: Location,
 ) {
-    if url.is_explicit_link() {
-        urls.insert(ElementLocation::new(url, location));
+    let urls = if url.is_explicit_link() {
+        urls
     } else {
-        inferred_urls.insert(ElementLocation::new(url, location));
+        inferred_urls
+    };
+    if urls.len() < MAX_LINKS {
+        urls.insert(ElementLocation::new(url, location));
     }
 }
 
