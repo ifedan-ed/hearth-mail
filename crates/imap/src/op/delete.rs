@@ -62,6 +62,13 @@ impl<T: SessionStream> SessionData<T> {
         // Validate mailbox
         let (account_id, mailbox_id) =
             if let Some(mailbox) = self.get_mailbox_by_name(&arguments.mailbox_name) {
+                // Hearth Mail: a default folder's name stands for the folder
+                // with that role, wherever it is now; what is deleted, with
+                // its mail, is only ever the folder that has the name
+                let mailbox = self
+                    .get_mailbox_by_own_name(&mailbox, &arguments.mailbox_name)
+                    .await
+                    .imap_ctx(&arguments.tag, trc::location!())?;
                 (mailbox.account_id, mailbox.mailbox_id)
             } else {
                 return Err(trc::ImapEvent::Error

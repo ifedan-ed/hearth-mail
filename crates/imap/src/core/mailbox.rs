@@ -386,6 +386,44 @@ impl<T: SessionStream> SessionData<T> {
         None
     }
 
+    /// Hearth Mail: the mailbox whose own path is `mailbox_name`, where
+    /// `found` is what `get_mailbox_by_name` gave for it (and gives again
+    /// when no other has it).
+    pub async fn get_mailbox_by_own_name(
+        &self,
+        found: &MailboxId,
+        mailbox_name: &str,
+    ) -> trc::Result<MailboxId> {
+        let path = match self
+            .mailboxes
+            .lock()
+            .iter()
+            .find(|account| account.account_id == found.account_id)
+            .and_then(|account| account.prefix.clone())
+        {
+            Some(prefix) => mailbox_name
+                .strip_prefix(prefix.as_str())
+                .and_then(|path| path.strip_prefix('/'))
+                .unwrap_or(mailbox_name)
+                .to_string(),
+            None => mailbox_name.to_string(),
+        };
+        let cache = self
+            .server
+            .get_cached_messages(found.account_id)
+            .await
+            .caused_by(trc::location!())?;
+        Ok(MailboxId {
+            account_id: found.account_id,
+            mailbox_id: cache
+                .mailboxes
+                .items
+                .iter()
+                .find(|mailbox| mailbox.path == path)
+                .map_or(found.mailbox_id, |mailbox| mailbox.document_id),
+        })
+    }
+
     pub fn get_mailbox_by_id(&self, account_id: u32, mailbox_id: u32) -> Option<MailboxId> {
         for account in self.mailboxes.lock().iter() {
             if account.account_id == account_id

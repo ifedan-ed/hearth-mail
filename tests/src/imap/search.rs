@@ -36,6 +36,21 @@ pub async fn test(imap: &mut ImapConnection, imap_check: &mut ImapConnection, te
         .await
         .assert_equals("* SEARCH 1 2 3 4 5 6 7 8 9 10");
 
+    // Hearth Mail: \Recent is not kept: nothing is new, everything is old
+    for (query, found) in [
+        ("RECENT", "* SEARCH"),
+        ("NEW", "* SEARCH"),
+        ("OLD", "* SEARCH 1 2 3 4 5 6 7 8 9 10"),
+        ("NOT RECENT", "* SEARCH 1 2 3 4 5 6 7 8 9 10"),
+    ] {
+        imap_check.send(&format!("UID SEARCH {query}")).await;
+        let lines = imap_check.assert_read(Type::Tagged, ResponseType::Ok).await;
+        assert!(
+            lines.iter().any(|line| line.trim_end() == found),
+            "{query}: {lines:?}"
+        );
+    }
+
     // Filters
     imap_check
         .send("UID SEARCH OR FROM nathaniel SUBJECT argentina")

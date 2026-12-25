@@ -53,6 +53,26 @@ pub async fn test(imap: &mut ImapConnection, imap_check: &mut ImapConnection) {
         .assert_contains("COPYUID")
         .assert_contains("1:4");
 
+    // Hearth Mail: the copies keep the order of the messages, so the UIDs in
+    // COPYUID name each message's own copy
+    let sizes = |lines: Vec<String>| {
+        lines
+            .iter()
+            .filter_map(|line| line.split_once("RFC822.SIZE ")?.1.split([' ', ')']).next())
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    };
+    imap_check.send("FETCH 1,3,5,7 (RFC822.SIZE)").await;
+    let originals = sizes(imap_check.assert_read(Type::Tagged, ResponseType::Ok).await);
+    imap_check.send("EXAMINE \"Scamorza Affumicata\"").await;
+    imap_check.assert_read(Type::Tagged, ResponseType::Ok).await;
+    imap_check.send("FETCH 1:4 (RFC822.SIZE)").await;
+    let copies = sizes(imap_check.assert_read(Type::Tagged, ResponseType::Ok).await);
+    assert_eq!(originals.len(), 4);
+    assert_eq!(copies, originals);
+    imap_check.send("SELECT INBOX").await;
+    imap_check.assert_read(Type::Tagged, ResponseType::Ok).await;
+
     // Check status
     imap_check
         .send("STATUS \"Scamorza Affumicata\" (UIDNEXT MESSAGES UNSEEN SIZE RECENT)")

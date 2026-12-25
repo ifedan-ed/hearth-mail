@@ -444,24 +444,15 @@ impl<T: SessionStream> SessionData<T> {
                         cache.without_keyword(&Keyword::Seen).map(|m| m.document_id),
                     )));
                 }
-                Filter::Recent => {
-                    //filters.push(SearchFilter::is_in_set(self.get_recent(&mailbox.id)));
-                }
-                Filter::New => {
-                    /*filters.push(SearchFilter::And);
-                    filters.push(SearchFilter::is_in_set(self.get_recent(&mailbox.id)));
-                    filters.push(SearchFilter::Not);
-                    filters.push(SearchFilter::is_in_bitmap(
-                        EmailSearchField::Keywords,
-                        Keyword::Seen,
-                    ));
-                    filters.push(SearchFilter::End);
-                    filters.push(SearchFilter::End);*/
+                // Hearth Mail: \Recent is not kept: SELECT says 0 RECENT and no
+                // message has the flag. So nothing is recent or new, and
+                // everything is old; leaving these out of the query gave a
+                // program that asks for new mail the whole mailbox each time
+                Filter::Recent | Filter::New => {
+                    filters.push(SearchFilter::is_in_set(RoaringBitmap::new()));
                 }
                 Filter::Old => {
-                    /*filters.push(SearchFilter::Not);
-                    filters.push(SearchFilter::is_in_set(self.get_recent(&mailbox.id)));
-                    filters.push(SearchFilter::End);*/
+                    filters.push(SearchFilter::is_in_set(message_ids.clone()));
                 }
                 Filter::Older(secs) => {
                     let date = now().saturating_sub(secs as u64);
@@ -600,6 +591,9 @@ impl<T: SessionStream> SessionData<T> {
                                 ));
                             }
                         }
+                    } else {
+                        // Hearth Mail: no message has a header without a name
+                        filters.push(SearchFilter::is_in_set(RoaringBitmap::new()));
                     }
                 }
                 Filter::Subject(text) => {
