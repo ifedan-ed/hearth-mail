@@ -257,9 +257,7 @@ impl Ctx<'_> {
 
     /// One `Email/set`: the messages it refused, and whether each is gone.
     async fn set_emails(&self, args: Value) -> Result<Vec<(String, bool)>> {
-        let answers = self
-            .jmap(vec![Call::new("Email/set", "s", args)])
-            .await?;
+        let answers = self.jmap(vec![Call::new("Email/set", "s", args)]).await?;
         let set = answers.get("s")?;
         Ok(["notUpdated", "notDestroyed"]
             .into_iter()

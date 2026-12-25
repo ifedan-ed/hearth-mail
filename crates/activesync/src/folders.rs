@@ -164,7 +164,11 @@ pub async fn folder_sync(ctx: &Ctx<'_>, request: Element) -> Result<Reply> {
     };
     // At key 0 the device starts afresh; what it had before still says
     // which cloud folders there are if the cloud is away just now.
-    let last = if key == "0" { &device.hierarchy.folders } else { &known };
+    let last = if key == "0" {
+        &device.hierarchy.folders
+    } else {
+        &known
+    };
     let now = current(ctx, last).await?;
     let changes = diff(&known, &now);
     let sent_key: u32 = key.parse().unwrap_or(0);
@@ -274,12 +278,7 @@ fn checked_device(device: &Device, key: Option<&str>) -> Option<u32> {
 }
 
 /// The device's own change of folder `id` in its list, under the next key.
-fn own_change(
-    hierarchy: &mut Hierarchy,
-    from: u32,
-    id: &str,
-    entry: Option<FolderEntry>,
-) -> u32 {
+fn own_change(hierarchy: &mut Hierarchy, from: u32, id: &str, entry: Option<FolderEntry>) -> u32 {
     let next = from.wrapping_add(1).max(1);
     let old = hierarchy.folders.clone();
     match entry {

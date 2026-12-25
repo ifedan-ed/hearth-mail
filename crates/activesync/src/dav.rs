@@ -488,8 +488,7 @@ pub async fn sync_folder(
                     command,
                 )
             });
-            if let Some(response) =
-                apply(
+            if let Some(response) = apply(
                 ctx.session.session_id,
                 client,
                 class,
@@ -563,7 +562,12 @@ pub async fn sync_folder(
             };
             let etag = resource.etag.clone().unwrap_or_default();
             let (tag, id) = match folder.id_of(&href).cloned() {
-                Some(id) if folder.have.get(&id).is_some_and(|(_, etag)| etag.is_empty()) => {
+                Some(id)
+                    if folder
+                        .have
+                        .get(&id)
+                        .is_some_and(|(_, etag)| etag.is_empty()) =>
+                {
                     (sync::ADD, id)
                 }
                 Some(id) => (sync::CHANGE, id),
@@ -763,7 +767,12 @@ async fn apply(
                 folder.queue_resend(&server_id);
                 return Ok(Some(failed(sync::CHANGE, &server_id, status::CONFLICT)));
             }
-            let omitted = omitted(class, conv.version.is_16(), folder.supported.is_some(), &supported);
+            let omitted = omitted(
+                class,
+                conv.version.is_16(),
+                folder.supported.is_some(),
+                &supported,
+            );
             let text = match (class, command.child_str(base::INSTANCE_ID)) {
                 // One occurrence of a series (16.1), never the whole of it
                 (Class::Calendar, Some(instance)) => {
