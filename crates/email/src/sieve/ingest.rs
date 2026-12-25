@@ -172,6 +172,11 @@ impl SieveScriptIngest for Server {
             imap_uids: Vec::new(),
         };
         let mut checked_ids: AHashMap<SeenIdHash, bool> = AHashMap::new();
+        // Hearth Mail: remembered once the message is dealt with. Remembered at
+        // once, a message that couldn't be filed yet (a full mailbox) was a
+        // duplicate of itself at the next try, and a script that discards
+        // duplicates dropped it (RFC 7352, 3.2).
+        let mut seen_ids: Vec<(Vec<u8>, u64)> = Vec::new();
 
         while let Some(event) = instance.run(input) {
             match event {
@@ -273,10 +278,7 @@ impl SieveScriptIngest for Server {
                                 .caused_by(trc::location!())?;
 
                             if !exists || last {
-                                self.in_memory_store()
-                                    .key_set(KeyValue::new(id_hash.key(), vec![]).expires(expiry))
-                                    .await
-                                    .caused_by(trc::location!())?;
+                                seen_ids.push((id_hash.key(), expiry));
                             }
 
                             checked_ids.insert(id_hash, exists);
@@ -602,6 +604,22 @@ impl SieveScriptIngest for Server {
                     Err(err) => {
                         last_temp_error = err.into();
                     }
+                }
+            }
+        }
+
+        let is_done = reject_reason.is_some() || has_delivered || last_temp_error.is_none();
+        if is_done {
+            for (key, expiry) in seen_ids {
+                if let Err(err) = self
+                    .in_memory_store()
+                    .key_set(KeyValue::new(key, vec![]).expires(expiry))
+                    .await
+                {
+                    trc::error!(
+                        err.span_id(session_id)
+                            .details("Failed to remember a message id for a Sieve script.")
+                    );
                 }
             }
         }
