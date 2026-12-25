@@ -250,6 +250,55 @@ Sent from my iPhone</Mime>
 </SendMail>
 <<< 200 empty
 
+# One the server won't take (the address is none): the phone is told, and
+# Sent holds the message above only, not a copy of what never went out.
+>>> SendMail
+? X-MS-PolicyKey: $policy
+<SendMail xmlns="ComposeMail:">
+<ClientId>iphone-2</ClientId>
+<SaveInSentItems/>
+<Mime>From: Ann Archer &lt;ann@example.com&gt;
+To: Nobody &lt;nobody@&gt;
+Subject: Never sent
+Message-ID: &lt;never-sent@example.com&gt;
+Date: Mon, 23 Nov 2026 11:01:00 +0000
+Content-Type: text/plain; charset=utf-8
+
+Sent from my iPhone</Mime>
+</SendMail>
+<<< 200
+<SendMail xmlns="ComposeMail:"><Status>120</Status></SendMail>
+
+>>> Sync
+? X-MS-PolicyKey: $policy
+<Sync xmlns="AirSync:">
+  <Collections>
+    <Collection>
+      <SyncKey>0</SyncKey>
+      <CollectionId>$sent</CollectionId>
+    </Collection>
+  </Collections>
+</Sync>
+<<< 200
+<Sync xmlns="AirSync:">
+  <Collections><Collection><SyncKey>1</SyncKey><Status>1</Status></Collection></Collections>
+</Sync>
+
+>>> GetItemEstimate
+? X-MS-PolicyKey: $policy
+<GetItemEstimate xmlns="GetItemEstimate:" xmlns:airsync="AirSync:">
+  <Collections>
+    <Collection>
+      <airsync:SyncKey>1</airsync:SyncKey>
+      <CollectionId>$sent</CollectionId>
+    </Collection>
+  </Collections>
+</GetItemEstimate>
+<<< 200
+<GetItemEstimate xmlns="GetItemEstimate:">
+  <Response><Status>1</Status><Collection><Estimate>1</Estimate></Collection></Response>
+</GetItemEstimate>
+
 >>> Settings
 ? X-MS-PolicyKey: $policy
 <Settings xmlns="Settings:">
