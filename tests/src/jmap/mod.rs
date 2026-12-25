@@ -180,6 +180,7 @@ pub async fn jmap_tests() {
     principal::directory_off::test(&test).await;
 
     mail::get::test(&test).await;
+    mail::import::test(&test).await;
     mail::set::test(&test).await;
     mail::parse::test(&test).await;
     mail::query::test(&test).await;
@@ -197,6 +198,7 @@ pub async fn jmap_tests() {
 
     core::event_source::test(&test).await;
     core::websocket::test(&test).await;
+    core::request_limits::test(&test).await;
     core::push_subscription::test(&test).await;
     core::blob::test(&test).await;
 

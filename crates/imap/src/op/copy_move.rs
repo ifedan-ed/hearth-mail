@@ -130,7 +130,8 @@ impl<T: SessionStream> SessionData<T> {
         message_limit: u32,
         op_start: Instant,
     ) -> trc::Result<()> {
-        self.synchronize_messages(&src_mailbox)
+        // Hearth Mail: new messages are announced before the reply
+        self.announce_new_messages(&src_mailbox)
             .await
             .imap_ctx(&arguments.tag, trc::location!())?;
 
@@ -185,6 +186,28 @@ impl<T: SessionStream> SessionData<T> {
                 .details(concat!(
                     "You do not have the required permissions to ",
                     "remove messages from the source mailbox."
+                ))
+                .code(ResponseCode::NoPerm)
+                .id(arguments.tag));
+        }
+
+        // Hearth Mail: AL-6: a delegate below full may move mail within the
+        // account it was delegated, never out of it, which deletes it there,
+        // as EXPUNGE, CLOSE and JMAP refuse
+        if is_move
+            && src_mailbox.id.account_id != dest_mailbox.account_id
+            && self
+                .refresh_access_token()
+                .await
+                .imap_ctx(&arguments.tag, trc::location!())?
+                .delegation(src_mailbox.id.account_id)
+                .is_some_and(|delegation| !delegation.access.may_destroy())
+        {
+            return Err(trc::ImapEvent::Error
+                .into_err()
+                .details(concat!(
+                    "A delegate at this level can move mail within the account, ",
+                    "but not out of it."
                 ))
                 .code(ResponseCode::NoPerm)
                 .id(arguments.tag));
@@ -662,13 +685,14 @@ impl<T: SessionStream> SessionData<T> {
                 did_move = true;
             }
 
-            // Broadcast changes on destination account
+            // Broadcast changes on destination account. Hearth Mail: no
+            // EmailDelivery, also when the destination is another account:
+            // a copy or move is not mail that arrives (RFC 8621, section 1.5)
             if let Some(change_id) = dest_change_id {
                 self.server
                     .broadcast_push_notification(PushNotification::StateChange(
                         StateChange::new(dest_account_id)
                             .with_change_id(change_id)
-                            .with_change(DataType::EmailDelivery)
                             .with_change(DataType::Email)
                             .with_change(DataType::Thread)
                             .with_change(DataType::Mailbox),

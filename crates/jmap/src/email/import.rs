@@ -29,6 +29,7 @@ use mail_parser::{HeaderName, MessageParser};
 use std::future::Future;
 use types::{
     acl::Acl,
+    blob_hash::BlobHash,
     id::Id,
     keyword::Keyword,
     type_state::{DataType, StateChange},
@@ -161,6 +162,13 @@ impl EmailImport for Server {
                 }
             };
 
+            // Hearth Mail: the stored blob is used again only when it is what
+            // was read. For a delivered message it lacks the headers added
+            // on delivery, and for an attached message it is the message
+            // around it: positions worked out from the one cut off the text
+            // and attachments of the other.
+            let is_stored_blob = BlobHash::generate(&raw_message) == blob_id.hash;
+
             // Import message
             let parsed = MessageParser::new().parse(&raw_message);
             let is_valid_message = parsed.as_ref().is_some_and(|message| {
@@ -181,7 +189,7 @@ impl EmailImport for Server {
                 .email_ingest(IngestEmail {
                     raw_message: &raw_message,
                     message: parsed,
-                    blob_hash: Some(&blob_id.hash),
+                    blob_hash: is_stored_blob.then_some(&blob_id.hash),
                     access_token: import_access_token.as_ref().unwrap_or(access_token),
                     source: IngestSource::Jmap {
                         train_classifier: email
@@ -228,12 +236,12 @@ impl EmailImport for Server {
             }
         }
 
-        // Update state
+        // Update state. Hearth Mail: no EmailDelivery, which is for mail that
+        // arrives, not mail a client adds (RFC 8621, section 1.5).
         if let Some(change_id) = last_change_id {
             self.broadcast_push_notification(PushNotification::StateChange(
                 StateChange::new(account_id)
                     .with_change_id(change_id)
-                    .with_change(DataType::EmailDelivery)
                     .with_change(DataType::Email)
                     .with_change(DataType::Mailbox)
                     .with_change(DataType::Thread),

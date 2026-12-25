@@ -30,7 +30,7 @@ pub mod mail;
 pub mod state;
 
 use activesync_proto::{
-    request::{RequestLine, Version},
+    request::{Command, RequestLine, Version},
     wbxml::{self, Element},
 };
 use common::{Server, auth::AccessToken, network::limiter::InFlight};
@@ -222,7 +222,43 @@ pub async fn handle(
         basic,
         slot: Mutex::new(slot),
     };
-    let reply = commands::dispatch(&ctx, body).await;
+    // A device that hangs up (or a proxy that does for it) ends its request
+    // here at once. A message on its way must not stop between its copy in
+    // Sent, its sending and the note that it went: it runs on a task of its
+    // own, to the end.
+    let reply = if matches!(
+        command,
+        Command::SendMail | Command::SmartReply | Command::SmartForward
+    ) {
+        let Ctx {
+            line,
+            version,
+            user_agent,
+            policy_key,
+            basic,
+            slot,
+            ..
+        } = ctx;
+        let (server, token, session) = (server.clone(), token.clone(), session.clone());
+        tokio::spawn(async move {
+            let ctx = Ctx {
+                server: &server,
+                token: &token,
+                session: &session,
+                line,
+                version,
+                user_agent,
+                policy_key,
+                basic,
+                slot,
+            };
+            commands::dispatch(&ctx, body).await
+        })
+        .await
+        .unwrap_or_else(|err| Err(Error::Internal(err.to_string())))
+    } else {
+        commands::dispatch(&ctx, body).await
+    };
     Ok(match reply {
         Ok(Reply::Wbxml(element)) => base_response(StatusCode::OK)
             .with_content_type(WBXML)

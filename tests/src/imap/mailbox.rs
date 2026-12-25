@@ -77,6 +77,32 @@ pub async fn test(
     imap.send("CREATE \"Second trash\" (USE (\\Trash))").await;
     imap.assert_read(Type::Tagged, ResponseType::No).await;
 
+    // Hearth Mail: a name with no separator is held to the length limit (255
+    // bytes by default) too, whether it is quoted or sent as a literal, on
+    // CREATE and on RENAME
+    imap.send(&format!("CREATE \"{}\"", "n".repeat(256))).await;
+    imap.assert_read(Type::Tagged, ResponseType::No)
+        .await
+        .assert_contains("too long");
+    imap.send(&format!("CREATE {{100000+}}\r\n{}", "n".repeat(100_000)))
+        .await;
+    imap.assert_read(Type::Tagged, ResponseType::No)
+        .await
+        .assert_contains("too long");
+    imap.send(&format!("CREATE \"{}\"", "n".repeat(255))).await;
+    imap.assert_read(Type::Tagged, ResponseType::Ok).await;
+    imap.send(&format!(
+        "RENAME \"{}\" \"{}\"",
+        "n".repeat(255),
+        "m".repeat(256)
+    ))
+    .await;
+    imap.assert_read(Type::Tagged, ResponseType::No)
+        .await
+        .assert_contains("too long");
+    imap.send(&format!("DELETE \"{}\"", "n".repeat(255))).await;
+    imap.assert_read(Type::Tagged, ResponseType::Ok).await;
+
     // Every command in a pipelined batch is answered, even after a failure
     imap.send_raw(concat!(
         "_p1 STATUS \"Tofu\" (MESSAGES)\r\n",
@@ -595,4 +621,60 @@ async fn mailboxes_named(test: &TestServer, account_id: u32, path: &str) -> usiz
         .iter()
         .filter(|mailbox| mailbox.path == path)
         .count()
+}
+
+// Hearth Mail: SELECT and EXAMINE close the selected mailbox before they can
+// fail, so after a failed one no mailbox is selected (RFC 9051 6.3.2) and a
+// CLOSE meant for nothing can't expunge the old mailbox.
+pub async fn test_failed_select(imap: &mut ImapConnection) {
+    println!("Running failed SELECT tests...");
+
+    imap.send_ok("CREATE Gruyere").await;
+    imap.append(
+        "Gruyere",
+        "From: test@domain.com\nSubject: Kept\n\nTest message\n",
+    )
+    .await;
+
+    // A mailbox that does not exist
+    imap.send_ok("SELECT Gruyere").await;
+    imap.send_ok("STORE 1 +FLAGS (\\Deleted)").await;
+    imap.send("SELECT \"Gruyere Missing\"").await;
+    imap.assert_read(Type::Tagged, ResponseType::No)
+        .await
+        .assert_contains("* OK [CLOSED]")
+        .assert_response_code("NONEXISTENT");
+    imap.send("CLOSE").await;
+    imap.assert_read(Type::Tagged, ResponseType::Bad).await;
+    imap.send("STATUS Gruyere (MESSAGES)").await;
+    imap.assert_read(Type::Tagged, ResponseType::Ok)
+        .await
+        .assert_contains("MESSAGES 1");
+
+    // QRESYNC arguments without ENABLE QRESYNC are a protocol error, BAD
+    // (RFC 7162 3.2.5), and still leave no mailbox selected
+    imap.send_ok("EXAMINE Gruyere").await;
+    imap.send("EXAMINE Gruyere (QRESYNC (1 1))").await;
+    imap.assert_read(Type::Tagged, ResponseType::Bad)
+        .await
+        .assert_contains("* OK [CLOSED]")
+        .assert_contains("QRESYNC is not enabled.");
+    imap.send("FETCH 1 (FLAGS)").await;
+    imap.assert_read(Type::Tagged, ResponseType::Bad).await;
+    imap.send("SELECT Gruyere (QRESYNC (1 1))").await;
+    imap.assert_read(Type::Tagged, ResponseType::Bad)
+        .await
+        .assert_contains("QRESYNC is not enabled.");
+    imap.send("FETCH 1 (FLAGS)").await;
+    imap.assert_read(Type::Tagged, ResponseType::Bad).await;
+
+    // A SELECT that works reports CLOSED once
+    imap.send_ok("SELECT Gruyere").await;
+    imap.send("SELECT INBOX").await;
+    imap.assert_read(Type::Tagged, ResponseType::Ok)
+        .await
+        .assert_count("[CLOSED]", 1);
+    imap.send_ok("UNSELECT").await;
+
+    imap.send_ok("DELETE Gruyere").await;
 }
