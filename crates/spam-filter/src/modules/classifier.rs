@@ -857,13 +857,7 @@ impl SpamClassifier for Server {
         }
 
         // Tokenize the subject
-        for token in &ctx.output.subject_tokens {
-            tokens.insert_type(
-                &WordStemTokenizer::new(&ctx.output.subject_thread_lc),
-                token,
-                false,
-            );
-        }
+        tokens.insert_subject(&ctx.output.subject_thread_lc, &ctx.output.subject_tokens);
 
         // Tokenize the text parts
         let body_idx = ctx
@@ -1061,6 +1055,22 @@ pub enum Token<'x> {
 pub struct Tokens<'x>(pub HashMap<Token<'x>, f32, RandomState>);
 
 impl<'x> Tokens<'x> {
+    // Hearth Mail: the tokenizer finds the Subject's language in the whole text,
+    // once; it used to be made again for each of up to 25,000 words, so a long
+    // Subject took minutes
+    fn insert_subject<T: AsRef<str>, E, U, I>(
+        &mut self,
+        subject: &str,
+        subject_tokens: &[TokenType<T, E, U, I>],
+    ) {
+        if !subject_tokens.is_empty() {
+            let word_tokenizer = WordStemTokenizer::new(subject);
+            for token in subject_tokens {
+                self.insert_type(&word_tokenizer, token, false);
+            }
+        }
+    }
+
     fn insert_text_part(&mut self, part: &'x TextPart<'x>, is_body: bool) {
         match part {
             TextPart::Plain { text_body, tokens } => {
@@ -1516,5 +1526,45 @@ impl CharType {
 impl<'x> Default for Tokens<'x> {
     fn default() -> Self {
         Tokens(HashMap::with_capacity(128))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Token, Tokens};
+    use nlp::tokenizers::types::{TokenType, TypesTokenizer};
+    use std::time::{Duration, Instant};
+
+    fn subject_tokens(subject: &str) -> Tokens<'static> {
+        let words = TypesTokenizer::new(subject)
+            .tokenize_numbers(false)
+            .map(|token| token.word)
+            .take(crate::analysis::init::MAX_TOKENS_PER_PART)
+            .collect::<Vec<TokenType<_, _, _, _>>>();
+        let mut tokens = Tokens::default();
+        tokens.insert_subject(&subject.to_lowercase(), &words);
+        tokens
+    }
+
+    #[test]
+    fn subject_words_are_stemmed_in_its_language() {
+        let tokens = subject_tokens("The quick foxes jumped over the lazy dogs");
+        for word in ["quick", "fox", "jump", "dog"] {
+            assert!(
+                tokens.0.contains_key(&Token::Word { value: word.into() }),
+                "{word} in {tokens:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_long_subject_is_read_in_time_proportional_to_its_length() {
+        let subject = "some words of a long subject ".repeat(10_000);
+        let started = Instant::now();
+        let tokens = subject_tokens(&subject);
+        assert!(tokens.0.contains_key(&Token::Word {
+            value: "subject".into()
+        }));
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 }
