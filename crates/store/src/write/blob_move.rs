@@ -283,12 +283,7 @@ mod tests {
                 store: old,
             }]);
 
-        assert!(
-            moving
-                .get_blob(b"unreadable", 0..usize::MAX)
-                .await
-                .is_err()
-        );
+        assert!(moving.get_blob(b"unreadable", 0..usize::MAX).await.is_err());
         assert_eq!(
             moving.get_blob(b"nowhere", 0..usize::MAX).await.unwrap(),
             None
