@@ -290,28 +290,27 @@ impl<T: AsyncRead + AsyncWrite + Unpin> MilterClient<T> {
                     }
                 }
             }
+        }
 
-            // Write EndOfBody
-            self.write(Command::EndOfBody).await?;
+        // Write EndOfBody. Hearth Mail: also to a filter that asked for no body: it
+        // gives its verdict and its changes at the end of the message only
+        self.write(Command::EndOfBody).await?;
 
-            // Collect responses
-            let mut modifications = Vec::new();
-            loop {
-                match self.read().await? {
-                    Response::Action(action) => {
-                        return Ok((action, modifications));
-                    }
-                    Response::Modification(modification) => {
-                        modifications.push(modification);
-                    }
-                    Response::Progress => (),
-                    unexpected => {
-                        return Err(Error::Unexpected(unexpected));
-                    }
+        // Collect responses
+        let mut modifications = Vec::new();
+        loop {
+            match self.read().await? {
+                Response::Action(action) => {
+                    return Ok((action, modifications));
+                }
+                Response::Modification(modification) => {
+                    modifications.push(modification);
+                }
+                Response::Progress => (),
+                unexpected => {
+                    return Err(Error::Unexpected(unexpected));
                 }
             }
-        } else {
-            Ok((Action::Accept, vec![]))
         }
     }
 
