@@ -98,6 +98,16 @@ preview = ["content"]
 note = ["content"]
 counts = ["metadata"]
 
+[object."hearth-mail:MailForward"]
+file = "hearth_mail_mail_forward.rs"
+default = "none"
+whose = ["holder", "correspondent"]
+where = ["data-store"]
+scope = "tenant"
+retention = "object-life"
+[object."hearth-mail:MailForward".properties]
+to = ["identifier", "contact"]
+
 [object."hearth-mail:MailRule"]
 file = "hearth_mail_mail_rule.rs"
 default = "none"
