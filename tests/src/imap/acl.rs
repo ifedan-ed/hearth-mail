@@ -420,6 +420,32 @@ pub async fn test(
         .await
         .assert_contains("dedup test");
 
+    // Hearth Mail: with the right to share, John passes on what he holds
+    // himself, but gives nobody, himself included, a right he doesn't
+    imap_jane.send("SETACL INBOX jdoe@example.com +a").await;
+    imap_jane.assert_read(Type::Tagged, ResponseType::Ok).await;
+    for (account, rights) in [
+        ("jdoe@example.com", "+te"),
+        ("jdoe@example.com", "lrxtea"),
+        ("foobar@example.com", "+k"),
+    ] {
+        imap_john
+            .send(&format!(
+                "SETACL \"Shared Folders/jane.smith@example.com/INBOX\" {account} {rights}"
+            ))
+            .await;
+        imap_john
+            .assert_read(Type::Tagged, ResponseType::No)
+            .await
+            .assert_contains("NOPERM");
+    }
+    imap_john
+        .send("SETACL \"Shared Folders/jane.smith@example.com/INBOX\" foobar@example.com +i")
+        .await;
+    imap_john.assert_read(Type::Tagged, ResponseType::Ok).await;
+    imap_jane.send("SETACL INBOX jdoe@example.com -a").await;
+    imap_jane.assert_read(Type::Tagged, ResponseType::Ok).await;
+
     // Jane stops sharing with Bill, and removes Insert access to John
     imap_jane.send("DELETEACL INBOX foobar@example.com").await;
     imap_jane.assert_read(Type::Tagged, ResponseType::Ok).await;
