@@ -27,6 +27,7 @@ pub mod hearth_mail_blob_cleanup; // Hearth Mail: cleaning up after a blob store
 pub mod hearth_mail_blob_move; // Hearth Mail: changing the blob store
 pub mod hearth_mail_certificate_files; // Hearth Mail: certificates renewed in their files
 pub mod hearth_mail_deliverability; // Hearth Mail: the deliverability check
+pub mod hearth_mail_import_repair; // Hearth Mail: messages damaged by a snooze
 pub mod hearth_mail_lock_expiry;
 pub mod hearth_mail_log_retention; // Hearth Mail: personal-data catalog, D1
 pub mod hearth_mail_relay_certificates; // Hearth Mail: Hearth Mail Relays' certificates
@@ -71,6 +72,9 @@ impl SpawnServices for IpcReceivers {
 
             // Hearth Mail: AL-5, end delegations at their `until`
             hearth_mail_lock_expiry::spawn_lock_expiry(inner.clone());
+
+            // Hearth Mail: messages a snooze damaged, repaired once
+            hearth_mail_import_repair::spawn_import_repair(inner.clone());
 
             // Hearth Mail: K-C8, certificates renewed in their files (cert-manager)
             hearth_mail_certificate_files::spawn_certificate_files(inner.clone());

@@ -13,6 +13,7 @@
 //! [MS-ASCMD] 2.2.1.1) gives the ActiveSync address, for domains this
 //! server serves.
 
+use super::MAX_ADDRESS_LEN;
 use crate::{Server, manager::resource::Resource};
 use quick_xml::Reader;
 use quick_xml::XmlVersion;
@@ -359,6 +360,9 @@ fn parse_autodiscover_request(bytes: &[u8]) -> Result<AutodiscoverRequest, Strin
     }
 
     match email {
+        Some(email) if email.trim().len() > MAX_ADDRESS_LEN => {
+            Err("The email address is too long.".to_string())
+        }
         Some(email) if email.contains('@') => Ok(AutodiscoverRequest {
             email: email.trim().to_lowercase(),
             response_schema,
@@ -373,6 +377,22 @@ fn parse_autodiscover_request(bytes: &[u8]) -> Result<AutodiscoverRequest, Strin
 #[cfg(test)]
 mod tests {
     use super::{AutodiscoverRequest, ResponseSchema, parse_autodiscover_request};
+
+    /// The answer repeats the address up to eight times, for anyone.
+    #[test]
+    fn a_huge_address_is_refused() {
+        let ask = |local: usize| {
+            let address = format!("{}@example.com", "\"".repeat(local));
+            parse_autodiscover_request(
+                format!(
+                    "<Autodiscover><Request><EMailAddress>{address}</EMailAddress></Request></Autodiscover>"
+                )
+                .as_bytes(),
+            )
+        };
+        assert!(ask(64).is_ok());
+        assert!(ask(5000).is_err());
+    }
 
     #[test]
     fn parse_autodiscover() {
