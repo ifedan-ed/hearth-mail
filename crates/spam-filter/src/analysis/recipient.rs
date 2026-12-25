@@ -13,6 +13,7 @@ use mail_parser::HeaderName;
 use smtp_proto::{MAIL_BODY_8BITMIME, MAIL_BODY_BINARYMIME, MAIL_SMTPUTF8};
 use store::ahash::HashSet;
 
+use super::init::MAX_HEADER_RECIPIENTS;
 use crate::{Email, SpamFilterContext};
 
 // Hearth Mail: how many To/Cc addresses the similar-recipients check compares
@@ -214,7 +215,12 @@ impl SpamFilterAnalyzeRecipient for Server {
                 ctx.result.add_tag("TO_MATCH_ENVRCPT_SOME");
             }
 
-            if !has_list_id && !has_list_unsubscribe {
+            // Hearth Mail: past the most addresses kept, one of the envelope may
+            // well stand in the header
+            if !has_list_id
+                && !has_list_unsubscribe
+                && ctx.output.all_recipients().count() < MAX_HEADER_RECIPIENTS
+            {
                 for env_rcpt in &ctx.output.env_to_orig_addr {
                     if !unique_recipients.iter().any(|rcpt| rcpt.email == *env_rcpt)
                         && env_rcpt != &ctx.output.env_from_addr

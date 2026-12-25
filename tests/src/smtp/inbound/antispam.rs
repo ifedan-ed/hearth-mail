@@ -749,6 +749,46 @@ async fn antispam() {
         let elapsed = started.elapsed();
         assert!(spam_ctx.result.tags.contains("RCPT_IN_SUBJECT"));
         assert!(elapsed < Duration::from_secs(2), "{elapsed:?}");
+
+        // Hearth Mail: every address and link of the Subject and the text used to be
+        // compared with every To address, and every To address was kept
+        let to = (0..100_000u32)
+            .map(|i| format!("u{i}@d{i}.org"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let text = (0..10_000u32)
+            .map(|i| format!("x{i}@example.net https://example.net/{i} "))
+            .collect::<String>();
+        let message = format!(
+            concat!(
+                "From: a@example.net\r\nTo: first@example.org, {to}\r\n",
+                "Message-ID: <{id}@example.net>\r\nSubject: {text}\r\n\r\n",
+                "to first@example.org, https://example.org/ {text}\r\n"
+            ),
+            to = to,
+            id = "a.".repeat(500_000),
+            text = text,
+        );
+        let parsed_message = MessageParser::new().parse(&message).unwrap();
+        let spam_input = session.build_spam_input(&parsed_message, &[], None, None, None, None);
+        let mut spam_ctx = test.server.spam_filter_init(spam_input);
+        assert_eq!(
+            spam_ctx.output.recipients_to.len(),
+            spam_filter::analysis::init::MAX_HEADER_RECIPIENTS
+        );
+        let started = Instant::now();
+        test.server.spam_filter_analyze_subject(&mut spam_ctx).await;
+        test.server
+            .spam_filter_analyze_message_id(&mut spam_ctx)
+            .await;
+        test.server
+            .spam_filter_analyze_recipient(&mut spam_ctx)
+            .await;
+        let elapsed = started.elapsed();
+        assert!(spam_ctx.result.tags.contains("URL_IN_SUBJECT"));
+        assert!(!spam_ctx.result.tags.contains("RCPT_DOMAIN_IN_SUBJECT"));
+        assert!(!spam_ctx.result.tags.contains("FORGED_RECIPIENTS"));
+        assert!(elapsed < Duration::from_secs(2), "{elapsed:?}");
     }
 
     // Hearth Mail: every text and HTML part used to be tokenized in full, one
