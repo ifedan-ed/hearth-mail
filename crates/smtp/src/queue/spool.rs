@@ -377,6 +377,19 @@ pub(crate) struct QueueParams<'x, 'y> {
 impl MessageWrapper {
     #[must_use]
     pub(crate) async fn queue<'x, 'y>(mut self, mut params: QueueParams<'x, 'y>) -> bool {
+        // Hearth Mail: every address was refused (a script's redirect or a bounce
+        // to one that can't be written in a command). Queued, it would stay in
+        // the store for good: nothing would ever be due for it
+        if self.message.recipients.is_empty() {
+            trc::event!(
+                Delivery(DeliveryEvent::Failed),
+                SpanId = params.session_id,
+                From = self.message.return_path.to_string(),
+                Reason = "No recipient left to send the message to.",
+            );
+            return true;
+        }
+
         // Add DKIM signatures
         let dkim_headers = if params.dkim_signers.is_some() {
             params.server.sign_message(&mut self, &mut params).await
