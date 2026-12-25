@@ -523,7 +523,11 @@ pub fn parse_filters(
             while let Some((mut prev_filters, prev_operator, prev_filters_len)) =
                 filters_stack.pop()
             {
-                if operator == Filter::And && (prev_operator != Filter::Or || filters_len == 1) {
+                // Hearth Mail: NOT (a b) keeps its AND: a message with only one
+                // of the two matches it, and a NOT over both found neither
+                if operator == Filter::And
+                    && (!matches!(prev_operator, Filter::Or | Filter::Not) || filters_len == 1)
+                {
                     prev_filters.extend(filters);
                     filters_len += prev_filters_len;
                 } else {
@@ -739,9 +743,11 @@ mod tests {
                         Filter::Seen,
                         Filter::Answered,
                         Filter::Not,
+                        Filter::And,
                         Filter::From("john".into()),
                         Filter::To("jane".into()),
                         Filter::Bcc("bill".into()),
+                        Filter::End,
                         Filter::End,
                         Filter::Sequence(
                             Sequence::List {
@@ -812,10 +818,12 @@ mod tests {
                     result_options: vec![],
                     filter: vec![
                         Filter::Not,
+                        Filter::And,
                         Filter::From("john".into()),
                         Filter::Or,
                         Filter::To("jane".into()),
                         Filter::Cc("bill".into()),
+                        Filter::End,
                         Filter::End,
                         Filter::End,
                         Filter::Or,
