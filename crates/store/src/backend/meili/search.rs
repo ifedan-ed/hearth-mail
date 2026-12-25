@@ -147,10 +147,11 @@ impl MeiliSearchStore {
             )
             .await?;
 
-            let text = resp
-                .text()
-                .await
-                .map_err(|err| trc::StoreEvent::MeilisearchError.reason(err))?;
+            let text = resp.text().await.map_err(|err| {
+                trc::StoreEvent::MeilisearchError
+                    .into_err()
+                    .http_reason(err)
+            })?;
 
             let hits = serde_json::from_str::<MeiliSearchResponse>(&text)
                 .map_err(|err| {
@@ -218,10 +219,11 @@ impl MeiliSearchStore {
             )
             .await?;
 
-            let text = resp
-                .text()
-                .await
-                .map_err(|err| trc::StoreEvent::MeilisearchError.reason(err))?;
+            let text = resp.text().await.map_err(|err| {
+                trc::StoreEvent::MeilisearchError
+                    .into_err()
+                    .http_reason(err)
+            })?;
 
             let documents = serde_json::from_str::<MeiliDocumentsResponse>(&text)
                 .map_err(|err| {

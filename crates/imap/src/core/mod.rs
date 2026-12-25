@@ -64,6 +64,8 @@ pub struct Session<T: SessionStream> {
     pub session_id: u64,
     // Hearth Mail: bounds and orders the operations this session runs
     pub op_gate: gate::OpGate,
+    // Hearth Mail: keeps sign-in credentials out of the raw input events
+    pub raw_input: trc::redact::RawInputMask,
 }
 
 pub struct SessionData<T: SessionStream> {
