@@ -43,8 +43,8 @@ impl SpamFilterAnalyzeHtml for Server {
 
         for (part_id, part) in ctx.output.text_parts.iter().enumerate() {
             let part_id = part_id as u32;
-            let is_body_part = ctx.output.text_ids.contains(&part_id)
-                || ctx.output.html_ids.contains(&part_id);
+            let is_body_part =
+                ctx.output.text_ids.contains(&part_id) || ctx.output.html_ids.contains(&part_id);
 
             let (html_tokens, tokens) = if let TextPart::Html {
                 html_tokens,

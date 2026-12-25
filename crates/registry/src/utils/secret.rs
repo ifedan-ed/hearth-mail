@@ -322,7 +322,8 @@ mod tests {
 
     #[tokio::test]
     async fn secret_files_are_bounded() {
-        let dir = std::env::temp_dir().join(format!("hearth-mail-secret-test-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hearth-mail-secret-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
 
         // A real secret reads as before, trailing newline trimmed
@@ -354,7 +355,8 @@ mod tests {
     // #800: a source the server can't read is reported before it is saved
     #[tokio::test]
     async fn unavailable_sources_say_why() {
-        let dir = std::env::temp_dir().join(format!("hearth-mail-secret-ref-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hearth-mail-secret-ref-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let ok = dir.join("ok");
         std::fs::write(&ok, "s3cret\n").unwrap();

@@ -274,10 +274,7 @@ pub async fn validate_account(
 }
 
 /// Hearth Mail: the refusal for the first of `role_ids` that doesn't exist.
-async fn missing_role(
-    server: &Server,
-    role_ids: &[Id],
-) -> trc::Result<Option<SetError<Property>>> {
+async fn missing_role(server: &Server, role_ids: &[Id]) -> trc::Result<Option<SetError<Property>>> {
     for role_id in role_ids {
         if server
             .registry()

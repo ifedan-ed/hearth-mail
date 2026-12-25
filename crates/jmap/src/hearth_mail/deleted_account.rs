@@ -383,9 +383,8 @@ pub async fn set(
                 {
                     response.not_destroyed.append(
                         id,
-                        SetError::forbidden().with_description(
-                            "You don't hold every permission this account had.",
-                        ),
+                        SetError::forbidden()
+                            .with_description("You don't hold every permission this account had."),
                     );
                     continue;
                 }

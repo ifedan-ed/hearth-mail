@@ -761,8 +761,7 @@ impl<T: SessionStream> Session<T> {
                         .iter()
                         .any(|m| matches!(m, Modification::ReplaceBody { .. }))
                     {
-                        modifications
-                            .retain(|m| !matches!(m, Modification::ReplaceBody { .. }));
+                        modifications.retain(|m| !matches!(m, Modification::ReplaceBody { .. }));
                     }
                     modifications.extend(modifications_);
                 }

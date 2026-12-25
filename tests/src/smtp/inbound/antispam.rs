@@ -923,9 +923,8 @@ async fn antispam() {
         let text = (0..DOMAINS)
             .map(|i| format!("x@post{i}.com "))
             .collect::<String>();
-        let message = format!(
-            "From: a@sender.net\r\nTo: b@example.org\r\nSubject: addresses\r\n\r\n{text}"
-        );
+        let message =
+            format!("From: a@sender.net\r\nTo: b@example.org\r\nSubject: addresses\r\n\r\n{text}");
         let parsed_message = MessageParser::new().parse(&message).unwrap();
         let spam_input = session.build_spam_input(&parsed_message, &[], None, None, None, None);
         let mut spam_ctx = test.server.spam_filter_init(spam_input);

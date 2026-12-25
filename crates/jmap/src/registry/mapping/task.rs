@@ -43,9 +43,7 @@ use store::{
 use trc::AddContext;
 use types::id::Id;
 
-pub(crate) async fn task_set(
-    set: RegistrySetResponse<'_>,
-) -> trc::Result<RegistrySetResponse<'_>> {
+pub(crate) async fn task_set(set: RegistrySetResponse<'_>) -> trc::Result<RegistrySetResponse<'_>> {
     // Hearth Mail: the locks taken are given back however the request ends, as
     // for reports; a held lock is renewed, so a leaked one would keep the
     // task from running until a restart

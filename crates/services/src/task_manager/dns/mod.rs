@@ -584,8 +584,7 @@ async fn publish_rrset(
 /// (autoconfig, autodiscover, mta-sts and ua-auto-config, and JMAP's).
 fn points_at_the_web_address(name: &str, record_type: DnsRecordType) -> bool {
     record_type == DnsRecordType::CNAME
-        || (record_type == DnsRecordType::SRV
-            && stored_name(name).starts_with("_jmap._tcp."))
+        || (record_type == DnsRecordType::SRV && stored_name(name).starts_with("_jmap._tcp."))
 }
 
 /// Hearth Mail: the first of the records at `name` that is neither what is about

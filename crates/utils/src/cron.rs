@@ -45,8 +45,7 @@ impl SimpleCron {
                 let hour = now.clone() - TimeDelta::try_minutes(now.minute().into())?;
                 return (0..=2)
                     .map(|ahead| {
-                        hour.clone()
-                            + TimeDelta::minutes(ahead * 60 + i64::from(*minute))
+                        hour.clone() + TimeDelta::minutes(ahead * 60 + i64::from(*minute))
                             - TimeDelta::seconds(now.second().into())
                             - TimeDelta::nanoseconds(now.nanosecond().into())
                     })
@@ -161,9 +160,16 @@ mod tests {
                     }
                     .next_after(&now)
                     .unwrap();
-                    assert_eq!(next.weekday().num_days_from_sunday(), day % 7, "{now} {day}");
+                    assert_eq!(
+                        next.weekday().num_days_from_sunday(),
+                        day % 7,
+                        "{now} {day}"
+                    );
                     assert_eq!((next.hour(), next.minute()), (3, 0));
-                    assert!(next > now && next - now <= TimeDelta::days(7), "{now} {next}");
+                    assert!(
+                        next > now && next - now <= TimeDelta::days(7),
+                        "{now} {next}"
+                    );
                 }
             }
         }

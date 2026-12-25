@@ -279,10 +279,14 @@ fn validate_identity_value(
                     .with_description("Invalid e-mail address.")
             })?;
         }
-        (IdentityProperty::TextSignature, Value::Str(value)) if value.len() <= MAX_SIGNATURE_LEN => {
+        (IdentityProperty::TextSignature, Value::Str(value))
+            if value.len() <= MAX_SIGNATURE_LEN =>
+        {
             identity.text_signature = value.into_owned();
         }
-        (IdentityProperty::HtmlSignature, Value::Str(value)) if value.len() <= MAX_SIGNATURE_LEN => {
+        (IdentityProperty::HtmlSignature, Value::Str(value))
+            if value.len() <= MAX_SIGNATURE_LEN =>
+        {
             identity.html_signature = value.into_owned();
         }
         (IdentityProperty::ReplyTo | IdentityProperty::Bcc, Value::Array(value)) => {

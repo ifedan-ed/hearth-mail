@@ -20,8 +20,8 @@ use jmap_client::{
     mailbox::Role,
 };
 use registry::schema::prelude::ObjectType;
-use std::{fs, path::PathBuf, str::FromStr};
 use serde_json::json;
+use std::{fs, path::PathBuf, str::FromStr};
 use store::{
     ValueKey,
     query::log::Query,

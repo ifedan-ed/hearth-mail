@@ -433,8 +433,9 @@ async fn facts(
         _ => None,
     };
     if needed.is_some_and(|permission| !access_token.has_permission(permission)) {
-        return Ok(Err(SetError::forbidden()
-            .with_description("You don't have permission to view what this is about.")));
+        return Ok(Err(SetError::forbidden().with_description(
+            "You don't have permission to view what this is about.",
+        )));
     }
     match subject {
         Subject::DeliveryFailure {
