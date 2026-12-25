@@ -81,13 +81,18 @@ async fn acme_management(server: &Server, task: &TaskDomainManagement) -> trc::R
                 }
 
                 match err {
-                    AcmeError::Crypto(_)
-                    | AcmeError::Invalid(_)
-                    | AcmeError::NotDue(_)
-                    | AcmeError::ChallengeNotSupported { .. } => {
+                    AcmeError::NotDue(_) | AcmeError::ChallengeNotSupported { .. } => {
                         return Ok(TaskResult::permanent(err.to_string()));
                     }
-                    AcmeError::OrderInvalid(_) | AcmeError::Json(_) | AcmeError::Registry(_) => {
+                    // Hearth Mail: Invalid and Crypto too: one odd answer from the
+                    // certificate authority, or a secret that couldn't be read
+                    // for a moment, ended the renewals for good, and nobody
+                    // was told until the certificate ran out
+                    AcmeError::Crypto(_)
+                    | AcmeError::Invalid(_)
+                    | AcmeError::OrderInvalid(_)
+                    | AcmeError::Json(_)
+                    | AcmeError::Registry(_) => {
                         return Ok(TaskResult::perpetual(err.to_string()));
                     }
                     AcmeError::Http(_)

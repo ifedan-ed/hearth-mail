@@ -6,7 +6,10 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
-use std::{path::PathBuf, time::SystemTime};
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant, SystemTime},
+};
 
 use crate::config::telemetry::{LogTracer, RotationStrategy};
 
@@ -58,13 +61,6 @@ impl LogWriter {
             LogWriter::Json(writer, _) => writer.flush().await,
         }
     }
-
-    fn update_writer(&mut self, new: BufWriter<File>) {
-        match self {
-            LogWriter::Text(writer) => writer.update_writer(new),
-            LogWriter::Json(writer, _) => *writer = new,
-        }
-    }
 }
 
 /// Hearth Mail (#456): an event as one line of JSON, newline included.
@@ -95,50 +91,96 @@ pub(crate) fn spawn_log_tracer(builder: SubscriberBuilder, settings: LogTracer) 
             let _ = previous.await;
         }
 
-        if let Some(writer) = settings.build_writer().await {
-            let mut buf = LogWriter::new(writer, &settings);
-            let mut roatation_timestamp = settings.next_rotation();
-
-            while let Some(events) = rx.recv().await {
-                for event in events {
-                    // Check if we need to rotate the log file
-                    if roatation_timestamp != 0 && event.inner.timestamp > roatation_timestamp {
-                        if let Err(err) = buf.flush().await {
-                            trc::event!(
-                                Telemetry(TelemetryEvent::LogError),
-                                Reason = err.to_string(),
-                                Details = "Failed to flush log buffer"
-                            );
-                        }
-
-                        if let Some(writer) = settings.build_writer().await {
-                            buf.update_writer(writer);
-                            roatation_timestamp = settings.next_rotation();
-                        } else {
-                            return;
-                        };
-                    }
-
-                    if let Err(err) = buf.write(&event).await {
-                        trc::event!(
-                            Telemetry(TelemetryEvent::LogError),
-                            Reason = err.to_string(),
-                            Details = "Failed to write event to log"
-                        );
-                        return;
-                    }
-                }
-
-                if let Err(err) = buf.flush().await {
-                    trc::event!(
-                        Telemetry(TelemetryEvent::LogError),
-                        Reason = err.to_string(),
-                        Details = "Failed to flush log buffer"
-                    );
-                }
+        let mut log = LogFile::open(&settings).await;
+        while let Some(events) = rx.recv().await {
+            for event in events {
+                log.write(&event).await;
             }
+            log.flush().await;
         }
     });
+}
+
+/// Hearth Mail: how long a log that can't be written waits before its file is
+/// opened again.
+const RETRY_AFTER: Duration = Duration::from_secs(if cfg!(test) { 0 } else { 10 });
+
+/// Hearth Mail: the file a Log tracer writes to. A write that fails (a full disk,
+/// say) closes it; it is opened again after a pause, so the log goes on once
+/// there is room. It used to end there, until a restart.
+struct LogFile<'x> {
+    settings: &'x LogTracer,
+    writer: Option<LogWriter>,
+    rotates_at: u64,
+    retry_at: Option<Instant>,
+}
+
+impl<'x> LogFile<'x> {
+    async fn open(settings: &'x LogTracer) -> Self {
+        let mut log = LogFile {
+            settings,
+            writer: None,
+            rotates_at: 0,
+            retry_at: None,
+        };
+        log.reopen().await;
+        log
+    }
+
+    async fn reopen(&mut self) {
+        match self.settings.build_writer().await {
+            Some(writer) => {
+                self.writer = Some(LogWriter::new(writer, self.settings));
+                self.rotates_at = self.settings.next_rotation();
+                self.retry_at = None;
+            }
+            None => self.close(),
+        }
+    }
+
+    fn close(&mut self) {
+        self.writer = None;
+        self.retry_at = Some(Instant::now() + RETRY_AFTER);
+    }
+
+    async fn write(&mut self, event: &Event<EventDetails>) {
+        // Check if we need to rotate the log file
+        if self.writer.is_some()
+            && self.rotates_at != 0
+            && event.inner.timestamp > self.rotates_at
+        {
+            self.flush().await;
+            self.reopen().await;
+        } else if self.writer.is_none()
+            && self.retry_at.is_none_or(|retry_at| retry_at <= Instant::now())
+        {
+            self.reopen().await;
+        }
+
+        if let Some(writer) = &mut self.writer
+            && let Err(err) = writer.write(event).await
+        {
+            trc::event!(
+                Telemetry(TelemetryEvent::LogError),
+                Reason = err.to_string(),
+                Details = "Failed to write event to log"
+            );
+            self.close();
+        }
+    }
+
+    async fn flush(&mut self) {
+        if let Some(writer) = &mut self.writer
+            && let Err(err) = writer.flush().await
+        {
+            trc::event!(
+                Telemetry(TelemetryEvent::LogError),
+                Reason = err.to_string(),
+                Details = "Failed to flush log buffer"
+            );
+            self.close();
+        }
+    }
 }
 
 impl LogTracer {
@@ -217,7 +259,8 @@ impl LogTracer {
 
 #[cfg(test)]
 mod tests {
-    use super::json_log_line;
+    use super::{LogFile, json_log_line};
+    use crate::config::telemetry::{LogTracer, RotationStrategy};
     use trc::{Event, EventDetails, EventType, Key, Level, SmtpEvent, Value};
 
     // Hearth Mail (#456): a JSON line is one object with typed fields
@@ -258,5 +301,45 @@ mod tests {
         assert_eq!(json["data"]["remotePort"], 25);
         assert_eq!(json["data"]["details"], "a \"quoted\" word\nand a line");
         assert_eq!(json["data"]["contents"], serde_json::json!([true, -1]));
+    }
+    // Hearth Mail: a log that can't be written goes on once it can
+    #[tokio::test]
+    async fn a_failed_log_is_opened_again() {
+        let path = std::env::temp_dir().join(format!("hearth-mail-log-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        let settings = LogTracer {
+            path: path.to_string_lossy().into_owned(),
+            prefix: "test.log".into(),
+            rotate: RotationStrategy::Never,
+            ansi: false,
+            multiline: false,
+            json: true,
+        };
+        let event = Event {
+            inner: EventDetails {
+                typ: EventType::Smtp(SmtpEvent::ConnectionStart),
+                timestamp: 1_794_996_000,
+                level: Level::Info,
+                span: None,
+            },
+            keys: vec![],
+        };
+
+        // There is no such folder, then there is
+        let mut log = LogFile::open(&settings).await;
+        log.write(&event).await;
+        std::fs::create_dir_all(&path).unwrap();
+        log.write(&event).await;
+        log.flush().await;
+        let written = std::fs::read_to_string(path.join("test.log")).unwrap();
+        assert_eq!(written.lines().count(), 1, "{written}");
+
+        // A write that fails closes the file, the next event opens it again
+        log.close();
+        log.write(&event).await;
+        log.flush().await;
+        let written = std::fs::read_to_string(path.join("test.log")).unwrap();
+        assert_eq!(written.lines().count(), 2, "{written}");
+        let _ = std::fs::remove_dir_all(&path);
     }
 }
