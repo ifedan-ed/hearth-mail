@@ -196,19 +196,33 @@ pub fn fn_split_n<'x>(_: &'x Context<'x>, v: Vec<Variable>) -> Variable {
     let value = v[0].to_string();
     let arg = v[1].to_string();
     let num = v[2].to_integer() as usize;
-    let mut result = Vec::new();
 
-    let mut s = value.as_ref();
-    for _ in 0..num {
-        if let Some((a, b)) = s.split_once(arg.as_ref()) {
-            result.push(Variable::from(a.to_string()));
-            s = b;
-        } else {
-            break;
+    split_n(value.as_ref(), arg.as_ref(), num)
+        .into_iter()
+        .map(|s| Variable::from(s.to_string()))
+        .collect::<Vec<_>>()
+        .into()
+}
+
+/// Hearth Mail: `value` cut at the first `num` separators. An empty separator
+/// cuts nothing: it is found at the start every time and uses nothing up, so
+/// a huge count filled the server's memory, and any mailbox owner can write
+/// a script that asks for it.
+fn split_n<'x>(value: &'x str, separator: &str, num: usize) -> Vec<&'x str> {
+    let mut result = Vec::new();
+    let mut s = value;
+    if !separator.is_empty() {
+        for _ in 0..num {
+            if let Some((a, b)) = s.split_once(separator) {
+                result.push(a);
+                s = b;
+            } else {
+                break;
+            }
         }
     }
-    result.push(Variable::from(s.to_string()));
-    result.into()
+    result.push(s);
+    result
 }
 
 pub fn fn_split_once<'x>(_: &'x Context<'x>, v: Vec<Variable>) -> Variable {
@@ -314,4 +328,18 @@ pub fn fn_detect_language<'x>(_: &'x Context<'x>, v: Vec<Variable>) -> Variable 
 
 pub fn fn_html_to_text<'x>(_: &'x Context<'x>, v: Vec<Variable>) -> Variable {
     html_to_text(v[0].to_string().as_ref()).into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::split_n;
+
+    #[test]
+    fn split_n_ends_whatever_the_count() {
+        assert_eq!(split_n("a,b,c", ",", 1), ["a", "b,c"]);
+        assert_eq!(split_n("a,b,c", ",", usize::MAX), ["a", "b", "c"]);
+        assert_eq!(split_n("a,b", ",", 0), ["a,b"]);
+        assert_eq!(split_n("abc", "", usize::MAX), ["abc"]);
+        assert_eq!(split_n("", "", usize::MAX), [""]);
+    }
 }

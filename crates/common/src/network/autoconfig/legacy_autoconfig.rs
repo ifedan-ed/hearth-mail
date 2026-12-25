@@ -6,6 +6,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
+use super::MAX_ADDRESS_LEN;
 use crate::{Server, manager::resource::Resource};
 use quick_xml::escape::escape;
 use registry::schema::enums::ServiceProtocol;
@@ -23,6 +24,11 @@ impl Server {
             .get("emailaddress")
             .unwrap_or_default()
             .to_lowercase();
+        if emailaddress_param.len() > MAX_ADDRESS_LEN {
+            return Err(trc::ResourceEvent::BadParameters
+                .into_err()
+                .details("The email address is too long"));
+        }
         let default_host = &self.core.network.server_name;
         let (emailaddress, domain) = if let Some((_, domain)) = emailaddress_param.rsplit_once('@')
         {
