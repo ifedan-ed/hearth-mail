@@ -420,4 +420,19 @@ async fn mail() {
         .unwrap();
     session.response().assert_code("501 5.5.4");
     session.rset().await;
+
+    // Hearth Mail: a deadline asked for by a MAIL that is refused doesn't stay
+    // for the next one
+    session
+        .ingest(b"MAIL FROM:<jane@foobar.org> BY=120;R HOLDFOR=99999\r\n")
+        .await
+        .unwrap();
+    session.response().assert_code("501 5.5.4");
+    session
+        .ingest(b"MAIL FROM:<jane@foobar.org>\r\n")
+        .await
+        .unwrap();
+    session.response().assert_code("250");
+    assert_eq!(session.data.delivery_by, 0);
+    session.rset().await;
 }
