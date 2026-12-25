@@ -10,8 +10,9 @@ tools). It is built on first use as
 
 ci/cargo.sh runs cargo in it:
 
-- through /usr/local/bin/loadwait, so it starts only when the server has
-  room and runs at low priority (`NO_LOADWAIT=1` skips that, for CI);
+- through /usr/local/bin/loadwait where the machine has it, so it starts
+  only when there is room and runs at low priority (`NO_LOADWAIT=1` skips
+  that, for CI); on any other machine cargo just runs;
 - with the container capped: `HM_MEM` (16g), `HM_CPUS` (8), cargo jobs
   `HM_JOBS` (8);
 - with core dumps off (a crashed test once left a 220 MB core file in the
