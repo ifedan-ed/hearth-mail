@@ -897,7 +897,27 @@ async fn antispam() {
         assert!(looked_up > 0, "no link domain was looked up");
         assert!(looked_up <= 50, "{looked_up} link domains looked up");
 
-        // Hearth Mail: so were the domains of the addresses in the text, by the
+        // Hearth Mail: whether a part is text or an attachment used to be found by
+        // reading the message's list of them, once or more for each part
+        println!("===== mime (many parts) =====");
+        let message = format!(
+            concat!(
+                "From: a@example.org\r\nTo: b@example.org\r\nSubject: parts\r\n",
+                "Content-Type: multipart/mixed; boundary=b\r\n\r\n{}--b--\r\n"
+            ),
+            "--b\r\nContent-Type: image/x-none\r\n\r\nx\r\n".repeat(60_000)
+        );
+        let parsed_message = MessageParser::new().parse(&message).unwrap();
+        assert!(parsed_message.attachments.len() >= 59_000);
+        let spam_input = session.build_spam_input(&parsed_message, &[], None, None, None, None);
+        let mut spam_ctx = test.server.spam_filter_init(spam_input);
+        let started = Instant::now();
+        test.server.spam_filter_analyze_mime(&mut spam_ctx).await;
+        let elapsed = started.elapsed();
+        assert!(spam_ctx.result.tags.contains("HAS_ATTACHMENT"));
+        assert!(elapsed < Duration::from_secs(5), "{elapsed:?}");
+
+        // Hearth Mail: the domains of the addresses in the text were all looked up, by the
         // domain checks and again by the classifier
         println!("===== domain (many addresses) =====");
         let text = (0..DOMAINS)

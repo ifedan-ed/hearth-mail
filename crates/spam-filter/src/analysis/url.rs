@@ -185,8 +185,8 @@ impl SpamFilterAnalyzeUrl for Server {
         let rcpt_domains = ctx.output.recipient_domains();
         for (part_id, part) in ctx.output.text_parts.iter().enumerate() {
             let part_id = part_id as u32;
-            let is_body = ctx.input.message.text_body.contains(&part_id)
-                || ctx.input.message.html_body.contains(&part_id);
+            let is_body = ctx.output.text_ids.contains(&part_id)
+                || ctx.output.html_ids.contains(&part_id);
             let text_location = if is_body {
                 Location::BodyText
             } else {

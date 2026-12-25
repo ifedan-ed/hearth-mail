@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
 use std::future::Future;
@@ -155,9 +157,9 @@ impl SpamFilterAnalyzeRules for Server {
                     TextPart::None => continue,
                 };
                 let idx = idx as u32;
-                let location = if ctx.input.message.text_body.contains(&idx) {
+                let location = if ctx.output.text_ids.contains(&idx) {
                     Location::BodyText
-                } else if ctx.input.message.html_body.contains(&idx) {
+                } else if ctx.output.html_ids.contains(&idx) {
                     Location::BodyHtml
                 } else {
                     Location::Attachment

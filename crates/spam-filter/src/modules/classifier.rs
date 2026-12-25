@@ -796,10 +796,7 @@ impl SpamClassifier for Server {
                 let host = Hostname::new(&domain.element);
                 let host_sld = host.sld_or_default();
 
-                if !trust
-                    .is_trusted(self, host_sld, ctx.input.span_id)
-                    .await
-                {
+                if !trust.is_trusted(self, host_sld, ctx.input.span_id).await {
                     if !host_sld.is_empty() && host_sld != host.fqdn {
                         tokens.insert(Token::Hostname {
                             value: host_sld.to_string().into(),
@@ -880,8 +877,8 @@ impl SpamClassifier for Server {
         for (idx, part) in ctx.output.text_parts.iter().enumerate() {
             let is_body = Some(idx) == body_idx;
             if is_body
-                || (!ctx.input.message.text_body.contains(&(idx as u32))
-                    && !ctx.input.message.html_body.contains(&(idx as u32)))
+                || (!ctx.output.text_ids.contains(&(idx as u32))
+                    && !ctx.output.html_ids.contains(&(idx as u32)))
             {
                 tokens.insert_text_part(part, is_body);
             } else {
