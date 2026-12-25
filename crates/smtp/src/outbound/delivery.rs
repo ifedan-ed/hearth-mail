@@ -739,7 +739,17 @@ impl QueuedMessage {
 
             // Try delivering message
             let mut last_status: Status<HostResponse<Box<str>>, ErrorDetails> = Status::Scheduled;
+            // Hearth Mail: what a host that may work later answered. Mail is only
+            // returned to its sender when no host may take it later: a backup
+            // host that refuses, or has no address, says nothing about the
+            // main one that is down for a moment (RFC 5321, 5.1).
+            let mut temporary_status = None;
             'next_host: for remote_host in &remote_hosts {
+                if matches!(last_status, Status::TemporaryFailure(_)) {
+                    temporary_status =
+                        Some(std::mem::replace(&mut last_status, Status::Scheduled));
+                }
+
                 // Validate MTA-STS
                 envelope.mx = remote_host.hostname();
                 if let Some(mta_sts_policy) = &mta_sts_policy {
@@ -776,7 +786,10 @@ impl QueuedMessage {
                         );
 
                         if strict {
-                            last_status = Status::PermanentFailure(ErrorDetails {
+                            // Hearth Mail: temporary: the receiving domain may
+                            // have a new policy we haven't seen yet (RFC 8461,
+                            // 5: "MUST treat such failures as transient")
+                            last_status = Status::TemporaryFailure(ErrorDetails {
                                 entity: envelope.mx.into(),
                                 details: Error::MtaStsError(
                                     format!("MX {:?} not authorized by policy.", envelope.mx)
@@ -1492,6 +1505,16 @@ impl QueuedMessage {
                                     if is_strict_tls {
                                         last_status =
                                             Status::from_starttls_error(envelope.mx, response);
+                                        // Hearth Mail: when the receiving domain's
+                                        // own policy asks for TLS, its absence
+                                        // is a fault it may mend (RFC 8461, 5;
+                                        // RFC 7672, 2.2): tried again later
+                                        if is_mta_sts_enforced
+                                            || dane_policy.is_some()
+                                            || dane_requires_encryption
+                                        {
+                                            last_status = last_status.into_temporary();
+                                        }
                                         continue 'next_host;
                                     } else {
                                         // TLS is not required, proceed in plain-text
@@ -1619,6 +1642,11 @@ impl QueuedMessage {
             }
 
             // Update status
+            if !matches!(last_status, Status::TemporaryFailure(_))
+                && let Some(temporary_status) = temporary_status
+            {
+                last_status = temporary_status;
+            }
             delivery_results.push(DeliveryResult::domain(last_status, rcpt_idxs));
         }
 

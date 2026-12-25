@@ -316,8 +316,9 @@ impl MessageWrapper {
                     .await
                 {
                     Ok(response) => {
-                        // Mark recipients as delivered
-                        if response.code() == 250 {
+                        // Mark recipients as delivered. Hearth Mail: any 2xx takes the
+                        // message; one other than 250 used to have it sent again
+                        if response.is_positive_completion() {
                             for (rcpt, rcpt_idx, status) in accepted_rcpts {
                                 trc::event!(
                                     Delivery(DeliveryEvent::Delivered),
