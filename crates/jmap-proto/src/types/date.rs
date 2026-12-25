@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified for Hearth Mail.
  */
 
 use std::{fmt::Display, str::FromStr};
@@ -119,7 +121,11 @@ impl FromStr for UTCDate {
 impl UTCDate {
     pub fn from_timestamp(timestamp: i64) -> Self {
         // Ported from http://howardhinnant.github.io/date_algorithms.html#civil_from_days
-        let (z, seconds) = ((timestamp / 86400) + 719468, timestamp % 86400);
+        // Hearth Mail: rounded down, so a time before 1970 is on its own day
+        let (z, seconds) = (
+            timestamp.div_euclid(86400) + 719468,
+            timestamp.rem_euclid(86400),
+        );
         let era: i64 = (if z >= 0 { z } else { z - 146096 }) / 146097;
         let doe: u64 = (z - era * 146097) as u64; // [0, 146096]
         let yoe: u64 = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365; // [0, 399]
@@ -240,7 +246,8 @@ impl<'de> serde::Deserialize<'de> for UTCDate {
 
 impl From<UTCDate> for u64 {
     fn from(value: UTCDate) -> Self {
-        value.timestamp() as u64
+        // Hearth Mail: a time before 1970 is 1970, not billions of years ahead
+        value.timestamp().max(0) as u64
     }
 }
 
@@ -274,5 +281,18 @@ mod tests {
             let timestamp = date.timestamp();
             assert_eq!(UTCDate::from_timestamp(timestamp).timestamp(), timestamp);
         }
+    }
+    // Hearth Mail
+    #[test]
+    fn dates_before_1970() {
+        for (timestamp, date) in [
+            (-1, "1969-12-31T23:59:59Z"),
+            (-86400, "1969-12-31T00:00:00Z"),
+            (-86401, "1969-12-30T23:59:59Z"),
+            (0, "1970-01-01T00:00:00Z"),
+        ] {
+            assert_eq!(UTCDate::from_timestamp(timestamp).to_string(), date);
+        }
+        assert_eq!(u64::from(UTCDate::from_timestamp(-1)), 0);
     }
 }

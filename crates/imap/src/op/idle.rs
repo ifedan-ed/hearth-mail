@@ -11,7 +11,7 @@ use crate::{
     op::ImapContext,
 };
 use ahash::AHashSet;
-use common::{ipc::PushNotification, network::SessionStream};
+use common::{auth::SESSION_RECHECK_INTERVAL, ipc::PushNotification, network::SessionStream};
 use imap_proto::{
     Command, StatusResponse,
     protocol::{
@@ -97,8 +97,17 @@ impl<T: SessionStream> Session<T> {
         let timeout_idle = self.server.core.imap.timeout_idle;
         let deadline = tokio::time::sleep(timeout_idle);
         tokio::pin!(deadline);
+        // Hearth Mail: an idling session checks its sign-in now and then, and
+        // before it reports a change
+        let mut recheck = tokio::time::interval(SESSION_RECHECK_INTERVAL);
+        recheck.tick().await;
         loop {
             tokio::select! {
+                _ = recheck.tick() => {
+                    if let Err(err) = self.server.assert_session_current(&data.access_token, self.remote_addr).await {
+                        return self.end_idle(err, request.tag).await;
+                    }
+                }
                 _ = &mut deadline => {
                     self.write_bytes(&b"* BYE IDLE timed out.\r\n"[..]).await.ok();
                     return Err(trc::NetworkEvent::Timeout.into_err().details("IMAP IDLE timed out.").id(request.tag));
@@ -127,6 +136,9 @@ impl<T: SessionStream> Session<T> {
                     }
                 }
                 push_notification = push_rx.recv() => {
+                    if let Err(err) = self.server.assert_session_current(&data.access_token, self.remote_addr).await {
+                        return self.end_idle(err, request.tag).await;
+                    }
                     if let Some(push_notification) = push_notification {
                         let mut has_mailbox_changes = false;
                         let mut has_email_changes = false;
@@ -164,6 +176,20 @@ impl<T: SessionStream> Session<T> {
                 }
             }
         }
+    }
+}
+
+impl<T: SessionStream> Session<T> {
+    /// Hearth Mail: ends an IDLE whose sign-in is no longer valid.
+    async fn end_idle(&self, err: trc::Error, tag: String) -> trc::Result<()> {
+        trc::error!(err.span_id(self.session_id));
+        self.write_bytes(&b"* BYE Session ended, please sign in again.\r\n"[..])
+            .await
+            .ok();
+        Err(trc::NetworkEvent::Closed
+            .into_err()
+            .details("Session no longer authorized.")
+            .id(tag))
     }
 }
 

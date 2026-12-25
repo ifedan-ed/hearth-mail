@@ -22,12 +22,20 @@ use super::{SelectedMailbox, Session, SessionData, State, gate::OpKind};
 
 impl<T: SessionStream> Session<T> {
     pub async fn ingest(&mut self, bytes: &[u8]) -> SessionResult {
-        trc::event!(
-            Imap(trc::ImapEvent::RawInput),
-            SpanId = self.session_id,
-            Size = bytes.len(),
-            Contents = trc::Value::from_maybe_string(bytes),
-        );
+        // Hearth Mail: without the credentials of LOGIN, AUTHENTICATE and the
+        // SASL responses that follow it
+        if let Some(contents) = self.raw_input.contents(
+            trc::EventType::Imap(trc::ImapEvent::RawInput),
+            bytes,
+            self.receiver.request.command == Command::Authenticate,
+        ) {
+            trc::event!(
+                Imap(trc::ImapEvent::RawInput),
+                SpanId = self.session_id,
+                Size = bytes.len(),
+                Contents = contents,
+            );
+        }
 
         let mut bytes = bytes.iter();
         let mut requests = Vec::with_capacity(2);
@@ -87,6 +95,21 @@ impl<T: SessionStream> Session<T> {
 
         let mut requests = requests.into_iter().peekable();
         while let Some(request) = requests.next() {
+            // Hearth Mail: a session ends at its next command once its sign-in
+            // no longer holds, or the account has lost permissions or shares
+            // the session has
+            if let State::Authenticated { data } | State::Selected { data, .. } = &self.state
+                && let Err(err) = self
+                    .server
+                    .assert_session_current(&data.access_token, self.remote_addr)
+                    .await
+            {
+                trc::error!(err.span_id(self.session_id));
+                let _ = self
+                    .write_bytes(&b"* BYE Session ended, please sign in again.\r\n"[..])
+                    .await;
+                return SessionResult::Close;
+            }
             // Hearth Mail: each command is checked against the state it runs in,
             // not the one the buffer was read in, so a SELECT pipelined with
             // the FETCH or STORE after it lets them run (RFC 9051 5.5)

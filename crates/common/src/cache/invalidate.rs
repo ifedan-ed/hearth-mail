@@ -24,13 +24,15 @@ use types::id::Id;
 #[derive(Debug, Default)]
 pub struct CacheInvalidationBuilder {
     changes: AHashSet<CacheInvalidation>,
-    /// Hearth Mail: accounts whose groups changed. Their push subscriptions
+    /// Hearth Mail: accounts whose groups or password changed. Their push subscriptions
     /// (JMAP event streams and WebSockets, IMAP IDLE, ActiveSync Ping) were
     /// opened for the groups they had then and are ended, so a person who
     /// left a group stops hearing of its changes (docs/decisions.md,
-    /// 2026-12-05). Only a change of groups: nothing else alters the
-    /// accounts a subscription covers (its own and its groups, never shares
-    /// or delegations), so other token changes leave the streams open.
+    /// 2026-12-05), and one whose mailbox was given a new password is out of
+    /// it. Nothing else alters the accounts a subscription covers (its own
+    /// and its groups, never shares or delegations), so other token changes
+    /// leave the streams open; a session that lost a permission or a share by
+    /// one ends at its next command (`Server::assert_session_current`).
     push_ends: AHashSet<u32>,
 }
 
@@ -79,8 +81,14 @@ impl CacheInvalidationBuilder {
                     self.invalidate(CacheInvalidation::AccessToken(id));
                 }
 
-                if groups_changed {
-                    self.push_ends.insert(id);
+                // Sessions opened before the account's password was changed
+                // end too: that is how a mailbox is taken from the person
+                // who had it
+                if groups_changed
+                    || current.password_credential().map(|c| &c.secret)
+                        != new.password_credential().map(|c| &c.secret)
+                {
+                    self.end_sessions(id);
                 }
 
                 if was_renamed {}
@@ -192,6 +200,13 @@ impl CacheInvalidationBuilder {
                     self.invalidate_negative_email(&new_object.inner);
                 }
             }
+
+            // Hearth Mail: the account keeps the key it encrypts mail with
+            (ObjectInner::PublicKey(current), ObjectInner::PublicKey(new)) => {
+                for key in [current, new] {
+                    self.invalidate(CacheInvalidation::Account(key.account_id.document_id()));
+                }
+            }
             _ => {}
         }
     }
@@ -263,6 +278,12 @@ impl CacheInvalidationBuilder {
 
     pub fn invalidate(&mut self, change: CacheInvalidation) {
         self.changes.insert(change);
+    }
+
+    /// Hearth Mail: the account's open sessions end once the caches are
+    /// invalidated (`Server::end_push_sessions`).
+    pub fn end_sessions(&mut self, account_id: u32) {
+        self.push_ends.insert(account_id);
     }
 
     pub fn with_invalidation(mut self, change: CacheInvalidation) -> Self {
@@ -352,6 +373,23 @@ impl Server {
                     }
                 }
             }
+
+            // Hearth Mail: an account on the default roles isn't linked to them,
+            // so a change to a default role, or to a role one of them holds,
+            // reaches every cached access token
+            let security = &self.core.network.security;
+            if [
+                &security.default_role_ids_user,
+                &security.default_role_ids_group,
+                &security.default_role_ids_tenant,
+                &security.default_role_ids_admin,
+            ]
+            .into_iter()
+            .flatten()
+            .any(|role_id| fetched_role_ids.contains(&role_id.document_id()))
+            {
+                changes.insert(CacheInvalidation::AllAccessTokens);
+            }
         }
 
         // Hearth Mail: MT-16: a tenant's change reaches its people on their next request
@@ -370,7 +408,10 @@ impl Server {
             }
         }
 
-        let changes = changes.into_iter().collect::<Vec<_>>();
+        // Hearth Mail: tokens last: dropped before the role or tenant they are
+        // built from, one could be built again from the old one and kept
+        let mut changes = changes.into_iter().collect::<Vec<_>>();
+        changes.sort_by_key(is_token);
         self.invalidate_local_caches(&changes).await;
         self.cluster_broadcast(BroadcastEvent::CacheInvalidate(changes))
             .await;
@@ -426,6 +467,12 @@ impl Server {
                     cache.domains.remove(id);
                     cache.dkim_signers.remove(id);
                     cache.domain_names.inner().retain(|_, v| v != id);
+                    // Hearth Mail: an account's cached name ends in its domain's
+                    // name, and Hearth's yeses are told apart by it
+                    cache
+                        .accounts
+                        .inner()
+                        .retain(|_, v| v.addresses.iter().all(|a| a.domain_id != *id));
                 }
                 CacheInvalidation::Account(id) => {
                     cache.accounts.remove(id);
@@ -481,6 +528,10 @@ impl Server {
                 CacheInvalidation::DomainNegative => {
                     cache.domain_names_negative.clear();
                 }
+                CacheInvalidation::AllAccessTokens => {
+                    cache.access_tokens.clear();
+                    cache.http_auth.clear();
+                }
             }
         }
 
@@ -534,6 +585,13 @@ impl Server {
         }
         hearth.forget_accounts(&mailboxes);
     }
+}
+
+fn is_token(change: &CacheInvalidation) -> bool {
+    matches!(
+        change,
+        CacheInvalidation::AccessToken(_) | CacheInvalidation::AllAccessTokens
+    )
 }
 
 #[inline(always)]
@@ -595,9 +653,39 @@ mod push_end_tests {
     }
 
     #[test]
+    fn a_changed_encryption_key_is_read_again() {
+        use registry::schema::structs::PublicKey;
+        let key = |key: &str| {
+            Object::from(PublicKey {
+                account_id: Id::new(7),
+                key: key.to_string(),
+                ..Default::default()
+            })
+        };
+        let mut builder = CacheInvalidationBuilder::default();
+        builder.process_update(Id::new(1), &key("old"), &key("new"));
+        assert!(builder.changes.contains(&CacheInvalidation::Account(7)));
+    }
+
+    #[test]
+    fn a_new_password_ends_push() {
+        assert_eq!(push_ends(&user(&[20], "a"), &user(&[20], "b")), vec![7]);
+    }
+
+    #[test]
     fn other_token_changes_keep_push_open() {
-        // A new password changes the token but not the accounts a
+        // A new API key changes the token but not the accounts a
         // subscription covers
-        assert!(push_ends(&user(&[20], "a"), &user(&[20], "b")).is_empty());
+        let mut with_key = user(&[20], "a");
+        if let ObjectInner::Account(Account::User(account)) = &mut with_key.inner {
+            account.credentials = List::from_iter([
+                Credential::Password(PasswordCredential {
+                    secret: "a".to_string(),
+                    ..Default::default()
+                }),
+                Credential::ApiKey(Default::default()),
+            ]);
+        }
+        assert!(push_ends(&user(&[20], "a"), &with_key).is_empty());
     }
 }

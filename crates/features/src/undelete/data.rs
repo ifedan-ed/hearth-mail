@@ -33,7 +33,7 @@
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize, de::DeserializeOwned};
 use store::{
     Deserialize, IterateParams, SUBSPACE_UNDELETE, Serialize, Store, ValueKey,
-    write::{AnyClass, BatchBuilder, ValueClass},
+    write::{AnyClass, BatchBuilder, ValueClass, assert::AssertValue},
 };
 use trc::AddContext;
 use types::id::Id;
@@ -282,6 +282,14 @@ pub async fn counted_total(data: &Store, account_id: u32) -> trc::Result<u64> {
 
 pub fn set_restore_requested(batch: &mut BatchBuilder, item_id: Id) {
     batch.set(class(KIND_RESTORE, &item_id.id().to_be_bytes()), vec![1]);
+}
+
+/// The write fails if the item's restore has been asked for already.
+pub fn assert_restore_not_requested(batch: &mut BatchBuilder, item_id: Id) {
+    batch.assert_value(
+        class(KIND_RESTORE, &item_id.id().to_be_bytes()),
+        AssertValue::None,
+    );
 }
 
 pub async fn is_restore_requested(data: &Store, item_id: Id) -> trc::Result<bool> {

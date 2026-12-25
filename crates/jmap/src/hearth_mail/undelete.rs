@@ -219,6 +219,9 @@ async fn request_restore(
         return Ok(());
     }
     let mut batch = BatchBuilder::new();
+    // Hearth Mail: of two requests at once only one is written, or the message
+    // could come back twice
+    undelete::data::assert_restore_not_requested(&mut batch, id);
     batch.schedule_task(Task::RestoreArchivedItem(TaskRestoreArchivedItem {
         account_id: Id::from(account_id),
         archived_item_type: kind(item).0,
@@ -235,8 +238,12 @@ async fn request_restore(
         id,
         undelete::data::Change::Updated,
     );
-    server.store().write(batch.build_all()).await?;
-    server.notify_task_queue();
+    match server.store().write(batch.build_all()).await {
+        Ok(_) => server.notify_task_queue(),
+        // The other request has it
+        Err(err) if err.is_assertion_failure() => {}
+        Err(err) => return Err(err),
+    }
     Ok(())
 }
 

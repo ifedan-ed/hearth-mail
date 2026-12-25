@@ -424,6 +424,18 @@ async fn facts(
     subject: &Subject,
 ) -> trc::Result<Result<Facts, SetError<P>>> {
     let mut facts = Facts::default();
+    // Hearth Mail: nor can it show the queue, the log or a trace to somebody who
+    // may not open them (a setting is checked below)
+    let needed = match subject {
+        Subject::DeliveryFailure { .. } => Some(Permission::SysQueuedMessageGet),
+        Subject::LogEntry { .. } => Some(Permission::SysLogGet),
+        Subject::StoredTraceEvent { .. } => Some(Permission::SysTraceGet),
+        _ => None,
+    };
+    if needed.is_some_and(|permission| !access_token.has_permission(permission)) {
+        return Ok(Err(SetError::forbidden()
+            .with_description("You don't have permission to view what this is about.")));
+    }
     match subject {
         Subject::DeliveryFailure {
             queue_id,
@@ -492,24 +504,26 @@ a negative one toward legitimate mail. The result follows the total against the 
         Subject::LogEntry { log_id } => {
             let not_found =
                 || SetError::not_found().with_description("That log entry isn't on this node.");
-            let (Some(path), Ok(id)) = (server.core.metrics.log_path.clone(), Id::from_str(log_id))
+            let (Some(files), Ok(id)) =
+                (server.core.metrics.log_files.clone(), Id::from_str(log_id))
             else {
                 return Ok(Err(not_found()));
             };
-            let entries =
-                tokio::task::spawn_blocking(move || read_log_entries(path, Some(vec![id]), 1))
-                    .await
-                    .map_err(|err| {
-                        trc::EventType::Server(trc::ServerEvent::ThreadError)
-                            .reason(err)
-                            .caused_by(trc::location!())
-                    })?
-                    .map_err(|err| {
-                        trc::EventType::Telemetry(trc::TelemetryEvent::LogError)
-                            .reason(err)
-                            .details("Failed to read log files")
-                            .caused_by(trc::location!())
-                    })?;
+            let entries = tokio::task::spawn_blocking(move || {
+                read_log_entries(&files.path, &files.prefix, Some(vec![id]), 1)
+            })
+            .await
+            .map_err(|err| {
+                trc::EventType::Server(trc::ServerEvent::ThreadError)
+                    .reason(err)
+                    .caused_by(trc::location!())
+            })?
+            .map_err(|err| {
+                trc::EventType::Telemetry(trc::TelemetryEvent::LogError)
+                    .reason(err)
+                    .details("Failed to read log files")
+                    .caused_by(trc::location!())
+            })?;
             let Some((_, log)) = entries.into_iter().next() else {
                 return Ok(Err(not_found()));
             };

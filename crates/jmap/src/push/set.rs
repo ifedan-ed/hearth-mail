@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified for Hearth Mail.
  */
 
 use base64::{
@@ -36,7 +38,7 @@ use std::str::FromStr;
 use store::{
     Serialize, ValueKey,
     rand::{RngExt, rng},
-    write::{AlignedBytes, Archive, Archiver, BatchBuilder, now},
+    write::{AlignedBytes, Archive, Archiver, BatchBuilder, assert::AssertValue, now},
 };
 use trc::{AddContext, ServerEvent};
 use types::{collection::Collection, field::PrincipalField, id::Id};
@@ -257,6 +259,10 @@ impl PushSubscriptionSet for Server {
 
             if let Some(subscriptions_archive) = subscriptions_archive {
                 batch.assert_value(PrincipalField::PushSubscriptions, subscriptions_archive);
+            } else {
+                // Hearth Mail: of two devices that register first at the same
+                // moment, one was lost
+                batch.assert_value(PrincipalField::PushSubscriptions, AssertValue::None);
             }
 
             if !subscriptions.subscriptions.is_empty() {

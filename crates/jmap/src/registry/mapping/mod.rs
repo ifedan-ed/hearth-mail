@@ -71,6 +71,14 @@ pub(crate) struct RegistryQueryResponse<'x> {
     pub request: QueryRequest<Registry>,
 }
 
+/// Hearth Mail: whether `Impersonate` opens nobody else's objects of this kind.
+/// A person's masked addresses are part of their mail, which impersonation
+/// doesn't reach (`AccessToken::is_mail_barred`): `x:MaskedEmail/query`
+/// keeps to that, and so do get and set, by the object's own id.
+pub(crate) fn impersonation_barred(object_type: ObjectType, access_token: &AccessToken) -> bool {
+    object_type == ObjectType::MaskedEmail && access_token.is_mail_barred()
+}
+
 pub type ValidationResult = trc::Result<Result<ObjectResponse, SetError<Property>>>;
 
 pub struct ObjectResponse {

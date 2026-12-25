@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified for Hearth Mail.
  */
 
 use super::download::BlobDownload;
@@ -27,6 +29,32 @@ use store::{
 use trc::AddContext;
 use types::{blob::BlobClass, collection::Collection, id::Id, type_state::DataType};
 use utils::map::vec_map::VecMap;
+
+/// The most message text or file data the answer to one method call holds.
+const MAX_ANSWER_DATA: usize = 128 * 1024 * 1024;
+
+/// Hearth Mail: what the answer to one method call may still hold. The number
+/// of objects a call may name is limited, but not how large they are: a few
+/// hundred large ones together took the server's memory.
+pub(crate) struct AnswerBudget(usize);
+
+impl Default for AnswerBudget {
+    fn default() -> Self {
+        Self(MAX_ANSWER_DATA)
+    }
+}
+
+impl AnswerBudget {
+    /// Counts `size` bytes; past the limit the call is refused as too large
+    /// (RFC 8620, section 5.1), and the client asks for fewer at a time.
+    pub(crate) fn take(&mut self, size: usize) -> trc::Result<()> {
+        self.0 = self
+            .0
+            .checked_sub(size)
+            .ok_or_else(|| trc::JmapEvent::RequestTooLarge.into_err())?;
+        Ok(())
+    }
+}
 
 pub trait BlobOperations: Sync + Send {
     fn blob_get(
@@ -68,6 +96,7 @@ impl BlobOperations for Server {
             .map(|length| range_from.saturating_add(length))
             .unwrap_or(usize::MAX);
 
+        let mut budget = AnswerBudget::default();
         for blob_id in ids {
             if let Some(bytes) = self.blob_download(&blob_id, access_token).await? {
                 let mut blob = Map::with_capacity(properties.len());
@@ -84,6 +113,9 @@ impl BlobOperations for Server {
                 };
 
                 for property in &properties {
+                    if matches!(property, BlobProperty::Data(_)) {
+                        budget.take(bytes_range.len())?;
+                    }
                     let mut property = property.clone();
                     let value: Value<'static, BlobProperty, BlobValue> = match &property {
                         BlobProperty::Id => Value::Element(BlobValue::BlobId(blob_id.clone())),
@@ -270,5 +302,19 @@ impl BlobOperations for Server {
         }
 
         Ok(response)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AnswerBudget, MAX_ANSWER_DATA};
+
+    #[test]
+    fn one_answer_holds_only_so_much() {
+        let mut budget = AnswerBudget::default();
+        budget.take(MAX_ANSWER_DATA / 2).unwrap();
+        budget.take(MAX_ANSWER_DATA / 2).unwrap();
+        budget.take(0).unwrap();
+        assert!(budget.take(1).is_err());
     }
 }

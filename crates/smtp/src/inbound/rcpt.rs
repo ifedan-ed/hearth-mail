@@ -570,7 +570,7 @@ impl<T: SessionStream> Session<T> {
 
         match self
             .server
-            .is_rcpt_fail2banned(self.data.remote_ip, &rcpt)
+            .is_rcpt_fail2banned(self.data.remote_ip)
             .await
         {
             Ok(true) => {

@@ -458,7 +458,15 @@ enum Format {
     JsonLines,
 }
 
-fn csv_field(value: &str) -> String {
+/// Hearth Mail: a field of an exported CSV file. One that starts like a formula
+/// gets a `'` before it: a subject or a name anybody can choose would be
+/// worked out by the spreadsheet of the administrator who opens the file.
+pub(super) fn csv_field(value: &str) -> String {
+    let value = if value.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        std::borrow::Cow::Owned(format!("'{value}"))
+    } else {
+        std::borrow::Cow::Borrowed(value)
+    };
     if value.contains([',', '"', '\n', '\r']) {
         format!("\"{}\"", value.replace('"', "\"\""))
     } else {
@@ -805,6 +813,11 @@ mod tests {
     #[test]
     fn csv_quotes_what_needs_it() {
         assert_eq!(csv_field("plain"), "plain");
+        assert_eq!(
+            csv_field("=HYPERLINK(\"https://example.org\",\"x\")"),
+            "\"'=HYPERLINK(\"\"https://example.org\"\",\"\"x\"\")\""
+        );
+        assert_eq!(csv_field("-1+1"), "'-1+1");
         assert_eq!(csv_field("a,b"), "\"a,b\"");
         assert_eq!(csv_field("say \"hi\""), "\"say \"\"hi\"\"\"");
     }

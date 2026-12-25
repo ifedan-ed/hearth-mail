@@ -84,7 +84,8 @@ impl ElasticSearchStore {
             .await
             .map_err(|err| {
                 trc::StoreEvent::ElasticsearchError
-                    .reason(err)
+                    .into_err()
+                    .http_reason(err)
                     .details("Failed to create index")
             })?;
 
@@ -141,6 +142,8 @@ pub(crate) async fn assert_success(response: Result<Response, Error>) -> trc::Re
                     .ctx(trc::Key::Code, status.as_u16()))
             }
         }
-        Err(err) => Err(trc::StoreEvent::ElasticsearchError.reason(err)),
+        Err(err) => Err(trc::StoreEvent::ElasticsearchError
+            .into_err()
+            .http_reason(err)),
     }
 }

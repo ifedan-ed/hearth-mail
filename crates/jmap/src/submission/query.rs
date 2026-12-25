@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified for Hearth Mail.
  */
 
 use crate::{api::query::QueryResponseBuilder, changes::state::StateManager};
@@ -200,7 +202,7 @@ impl EmailSubmissionQuery for Server {
                         filters.push(SearchFilter::is_in_set(RoaringBitmap::from_iter(
                             submissions
                                 .iter()
-                                .filter(|s| s.send_at > after)
+                                .filter(|s| s.send_at >= after)
                                 .map(|s| s.document_id),
                         )));
                     }

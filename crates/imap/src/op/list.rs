@@ -262,7 +262,10 @@ impl<T: SessionStream> SessionData<T> {
                         let prefix = format!("{}/", mailbox_name);
                         for (mailbox_name, mailbox_id) in &account.mailbox_names {
                             if mailbox_name.starts_with(&prefix)
-                                && account.mailbox_state.get(mailbox_id).unwrap().is_subscribed
+                                && account
+                                    .mailbox_state
+                                    .get(mailbox_id)
+                                    .is_some_and(|mailbox| mailbox.is_subscribed)
                             {
                                 has_recursive_match = true;
                                 break;

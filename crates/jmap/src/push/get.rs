@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified for Hearth Mail.
  */
 
 use common::{Server, auth::AccessToken, ipc::PushEvent};
@@ -205,8 +207,8 @@ impl PushSubscriptionFetch for Server {
                 batch
                     .with_account_id(u32::MAX)
                     .with_collection(Collection::Principal)
-                    .with_account_id(account_id)
-                    .tag(PrincipalField::PushSubscriptions);
+                    .with_document(account_id)
+                    .untag(PrincipalField::PushSubscriptions);
             }
 
             batch

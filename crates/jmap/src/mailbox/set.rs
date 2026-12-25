@@ -11,7 +11,10 @@ use crate::{
     changes::state::JmapCacheState,
 };
 use common::{
-    Server, auth::AccessToken, sharing::EffectiveAcl, storage::index::ObjectIndexBuilder,
+    Server,
+    auth::AccessToken,
+    sharing::{EffectiveAcl, acl::changed_sharees},
+    storage::index::ObjectIndexBuilder,
 };
 #[allow(unused_imports)]
 use email::mailbox::{INBOX_ID, JUNK_ID, TRASH_ID, UidMailbox};
@@ -51,6 +54,11 @@ pub struct SetContext<'x> {
     response: SetResponse<mailbox::Mailbox>,
     mailbox_ids: RoaringBitmap,
     will_destroy: Vec<Id>,
+    // Hearth Mail: the names this request has created or renamed mailboxes to,
+    // not saved yet: parent id, lowercase name and document id
+    new_names: Vec<(u32, String, u32)>,
+    // Hearth Mail: the roles this request has given mailboxes, not saved yet
+    new_roles: Vec<SpecialUse>,
 }
 
 pub trait MailboxSet: Sync + Send {
@@ -123,8 +131,12 @@ impl MailboxSet for Server {
             response,
             mailbox_ids: RoaringBitmap::from_iter(cache.mailboxes.index.keys()),
             will_destroy,
+            new_names: Vec::new(),
+            new_roles: Vec::new(),
         };
         let mut change_id = None;
+        // Hearth Mail: whose rights the request changes, told once it's saved
+        let mut sharees: Vec<u32> = Vec::new();
         let account_info = self.account(account_id).await?;
 
         // Process creates
@@ -156,6 +168,9 @@ impl MailboxSet for Server {
                         .with_collection(Collection::Mailbox);
 
                     let parent_id = builder.changes().unwrap().parent_id;
+                    let new_name = builder.changes().unwrap().name.to_lowercase();
+                    let new_role = builder.changes().unwrap().role;
+                    sharees.extend(changed_sharees(&builder.changes().unwrap().acls, &[]));
                     if parent_id > 0 {
                         batch
                             .with_document(parent_id - 1)
@@ -175,6 +190,8 @@ impl MailboxSet for Server {
                         .commit_point();
 
                     ctx.mailbox_ids.insert(document_id);
+                    ctx.new_names.push((parent_id, new_name, document_id));
+                    ctx.new_roles.push(new_role);
                     ctx.response.created(id, document_id);
                 }
                 Err(err) => {
@@ -185,9 +202,11 @@ impl MailboxSet for Server {
         }
 
         if !batch.is_empty() {
-            change_id = self
-                .commit_batch(batch)
+            let saved = self.commit_batch(batch).await;
+            self.refresh_sharees(sharees.drain(..))
                 .await
+                .caused_by(trc::location!())?;
+            change_id = saved
                 .and_then(|ids| ids.last_change_id(account_id))
                 .caused_by(trc::location!())?
                 .into();
@@ -280,6 +299,15 @@ impl MailboxSet for Server {
                             .with_collection(Collection::Mailbox);
 
                         let parent_id = builder.changes().unwrap().parent_id;
+                        let new_name = builder.changes().unwrap().name.to_lowercase();
+                        let new_role = builder.changes().unwrap().role;
+                        sharees.extend(changed_sharees(
+                            &builder.changes().unwrap().acls,
+                            builder
+                                .current()
+                                .map(|current| current.inner.acls.as_slice())
+                                .unwrap_or_default(),
+                        ));
                         if parent_id > 0 {
                             batch
                                 .with_document(parent_id - 1)
@@ -292,6 +320,8 @@ impl MailboxSet for Server {
                             .caused_by(trc::location!())?
                             .commit_point();
                         will_update.push(id);
+                        ctx.new_names.push((parent_id, new_name, document_id));
+                        ctx.new_roles.push(new_role);
                     }
                     Err(err) => {
                         ctx.response.not_updated.append(id, err);
@@ -304,11 +334,11 @@ impl MailboxSet for Server {
         }
 
         if !batch.is_empty() {
-            match self
-                .commit_batch(batch)
+            let saved = self.commit_batch(batch).await;
+            self.refresh_sharees(sharees.drain(..))
                 .await
-                .and_then(|ids| ids.last_change_id(account_id))
-            {
+                .caused_by(trc::location!())?;
+            match saved.and_then(|ids| ids.last_change_id(account_id)) {
                 Ok(change_id_) => {
                     change_id = Some(change_id_);
                     for id in will_update {
@@ -575,7 +605,13 @@ impl MailboxSet for Server {
                         )));
                     }
 
-                    mailbox_parent_id = mailbox.parent_id.into();
+                    // Hearth Mail: where this request has moved it already, or
+                    // two folders could be put into each other and disappear
+                    mailbox_parent_id = ctx
+                        .new_names
+                        .iter()
+                        .find(|(_, _, document_id)| *document_id == parent_document_id)
+                        .map_or(mailbox.parent_id.into(), |(parent_id, _, _)| *parent_id);
                 } else if ctx.mailbox_ids.contains(parent_document_id) {
                     // Parent mailbox is probably created within the same request
                     success = true;
@@ -603,8 +639,11 @@ impl MailboxSet for Server {
             .as_ref()
             .is_none_or(|(_, m)| m.inner.role != changes.role)
         {
+            // Hearth Mail: a role an earlier create or update in the same
+            // request gave a mailbox is taken too
             if !matches!(changes.role, SpecialUse::None)
-                && cached_mailboxes.mailbox_by_role(&changes.role).is_some()
+                && (cached_mailboxes.mailbox_by_role(&changes.role).is_some()
+                    || ctx.new_roles.contains(&changes.role))
             {
                 return Ok(Err(SetError::invalid_properties()
                     .with_property(MailboxProperty::Role)
@@ -633,13 +672,31 @@ impl MailboxSet for Server {
             let current_id = update.as_ref().map(|(document_id, _)| *document_id);
             if update.as_ref().is_none_or(|(_, m)| {
                 m.inner.name != changes.name || m.inner.parent_id != changes.parent_id
-            }) && let Some(existing) = cached_mailboxes.mailboxes.items.iter().find(|m| {
-                Some(m.document_id) != current_id
-                    && m.parent_id().map_or(0, |id| id + 1) == changes.parent_id
-                    && m.name.to_lowercase() == lower_name
-            }) {
+            }) && let Some(existing_id) = cached_mailboxes
+                .mailboxes
+                .items
+                .iter()
+                .find(|m| {
+                    Some(m.document_id) != current_id
+                        && m.parent_id().map_or(0, |id| id + 1) == changes.parent_id
+                        && m.name.to_lowercase() == lower_name
+                })
+                .map(|m| m.document_id)
+                // Hearth Mail: and against the names earlier creates and renames
+                // in the same request claimed
+                .or_else(|| {
+                    ctx.new_names
+                        .iter()
+                        .find(|(parent_id, name, document_id)| {
+                            Some(*document_id) != current_id
+                                && *parent_id == changes.parent_id
+                                && *name == lower_name
+                        })
+                        .map(|(_, _, document_id)| *document_id)
+                })
+            {
                 return Ok(Err(SetError::already_exists()
-                    .with_existing_id(Id::from(existing.document_id))
+                    .with_existing_id(Id::from(existing_id))
                     .with_description(format!(
                         "A mailbox with name '{}' already exists.",
                         changes.name
@@ -746,13 +803,6 @@ impl MailboxSet for Server {
             {
                 return Ok(Err(err.into()));
             }
-
-            self.refresh_acls(
-                &changes.acls,
-                current.as_ref().map(|m| m.inner.acls.as_slice()),
-            )
-            .await
-            .caused_by(trc::location!())?;
         }
 
         // Validate

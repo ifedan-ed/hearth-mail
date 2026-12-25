@@ -208,6 +208,7 @@ pub fn spawn_broadcast_subscriber(inner: Arc<Inner>, mut shutdown_rx: watch::Rec
                                                 // Hearth Mail: AL-3: sessions an account has
                                                 // open here end too
                                                 BroadcastEvent::EndSessions(account_id) => {
+                                                    inner.data.session_ends.end(account_id);
                                                     let _ = inner
                                                         .ipc
                                                         .push_tx

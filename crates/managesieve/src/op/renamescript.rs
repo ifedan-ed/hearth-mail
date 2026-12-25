@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified for Hearth Mail.
  */
 
 use crate::core::{Command, ResponseCode, Session, StatusResponse};
@@ -51,10 +53,16 @@ impl<T: SessionStream> Session<T> {
         }
         let account_id = self.state.access_token().account_id();
         let document_id = self.get_script_id(account_id, &name).await?;
-        if self.validate_name(account_id, &new_name).await?.is_some() {
+        // Hearth Mail: names are compared without case, so a script may have its
+        // own name written differently
+        if self
+            .validate_name(account_id, &new_name)
+            .await?
+            .is_some_and(|other_id| other_id != document_id)
+        {
             return Err(trc::ManageSieveEvent::Error
                 .into_err()
-                .details(format!("A sieve script with name '{name}' already exists.",))
+                .details(format!("A sieve script with name '{new_name}' already exists.",))
                 .code(ResponseCode::AlreadyExists));
         }
 

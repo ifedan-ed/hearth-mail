@@ -223,15 +223,9 @@ impl ChangesLookup for Server {
                 (is_container && change.is_container_change())
                     || (!is_container && change.is_item_change())
             })
-            .filter(|change| {
-                allowed_ids.as_ref().is_none_or(|allowed| {
-                    let id = if is_container {
-                        change.container_id()
-                    } else {
-                        change.item_id()
-                    };
-                    id.is_some_and(|id| allowed.contains(id as u32))
-                })
+            .filter_map(|change| match &allowed_ids {
+                Some(allowed) => for_sharee(change, |id| allowed.contains(id as u32)),
+                None => Some(change),
             })
             .skip(items_sent)
             .peekable();
@@ -278,6 +272,24 @@ impl ChangesLookup for Server {
             response,
             object,
         })
+    }
+}
+
+/// Hearth Mail: a change as someone the account is shared with is told of it,
+/// where `is_visible` says what they see now. Something deleted is never
+/// visible any more, and something moved out of a shared folder no longer is:
+/// both are gone for them. Dropping these changes left deleted mail in their
+/// program until it read everything again. (An id they never saw may be
+/// among them, which means nothing to their program.)
+fn for_sharee(change: Change, is_visible: impl Fn(u64) -> bool) -> Option<Change> {
+    match change {
+        Change::DeleteContainer(_) | Change::DeleteItem(_) => Some(change),
+        Change::UpdateContainer(id) if !is_visible(id) => Some(Change::DeleteContainer(id)),
+        Change::UpdateItem(id) if !is_visible(id) => Some(Change::DeleteItem(id)),
+        Change::UpdateContainer(_) | Change::UpdateItem(_) => Some(change),
+        Change::InsertContainer(id)
+        | Change::InsertItem(id)
+        | Change::UpdateContainerProperty(id) => is_visible(id).then_some(change),
     }
 }
 
@@ -371,4 +383,30 @@ fn transmute_response<T: JmapObject>(
         destroyed: response.destroyed,
         updated_properties: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Change, for_sharee};
+
+    #[test]
+    fn a_sharee_hears_of_what_is_gone() {
+        let sees = |id| id == 1;
+        for (change, told) in [
+            // Deleted, and moved out of the shared folder
+            (Change::DeleteItem(2), Some(Change::DeleteItem(2))),
+            (Change::UpdateItem(2), Some(Change::DeleteItem(2))),
+            (Change::DeleteContainer(2), Some(Change::DeleteContainer(2))),
+            (Change::UpdateContainer(2), Some(Change::DeleteContainer(2))),
+            // Never shared
+            (Change::InsertItem(2), None),
+            (Change::InsertContainer(2), None),
+            (Change::UpdateContainerProperty(2), None),
+            // Shared
+            (Change::UpdateItem(1), Some(Change::UpdateItem(1))),
+            (Change::InsertItem(1), Some(Change::InsertItem(1))),
+        ] {
+            assert_eq!(for_sharee(change, sees), told, "{change:?}");
+        }
+    }
 }

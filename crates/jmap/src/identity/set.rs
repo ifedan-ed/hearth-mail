@@ -6,6 +6,7 @@
  * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
+use crate::changes::state::StateManager;
 use common::{Server, storage::index::ObjectIndexBuilder};
 use email::identity::{EmailAddress, Identity};
 use jmap_proto::{
@@ -31,6 +32,9 @@ use types::{
 };
 use utils::sanitize_email;
 
+/// Hearth Mail: the longest signature, in bytes (2,047 before).
+const MAX_SIGNATURE_LEN: usize = 64 * 1024;
+
 pub trait IdentitySet: Sync + Send {
     fn identity_set(
         &self,
@@ -47,7 +51,13 @@ impl IdentitySet for Server {
         let identity_ids = self
             .document_ids(account_id, Collection::Identity, IdentityField::DocumentId)
             .await?;
-        let mut response = SetResponse::from_request(&request, self.core.jmap.set_max_objects)?;
+        // Hearth Mail: ifInState is honored, and oldState/newState are the state
+        // Identity/get returns, also when nothing changes
+        let mut response = SetResponse::from_request(&request, self.core.jmap.set_max_objects)?
+            .with_state(
+                self.assert_state(account_id, SyncCollection::Identity, &request.if_in_state)
+                    .await?,
+            );
         let will_destroy = response.collect_will_destroy(request.unwrap_destroy());
         let account_info = self
             .account_info(account_id)
@@ -269,10 +279,10 @@ fn validate_identity_value(
                     .with_description("Invalid e-mail address.")
             })?;
         }
-        (IdentityProperty::TextSignature, Value::Str(value)) if value.len() < 2048 => {
+        (IdentityProperty::TextSignature, Value::Str(value)) if value.len() <= MAX_SIGNATURE_LEN => {
             identity.text_signature = value.into_owned();
         }
-        (IdentityProperty::HtmlSignature, Value::Str(value)) if value.len() < 2048 => {
+        (IdentityProperty::HtmlSignature, Value::Str(value)) if value.len() <= MAX_SIGNATURE_LEN => {
             identity.html_signature = value.into_owned();
         }
         (IdentityProperty::ReplyTo | IdentityProperty::Bcc, Value::Array(value)) => {

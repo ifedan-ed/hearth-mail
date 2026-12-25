@@ -13,7 +13,10 @@ use jmap_proto::{
     method::query::{Comparator, Filter, QueryRequest, QueryResponse},
     object::mailbox::{Mailbox, MailboxComparator, MailboxFilter},
 };
-use std::{collections::BTreeMap, future::Future};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    future::Future,
+};
 use store::{
     ahash::AHashMap,
     roaring::RoaringBitmap,
@@ -180,12 +183,14 @@ impl MailboxQuery for Server {
         {
             comparators.push(match comparator.property {
                 MailboxComparator::Name => {
+                    // Hearth Mail: by name and id, so folders of the same name
+                    // under different parents all have their place
                     let sorted_set = mailboxes
                         .mailboxes
                         .items
                         .iter()
                         .map(|mailbox| (mailbox.name.as_str(), mailbox.document_id))
-                        .collect::<BTreeMap<_, _>>();
+                        .collect::<BTreeSet<_>>();
 
                     SearchComparator::sorted_set(
                         sorted_set

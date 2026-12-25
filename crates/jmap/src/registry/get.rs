@@ -10,7 +10,7 @@ use crate::registry::{
     EnterpriseRegistry,
     mapping::{
         RegistryGetResponse, account::account_get, bootstrap::bootstrap_get,
-        cluster::cluster_node_get, log::log_get, queued_message::queued_message_get,
+        cluster::cluster_node_get, impersonation_barred, log::log_get, queued_message::queued_message_get,
         report::report_get, spam_sample::spam_sample_get, task::task_get,
     },
 };
@@ -66,7 +66,8 @@ impl RegistryGet for Server {
         let is_tenant_filtered =
             (object_flags & OBJ_FILTER_TENANT) != 0 && access_token.tenant_id().is_some();
         let is_account_filtered = (object_flags & OBJ_FILTER_ACCOUNT) != 0
-            && !access_token.has_permission(Permission::Impersonate);
+            && (!access_token.has_permission(Permission::Impersonate)
+                || impersonation_barred(object_type, access_token));
         let (ids, not_found_ids) = request.unwrap_ids(self.core.jmap.get_max_objects)?;
         let has_properties = request.properties.is_some();
         let mut get = RegistryGetResponse {

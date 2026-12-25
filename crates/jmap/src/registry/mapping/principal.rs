@@ -15,15 +15,15 @@ use common::{
     auth::{AccessToken, Permissions, PermissionsGroup, permissions::BuildPermissions},
 };
 use directory::core::secret::{hash_secret, is_password_hash};
-use jmap_proto::error::set::SetError;
+use jmap_proto::error::set::{SetError, SetErrorType};
 use registry::{schema::structs::TaskStatus, types::datetime::UTCDateTime};
 use registry::{
     schema::{
         enums::{AccountType, Permission, TenantStorageQuota},
         prelude::{MASKED_PASSWORD, ObjectType, Property},
-        structs::{Account, Credential, Role, Task, TaskDestroyAccount},
+        structs::{Account, Credential, Role, Roles, Task, TaskDestroyAccount, UserRoles},
     },
-    types::EnumImpl,
+    types::{EnumImpl, id::ObjectId},
 };
 use store::write::{BatchBuilder, RegistryClass, ValueClass, now};
 use trc::AddContext;
@@ -227,6 +227,24 @@ pub async fn validate_account(
         return Ok(Err(build_set_error(missing)));
     }
 
+    // Hearth Mail: a role that doesn't exist refuses this account, not the whole
+    // request
+    if validate_permissions {
+        let role_ids = match &*account {
+            Account::User(account) => match &account.roles {
+                UserRoles::Custom(custom) => custom.role_ids.as_slice(),
+                UserRoles::User | UserRoles::Admin => &[],
+            },
+            Account::Group(account) => match &account.roles {
+                Roles::Custom(custom) => custom.role_ids.as_slice(),
+                Roles::Default => &[],
+            },
+        };
+        if let Some(error) = missing_role(server, role_ids).await? {
+            return Ok(Err(error));
+        }
+    }
+
     let mut result = if validate_permissions {
         let allowed = match old_account {
             // Hearth Mail: SCIM-13: a change SCIM makes is checked for what it adds,
@@ -253,6 +271,28 @@ pub async fn validate_account(
     }
 
     result
+}
+
+/// Hearth Mail: the refusal for the first of `role_ids` that doesn't exist.
+async fn missing_role(
+    server: &Server,
+    role_ids: &[Id],
+) -> trc::Result<Option<SetError<Property>>> {
+    for role_id in role_ids {
+        if server
+            .registry()
+            .object::<Role>(*role_id)
+            .await
+            .caused_by(trc::location!())?
+            .is_none()
+        {
+            return Ok(Some(
+                SetError::new(SetErrorType::InvalidForeignKey)
+                    .with_object_id(ObjectId::new(ObjectType::Role, *role_id)),
+            ));
+        }
+    }
+    Ok(None)
 }
 
 async fn validate_credential_creation(
@@ -323,6 +363,10 @@ pub(crate) async fn validate_role(
             || old_role.disabled_permissions != role.disabled_permissions
             || old_role.role_ids != role.role_ids
     }) {
+        if let Some(error) = missing_role(server, role.role_ids.as_slice()).await? {
+            return Ok(Err(error));
+        }
+
         // Hearth Mail: judged with the roles it includes, as whoever holds
         // it gets them all: a harmless role that later includes the
         // administrators' role would hand out every permission past the

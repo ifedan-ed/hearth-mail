@@ -155,12 +155,17 @@ fn alternate_links<'a>(values: impl Iterator<Item = &'a str>) -> Vec<String> {
 }
 
 pub(crate) fn parse_retry_after(response: &Response) -> Option<Duration> {
-    let value = response.headers().get("Retry-After")?.to_str().ok()?;
+    retry_after(response.headers().get("Retry-After")?.to_str().ok()?)
+}
+
+fn retry_after(value: &str) -> Option<Duration> {
     if let Ok(secs) = value.parse::<u64>() {
         Some(Duration::from_secs(secs + 1))
     } else if let Ok(dt) = DateTime::parse_from_rfc2822(value) {
-        Utc::now()
-            .signed_duration_since(dt.with_timezone(&Utc))
+        // Hearth Mail: from now until then; the other way round a date was
+        // never waited for
+        dt.with_timezone(&Utc)
+            .signed_duration_since(Utc::now())
             .to_std()
             .map(|dur| dur + Duration::from_secs(1))
             .ok()
@@ -171,7 +176,22 @@ pub(crate) fn parse_retry_after(response: &Response) -> Option<Duration> {
 
 #[cfg(test)]
 mod tests {
-    use super::alternate_links;
+    use super::{alternate_links, retry_after};
+    use chrono::{TimeDelta, Utc};
+    use std::time::Duration;
+
+    // Hearth Mail
+    #[test]
+    fn a_date_to_wait_for_is_waited_for() {
+        assert_eq!(retry_after("60"), Some(Duration::from_secs(61)));
+        let later = (Utc::now() + TimeDelta::seconds(600)).to_rfc2822();
+        let wait = retry_after(&later).unwrap().as_secs();
+        assert!((590..=601).contains(&wait), "{wait}");
+        assert_eq!(
+            retry_after(&(Utc::now() - TimeDelta::seconds(600)).to_rfc2822()),
+            None
+        );
+    }
 
     #[test]
     fn parses_single_alternate_link() {

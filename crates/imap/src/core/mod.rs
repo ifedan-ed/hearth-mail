@@ -64,6 +64,8 @@ pub struct Session<T: SessionStream> {
     pub session_id: u64,
     // Hearth Mail: bounds and orders the operations this session runs
     pub op_gate: gate::OpGate,
+    // Hearth Mail: keeps sign-in credentials out of the raw input events
+    pub raw_input: trc::redact::RawInputMask,
 }
 
 pub struct SessionData<T: SessionStream> {
@@ -198,20 +200,13 @@ impl<T: SessionStream> State<T> {
 }
 
 impl<T: SessionStream> SessionData<T> {
+    /// The account's permissions and shares as they are now. Hearth Mail:
+    /// AL-3: a session opened before its account was locked is refused, as is
+    /// one whose sign-in has otherwise stopped being valid.
     pub async fn refresh_access_token(&self) -> trc::Result<AccessToken> {
         self.server
-            .access_token(self.account_id)
+            .renew_session_token(&self.access_token, self.remote_addr)
             .await
-            .and_then(|inner| {
-                // Hearth Mail: AL-3: a session opened before its account was
-                // locked is refused from its next command
-                if inner.is_locked() {
-                    return Err(trc::AuthEvent::Failed
-                        .into_err()
-                        .details("Account is locked"));
-                }
-                AccessToken::renew(inner, self.access_token.credential_id(), self.remote_addr)
-            })
             .caused_by(trc::location!())
     }
 

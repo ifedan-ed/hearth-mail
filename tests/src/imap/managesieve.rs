@@ -74,6 +74,16 @@ pub async fn test(test: &TestServer) {
     sieve.assert_read(ResponseType::No).await;
 
     // ListScripts
+    // Hearth Mail: a script may have its own name written differently
+    sieve
+        .send("RENAMESCRIPT \"holidays\" \"Holidays\"")
+        .await;
+    sieve.assert_read(ResponseType::Ok).await;
+    sieve
+        .send("RENAMESCRIPT \"Holidays\" \"holidays\"")
+        .await;
+    sieve.assert_read(ResponseType::Ok).await;
+
     sieve.send("LISTSCRIPTS").await;
     sieve
         .assert_read(ResponseType::Ok)

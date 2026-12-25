@@ -416,11 +416,7 @@ fn export_filter(value: Option<Value<'_, P, JournalEntryValue>>) -> Result<Filte
 }
 
 fn csv(field: &str) -> String {
-    if field.contains([',', '"', '\n', '\r']) {
-        format!("\"{}\"", field.replace('"', "\"\""))
-    } else {
-        field.to_string()
-    }
+    super::audit_log::csv_field(field)
 }
 
 fn hex(bytes: &[u8]) -> String {

@@ -273,7 +273,7 @@ impl ImapResponse for Response {
                 for (list_item, status_item) in self.list_items.iter().zip(self.status_items.iter())
                 {
                     list_item.serialize(&mut buf, self.is_rev2, self.is_utf8, self.is_lsub);
-                    status_item.serialize(&mut buf, self.is_rev2);
+                    status_item.serialize(&mut buf, self.is_rev2 || self.is_utf8);
                 }
             }
             (false, true) => {
@@ -283,7 +283,7 @@ impl ImapResponse for Response {
             }
             (true, false) => {
                 for status_item in &self.status_items {
-                    status_item.serialize(&mut buf, self.is_rev2);
+                    status_item.serialize(&mut buf, self.is_rev2 || self.is_utf8);
                 }
             }
             _ => (),
