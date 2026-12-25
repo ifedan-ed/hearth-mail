@@ -18,6 +18,7 @@ use jmap_client::{
 };
 use jmap_proto::types::state::State;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use store::ahash::AHashMap;
 use types::id::Id;
 
