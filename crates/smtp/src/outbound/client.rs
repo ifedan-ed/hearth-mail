@@ -458,8 +458,8 @@ impl<T: AsyncRead + AsyncWrite + Unpin> SmtpClient<T> {
     }
 
     pub async fn write_message(&mut self, message: &[u8]) -> tokio::io::Result<()> {
-        // Transparency procedure
-        let mut is_cr_or_lf = false;
+        // Transparency procedure; the message starts a line
+        let mut is_cr_or_lf = true;
 
         // As per RFC 5322bis, section 2.3:
         // CR and LF MUST only occur together as CRLF; they MUST NOT appear

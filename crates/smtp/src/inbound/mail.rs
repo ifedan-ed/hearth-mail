@@ -141,6 +141,11 @@ impl<T: SessionStream> Session<T> {
         };
 
         let has_dsn = from.env_id.is_some();
+        // Hearth Mail: what a refused MAIL asked for (a hold, a deadline, a
+        // priority) isn't the next one's
+        self.data.priority = 0;
+        self.data.delivery_by = 0;
+        self.data.future_release = 0;
         self.data.mail_from = SessionAddress {
             address,
             address_lcase,

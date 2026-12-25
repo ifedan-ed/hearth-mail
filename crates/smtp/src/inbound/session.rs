@@ -417,6 +417,10 @@ impl<T: SessionStream> Session<T> {
                             Limit = self.params.max_message_size,
                         );
 
+                        // Hearth Mail: the 552 ends the transaction (RFC 5321,
+                        // 4.1.1.4), so the next MAIL on this connection is
+                        // taken; it was refused for good as a second one
+                        self.reset();
                         state = State::SkipData(
                             DummyDataReceiver::new_data(receiver),
                             b"552 5.3.4 Message too big for system.\r\n",
