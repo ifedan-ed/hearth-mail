@@ -12,6 +12,7 @@ pub mod fallback_relay;
 pub mod ip_lookup;
 pub mod lmtp;
 pub mod mta_sts;
+pub mod mx_failures; // Hearth Mail: when mail goes back to its sender
 pub mod per_sender_tls;
 pub mod smtp;
 pub mod throttle;
