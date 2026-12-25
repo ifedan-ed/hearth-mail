@@ -23,7 +23,7 @@ use dns_update::{
     CAARecord, DnsRecord, DnsRecordType, Error as DnsUpdateError, KeyValue, NamedDnsRecord,
 };
 use failure::{Failure, RunReport, redact_urls};
-use published::{WrittenRrset, merge_published, parse_record, parse_type};
+use published::{WrittenRrset, merge_published, parse_record, parse_type, stored_name};
 use registry::{
     schema::{
         enums::DnsRecordType as RecordType,
@@ -163,7 +163,13 @@ async fn dns_management(server: &Server, task: &mut TaskDnsManagement) -> trc::R
         .build_dns_records(task.domain_id, &domain, task.update_records.as_slice())
         .await?;
 
-    let outcome = publish_rrsets(&dns_updater, origin, group_rrsets(records)).await;
+    let outcome = publish_rrsets(
+        &dns_updater,
+        origin,
+        group_rrsets(records),
+        &domain.published_records,
+    )
+    .await;
 
     // hearth: what was written is the server's to remove one day, whatever
     // else failed in this run. A list that can't be saved fails the task, so
@@ -443,16 +449,27 @@ async fn publish_rrsets(
     dns_updater: &impl RrsetUpdater,
     origin: &str,
     rrsets: Vec<Rrset>,
+    published: &List<PublishedDnsRecord>,
 ) -> PublishOutcome {
     let mut outcome = PublishOutcome::default();
     let mut rrsets = rrsets.into_iter();
     while let Some((name, record_type, records)) = rrsets.next() {
-        match publish_rrset(dns_updater, origin, &name, record_type, records.clone()).await {
-            Ok(()) => outcome.written.push(WrittenRrset {
+        let result = publish_rrset(
+            dns_updater,
+            origin,
+            &name,
+            record_type,
+            records.clone(),
+            published,
+        )
+        .await;
+        match result {
+            Ok(true) => outcome.written.push(WrittenRrset {
                 name,
                 record_type,
                 records,
             }),
+            Ok(false) => {}
             Err(failure) => {
                 if outcome.report.failed(label(&name, record_type), failure) {
                     outcome
@@ -467,14 +484,37 @@ async fn publish_rrsets(
 }
 
 /// Publishes one record set: the server's values, beside the unrelated
-/// ones already at the name where the name is shared.
+/// ones already at the name where the name is shared. `false` when the
+/// record there was made by somebody else and stays.
 async fn publish_rrset(
     dns_updater: &impl RrsetUpdater,
     origin: &str,
     name: &str,
     record_type: DnsRecordType,
     mut recs: Vec<DnsRecord>,
-) -> Result<(), Failure> {
+    published: &List<PublishedDnsRecord>,
+) -> Result<bool, Failure> {
+    // Hearth Mail: where a name points is changed only when the server wrote
+    // it: one made by hand may lead to another server on purpose
+    if points_at_the_web_address(name, record_type) {
+        match dns_updater.list(origin, name, record_type).await {
+            Ok(existing) => {
+                if let Some(other) = made_by_hand(name, &existing, &recs, published) {
+                    trc::event!(
+                        TaskManager(TaskManagerEvent::TaskIgnored),
+                        Hostname = name.to_string(),
+                        Type = record_type.as_str(),
+                        Details = "A record this server didn't make is there and was left as it is. Remove it to have the server's own published",
+                        Contents = other,
+                    );
+                    return Ok(false);
+                }
+            }
+            Err(DnsUpdateError::Unsupported(_)) => {}
+            Err(err) => return Err(lookup_failed(origin, name, record_type, &err)),
+        }
+    }
+
     let preserve_unrelated = match record_type {
         DnsRecordType::TXT => !is_owned_txt_name(name),
         DnsRecordType::CAA => true,
@@ -537,6 +577,40 @@ async fn publish_rrset(
             );
             Failure::provider(&err)
         })
+        .map(|()| true)
+}
+
+/// Hearth Mail: the record sets that say where the public web address is
+/// (autoconfig, autodiscover, mta-sts and ua-auto-config, and JMAP's).
+fn points_at_the_web_address(name: &str, record_type: DnsRecordType) -> bool {
+    record_type == DnsRecordType::CNAME
+        || (record_type == DnsRecordType::SRV
+            && stored_name(name).starts_with("_jmap._tcp."))
+}
+
+/// Hearth Mail: the first of the records at `name` that is neither what is about
+/// to be written nor on the domain's list of what the server published.
+fn made_by_hand(
+    name: &str,
+    existing: &[DnsRecord],
+    new: &[DnsRecord],
+    published: &List<PublishedDnsRecord>,
+) -> Option<String> {
+    let value = |text: &str| text.trim_end_matches('.').to_ascii_lowercase();
+    let name = stored_name(name);
+    existing
+        .iter()
+        .map(|record| (record.as_type().as_str(), record.to_string()))
+        .find(|(record_type, text)| {
+            let text = value(text);
+            new.iter().all(|new| value(&new.to_string()) != text)
+                && published.iter().all(|entry| {
+                    entry.name != name
+                        || entry.record_type != *record_type
+                        || value(&entry.value) != text
+                })
+        })
+        .map(|(_, text)| text)
 }
 
 /// Logs a record set that could not be read, with the provider's whole

@@ -363,11 +363,9 @@ impl Server {
                     }
 
                     for (protocol, service) in &network.info.services {
-                        let hostname = service.hostname.as_deref().unwrap_or(service_host(
-                            protocol,
-                            default_host,
-                            https_host,
-                        ));
+                        // Hearth Mail: not the public address's host: another
+                        // server may answer there, with another certificate
+                        let hostname = service.hostname.as_deref().unwrap_or(default_host);
                         if hostname.ends_with(&domain_name_suffix) || hostname == domain_name {
                             // Hearth Mail: legacy-protocols LP-7. No TLS pin for a port
                             // the switch has closed. Submission's port stays open
