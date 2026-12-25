@@ -1,0 +1,92 @@
+# A release of Hearth Mail for self-hosters, started by hand with its
+# version: builds the image from this repository as image.yml does, proves
+# it on the whole test bed (ci/e2e.sh), and only then publishes it as
+# ghcr.io/ifedan-ed/hearth-mail:<version> and :latest with a GitHub release.
+# With publish off it builds and tries it and publishes nothing.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version, as v1.2.3
+        type: string
+        required: true
+      publish:
+        description: Publish it when the test bed passes
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  VERSION: ${{ inputs.version }}
+  IMAGE: ghcr.io/ifedan-ed/hearth-mail
+
+jobs:
+  binary:
+    runs-on: ubuntu-24.04
+    container:
+      image: docker.io/library/rust:1.100.0-trixie@sha256:223cc32ddca8f3ee90c436dbc94b6b5f052ea7f9653c5201e9612f08ad7d21b8
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: A version
+        run: |
+          [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a version: $VERSION"; exit 1; }
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: apt-get update -q && apt-get install -yq --no-install-recommends clang libclang-19-dev cmake python3
+      - uses: Swatinem/rust-cache@v2
+      - name: Release binary
+        run: |
+          HEARTH_MAIL_REVISION="$GITHUB_SHA" cargo build --release --locked -p hearth-mail --no-default-features \
+            --features "sqlite postgres mysql rocks s3 redis azure nats"
+          mkdir -p dist && cp target/release/hearth-mail dist/hearth-mail
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hearth-mail-binary
+          path: dist/hearth-mail
+          retention-days: 1
+
+  release:
+    needs: binary
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The version is new
+        run: |
+          if gh release view "$VERSION" >/dev/null 2>&1; then echo "$VERSION is released already"; exit 1; fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: hearth-mail-binary
+          path: dist
+      - name: Image
+        run: |
+          docker build -q --build-arg REVISION="$GITHUB_SHA" \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.version="$VERSION" \
+            --label org.opencontainers.image.licenses=AGPL-3.0-only \
+            -t "$IMAGE:$VERSION" -f ci/image.Dockerfile dist
+          docker image ls "$IMAGE"
+      - name: The whole test bed
+        run: ci/e2e.sh "$IMAGE:$VERSION"
+      - name: Publish
+        if: inputs.publish
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "$IMAGE:$VERSION" "$IMAGE:latest"
+          docker push "$IMAGE:$VERSION"
+          docker push "$IMAGE:latest"
+          gh release create "$VERSION" --target "$GITHUB_SHA" --title "Hearth Mail $VERSION" \
+            --notes "Image: \`$IMAGE:$VERSION\` (amd64). [Setting it up beside Hearth](https://docs.hearthsuite.cloud/admin/mail-server.html)."
