@@ -203,8 +203,13 @@ pub async fn test(
         .await;
     imap.assert_read(Type::Tagged, ResponseType::Ok).await;
     // Hearth Mail: never into itself, or below itself
-    for inside in ["Vehicles/Vehicles", "Vehicles/Electric/Vehicles", "Vehicles/New/Vehicles"] {
-        imap.send(&format!("RENAME \"Vehicles\" \"{inside}\"")).await;
+    for inside in [
+        "Vehicles/Vehicles",
+        "Vehicles/Electric/Vehicles",
+        "Vehicles/New/Vehicles",
+    ] {
+        imap.send(&format!("RENAME \"Vehicles\" \"{inside}\""))
+            .await;
         imap.assert_read(Type::Tagged, ResponseType::No)
             .await
             .assert_contains("CANNOT");

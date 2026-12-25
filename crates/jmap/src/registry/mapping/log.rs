@@ -817,7 +817,8 @@ mod tests {
             ),
         )
         .unwrap();
-        let ids = |filter: LogFilter| read_log_offsets(&dir, "hearth-mail.log", &filter, 0, 10).unwrap();
+        let ids =
+            |filter: LogFilter| read_log_offsets(&dir, "hearth-mail.log", &filter, 0, 10).unwrap();
 
         let all = ids(LogFilter::default());
         let at_least_warn = ids(LogFilter {

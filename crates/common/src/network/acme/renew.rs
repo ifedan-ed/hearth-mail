@@ -79,9 +79,9 @@ impl Server {
                 tenant_id.document_id(),
             )
             .await?;
-            let (domains, skipped): (Vec<_>, Vec<_>) = domains
-                .into_iter()
-                .partition(|name| hearth_mail_features::tenancy::certificates::covers(&names, name));
+            let (domains, skipped): (Vec<_>, Vec<_>) = domains.into_iter().partition(|name| {
+                hearth_mail_features::tenancy::certificates::covers(&names, name)
+            });
             for name in skipped {
                 trc::event!(
                     Acme(trc::AcmeEvent::Error),

@@ -122,11 +122,7 @@ async fn attempt<R: Resolve>(app: &App, resolve: &R, settings: &RelaySettings, m
         };
         let done = target.deliver().await;
         if by_domain.len() > 1
-            && let Err(e) = app
-                .outbox
-                .lock()
-                .expect("outbox")
-                .progress(&meta.id, &done)
+            && let Err(e) = app.outbox.lock().expect("outbox").progress(&meta.id, &done)
         {
             app.set_error(format!("could not write to the outbound spool: {e}"));
         }

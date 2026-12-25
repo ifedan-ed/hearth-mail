@@ -62,7 +62,9 @@ impl<T: SessionStream> Session<T> {
         {
             return Err(trc::ManageSieveEvent::Error
                 .into_err()
-                .details(format!("A sieve script with name '{new_name}' already exists.",))
+                .details(format!(
+                    "A sieve script with name '{new_name}' already exists.",
+                ))
                 .code(ResponseCode::AlreadyExists));
         }
 

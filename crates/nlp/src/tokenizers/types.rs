@@ -763,9 +763,7 @@ impl<T, E, U, I> TokenType<T, E, U, I> {
 #[cfg(test)]
 mod test {
 
-    use super::{
-        HOSTNAME_MAX_LEN, TokenType, TypesTokenizer, URL_AUTHORITY_MAX_LEN, URL_MAX_LEN,
-    };
+    use super::{HOSTNAME_MAX_LEN, TokenType, TypesTokenizer, URL_AUTHORITY_MAX_LEN, URL_MAX_LEN};
 
     #[test]
     fn type_tokenizer() {

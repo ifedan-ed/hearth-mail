@@ -500,9 +500,7 @@ async fn insert_normal_defaults(bp: &mut Bootstrap) -> trc::Result<()> {
     let default_listeners = default_listeners
         .into_iter()
         .map(|(name, port, tls_implicit)| NetworkListener {
-            bind: Map::new(vec![
-                SocketAddr::from_str(&format!("[::]:{port}")).unwrap(),
-            ]),
+            bind: Map::new(vec![SocketAddr::from_str(&format!("[::]:{port}")).unwrap()]),
             name: name.to_string(),
             protocol: match name {
                 "smtp" | "submissions" => NetworkListenerProtocol::Smtp,

@@ -403,11 +403,7 @@ mod tests {
     fn listed_names_are_decoded() {
         for (is_utf8, name) in [(false, "日本語"), (true, "&ZeVnLIqe-")] {
             let arguments = Receiver::new()
-                .parse(
-                    &mut "A1 LIST \"\" (INBOX \"&ZeVnLIqe-\")\r\n"
-                        .as_bytes()
-                        .iter(),
-                )
+                .parse(&mut "A1 LIST \"\" (INBOX \"&ZeVnLIqe-\")\r\n".as_bytes().iter())
                 .unwrap()
                 .parse_list(is_utf8)
                 .unwrap();

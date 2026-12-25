@@ -34,8 +34,8 @@ pub mod hearth; // Hearth Mail: sign-ins with a Hearth app password
 pub mod lockout; // Hearth Mail: growing waits per account after wrong passwords
 pub mod permissions;
 pub mod rate_limit;
-pub mod session_ends; // Hearth Mail: when an account's open sessions were ended
-pub mod send_limit; // Hearth Mail: the daily sending limit, in recipients
+pub mod send_limit;
+pub mod session_ends; // Hearth Mail: when an account's open sessions were ended // Hearth Mail: the daily sending limit, in recipients
 
 pub const RECOVERY_ADMIN_ID: u32 = u32::MAX;
 

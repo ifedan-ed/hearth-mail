@@ -145,14 +145,14 @@ impl<'x> LogFile<'x> {
 
     async fn write(&mut self, event: &Event<EventDetails>) {
         // Check if we need to rotate the log file
-        if self.writer.is_some()
-            && self.rotates_at != 0
-            && event.inner.timestamp > self.rotates_at
+        if self.writer.is_some() && self.rotates_at != 0 && event.inner.timestamp > self.rotates_at
         {
             self.flush().await;
             self.reopen().await;
         } else if self.writer.is_none()
-            && self.retry_at.is_none_or(|retry_at| retry_at <= Instant::now())
+            && self
+                .retry_at
+                .is_none_or(|retry_at| retry_at <= Instant::now())
         {
             self.reopen().await;
         }

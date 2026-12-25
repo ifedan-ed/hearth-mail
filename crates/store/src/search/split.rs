@@ -50,10 +50,7 @@ pub(crate) fn split_filters(filters_in: Vec<SearchFilter>) -> Option<Vec<SplitFi
             SearchFilter::DocumentSet(docs) => match document_sets.entry(op_stack.len()) {
                 Entry::Occupied(mut entry) => {
                     // Hearth Mail: NOT means none of its conditions match
-                    if matches!(
-                        op_stack.last(),
-                        Some(SearchFilter::Or | SearchFilter::Not)
-                    ) {
+                    if matches!(op_stack.last(), Some(SearchFilter::Or | SearchFilter::Not)) {
                         entry.get_mut().bitor_assign(&docs);
                     } else {
                         entry.get_mut().bitand_assign(&docs);

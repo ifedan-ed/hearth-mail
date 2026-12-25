@@ -61,15 +61,15 @@ impl<T: SessionStream> Session<T> {
         let existing_id = self.validate_name(account_id, &name).await?;
         if existing_id.is_none()
             && self
-            .server
-            .document_ids(account_id, Collection::SieveScript, SieveField::Name)
-            .await
-            .caused_by(trc::location!())?
-            .len()
-            >= self
                 .server
-                .object_quota(account.object_quotas(), StorageQuota::MaxSieveScripts)
-                as u64
+                .document_ids(account_id, Collection::SieveScript, SieveField::Name)
+                .await
+                .caused_by(trc::location!())?
+                .len()
+                >= self
+                    .server
+                    .object_quota(account.object_quotas(), StorageQuota::MaxSieveScripts)
+                    as u64
         {
             return Err(trc::ManageSieveEvent::Error
                 .into_err()

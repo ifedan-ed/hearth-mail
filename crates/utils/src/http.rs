@@ -169,8 +169,11 @@ pub fn build_http_headers(
     let mut headers = HeaderMap::new();
 
     if let Some(content_type) = content_type {
-        headers.insert(CONTENT_TYPE, HeaderValue::from_str(content_type)
-                .map_err(|err| format!("Invalid content type: {err}"))?);
+        headers.insert(
+            CONTENT_TYPE,
+            HeaderValue::from_str(content_type)
+                .map_err(|err| format!("Invalid content type: {err}"))?,
+        );
     }
 
     for (header, value) in raw_headers

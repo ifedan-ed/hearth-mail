@@ -267,6 +267,9 @@ mod tests {
             ])
             .with_mask((1..=4).collect())
             .filter();
-        assert_eq!(ids.results(), &[3u32].into_iter().collect::<RoaringBitmap>());
+        assert_eq!(
+            ids.results(),
+            &[3u32].into_iter().collect::<RoaringBitmap>()
+        );
     }
 }

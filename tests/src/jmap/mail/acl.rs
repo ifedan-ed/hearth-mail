@@ -1003,7 +1003,13 @@ pub async fn test(test: &TestServer) {
     // Hearth Mail: an account that had the mailbox and was deleted since doesn't
     // keep the owner from changing who else has it
     let leaver = admin
-        .create_user_account("leaver@example.com", "a leaver's long secret", "", &[], vec![])
+        .create_user_account(
+            "leaver@example.com",
+            "a leaver's long secret",
+            "",
+            &[],
+            vec![],
+        )
         .await;
     let left_id = jane_client
         .mailbox_create("Left behind", None::<String>, Role::None)
