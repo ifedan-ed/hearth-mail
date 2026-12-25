@@ -139,7 +139,7 @@ pub async fn test(test: &TestServer) {
         .jmap_method_call(
             "SieveScript/set",
             json!({
-                "accountId": account_id,
+                "accountId": account.id_string(),
                 "destroy": [&script_ids[4]],
                 "onSuccessActivateScript": &script_ids[4]
             }),
