@@ -178,6 +178,17 @@ async fn merge_threads(
                             .to_unarchived::<MessageData>()
                             .caused_by(trc::location!())?;
                         if data.inner.thread_id != group_thread_id {
+                            // Hearth Mail: moved by another merge, or an index that
+                            // disagrees with its message for good: without
+                            // an end the worker would read the same rows
+                            // over and over
+                            if try_count >= MAX_RETRIES {
+                                return Ok(TaskResult::temporary(
+                                    "The conversation kept changing while it was merged",
+                                ));
+                            }
+                            let backoff = store::rand::rng().random_range(50..=300);
+                            tokio::time::sleep(Duration::from_millis(backoff)).await;
                             try_count += 1;
                             continue 'retry;
                         }
