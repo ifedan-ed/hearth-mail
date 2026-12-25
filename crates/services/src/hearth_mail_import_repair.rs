@@ -279,10 +279,20 @@ async fn compare(server: &Server, candidate: &Candidate) -> trc::Result<Finding>
 /// Where the body starts in the stored bytes, when `raw_headers` are the
 /// stored message's own headers with others before them.
 fn own_body_offset(raw_headers: &[u8], blob: &[u8]) -> Option<usize> {
-    let body_offset = MessageParser::new()
+    // Header parsing alone doesn't say where the body starts: it is after the
+    // empty line that follows the last header
+    let headers_end = MessageParser::new()
         .parse_headers(blob)?
-        .root_part()
-        .offset_body as usize;
+        .headers()
+        .iter()
+        .map(|header| header.offset_end as usize)
+        .max()?;
+    let rest = blob.get(headers_end..)?;
+    let blank = rest.iter().position(|b| *b == b'\n')?;
+    if !rest[..blank].iter().all(u8::is_ascii_whitespace) {
+        return None;
+    }
+    let body_offset = headers_end + blank + 1;
     (body_offset > 0
         && body_offset < raw_headers.len()
         && raw_headers.ends_with(blob.get(..body_offset)?))

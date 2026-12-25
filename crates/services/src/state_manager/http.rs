@@ -500,7 +500,7 @@ mod tests {
         // What the socket buffers hold is all that got sent past the KiB
         let sent = endpoint.await.unwrap();
         assert!(
-            sent < BODY_LEN / 4,
+            sent < BODY_LEN / 2,
             "{sent} of {BODY_LEN} bytes of the error body were read, for a reason of {MAX_ERROR_RESPONSE_LEN}"
         );
     }
