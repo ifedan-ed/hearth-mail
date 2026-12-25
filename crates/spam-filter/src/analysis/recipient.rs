@@ -145,10 +145,11 @@ impl SpamFilterAnalyzeRecipient for Server {
             6 | 7 => {
                 ctx.result.add_tag("RCPT_COUNT_SEVEN");
             }
-            8..=12 => {
+            // Hearth Mail: 13 to 50 recipients used to count as more than 50
+            8..=50 => {
                 ctx.result.add_tag("RCPT_COUNT_TWELVE");
             }
-            13.. => {
+            51.. => {
                 ctx.result.add_tag("RCPT_COUNT_GT_50");
             }
         }

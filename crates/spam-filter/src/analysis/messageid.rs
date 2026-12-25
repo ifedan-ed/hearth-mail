@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
 use std::future::Future;
@@ -78,6 +80,10 @@ impl SpamFilterAnalyzeMid for Server {
 
                 // To/Cc addresses present in Message-ID checks
                 for rcpt in ctx.output.all_recipients() {
+                    // Hearth Mail: a name without an address is in no Message-ID
+                    if rcpt.email.address.is_empty() {
+                        continue;
+                    }
                     if mid.contains(rcpt.email.address.as_str()) {
                         ctx.result.add_tag("MID_CONTAINS_TO");
                     } else if mid_host.fqdn == rcpt.email.domain_part.fqdn {
