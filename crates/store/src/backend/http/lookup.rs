@@ -268,8 +268,8 @@ mod tests {
         time::Duration,
     };
 
-    fn http_store(format: HttpStoreFormat, feed: &str) -> Arc<HttpStore> {
-        let config = HttpStoreConfig {
+    fn test_config(format: HttpStoreFormat) -> HttpStoreConfig {
+        HttpStoreConfig {
             id: "test".into(),
             url: "https://lists.example.org/feed".into(),
             retry: 0,
@@ -280,7 +280,11 @@ mod tests {
             max_entries: 100,
             max_entry_size: 512,
             format,
-        };
+        }
+    }
+
+    fn http_store(format: HttpStoreFormat, feed: &str) -> Arc<HttpStore> {
+        let config = test_config(format);
         let entries = config
             .parse_entries(feed.as_bytes())
             .expect("feed is readable");

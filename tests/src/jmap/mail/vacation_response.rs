@@ -232,7 +232,6 @@ pub async fn test(test: &TestServer) {
         )
         .await
         .unwrap();
-    smtp_settings.lock().do_stop = true;
     lmtp.ingest(
         "jane_smith@remote.org",
         &["jdoe@example.com"],
@@ -271,7 +270,7 @@ pub async fn test(test: &TestServer) {
     let response = account
         .jmap_method_calls(json!([[
             "VacationResponse/set",
-            {"update": {"singleton": {"textBody": "x".repeat(70_000)}}},
+            {"accountId": account.id_string(), "update": {"singleton": {"textBody": "x".repeat(70_000)}}},
             "v"
         ]]))
         .await;
@@ -281,6 +280,7 @@ pub async fn test(test: &TestServer) {
         "{:?}",
         response.method_response()
     );
+    smtp_settings.lock().do_stop = true;
     let mut lmtp = SmtpConnection::connect().await;
     lmtp.ingest(
         "carol@remote.org",
@@ -302,7 +302,19 @@ pub async fn test(test: &TestServer) {
     .await;
 
     // Hearth Mail: a bigger vacation script counts against quota, as a Sieve
-    // script's does
+    // script's does (from a short one, the long one above being bigger still)
+    let mut request = client.build();
+    request
+        .set_vacation_response()
+        .update("singleton")
+        .html_body(None::<String>)
+        .text_body(Some("Away"));
+    request
+        .send_single::<VacationResponseSetResponse>()
+        .await
+        .unwrap()
+        .updated("singleton")
+        .unwrap();
     let admin = test.account("admin@example.com");
     let used = server
         .get_used_quota_account(account.id().document_id())

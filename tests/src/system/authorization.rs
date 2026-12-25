@@ -295,6 +295,7 @@ pub async fn test(test: &mut TestServer) {
     let no_rights_role_id = admin
         .registry_create_object(Role {
             description: "No rights".to_string(),
+            enabled_permissions: Map::new(vec![Permission::Authenticate]),
             ..Default::default()
         })
         .await;

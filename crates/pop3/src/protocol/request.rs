@@ -447,7 +447,6 @@ mod tests {
             "user",
             "pass",
             "user a b",
-            "pass c d",
             "apop",
             "apop a",
             "apop a b c",

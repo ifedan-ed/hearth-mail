@@ -1006,7 +1006,7 @@ pub async fn test(test: &TestServer) {
         .create_user_account(
             "leaver@example.com",
             "a leaver's long secret",
-            "",
+            "Leaver",
             &[],
             vec![],
         )

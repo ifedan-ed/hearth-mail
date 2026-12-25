@@ -95,6 +95,15 @@ pub async fn test(imap: &mut ImapConnection, imap_check: &mut ImapConnection, te
     imap_check
         .assert_read(Type::Tagged, ResponseType::Ok)
         .await
+        .assert_equals("* SEARCH 1 2 3 4 5 6 7 8 9 10");
+    // Hearth Mail: NOT of a group is "not all of them": nothing is answered
+    // yet, so above leaves nothing out, and here only Nathaniel's
+    imap_check
+        .send("UID SEARCH NOT (FROM nathaniel NOT ANSWERED)")
+        .await;
+    imap_check
+        .assert_read(Type::Tagged, ResponseType::Ok)
+        .await
         .assert_equals("* SEARCH 2 3 5 7 8 9 10");
 
     imap_check
