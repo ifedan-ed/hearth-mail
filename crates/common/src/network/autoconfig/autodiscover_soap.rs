@@ -17,6 +17,7 @@
 //! (MS-OXWSADISC 3.1.4.4), so ActiveSync clients learn the address from
 //! the POX or JSON dialect. Only domains this server serves get settings.
 
+use super::MAX_ADDRESS_LEN;
 use crate::{Server, manager::resource::Resource};
 use quick_xml::{NsReader, XmlVersion, escape::escape, events::Event, name::ResolveResult};
 use registry::schema::{enums::ServiceProtocol, structs::Service};
@@ -29,8 +30,20 @@ const AUTODISCOVER_NS: &str = "http://schemas.microsoft.com/exchange/2010/Autodi
 /// The same placeholder the POX answer gives: Hearth Mail has no Exchange
 /// deployment, but the field is required.
 const DEPLOYMENT_ID: &str = "644560b8-a1ce-429c-8ace-23395843f701";
+/// The largest request body read; Outlook's own are 1 to 3 KiB.
+pub const MAX_REQUEST: usize = 16 * 1024;
 /// At most this many users or domains are answered per request.
-const MAX_ENTRIES: usize = 100;
+const MAX_ENTRIES: usize = 20;
+/// At most this many settings are answered; Outlook asks for about 60.
+const MAX_SETTINGS: usize = 100;
+/// The longest setting name answered; the specification's have under 60
+/// letters.
+const MAX_SETTING_LEN: usize = 64;
+/// The largest answer. Every setting is answered once per user and anyone may
+/// ask, so before these limits a request of 64 KiB with one very long setting
+/// name made an answer of tens of megabytes. The limits above keep an answer
+/// under this; it is checked all the same.
+const MAX_ANSWER: usize = 1024 * 1024;
 
 /// What a SOAP request asks.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -104,6 +117,12 @@ impl Server {
                 ));
             }
         };
+        if body.len() > MAX_ANSWER {
+            return Ok((
+                500,
+                fault(soap_12, "s:Client", "too much asked for at once"),
+            ));
+        }
         Ok((200, envelope(soap_12, request.operation, &body)))
     }
 }
@@ -156,19 +175,28 @@ fn parse_soap_request(bytes: &[u8]) -> Result<SoapRequest, String> {
                         .map_err(|e| format!("XML text: {e}"))?
                         .trim()
                         .to_string();
-                    let list = if local == b"Setting" {
-                        &mut request.settings
+                    if local == b"Setting" {
+                        // What can't be a setting's name isn't repeated back,
+                        // and a setting asked for twice is answered once
+                        if value.len() > MAX_SETTING_LEN
+                            || !value.bytes().all(|b| b.is_ascii_alphanumeric())
+                            || request.settings.contains(&value)
+                        {
+                            continue;
+                        }
+                        if request.settings.len() >= MAX_SETTINGS {
+                            return Err(format!("more than {MAX_SETTINGS} settings"));
+                        }
+                        request.settings.push(value);
                     } else {
-                        &mut request.entries
-                    };
-                    if list.len() >= MAX_ENTRIES {
-                        return Err(format!("more than {MAX_ENTRIES} entries"));
+                        if value.len() > MAX_ADDRESS_LEN {
+                            return Err("an address is too long".into());
+                        }
+                        if request.entries.len() >= MAX_ENTRIES {
+                            return Err(format!("more than {MAX_ENTRIES} entries"));
+                        }
+                        request.entries.push(value.to_lowercase());
                     }
-                    list.push(if local == b"Setting" {
-                        value
-                    } else {
-                        value.to_lowercase()
-                    });
                 }
             }
             Event::End(_) => current = None,
@@ -206,6 +234,9 @@ fn user_settings_response(
     let mut out = String::with_capacity(1024);
     out.push_str("<UserResponses>");
     for (mailbox_raw, local) in users {
+        if out.len() > MAX_ANSWER {
+            break;
+        }
         let mailbox_raw = *mailbox_raw;
         let mailbox = escape(mailbox_raw);
         out.push_str("<UserResponse>");
@@ -291,6 +322,9 @@ fn connections(protocol: ServiceProtocol, service: &Service) -> Vec<(u16, &'stat
 fn domain_settings_response(domains: &[(&str, bool)], settings: &[String]) -> String {
     let mut out = String::from("<DomainResponses>");
     for (_, local) in domains {
+        if out.len() > MAX_ANSWER {
+            break;
+        }
         if !local {
             out.push_str(
                 "<DomainResponse><ErrorCode>InvalidDomain</ErrorCode>\
@@ -462,5 +496,67 @@ mod tests {
             "<User><Mailbox>a@b.c</Mailbox></User>".repeat(MAX_ENTRIES + 1)
         );
         assert!(parse_soap_request(many.as_bytes()).is_err());
+    }
+
+    fn request_of(operation: &str, entries: &str, settings: &str) -> String {
+        format!(
+            r#"<s:Envelope xmlns:s="{SOAP_11}"><s:Body><{operation}RequestMessage xmlns="{AUTODISCOVER_NS}"><Request><Users>{entries}</Users><RequestedSettings>{settings}</RequestedSettings></Request></{operation}RequestMessage></s:Body></s:Envelope>"#
+        )
+    }
+
+    fn parse(operation: &str, entries: &str, settings: &str) -> Result<SoapRequest, String> {
+        parse_soap_request(request_of(operation, entries, settings).as_bytes())
+    }
+
+    /// No request gets an answer that is many times its own size.
+    #[test]
+    fn a_small_request_gets_no_huge_answer() {
+        // A long name, one that would grow when escaped, and one repeated
+        let settings = format!(
+            "<Setting>{}</Setting><Setting>{}</Setting>{}",
+            "a".repeat(5000),
+            "\"".repeat(60),
+            "<Setting>UserDisplayName</Setting>".repeat(1000)
+        );
+        let request =
+            parse("GetUserSettings", "<Mailbox>a@b.c</Mailbox>", &settings).expect("parses");
+        assert_eq!(request.settings, ["UserDisplayName"]);
+
+        // The most that is answered: every user, every setting, the longest
+        // names, and addresses that grow when escaped
+        let address = format!("{}@b.c", "\"".repeat(MAX_ADDRESS_LEN - 4));
+        let users = format!("<Mailbox>{address}</Mailbox>").repeat(MAX_ENTRIES);
+        let settings = (2..MAX_SETTINGS)
+            .map(|n| format!("<Setting>{n:a>MAX_SETTING_LEN$}</Setting>"))
+            .collect::<String>()
+            + "<Setting>UserDisplayName</Setting><Setting>AutoDiscoverSMTPAddress</Setting>";
+        for operation in ["GetUserSettings", "GetDomainSettings"] {
+            let request = parse(operation, &users, &settings).expect("parses");
+            assert_eq!(request.settings.len(), MAX_SETTINGS);
+            let entries = request
+                .entries
+                .iter()
+                .map(|entry| (entry.as_str(), true))
+                .collect::<Vec<_>>();
+            assert_eq!(entries.len(), MAX_ENTRIES);
+            let answer = if operation == "GetUserSettings" {
+                user_settings_response(
+                    &entries,
+                    &request.settings,
+                    "mail.example.org",
+                    &VecMap::default(),
+                    |_, _| false,
+                )
+            } else {
+                domain_settings_response(&entries, &request.settings)
+            };
+            assert!(answer.len() <= MAX_ANSWER, "{operation}: {}", answer.len());
+        }
+
+        // One more of each, and an address too long, are refused
+        let more = format!("{settings}<Setting>ExternalEwsUrl</Setting>");
+        assert!(parse("GetUserSettings", &users, &more).is_err());
+        let long = format!("<Mailbox>{address}x</Mailbox>");
+        assert!(parse("GetUserSettings", &long, &settings).is_err());
     }
 }
