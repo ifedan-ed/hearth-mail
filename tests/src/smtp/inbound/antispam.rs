@@ -917,8 +917,8 @@ async fn antispam() {
         assert!(spam_ctx.result.tags.contains("HAS_ATTACHMENT"));
         assert!(elapsed < Duration::from_secs(5), "{elapsed:?}");
 
-        // Hearth Mail: the domains of the addresses in the text were all looked up, by the
-        // domain checks and again by the classifier
+        // Hearth Mail: the domains of the addresses in the text were all looked up,
+        // by the domain checks and again by the classifier
         println!("===== domain (many addresses) =====");
         let text = (0..DOMAINS)
             .map(|i| format!("x@post{i}.com "))
