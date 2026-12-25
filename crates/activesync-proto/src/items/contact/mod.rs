@@ -337,6 +337,9 @@ fn write_date(card: &mut Card, name: VCardProperty, field: Field<'_>) -> Result<
             }
             card.vcard.entries.push(entry);
         }
+        // A date the device was never sent (a birthday without its year) was
+        // not cleared by it either.
+        Field::Clear if card.first(&name).is_some() && read_date(card, &name).is_none() => {}
         Field::Clear => card.set(name, None),
         Field::Keep => {}
     }

@@ -180,8 +180,8 @@ END:VCALENDAR
 # Hearth holds no copy of an invitation from outside, so the answered
 # event is put under its UID, and Hearth, the scheduling agent, sends the
 # one REPLY.
-# The accepted event is in the cloud; the device already has it, so the
-# calendar has nothing new to send.
+# The accepted event is in the cloud, and the calendar's next Sync adds it to
+# the phone under the id the answer named.
 >>> Sync
 <Sync xmlns="AirSync:" xmlns:calendar="Calendar:"><Collections>
   <Collection><SyncKey>$calk3</SyncKey><CollectionId>$cal</CollectionId><Commands>
@@ -190,7 +190,9 @@ END:VCALENDAR
 </Collections></Sync>
 <<< 200
 <Sync xmlns="AirSync:" xmlns:calendar="Calendar:"><Collections>
-  <Collection><SyncKey>$calk4</SyncKey><Status>1</Status><Responses><Fetch><ServerId>$accepted</ServerId><Status>1</Status>
+  <Collection><SyncKey>$calk4</SyncKey><Status>1</Status><Commands>
+    <Add><ServerId>$accepted</ServerId><ApplicationData><calendar:Subject>Planning</calendar:Subject></ApplicationData></Add>
+  </Commands><Responses><Fetch><ServerId>$accepted</ServerId><Status>1</Status>
     <ApplicationData><calendar:Subject>Planning</calendar:Subject></ApplicationData>
   </Fetch></Responses></Collection>
 </Collections></Sync>

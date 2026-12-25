@@ -76,10 +76,17 @@ async fn oof(ctx: &Ctx<'_>, request: &Element) -> Result<Element> {
             update["fromDate"] = json!(jmap_date(set.child_str(st::START_TIME)));
             update["toDate"] = json!(jmap_date(set.child_str(st::END_TIME)));
         }
-        if html {
-            update["htmlBody"] = json!(text);
-        } else {
-            update["textBody"] = json!(text);
+        // The one the device wrote replaces both forms: with the other left,
+        // people would get the old message beside the new one. A device
+        // that only turns the reply off sends no message: it is kept.
+        if message.is_some_and(|m| m.child(st::REPLY_MESSAGE).is_some()) {
+            let (set, clear) = if html {
+                ("htmlBody", "textBody")
+            } else {
+                ("textBody", "htmlBody")
+            };
+            update[set] = json!(text);
+            update[clear] = Value::Null;
         }
         let answers = ctx
             .jmap(vec![Call::new(
@@ -118,12 +125,16 @@ async fn oof(ctx: &Ctx<'_>, request: &Element) -> Result<Element> {
         (true, false) => "1",
         (true, true) => "2",
     };
+    let (html_body, text_body) = (
+        vacation["htmlBody"].as_str().filter(|text| !text.is_empty()),
+        vacation["textBody"].as_str().filter(|text| !text.is_empty()),
+    );
     let text = if html {
-        vacation["htmlBody"]
-            .as_str()
-            .or_else(|| vacation["textBody"].as_str())
+        html_body.or(text_body).map(str::to_string)
     } else {
-        vacation["textBody"].as_str()
+        text_body
+            .map(str::to_string)
+            .or_else(|| html_body.map(mail_parser::decoders::html::html_to_text))
     }
     .unwrap_or_default();
     let mut get = Element::new(st::GET).with(Element::text(st::OOF_STATE, state));
@@ -145,7 +156,7 @@ async fn oof(ctx: &Ctx<'_>, request: &Element) -> Result<Element> {
             Element::new(st::OOF_MESSAGE)
                 .with(Element::new(audience))
                 .with(Element::text(st::ENABLED, if enabled { "1" } else { "0" }))
-                .with(Element::text(st::REPLY_MESSAGE, text))
+                .with(Element::text(st::REPLY_MESSAGE, text.as_str()))
                 .with(Element::text(
                     st::BODY_TYPE,
                     if html { "HTML" } else { "Text" },
