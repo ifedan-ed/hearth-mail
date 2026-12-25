@@ -137,10 +137,18 @@ impl<T: SessionStream> Session<T> {
         {
             Ok(()) => Ok(()),
             Err(err) => {
+                // A store that doesn't answer says nothing of the sign-in: the
+                // client is to try again, not to give its message up
+                let reply: &[u8] = if matches!(
+                    err.as_ref(),
+                    trc::EventType::Auth(_) | trc::EventType::Security(_)
+                ) {
+                    b"530 5.7.0 Authentication no longer valid.\r\n"
+                } else {
+                    b"451 4.3.0 Temporary failure, please try again later.\r\n"
+                };
                 trc::error!(err.span_id(self.data.session_id));
-                let _ = self
-                    .write(b"530 5.7.0 Authentication no longer valid.\r\n")
-                    .await;
+                let _ = self.write(reply).await;
                 Err(())
             }
         }

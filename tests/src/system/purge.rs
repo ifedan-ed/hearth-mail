@@ -363,7 +363,7 @@ async fn store_submission(server: &Server, account_id: u32, send_at: u64) {
     server.store().write(batch.build_all()).await.unwrap();
 }
 
-/// When each stored submission was made.
+/// When each stored submission was made, by its entry.
 async fn submissions(server: &Server, account_id: u32) -> Vec<u64> {
     let key = |document_id, value| ValueKey {
         account_id,
@@ -388,6 +388,27 @@ async fn submissions(server: &Server, account_id: u32) -> Vec<u64> {
         )
         .await
         .unwrap();
+
+    // Each with its record, and no record left without its entry
+    let record = |document_id| ValueKey {
+        account_id,
+        collection: Collection::EmailSubmission.into(),
+        document_id,
+        class: ValueClass::Property(EmailSubmissionField::Archive.into()),
+    };
+    let mut records = 0;
+    server
+        .store()
+        .iterate(
+            IterateParams::new(record(0), record(u32::MAX)).no_values(),
+            |_, _| {
+                records += 1;
+                Ok(true)
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(records, found.len(), "records and entries of submissions");
     found
 }
 
