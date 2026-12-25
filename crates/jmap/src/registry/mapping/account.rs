@@ -343,6 +343,12 @@ pub(crate) async fn account_set(
         if account.credentials != old_account.credentials {
             cache_invalidator.invalidate(CacheInvalidation::AccessToken(set.account_id));
         }
+        // Hearth Mail: sessions opened before a new password end
+        if account.password_credential().map(|c| &c.secret)
+            != old_account.password_credential().map(|c| &c.secret)
+        {
+            cache_invalidator.end_sessions(set.account_id);
+        }
 
         let object = Object::new(ObjectInner::Account(Account::User(account)));
         let old_object = Object::with_revision(

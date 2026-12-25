@@ -24,13 +24,15 @@ use types::id::Id;
 #[derive(Debug, Default)]
 pub struct CacheInvalidationBuilder {
     changes: AHashSet<CacheInvalidation>,
-    /// Hearth Mail: accounts whose groups changed. Their push subscriptions
+    /// Hearth Mail: accounts whose groups or password changed. Their push subscriptions
     /// (JMAP event streams and WebSockets, IMAP IDLE, ActiveSync Ping) were
     /// opened for the groups they had then and are ended, so a person who
     /// left a group stops hearing of its changes (docs/decisions.md,
-    /// 2026-12-05). Only a change of groups: nothing else alters the
-    /// accounts a subscription covers (its own and its groups, never shares
-    /// or delegations), so other token changes leave the streams open.
+    /// 2026-12-05), and one whose mailbox was given a new password is out of
+    /// it. Nothing else alters the accounts a subscription covers (its own
+    /// and its groups, never shares or delegations), so other token changes
+    /// leave the streams open; a session that lost a permission or a share by
+    /// one ends at its next command (`Server::assert_session_current`).
     push_ends: AHashSet<u32>,
 }
 
@@ -79,8 +81,14 @@ impl CacheInvalidationBuilder {
                     self.invalidate(CacheInvalidation::AccessToken(id));
                 }
 
-                if groups_changed {
-                    self.push_ends.insert(id);
+                // Sessions opened before the account's password was changed
+                // end too: that is how a mailbox is taken from the person
+                // who had it
+                if groups_changed
+                    || current.password_credential().map(|c| &c.secret)
+                        != new.password_credential().map(|c| &c.secret)
+                {
+                    self.end_sessions(id);
                 }
 
                 if was_renamed {}
@@ -263,6 +271,12 @@ impl CacheInvalidationBuilder {
 
     pub fn invalidate(&mut self, change: CacheInvalidation) {
         self.changes.insert(change);
+    }
+
+    /// Hearth Mail: the account's open sessions end once the caches are
+    /// invalidated (`Server::end_push_sessions`).
+    pub fn end_sessions(&mut self, account_id: u32) {
+        self.push_ends.insert(account_id);
     }
 
     pub fn with_invalidation(mut self, change: CacheInvalidation) -> Self {
@@ -595,9 +609,24 @@ mod push_end_tests {
     }
 
     #[test]
+    fn a_new_password_ends_push() {
+        assert_eq!(push_ends(&user(&[20], "a"), &user(&[20], "b")), vec![7]);
+    }
+
+    #[test]
     fn other_token_changes_keep_push_open() {
-        // A new password changes the token but not the accounts a
+        // A new API key changes the token but not the accounts a
         // subscription covers
-        assert!(push_ends(&user(&[20], "a"), &user(&[20], "b")).is_empty());
+        let mut with_key = user(&[20], "a");
+        if let ObjectInner::Account(Account::User(account)) = &mut with_key.inner {
+            account.credentials = List::from_iter([
+                Credential::Password(PasswordCredential {
+                    secret: "a".to_string(),
+                    ..Default::default()
+                }),
+                Credential::ApiKey(Default::default()),
+            ]);
+        }
+        assert!(push_ends(&user(&[20], "a"), &with_key).is_empty());
     }
 }

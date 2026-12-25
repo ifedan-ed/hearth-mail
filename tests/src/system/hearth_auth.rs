@@ -1325,6 +1325,12 @@ pub async fn hearth_auth_tests_ended_sign_ins_stop_at_once() {
     idle.assert_read(Type::Continuation, imap_proto::ResponseType::Ok)
         .await;
 
+    // One that stays connected and busy, outside IDLE, and Bob's
+    let mut busy = ImapConnection::connect(b"_b ").await;
+    busy.authenticate(ANN, "hearth-ann").await;
+    let mut bobs = ImapConnection::connect(b"_o ").await;
+    bobs.authenticate(BOB, "hearth-bob").await;
+
     // Revoked in Hearth: without word from Hearth the yes still answers
     hearth.revoke(ANN, "hearth-ann");
     let asked = hearth.asked();
@@ -1365,6 +1371,16 @@ pub async fn hearth_auth_tests_ended_sign_ins_stop_at_once() {
         closed && lines.iter().any(|line| line.starts_with("* BYE")),
         "{lines:?} closed: {closed}"
     );
+    // The busy one ends at its next command; Bob's goes on
+    busy.send("STATUS INBOX (MESSAGES)").await;
+    let (lines, closed) = busy.read_for(Duration::from_secs(3)).await;
+    assert!(
+        closed && lines.len() == 1 && lines[0].starts_with("* BYE"),
+        "{lines:?} closed: {closed}"
+    );
+    bobs.send("STATUS INBOX (MESSAGES)").await;
+    bobs.assert_read(Type::Tagged, imap_proto::ResponseType::Ok)
+        .await;
     // Ann's other password asks Hearth once and still opens her mailbox;
     // Bob's is still answered from what is remembered
     let asked = hearth.asked();
@@ -1387,7 +1403,66 @@ pub async fn hearth_auth_tests_ended_sign_ins_stop_at_once() {
         .await;
     let line = imap(BOB, "hearth-bob").await;
     assert!(line.contains("NO [AUTHENTICATIONFAILED]"), "{line}");
+    bobs.send("STATUS INBOX (MESSAGES)").await;
+    let (lines, closed) = bobs.read_for(Duration::from_secs(3)).await;
+    assert!(
+        closed && lines.len() == 1 && lines[0].starts_with("* BYE"),
+        "{lines:?} closed: {closed}"
+    );
     println!("hearth_auth_tests_ended_sign_ins_stop_at_once: ok");
+
+    if test.is_reset() {
+        test.temp_dir.delete();
+    }
+}
+
+/// A session stays open when Hearth's yes for its sign-in runs out: the
+/// yes (five minutes live, a second here) says when Hearth is asked at the
+/// next sign-in, not how long a mail program may stay connected.
+#[tokio::test(flavor = "multi_thread")]
+pub async fn hearth_auth_tests_a_session_outlives_the_yes() {
+    let mut test = server("hearth_auth_tests_a_session_outlives_the_yes").await;
+    let admin = test.create_admin_account(ADMIN).await;
+    test.insert_account(admin);
+    let hearth = Hearth::start().await;
+    install(&mut test, Some(hearth.channel(Duration::from_secs(1))));
+    test.account(ADMIN)
+        .create_user_account(ANN, ANN_STORED, "Ann Archer", &[], vec![])
+        .await;
+    hearth.grant(ANN, "hearth-ann", ANN);
+
+    let mut busy = ImapConnection::connect(b"_b ").await;
+    busy.authenticate(ANN, "hearth-ann").await;
+    let mut idle = ImapConnection::connect(b"_y ").await;
+    idle.authenticate(ANN, "hearth-ann").await;
+    idle.send("IDLE").await;
+    idle.assert_read(Type::Continuation, imap_proto::ResponseType::Ok)
+        .await;
+    let mut stream = http()
+        .get("https://127.0.0.1:8899/jmap/eventsource/?types=*&closeafter=no&ping=1")
+        .basic_auth(ANN, Some("hearth-ann"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(stream.status().as_u16(), 200);
+
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    busy.send("STATUS INBOX (MESSAGES)").await;
+    busy.assert_read(Type::Tagged, imap_proto::ResponseType::Ok)
+        .await;
+    let (lines, closed) = idle.read_for(Duration::from_secs(1)).await;
+    assert!(!closed && lines.is_empty(), "{lines:?} closed: {closed}");
+    // The pings of the first seconds are read at once; two more seconds of
+    // them show the stream is still open
+    let since = Instant::now();
+    while since.elapsed() < Duration::from_secs(2) {
+        let chunk = tokio::time::timeout(Duration::from_secs(3), stream.chunk())
+            .await
+            .expect("a ping within three seconds")
+            .unwrap();
+        assert!(chunk.is_some(), "the event stream ended");
+    }
+    println!("hearth_auth_tests_a_session_outlives_the_yes: ok");
 
     if test.is_reset() {
         test.temp_dir.delete();

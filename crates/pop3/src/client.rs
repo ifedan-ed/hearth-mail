@@ -81,6 +81,21 @@ impl<T: SessionStream> Session<T> {
         }
 
         for request in requests {
+            // Hearth Mail: a session ends at its next command once its sign-in
+            // no longer holds, or the account has lost permissions or shares
+            // the session has; marked messages stay
+            if let State::Authenticated { access_token, .. } = &self.state
+                && let Err(err) = self
+                    .server
+                    .assert_session_current(access_token, self.remote_addr)
+                    .await
+            {
+                trc::error!(err.span_id(self.session_id));
+                let _ = self
+                    .write_bytes(&b"-ERR Session ended, please sign in again.\r\n"[..])
+                    .await;
+                return SessionResult::Close;
+            }
             let result = match request {
                 Ok(command) => match self.validate_request(command).await {
                     Ok(command) => match command {

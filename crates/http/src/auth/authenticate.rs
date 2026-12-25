@@ -49,7 +49,14 @@ impl Authenticator for Server {
                 // Make sure the revision is still valid. Hearth Mail: and
                 // that a Hearth sign-in's yes was not outdated by an end of
                 // the mailbox's sign-ins since (common::hearth::auth)
-                if http_cache.expires > Instant::now() && self.hearth_sign_in_current(&http_cache) {
+                if http_cache.expires > Instant::now()
+                    && self.hearth_sign_in_current(&http_cache)
+                    && self
+                        .inner
+                        .data
+                        .session_ends
+                        .is_current(http_cache.account_id, http_cache.session_epoch)
+                {
                     let access_token = AccessToken::renew(
                         self.access_token(http_cache.account_id).await?,
                         http_cache.credential_id,
@@ -57,7 +64,8 @@ impl Authenticator for Server {
                     )?
                     // Hearth Mail: AU-5
                     .with_origin_arc(http_cache.origin.clone())
-                    .with_expires_at(http_cache.expires_at);
+                    .with_expires_at(http_cache.expires_at)
+                    .with_session_epoch(Some(http_cache.session_epoch));
 
                     if access_token.revision() == http_cache.revision {
                         // Enforce authenticated rate limit
@@ -114,6 +122,7 @@ impl Authenticator for Server {
                 AuthRequest::from_credentials(credentials, session.session_id, session.remote_ip);
             // Noted before Hearth may be asked (HttpAuthCache::hearth_sign_in)
             let hearth_epoch = self.core.hearth.as_ref().map(|hearth| hearth.epoch());
+            let session_epoch = self.inner.data.session_ends.epoch();
             let access_token = match mail_route {
                 Some(protocol) => self.authenticate_as(&req_auth, protocol).await?,
                 None => self.authenticate(&req_auth).await?,
@@ -160,6 +169,7 @@ impl Authenticator for Server {
                         origin: access_token.origin_arc(),
                         expires_at: access_token.expires_at(),
                         hearth_sign_in,
+                        session_epoch,
                     },
                 );
             }

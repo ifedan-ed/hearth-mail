@@ -97,6 +97,16 @@ impl SieveConnection {
             .expect("Connection closed")
     }
 
+    /// The server has closed the connection (a TLS stream may end without a
+    /// close_notify, which reads as an error).
+    pub async fn assert_disconnect(&mut self) {
+        match tokio::time::timeout(Duration::from_millis(1500), self.reader.next_line()).await {
+            Ok(Ok(None)) | Ok(Err(_)) => {}
+            Ok(Ok(Some(line))) => panic!("Expected the connection to close, got {line:?}"),
+            Err(_) => panic!("Timeout while waiting for the connection to close."),
+        }
+    }
+
     pub async fn send(&mut self, text: &str) {
         //println!("-> {:?}", text);
         self.writer.write_all(text.as_bytes()).await.unwrap();
@@ -105,10 +115,6 @@ impl SieveConnection {
 
     pub async fn send_raw(&mut self, text: &str) {
         //println!("-> {:?}", text);
-        self.writer.write_all(text.as_bytes()).await.unwrap();
-    }
-
-    pub async fn send_raw(&mut self, text: &str) {
         self.writer.write_all(text.as_bytes()).await.unwrap();
     }
 
