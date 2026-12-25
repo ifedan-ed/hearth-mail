@@ -7,12 +7,14 @@
  */
 
 use crate::{
-    Recipient, SpamFilterContext, SpamFilterInput, SpamFilterOutput, SpamFilterResult, TextPart,
+    Email, Recipient, SpamFilterContext, SpamFilterInput, SpamFilterOutput, SpamFilterResult,
+    TextPart,
 };
 use common::{Server, config::mailstore::spamfilter::Location};
 use mail_parser::{Header, parsers::MessageStream};
 use std::{
     borrow::Cow,
+    collections::HashSet,
     hash::{Hash, Hasher},
 };
 
@@ -58,6 +60,20 @@ impl SpamFilterOutput<'_> {
             .iter()
             .chain(self.recipients_cc.iter())
             .chain(self.recipients_bcc.iter())
+    }
+
+    // Hearth Mail: the recipients' addresses as a set, for a check that asks about
+    // each address of the text
+    pub(crate) fn recipient_emails(&self) -> HashSet<&Email> {
+        self.all_recipients().map(|rcpt| &rcpt.email).collect()
+    }
+
+    // Hearth Mail: the recipients' registrable domains, for a check that asks
+    // about each link of the text
+    pub(crate) fn recipient_domains(&self) -> HashSet<&str> {
+        self.all_recipients()
+            .map(|rcpt| rcpt.email.domain_part.sld_or_default())
+            .collect()
     }
 }
 

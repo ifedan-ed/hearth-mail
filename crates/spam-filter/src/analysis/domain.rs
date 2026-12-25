@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
 use super::{ElementLocation, is_trusted_domain};
@@ -140,6 +142,7 @@ impl SpamFilterAnalyzeDomain for Server {
         ));
 
         // Add emails found in the message
+        let rcpt_emails = ctx.output.recipient_emails();
         for (part_id, part) in ctx.output.text_parts.iter().enumerate() {
             let part_id = part_id as u32;
             let is_body = ctx.input.message.text_body.contains(&part_id)
@@ -188,13 +191,8 @@ impl SpamFilterAnalyzeDomain for Server {
 
             for token in tokens {
                 if let TokenType::Email(email) = token {
-                    if !ctx.input.is_train && is_body && !ctx.result.has_tag("RCPT_IN_BODY") {
-                        for rcpt in ctx.output.all_recipients() {
-                            if &rcpt.email == email {
-                                ctx.result.add_tag("RCPT_IN_BODY");
-                                break;
-                            }
-                        }
+                    if !ctx.input.is_train && is_body && rcpt_emails.contains(email) {
+                        ctx.result.add_tag("RCPT_IN_BODY");
                     }
 
                     if email.is_valid() {
@@ -213,6 +211,8 @@ impl SpamFilterAnalyzeDomain for Server {
                 }
             }
         }
+
+        drop(rcpt_emails);
 
         if !ctx.input.is_train {
             // Validate email
