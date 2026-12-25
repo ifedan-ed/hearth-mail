@@ -568,6 +568,7 @@ impl SieveScriptIngest for Server {
         // Deliver messages
         let mut last_temp_error = None;
         let mut has_delivered = false;
+        let mut main_failed = false;
         for (message_id, sieve_message) in messages.into_iter().enumerate() {
             if !sieve_message.file_into.is_empty() {
                 // Parse message if needed
@@ -608,10 +609,18 @@ impl SieveScriptIngest for Server {
                     .await
                 {
                     Ok(ingested_message_) => {
-                        has_delivered = true;
+                        has_delivered = !main_failed;
                         ingested_message = ingested_message_;
                     }
                     Err(err) => {
+                        // Hearth Mail: the message itself couldn't be filed (a
+                        // full mailbox); a smaller copy that could, as of a
+                        // vacation reply, doesn't stand for it, or it was
+                        // lost without a word
+                        if message_id == 0 || instance.has_message_changed() {
+                            main_failed = true;
+                            has_delivered = false;
+                        }
                         last_temp_error = err.into();
                     }
                 }
@@ -741,19 +750,25 @@ impl SieveScriptIngest for Server {
         let script_offset = u32::from(unarchived_script.size) as usize;
 
         // Obtain the sieve script blob
-        let script_bytes = self
+        let Some(script_bytes) = self
             .core
             .storage
             .blob
             .get_blob(unarchived_script.blob_hash.0.as_ref(), 0..usize::MAX)
             .await
             .caused_by(trc::location!())?
-            .ok_or_else(|| {
+        else {
+            // Hearth Mail: as a script that doesn't compile, below
+            trc::error!(
                 trc::StoreEvent::NotFound
                     .into_err()
                     .caused_by(trc::location!())
+                    .account_id(account_id)
                     .document_id(document_id)
-            })?;
+                    .details("Sieve script has no content")
+            );
+            return Ok(None);
+        };
 
         // Obtain the precompiled script
         if let Some(script) = script_bytes.get(script_offset..).and_then(|bytes| {
@@ -830,10 +845,21 @@ impl SieveScriptIngest for Server {
                         version,
                     }))
                 }
-                Err(error) => Err(trc::StoreEvent::UnexpectedError
-                    .caused_by(trc::location!())
-                    .reason(error)
-                    .details("Failed to compile Sieve script")),
+                Err(error) => {
+                    // Hearth Mail: mail is filed as if there were no script (RFC
+                    // 5228, 2.10.6). As an error it was a temporary failure of
+                    // every delivery: after an update that no longer takes a
+                    // script, all the account's mail waited and then bounced.
+                    trc::error!(
+                        trc::StoreEvent::UnexpectedError
+                            .caused_by(trc::location!())
+                            .account_id(account_id)
+                            .document_id(document_id)
+                            .reason(error)
+                            .details("Failed to compile Sieve script")
+                    );
+                    Ok(None)
+                }
             }
         }
     }
