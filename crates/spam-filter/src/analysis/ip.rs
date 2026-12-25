@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
 use super::ElementLocation;
@@ -85,7 +87,11 @@ impl SpamFilterAnalyzeIp for Server {
         }
 
         // Validate IP addresses
-        for ip in &ips {
+        // Hearth Mail: the sender's own address first: the block list checks of one
+        // message are limited, and addresses in its text could use them all up
+        let mut ordered = ips.iter().collect::<Vec<_>>();
+        ordered.sort_by_key(|ip| ip.location != Location::Tcp);
+        for ip in ordered {
             if ip.element.is_loopback()
                 || ip.element.is_multicast()
                 || ip.element.is_unspecified()
