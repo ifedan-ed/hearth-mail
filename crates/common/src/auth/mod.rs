@@ -34,9 +34,18 @@ pub mod hearth; // Hearth Mail: sign-ins with a Hearth app password
 pub mod lockout; // Hearth Mail: growing waits per account after wrong passwords
 pub mod permissions;
 pub mod rate_limit;
+pub mod session_ends; // Hearth Mail: when an account's open sessions were ended
 pub mod send_limit; // Hearth Mail: the daily sending limit, in recipients
 
 pub const RECOVERY_ADMIN_ID: u32 = u32::MAX;
+
+/// Hearth Mail: how often a session that waits without commands (IMAP IDLE,
+/// a JMAP event stream) checks that its sign-in is still valid.
+pub const SESSION_RECHECK_INTERVAL: std::time::Duration = if cfg!(feature = "test_mode") {
+    std::time::Duration::from_secs(1)
+} else {
+    std::time::Duration::from_secs(60)
+};
 const PERMISSIONS_BITSET_SIZE: usize = Permission::COUNT.div_ceil(std::mem::size_of::<usize>());
 pub type Permissions = Bitset<PERMISSIONS_BITSET_SIZE>;
 
@@ -144,6 +153,9 @@ pub struct AccessToken {
     origin: Option<Arc<hearth_mail_features::audit::Via>>,
     // Hearth Mail: when the bearer token this session signed in with expires
     expires_at: Option<u64>,
+    // Hearth Mail: the count of ends of sessions before this sign-in was
+    // checked (auth::session_ends); None for a token no sign-in opened
+    session_epoch: Option<u64>,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -335,6 +347,7 @@ impl BuildAccessToken for Arc<AccessTokenInner> {
             scope_idx: 0,
             origin: None,
             expires_at: None,
+            session_epoch: None,
             inner: self,
         }
     }

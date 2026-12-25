@@ -74,13 +74,16 @@ impl Server {
     }
 
     /// Ends every push subscription `account_id` holds itself (JMAP event
-    /// streams and WebSockets, IMAP IDLE, ActiveSync Ping), on this node and,
-    /// through `EndSessions`, on every other, and has its Web Push
+    /// streams and WebSockets, IMAP IDLE, ActiveSync Ping) at once and its
+    /// other open sessions (IMAP, POP3, ManageSieve) at their next command
+    /// (`auth::session_ends`), on this node and, through `EndSessions`, on
+    /// every other, and has its Web Push
     /// subscriptions loaded again (`PushServerUpdate`, every node). Each was
     /// set up with the accounts the person could reach then; an ended stream
     /// makes the client reconnect and subscribe with what it may reach now,
     /// and the reload does the same for Web Push.
     pub async fn end_push_sessions(&self, account_id: u32) {
+        self.inner.data.session_ends.end(account_id);
         for event in [
             PushEvent::Revoke { account_id },
             PushEvent::PushServerUpdate {
