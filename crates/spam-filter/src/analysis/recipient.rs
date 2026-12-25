@@ -13,10 +13,14 @@ use mail_parser::HeaderName;
 use smtp_proto::{MAIL_BODY_8BITMIME, MAIL_BODY_BINARYMIME, MAIL_SMTPUTF8};
 use store::ahash::HashSet;
 
-use crate::SpamFilterContext;
+use crate::{Email, SpamFilterContext};
 
 // Hearth Mail: how many To/Cc addresses the similar-recipients check compares
 const SIMILAR_RECIPS_SAMPLE: usize = 50;
+// Hearth Mail: the longest address compared, in bytes: a local part has 64 at
+// most and a domain 255. The time an edit distance takes grows with the
+// product of the two lengths, and the parser takes an address of any length.
+const MAX_COMPARED_ADDRESS: usize = 320;
 // Hearth Mail: how much of the Subject is searched for each recipient
 const SUBJECT_SCAN_LEN: usize = 1_000;
 
@@ -259,13 +263,7 @@ impl SpamFilterAnalyzeRecipient for Server {
             let mut combinations = 0;
             for i in 0..rcpts.len() {
                 for j in i + 1..rcpts.len() {
-                    let a = &rcpts[i].email;
-                    let b = &rcpts[j].email;
-
-                    if levenshtein_distance(&a.local_part, &b.local_part) < 3
-                        || (a.domain_part.fqdn != b.domain_part.fqdn
-                            && levenshtein_distance(&a.domain_part.fqdn, &b.domain_part.fqdn) < 4)
-                    {
+                    if is_similar(&rcpts[i].email, &rcpts[j].email) {
                         hits += 1;
                     }
                     combinations += 1;
@@ -276,5 +274,50 @@ impl SpamFilterAnalyzeRecipient for Server {
                 ctx.result.add_tag("SUSPICIOUS_RECIPS");
             }
         }
+    }
+}
+
+// Hearth Mail: whether two addresses differ by a few characters only. An
+// address longer than any real one is not compared and counts as different.
+fn is_similar(a: &Email, b: &Email) -> bool {
+    if a.address.len() > MAX_COMPARED_ADDRESS || b.address.len() > MAX_COMPARED_ADDRESS {
+        return false;
+    }
+    levenshtein_distance(&a.local_part, &b.local_part) < 3
+        || (a.domain_part.fqdn != b.domain_part.fqdn
+            && levenshtein_distance(&a.domain_part.fqdn, &b.domain_part.fqdn) < 4)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_COMPARED_ADDRESS, is_similar};
+    use crate::Email;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn similar_addresses_are_found() {
+        let is_similar = |a: &str, b: &str| is_similar(&Email::new(a), &Email::new(b));
+        assert!(is_similar("john1@example.org", "john2@example.org"));
+        assert!(is_similar("alice@example.org", "robert@example.com"));
+        assert!(!is_similar("alice@example.org", "robert@example.org"));
+        // The longest local part and a long domain are still compared
+        let long = format!("@{}.org", "d".repeat(250));
+        let (a, b) = ("x".repeat(63), "x".repeat(64));
+        assert!(is_similar(&format!("{a}{long}"), &format!("{b}{long}")));
+    }
+
+    #[test]
+    fn overlong_addresses_are_not_compared() {
+        let started = Instant::now();
+        let rcpts = (0..50)
+            .map(|i| Email::new(&format!("{i}{}@example.org", "ab".repeat(50_000))))
+            .collect::<Vec<_>>();
+        assert!(rcpts[0].address.len() > MAX_COMPARED_ADDRESS);
+        for a in &rcpts {
+            for b in &rcpts {
+                assert!(!is_similar(a, b));
+            }
+        }
+        assert!(started.elapsed() < Duration::from_secs(1));
     }
 }
