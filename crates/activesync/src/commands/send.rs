@@ -214,6 +214,12 @@ fn combine(mine: &[u8], original: &[u8], kind: Smart) -> Option<Vec<u8>> {
     if let Some(cc) = mine.cc().and_then(to_builder) {
         builder = builder.cc(cc);
     }
+    // Kept for submit, which reads the envelope's recipients from here and
+    // takes the header out: a blind copy left out of the combined message
+    // was never sent, and nobody was told.
+    if let Some(bcc) = mine.bcc().and_then(to_builder) {
+        builder = builder.bcc(bcc);
+    }
     // HTML only when the person's message has a real text/html part:
     // mail-parser offers plain text as HTML too, which would turn a
     // plain-text reply into an HTML one.
@@ -458,6 +464,15 @@ async fn submit(
             Details = "ActiveSync message not submitted",
             Reason = submitted["notCreated"]["s"].to_string(),
         );
+        // The device keeps the message in its outbox and says it was not
+        // sent: the copy imported for it goes again, or it stood in Sent as
+        // a message that went out, once more for each try.
+        ctx.jmap(vec![Call::new(
+            "Email/set",
+            "undo",
+            json!({ "destroy": [imported["created"]["m"]["id"]] }),
+        )])
+        .await?;
         return Ok(Some(status::SUBMISSION_FAILED));
     }
     Ok(None)
@@ -516,6 +531,23 @@ mod tests {
             "{}",
             String::from_utf8_lossy(&combined)
         );
+    }
+
+    #[test]
+    fn a_blind_copy_stays_a_recipient() {
+        let original = b"From: ann@example.org\r\nSubject: Plans\r\n\r\nShall we meet?\r\n";
+        let mine = b"From: me@example.com\r\nTo: ann@example.org\r\nBcc: Carl <carl@example.net>\r\nSubject: Re: Plans\r\n\r\nYes.\r\n";
+        for kind in [Smart::Reply, Smart::Forward] {
+            let combined = combine(mine, original, kind).expect("combines");
+            let parsed = MessageParser::default().parse(&combined).expect("parses");
+            let bcc = parsed
+                .bcc()
+                .and_then(|list| list.first())
+                .and_then(|addr| addr.address.as_deref());
+            assert_eq!(bcc, Some("carl@example.net"), "{kind:?}");
+            // and submit takes the header out of what is stored and sent
+            assert!(!String::from_utf8_lossy(&strip_bcc(&combined)).contains("carl@"));
+        }
     }
 
     #[test]
