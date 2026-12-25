@@ -5,8 +5,8 @@
 #   docker compose -f docker-compose.yml -f docker-compose.dav.yml up -d
 #
 # The mail server reaches Hearth on the network they share (in
-# docker-compose.yml) by its service name, over plain http: the passwords it passes on
-# never leave that network, and the server itself refuses to connect to
+# docker-compose.yml), over plain http: the passwords it passes on never
+# leave that network, and the server itself refuses to connect to
 # an address that is not private (HEARTH_MAIL_DAV_PRIVATE_NETWORK).
 #
 # For a Hearth reached over the internet instead (https), set
@@ -16,5 +16,5 @@ services:
   server:
     environment:
       # Hearth's DAV root on the shared network.
-      HEARTH_MAIL_DAV_URL: ${HEARTH_MAIL_DAV_URL:?set HEARTH_MAIL_DAV_URL in .env, e.g. http://hearth:8080/remote.php/dav}
+      HEARTH_MAIL_DAV_URL: ${HEARTH_MAIL_DAV_URL:?set HEARTH_MAIL_DAV_URL in .env, e.g. http://172.31.187.2:8080/remote.php/dav}
       HEARTH_MAIL_DAV_PRIVATE_NETWORK: "true"

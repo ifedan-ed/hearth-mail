@@ -5,7 +5,8 @@
 # and its release link is a single fat-LTO step, so an uncapped build can take
 # most of the machine. This wrapper:
 #   - waits for room and runs at low priority through /usr/local/bin/loadwait
-#     (skipped when NO_LOADWAIT=1, as in CI where the runner is the limit);
+#     where the machine has it (skipped when NO_LOADWAIT=1, as in CI where
+#     the runner is the limit); anywhere else cargo just runs;
 #   - caps the container's memory (HM_MEM, default 16g) and CPUs (HM_CPUS,
 #     default 8) and cargo's parallel jobs (HM_JOBS, default 8);
 #   - keeps the cargo registry and the target directory in named volumes
@@ -99,7 +100,7 @@ done
 run+=("$image" bash -c 'mkdir -p /target/tmp && exec cargo "$@"' cargo "$@")
 
 # Not exec: the EXIT trap above has PostgreSQL to remove.
-if [ "${NO_LOADWAIT:-}" = 1 ]; then
+if [ "${NO_LOADWAIT:-}" = 1 ] || [ ! -x /usr/local/bin/loadwait ]; then
   "${run[@]}"
 else
   /usr/local/bin/loadwait "${run[@]}"
