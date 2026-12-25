@@ -9,10 +9,11 @@ use crate::utils::{
     server::TestServer,
 };
 use ahash::AHashSet;
-use common::Server;
+use common::{Server, storage::index::ObjectIndexBuilder};
 use email::{
     cache::{MessageCacheFetch, email::MessageCacheAccess},
     mailbox::{INBOX_ID, JUNK_ID, TRASH_ID},
+    submission::EmailSubmission,
 };
 use imap_proto::ResponseType;
 use registry::schema::{
@@ -23,8 +24,11 @@ use registry::schema::{
         TaskStoreMaintenance,
     },
 };
-use store::{IterateParams, LogKey, U32_LEN, U64_LEN, write::key::DeserializeBigEndian};
-use types::id::Id;
+use store::{
+    IterateParams, LogKey, U32_LEN, U64_LEN, ValueKey,
+    write::{BatchBuilder, IndexPropertyClass, ValueClass, key::DeserializeBigEndian, now},
+};
+use types::{collection::Collection, field::EmailSubmissionField, id::Id};
 
 const EXPUNGE_TRASH_AFTER: std::time::Duration = std::time::Duration::from_secs(10);
 
@@ -41,9 +45,14 @@ pub async fn test(test: &mut TestServer) {
             DataRetention {
                 max_changes_history: Some(1),
                 expunge_trash_after: Some(EXPUNGE_TRASH_AFTER.into()),
+                expunge_submissions_after: Some(EXPUNGE_TRASH_AFTER.into()),
                 ..Default::default()
             },
-            &[Property::MaxChangesHistory, Property::ExpungeTrashAfter],
+            &[
+                Property::MaxChangesHistory,
+                Property::ExpungeTrashAfter,
+                Property::ExpungeSubmissionsAfter,
+            ],
         )
         .await;
     admin
@@ -115,19 +124,42 @@ pub async fn test(test: &mut TestServer) {
             let (changes_, is_truncated) = get_changes(&test.server).await;
             assert!(!is_truncated);
             changes = changes_;
+
+            // Hearth Mail: one message in the inbox that was also copied to
+            // Trash, and the record of one sent long ago
+            client
+                .email_import(
+                    b"From: bill@example.org\r\nSubject: In two folders\r\n\r\nKeep me.\r\n"
+                        .to_vec(),
+                    [&inbox_id, &trash_id],
+                    None::<Vec<&str>>,
+                    None,
+                )
+                .await
+                .unwrap();
+            store_submission(&test.server, account.id().document_id(), 1).await;
             tokio::time::sleep(EXPUNGE_TRASH_AFTER + std::time::Duration::from_secs(1)).await;
         } else {
             break;
         }
     }
 
+    // One submission due to go, one from now
+    store_submission(&test.server, account.id().document_id(), now()).await;
+    assert_eq!(
+        submissions(&test.server, account.id().document_id())
+            .await
+            .len(),
+        2
+    );
+
     // Check IMAP status
     imap.send("LIST \"\" \"*\" RETURN (STATUS (MESSAGES))")
         .await;
     imap.assert_read(Type::Tagged, ResponseType::Ok)
         .await
-        .assert_contains("\"INBOX\" (MESSAGES 2)")
-        .assert_contains("\"Deleted Items\" (MESSAGES 2)")
+        .assert_contains("\"INBOX\" (MESSAGES 3)")
+        .assert_contains("\"Deleted Items\" (MESSAGES 3)")
         .assert_contains("\"Junk Mail\" (MESSAGES 2)");
 
     // Make sure both messages and changes are present
@@ -139,7 +171,7 @@ pub async fn test(test: &mut TestServer) {
             .emails
             .items
             .len(),
-        6
+        7
     );
 
     // Purge junk/trash messages and old changes
@@ -157,7 +189,24 @@ pub async fn test(test: &mut TestServer) {
         .await
         .unwrap();
 
-    // Only 4 messages should remain
+    // Hearth Mail: old submissions are gone, new ones stay
+    assert_eq!(
+        submissions(&test.server, account.id().document_id())
+            .await
+            .into_iter()
+            .filter(|send_at| *send_at == 1)
+            .count(),
+        0,
+        "an old submission was not removed"
+    );
+    assert_eq!(
+        submissions(&test.server, account.id().document_id())
+            .await
+            .len(),
+        1
+    );
+
+    // Only 5 messages should remain, the one in two folders among them
     assert_eq!(
         test.server
             .get_cached_messages(account.id().document_id())
@@ -166,10 +215,10 @@ pub async fn test(test: &mut TestServer) {
             .emails
             .items
             .len(),
-        4
+        5
     );
-    assert_eq!(cache.in_mailbox(INBOX_ID).count(), 2);
-    assert_eq!(cache.in_mailbox(TRASH_ID).count(), 1);
+    assert_eq!(cache.in_mailbox(INBOX_ID).count(), 3);
+    assert_eq!(cache.in_mailbox(TRASH_ID).count(), 2);
     assert_eq!(cache.in_mailbox(JUNK_ID).count(), 1);
 
     // Check IMAP status
@@ -177,8 +226,8 @@ pub async fn test(test: &mut TestServer) {
         .await;
     imap.assert_read(Type::Tagged, ResponseType::Ok)
         .await
-        .assert_contains("\"INBOX\" (MESSAGES 2)")
-        .assert_contains("\"Deleted Items\" (MESSAGES 1)")
+        .assert_contains("\"INBOX\" (MESSAGES 3)")
+        .assert_contains("\"Deleted Items\" (MESSAGES 2)")
         .assert_contains("\"Junk Mail\" (MESSAGES 1)");
 
     // Compare changes
@@ -214,6 +263,56 @@ pub async fn test(test: &mut TestServer) {
         .registry_update_setting(SpamClassifier::default(), &[Property::HoldSamplesFor])
         .await;
     test.cleanup().await;
+}
+
+/// Stores the record of a message submitted at `send_at`.
+async fn store_submission(server: &Server, account_id: u32, send_at: u64) {
+    let mut batch = BatchBuilder::new();
+    let document_id = server
+        .store()
+        .assign_document_ids(account_id, Collection::EmailSubmission, 1)
+        .await
+        .unwrap();
+    batch
+        .with_account_id(account_id)
+        .with_collection(Collection::EmailSubmission)
+        .with_document(document_id)
+        .custom(
+            ObjectIndexBuilder::<(), _>::new().with_changes(EmailSubmission {
+                send_at,
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+    server.store().write(batch.build_all()).await.unwrap();
+}
+
+/// When each stored submission was made.
+async fn submissions(server: &Server, account_id: u32) -> Vec<u64> {
+    let key = |document_id, value| ValueKey {
+        account_id,
+        collection: Collection::EmailSubmission.into(),
+        document_id,
+        class: ValueClass::IndexProperty(IndexPropertyClass::Integer {
+            property: EmailSubmissionField::Metadata.into(),
+            value,
+        }),
+    };
+    let mut found = Vec::new();
+    server
+        .store()
+        .iterate(
+            IterateParams::new(key(0, 0), key(u32::MAX, u64::MAX))
+                .ascending()
+                .no_values(),
+            |key, _| {
+                found.push(key.deserialize_be_u64(key.len() - U32_LEN - U64_LEN)?);
+                Ok(true)
+            },
+        )
+        .await
+        .unwrap();
+    found
 }
 
 async fn get_changes(server: &Server) -> (AHashSet<(u64, u8)>, bool) {

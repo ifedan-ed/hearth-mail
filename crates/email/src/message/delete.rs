@@ -7,7 +7,10 @@
  */
 
 use super::metadata::MessageData;
-use crate::cache::{MessageCacheFetch, email::MessageCacheAccess};
+use crate::{
+    cache::{MessageCacheFetch, email::MessageCacheAccess},
+    mailbox::{JUNK_ID, TRASH_ID},
+};
 use common::{Server, storage::index::ObjectIndexBuilder};
 use registry::schema::enums::IndexDocumentType;
 use registry::schema::structs::{Task, TaskIndexDocument, TaskStatus};
@@ -230,6 +233,26 @@ impl EmailDeletion for Server {
             .await
             .caused_by(trc::location!())?;
 
+        // Hearth Mail: a message that is also in another folder stays. A copy
+        // within an account is the same message in two folders, so a mail
+        // program that copied one to Trash or Junk had the original deleted
+        // with it, unseen, when the time was up.
+        if !destroy_ids.is_empty() {
+            let cache = self
+                .get_cached_messages(account_id)
+                .await
+                .caused_by(trc::location!())?;
+            for message in cache.emails.items.iter() {
+                if message
+                    .mailboxes
+                    .iter()
+                    .any(|m| m.mailbox_id != TRASH_ID && m.mailbox_id != JUNK_ID)
+                {
+                    destroy_ids.remove(message.document_id);
+                }
+            }
+        }
+
         if destroy_ids.is_empty() {
             return Ok(());
         }
@@ -271,9 +294,12 @@ impl EmailDeletion for Server {
                             value: 0,
                         }),
                     },
+                    // Hearth Mail: up to the same collection: it named Email here,
+                    // which comes before, so nothing was ever found and the
+                    // records of sent mail were kept for good
                     ValueKey {
                         account_id,
-                        collection: Collection::Email.into(),
+                        collection: Collection::EmailSubmission.into(),
                         document_id: u32::MAX,
                         class: ValueClass::IndexProperty(IndexPropertyClass::Integer {
                             property: EmailSubmissionField::Metadata.into(),
