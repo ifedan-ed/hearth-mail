@@ -32,7 +32,7 @@ use store::{
 };
 use trc::AddContext;
 use types::{
-    acl::{Acl, AclGrant},
+    acl::{Acl, AclGrant, grants_beyond},
     collection::Collection,
 };
 use utils::map::bitmap::Bitmap;
@@ -428,6 +428,23 @@ impl<T: SessionStream> Session<T> {
                 return Err(trc::ImapEvent::Error
                     .into_err()
                     .details("Your organization has turned off sharing mail folders.")
+                    .code(ResponseCode::NoPerm)
+                    .id(arguments.tag.to_string()));
+            }
+
+            // Hearth Mail: a sharee passes on only the rights it holds itself,
+            // as over JMAP (Mailbox/set); with the right to share alone it
+            // could give itself all the others
+            if access_token.is_shared(mailbox_id.account_id)
+                && grants_beyond(
+                    &current_mailbox.inner.acls.effective_acl(&access_token),
+                    &mailbox.acls,
+                    &current_mailbox.inner.acls,
+                )
+            {
+                return Err(trc::ImapEvent::Error
+                    .into_err()
+                    .details("You can only share rights you hold yourself.")
                     .code(ResponseCode::NoPerm)
                     .id(arguments.tag.to_string()));
             }

@@ -40,7 +40,10 @@ use crate::{
 };
 use activesync_proto::{
     items::{self, BodyPreference, BodyType, Context, Omitted},
-    wbxml::{Element, Tag, codepages::airsync as sync},
+    wbxml::{
+        Element, Tag,
+        codepages::{airsync as sync, airsyncbase as base},
+    },
 };
 use dav_client::{Collection, CollectionKind, Condition, DavClient, DavError, Url};
 use serde::{Deserialize, Serialize};
@@ -191,12 +194,7 @@ impl Ctx<'_> {
     }
 
     fn dav_failed(&self, what: &str, err: &DavError) {
-        trc::event!(
-            Http(trc::HttpEvent::Error),
-            SpanId = self.session.session_id,
-            Details = what.to_string(),
-            Reason = err.to_string(),
-        );
+        log_failure(self.session.session_id, what, err);
     }
 
     /// The conversion context for this account and request.
@@ -395,8 +393,16 @@ pub async fn sync_folder(
     };
     if let Some(commands) = commands {
         for command in commands.children() {
-            if let Some(response) =
-                apply(ctx, client, class, &collection, folder, command, &conv).await?
+            if let Some(response) = apply(
+                ctx.session.session_id,
+                client,
+                class,
+                &collection,
+                folder,
+                command,
+                &conv,
+            )
+            .await?
             {
                 result.responses.push(response);
             }
@@ -535,9 +541,18 @@ pub(crate) async fn changes(
     Ok(result)
 }
 
+fn log_failure(session_id: u64, what: &str, err: &DavError) {
+    trc::event!(
+        Http(trc::HttpEvent::Error),
+        SpanId = session_id,
+        Details = what.to_string(),
+        Reason = err.to_string(),
+    );
+}
+
 /// Applies one device command; returns its response element, if any.
 async fn apply(
-    ctx: &Ctx<'_>,
+    session_id: u64,
     client: &DavClient,
     class: Class,
     collection: &Url,
@@ -591,7 +606,7 @@ async fn apply(
                     Ok(Some(reply(status::OK, Some(id))))
                 }
                 Err(err) => {
-                    ctx.dav_failed("Adding a cloud item failed", &err);
+                    log_failure(session_id, "Adding a cloud item failed", &err);
                     Ok(Some(reply(status::CONVERSION, None)))
                 }
             }
@@ -619,7 +634,7 @@ async fn apply(
                 folder.queue_resend(&server_id);
                 return Ok(Some(failed(sync::CHANGE, &server_id, status::CONFLICT)));
             }
-            let omitted = match (class, ctx.version.is_16(), supported.is_empty()) {
+            let omitted = match (class, conv.version.is_16(), supported.is_empty()) {
                 (Class::Calendar, true, _) => Omitted::Kept,
                 (Class::Calendar | Class::Contacts, false, false) => Omitted::Supported(&supported),
                 (Class::Calendar | Class::Contacts, false, true) if folder.supported.is_some() => {
@@ -627,7 +642,14 @@ async fn apply(
                 }
                 _ => Omitted::Cleared,
             };
-            let Ok(text) = to_text(class, data, Some(&existing.data), omitted, conv) else {
+            let text = match (class, command.child_str(base::INSTANCE_ID)) {
+                // One occurrence of a series (16.1), never the whole of it
+                (Class::Calendar, Some(instance)) => {
+                    items::calendar::change_instance(&existing.data, instance, data, conv)
+                }
+                _ => to_text(class, data, Some(&existing.data), omitted, conv),
+            };
+            let Ok(text) = text else {
                 return Ok(Some(failed(sync::CHANGE, &server_id, status::CONVERSION)));
             };
             match client
@@ -645,6 +667,47 @@ async fn apply(
                 Err(DavError::PreconditionFailed) => {
                     folder.queue_resend(&server_id);
                     Ok(Some(failed(sync::CHANGE, &server_id, status::CONFLICT)))
+                }
+                Err(err) => Err(Error::Internal(err.to_string())),
+            }
+        }
+        // One occurrence of a series (16.1, [MS-ASCMD] 2.2.3.42.2): the rest
+        // of the series stays.
+        sync::DELETE
+            if class == Class::Calendar && command.child_str(base::INSTANCE_ID).is_some() =>
+        {
+            let Some((href, etag)) = folder.have.get(&server_id).cloned() else {
+                return Ok(Some(failed(sync::DELETE, &server_id, status::NOT_FOUND)));
+            };
+            let instance = command.child_str(base::INSTANCE_ID).unwrap_or_default();
+            let url = Url::parse(&href).map_err(|err| Error::Internal(err.to_string()))?;
+            let existing = match client.get(&url).await {
+                Ok(resource) => resource,
+                Err(DavError::NotFound) => {
+                    return Ok(Some(failed(sync::DELETE, &server_id, status::NOT_FOUND)));
+                }
+                Err(err) => return Err(Error::Internal(err.to_string())),
+            };
+            // As for a change: the cloud's newer copy goes down first.
+            if existing.etag.as_deref().is_some_and(|now| now != etag) {
+                folder.queue_resend(&server_id);
+                return Ok(Some(failed(sync::DELETE, &server_id, status::CONFLICT)));
+            }
+            let Ok(text) = items::calendar::delete_instance(&existing.data, instance, conv) else {
+                folder.queue_resend(&server_id);
+                return Ok(Some(failed(sync::DELETE, &server_id, status::CONVERSION)));
+            };
+            match client
+                .put(&url, collection_kind(class), text, Condition::Update(&etag))
+                .await
+            {
+                Ok(new_etag) => {
+                    folder.have.insert(server_id, (href, new_etag));
+                    Ok(None)
+                }
+                Err(DavError::PreconditionFailed) => {
+                    folder.queue_resend(&server_id);
+                    Ok(Some(failed(sync::DELETE, &server_id, status::CONFLICT)))
                 }
                 Err(err) => Err(Error::Internal(err.to_string())),
             }
@@ -892,6 +955,96 @@ mod tests {
         folder.pending.clear();
         folder.queue_resend("1");
         assert!(folder.needs_report());
+    }
+
+    const DIR: &str = "/remote.php/dav/calendars/ann/personal/";
+
+    /// A weekly event, as the cloud keeps it.
+    const WEEKLY: &str = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:test\r\n\
+        BEGIN:VEVENT\r\nUID:weekly@example.org\r\nDTSTAMP:20261123T100000Z\r\n\
+        DTSTART:20261202T090000Z\r\nDTEND:20261202T100000Z\r\nSUMMARY:Rounds\r\n\
+        RRULE:FREQ=WEEKLY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+
+    /// Applies one command of a 16.1 phone to a calendar holding item 1.
+    async fn command(
+        server: &crate::dav_stand_in::StandIn,
+        folder: &mut DavFolder,
+        xml: &str,
+    ) -> Result<Option<Element>> {
+        let client = DavClient::new(
+            &server.url("/remote.php/dav"),
+            dav_client::Credentials {
+                user: "ann@example.com".into(),
+                password: "app password".into(),
+            },
+            dav_client::Limits::default(),
+        )
+        .expect("a client");
+        let addresses = ["ann@example.com".to_string()];
+        let conv = Context {
+            version: activesync_proto::request::Version::V16_1,
+            zone: chrono_tz::UTC,
+            now: chrono::Utc::now(),
+            addresses: &addresses,
+            name: Some("Ann"),
+            body: Default::default(),
+        };
+        let command = activesync_proto::wbxml::from_xml(xml).expect("parses");
+        let collection = Url::parse(&server.url(DIR)).expect("a URL");
+        apply(
+            0,
+            &client,
+            Class::Calendar,
+            &collection,
+            folder,
+            &command,
+            &conv,
+        )
+        .await
+    }
+
+    fn weekly_folder(server: &crate::dav_stand_in::StandIn) -> DavFolder {
+        let mut folder = DavFolder::default();
+        folder.have.insert(
+            "1".into(),
+            (server.url(&format!("{DIR}weekly.ics")), "\"e1\"".into()),
+        );
+        folder
+    }
+
+    #[tokio::test]
+    async fn deleting_or_moving_one_occurrence_keeps_the_series() {
+        use crate::dav_stand_in::{Answer, StandIn};
+        for (xml, expected) in [
+            (
+                r#"<Delete xmlns="AirSync:" xmlns:b="AirSyncBase:"><ServerId>1</ServerId>
+                   <b:InstanceId>20261209T090000Z</b:InstanceId></Delete>"#,
+                "EXDATE:20261209T090000Z",
+            ),
+            (
+                r#"<Change xmlns="AirSync:" xmlns:b="AirSyncBase:" xmlns:c="Calendar:">
+                   <ServerId>1</ServerId><b:InstanceId>20261209T090000Z</b:InstanceId>
+                   <ApplicationData><c:Subject>Rounds, late</c:Subject></ApplicationData></Change>"#,
+                "RECURRENCE-ID:20261209T090000Z",
+            ),
+        ] {
+            let server = StandIn::start(|request| match request.method.as_str() {
+                "GET" => Answer::new(200, WEEKLY).header("ETag", "\"e1\""),
+                "PUT" => Answer::new(204, "").header("ETag", "\"e2\""),
+                _ => Answer::new(500, ""),
+            })
+            .await;
+            let mut folder = weekly_folder(&server);
+            let answer = command(&server, &mut folder, xml).await.expect("applied");
+            assert!(answer.is_none(), "{answer:?}");
+            let requests = server.requests();
+            let methods: Vec<&str> = requests.iter().map(|r| r.method.as_str()).collect();
+            assert_eq!(methods, ["GET", "PUT"], "the series was not only edited");
+            assert!(requests[1].body.contains(expected), "{}", requests[1].body);
+            assert!(requests[1].body.contains("RRULE:FREQ=WEEKLY"));
+            assert!(requests[1].body.contains("SUMMARY:Rounds\r\n"));
+            assert_eq!(folder.have["1"].1, "\"e2\"");
+        }
     }
 
     #[test]
