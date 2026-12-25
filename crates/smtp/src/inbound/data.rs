@@ -755,7 +755,15 @@ impl<T: SessionStream> Session<T> {
         {
             Ok(modifications_) => {
                 if !modifications_.is_empty() {
-                    modifications.retain(|m| !matches!(m, Modification::ReplaceBody { .. }));
+                    // Hearth Mail: a milter's new body gives way to a hook's
+                    // only when the hook has one
+                    if modifications_
+                        .iter()
+                        .any(|m| matches!(m, Modification::ReplaceBody { .. }))
+                    {
+                        modifications
+                            .retain(|m| !matches!(m, Modification::ReplaceBody { .. }));
+                    }
                     modifications.extend(modifications_);
                 }
             }
