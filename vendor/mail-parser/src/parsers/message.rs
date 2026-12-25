@@ -35,6 +35,21 @@ pub const MAX_NESTED_MESSAGES: usize = 20;
 pub const MAX_HEADERS_PER_PART: usize = 10_000;
 pub const MAX_HEADERS_PER_MESSAGE: usize = 262_144;
 
+// Hearth Mail: the longest multipart boundary that is looked for. Every scan
+// compares the boundary at each "--" in the body, so its length multiplied
+// the cost of reading the body. RFC 2046 allows 70 characters; a part with a
+// longer boundary is read as text, as one whose boundary isn't found.
+pub const MAX_BOUNDARY_LEN: usize = 256;
+
+// Hearth Mail: the most multipart and message parts open around a part. A
+// multipart nested in a multipart has no other limit, and a message of half
+// a megabyte can nest ten thousand of them; the trees built from it for IMAP
+// BODYSTRUCTURE and JMAP bodyStructure are serialized and dropped a stack
+// frame per level, which left little of a 2 MiB worker stack. Real mail
+// nests a handful deep. A multipart deeper than this is read as text, as
+// one whose boundary isn't found.
+pub const MAX_NESTED_PARTS: usize = 100;
+
 #[derive(Debug, PartialEq, Default)]
 enum MimeType {
     MultipartMixed,
@@ -196,10 +211,18 @@ impl MessageParser {
             let (is_multipart, mut is_inline, mut is_text, mut mime_type) =
                 mime_type(content_type, &state.mime_type);
 
-            if is_multipart
-                && let Some(mime_boundary) = content_type.and_then(|f| f.attribute("boundary"))
+            if is_multipart && state_stack.len() >= MAX_NESTED_PARTS {
+                mime_type = MimeType::TextOther;
+                is_text = true;
+            } else if is_multipart
+                && let Some(mime_boundary) = content_type
+                    .and_then(|f| f.attribute("boundary"))
+                    .filter(|boundary| boundary.len() <= MAX_BOUNDARY_LEN)
             {
-                if stream.seek_next_part(mime_boundary.as_bytes()) {
+                if stream.seek_next_part(
+                    mime_boundary.as_bytes(),
+                    state.mime_boundary.as_deref().unwrap_or_default(),
+                ) {
                     let part_id = message.parts.len();
                     let new_state = MessageParserState {
                         in_alternative: state.in_alternative
