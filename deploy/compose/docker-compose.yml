@@ -1,5 +1,6 @@
-# Hearth Mail with Docker Compose: the mail server, its PostgreSQL store,
-# its own validating DNS resolver (Unbound) and the admin console.
+# Hearth Mail with Docker Compose: the mail server, its PostgreSQL store and
+# its own validating DNS resolver (Unbound), beside a Hearth and behind the
+# reverse proxy Hearth has.
 # Read deploy/compose/README.md first; settings are in .env (see .env.example).
 name: ${HEARTH_MAIL_PROJECT:-hearth-mail}
 
@@ -75,10 +76,15 @@ services:
       # The mail host name: EHLO, the default certificate name, the node.
       HEARTH_MAIL_HOSTNAME: ${HEARTH_MAIL_HOSTNAME:?set HEARTH_MAIL_HOSTNAME in .env}
       HEARTH_MAIL_PUBLIC_URL: ${HEARTH_MAIL_PUBLIC_URL:?set HEARTH_MAIL_PUBLIC_URL in .env}
+      # The proxy names each visitor's address in X-Forwarded-For, which is
+      # believed from private addresses only. Without this every visitor is
+      # the proxy: the first internet scanner to come by gets the proxy
+      # blocked for 30 days, and with it web mail, phones and Hearth.
+      HEARTH_MAIL_HTTP_USE_FORWARDED: "true"
       # The channel to Hearth, which signs every mailbox in (README, "The
       # channel to Hearth"): Hearth's internal listener on the network the
       # two share, never a public address, and the key both sides hold
-      HEARTH_MAIL_HEARTH_URL: ${HEARTH_MAIL_HEARTH_URL:?set HEARTH_MAIL_HEARTH_URL in .env, e.g. http://hearth:8081}
+      HEARTH_MAIL_HEARTH_URL: ${HEARTH_MAIL_HEARTH_URL:?set HEARTH_MAIL_HEARTH_URL in .env, e.g. http://172.31.187.2:8081}
       HEARTH_MAIL_HEARTH_KEY_FILE: /run/secrets/hearth-key
     volumes:
       - ./etc:/etc/hearth-mail
@@ -93,9 +99,9 @@ services:
       - "${HEARTH_MAIL_BIND:-0.0.0.0}:${HEARTH_MAIL_PORT_IMAPS:-993}:993"
       - "${HEARTH_MAIL_BIND:-0.0.0.0}:${HEARTH_MAIL_PORT_POP3S:-995}:995"
       - "${HEARTH_MAIL_BIND:-0.0.0.0}:${HEARTH_MAIL_PORT_SIEVE:-4190}:4190"
-      - "${HEARTH_MAIL_BIND:-0.0.0.0}:${HEARTH_MAIL_PORT_HTTPS:-443}:443"
-      # Plain HTTP, for a reverse proxy on the same host.
-      - "127.0.0.1:${HEARTH_MAIL_PORT_HTTP:-8080}:8080"
+      # Plain HTTP, for the reverse proxy on the same host. The server's own
+      # https port (443) stays inside: the proxy has the host's.
+      - "127.0.0.1:${HEARTH_MAIL_PORT_HTTP:-8180}:8080"
     read_only: true
     tmpfs:
       - /tmp:size=256m,uid=2000,gid=2000
@@ -119,8 +125,8 @@ networks:
     ipam:
       config:
         - subnet: "${HEARTH_MAIL_DNS_SUBNET:-172.30.53.0/24}"
-  # The network Hearth's own compose project made: the channel and the DAV
-  # bridge, nothing else.
+  # The network Hearth's own compose project made for the two (its
+  # mail-channel): the channel and the DAV bridge, nothing else.
   hearth:
     external: true
     name: ${HEARTH_MAIL_HEARTH_NETWORK:?set HEARTH_MAIL_HEARTH_NETWORK in .env, the Docker network Hearth is on}
