@@ -863,7 +863,7 @@ pub async fn test(test: &TestServer) {
     assert!(john_client.session().account(bill.id_string()).is_none());
     bill_client
         .set_default_account_id(bill.id_string())
-        .mailbox_update_acl(&inbox_id, sales.id_string(), [ACL::Read, ACL::ReadItems])
+        .mailbox_update_acl(&inbox_id, sales.id_string(), [ACL::ReadItems])
         .await
         .unwrap();
     john_client.refresh_session().await.unwrap();

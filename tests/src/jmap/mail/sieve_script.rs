@@ -60,6 +60,7 @@ pub async fn test(test: &TestServer) {
     let server = test.server.clone();
     let account = test.account("jdoe@example.com");
     let client = account.jmap_client().await;
+    let account_id = account.id_string();
 
     // Validate scripts
     client

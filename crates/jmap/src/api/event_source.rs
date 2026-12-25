@@ -125,9 +125,21 @@ impl EventSourceHandler for Server {
                     let event = tokio::time::timeout(timeout, push_rx.recv()).await;
                     // Hearth Mail: the stream ends once its sign-in no longer
                     // holds, or the account has lost permissions or shares it has
-                    if let Err(err) = server.assert_session_current(&access_token, remote_ip).await {
-                        trc::error!(err.details("JMAP event stream ended"));
-                        break;
+                    // (in a task of its own: the body of an answer must be
+                    // Sync, and a store's futures aren't)
+                    let current = tokio::spawn({
+                        let server = server.clone();
+                        let access_token = access_token.clone();
+                        async move { server.assert_session_current(&access_token, remote_ip).await }
+                    })
+                    .await;
+                    match current {
+                        Ok(Ok(())) => (),
+                        Ok(Err(err)) => {
+                            trc::error!(err.details("JMAP event stream ended"));
+                            break;
+                        }
+                        Err(_) => break,
                     }
 
                     match event {
