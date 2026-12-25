@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified by Coffey Labs in 2026 for INBUXA.
  */
 
 use mail_parser::decoders::html::add_html_token;
@@ -204,10 +206,15 @@ pub fn html_to_tokens(input: &str) -> Vec<HtmlToken> {
                                 }
 
                                 let mut value = vec![];
+                                // Hearth Mail: a value may stand in single quotes too;
+                                // the quotes used to be kept, so a link in them was
+                                // no link, and a double quote inside swallowed the
+                                // text up to the next one
+                                let mut quote = None;
 
                                 for (_, &ch) in iter.by_ref() {
                                     match ch {
-                                        b'>' if !in_quote => {
+                                        b'>' if quote.is_none() => {
                                             if !value.is_empty() {
                                                 let value =
                                                     String::from_utf8(value).unwrap_or_default();
@@ -220,15 +227,16 @@ pub fn html_to_tokens(input: &str) -> Vec<HtmlToken> {
                                             }
                                             break 'outer;
                                         }
-                                        b'"' => {
-                                            if in_quote {
-                                                in_quote = false;
-                                                break;
-                                            } else {
-                                                in_quote = true;
-                                            }
+                                        _ if quote == Some(ch) => {
+                                            break;
                                         }
-                                        b' ' | b'\t' | b'\r' | b'\n' if !in_quote => {
+                                        b'"' if quote.is_none() => {
+                                            quote = Some(ch);
+                                        }
+                                        b'\'' if quote.is_none() && value.is_empty() => {
+                                            quote = Some(ch);
+                                        }
+                                        b' ' | b'\t' | b'\r' | b'\n' if quote.is_none() => {
                                             break;
                                         }
                                         _ => {
@@ -408,6 +416,38 @@ mod tests {
                 HtmlToken::EndTag { name: 1851879539 },
                 HtmlToken::Text { text: " !".into() },
                 HtmlToken::EndTag { name: 7760228 }
+            ]
+        );
+    }
+
+    // Hearth Mail: a link in single quotes is a link
+    #[test]
+    fn single_quoted_attributes_are_read() {
+        let input = concat!(
+            "<a href='https://example.org/?a=\"b c\"' title='it is 6\" long'>link</a>",
+            "<img src='' alt=it's>end"
+        );
+        assert_eq!(
+            html_to_tokens(input),
+            vec![
+                HtmlToken::StartTag {
+                    name: A,
+                    attributes: vec![
+                        (HREF, Some("https://example.org/?a=\"b c\"".into())),
+                        (TITLE, Some("it is 6\" long".into())),
+                    ],
+                    is_self_closing: false
+                },
+                HtmlToken::Text {
+                    text: "link".into()
+                },
+                HtmlToken::EndTag { name: A },
+                HtmlToken::StartTag {
+                    name: IMG,
+                    attributes: vec![(SRC, None), (ALT, Some("it's".into()))],
+                    is_self_closing: false
+                },
+                HtmlToken::Text { text: "end".into() },
             ]
         );
     }
