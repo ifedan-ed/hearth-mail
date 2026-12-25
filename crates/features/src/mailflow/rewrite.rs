@@ -295,8 +295,7 @@ mod tests {
 
     #[test]
     fn every_subject_is_replaced() {
-        let message =
-            b"Subject: One\r\nFrom: a@elsewhere.org\r\nSubject: Two\r\n\r\nBody\r\n";
+        let message = b"Subject: One\r\nFrom: a@elsewhere.org\r\nSubject: Two\r\n\r\nBody\r\n";
         assert_eq!(
             prefix_subject(message, "[External]").unwrap(),
             b"Subject: [External] Two\r\nFrom: a@elsewhere.org\r\n\r\nBody\r\n"

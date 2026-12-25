@@ -936,7 +936,8 @@ pub async fn test(test: &TestServer) {
         "John could not copy a message he may read: {response}"
     );
     assert_eq!(
-        response["methodResponses"][1][1]["notDestroyed"][both_id.as_str()]["type"], "forbidden",
+        response["methodResponses"][1][1]["notDestroyed"][both_id.as_str()]["type"],
+        "forbidden",
         "Email/copy destroyed a message in a mailbox that was never shared: {response}"
     );
     let mut mailbox_ids = jane_client
