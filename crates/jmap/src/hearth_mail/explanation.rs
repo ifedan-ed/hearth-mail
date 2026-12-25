@@ -424,6 +424,18 @@ async fn facts(
     subject: &Subject,
 ) -> trc::Result<Result<Facts, SetError<P>>> {
     let mut facts = Facts::default();
+    // Hearth Mail: nor can it show the queue, the log or a trace to somebody who
+    // may not open them (a setting is checked below)
+    let needed = match subject {
+        Subject::DeliveryFailure { .. } => Some(Permission::SysQueuedMessageGet),
+        Subject::LogEntry { .. } => Some(Permission::SysLogGet),
+        Subject::StoredTraceEvent { .. } => Some(Permission::SysTraceGet),
+        _ => None,
+    };
+    if needed.is_some_and(|permission| !access_token.has_permission(permission)) {
+        return Ok(Err(SetError::forbidden()
+            .with_description("You don't have permission to view what this is about.")));
+    }
     match subject {
         Subject::DeliveryFailure {
             queue_id,

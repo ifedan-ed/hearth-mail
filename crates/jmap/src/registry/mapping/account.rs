@@ -75,6 +75,8 @@ pub(crate) async fn account_set(
             'outer: for (id, value) in set.update.drain(..) {
                 if id != Id::singleton() {
                     set.response.not_updated.append(id, SetError::not_found());
+                    // Hearth Mail: refused, so nothing of it is saved
+                    continue;
                 }
 
                 for (key, value) in value.into_expanded_object() {
@@ -90,10 +92,14 @@ pub(crate) async fn account_set(
                         if let Err(err) =
                             account.patch(JsonPointerPatch::new(&ptr).with_create(false), value)
                         {
+                            // Hearth Mail: what came before the mistake is
+                            // not saved either
+                            account = old_account.clone();
                             set.response.not_updated.append(id, err.into());
                             break 'outer;
                         }
                     } else {
+                        account = old_account.clone();
                         set.response.not_updated.append(
                             id,
                             SetError::invalid_properties().with_property(key.into_owned()),
