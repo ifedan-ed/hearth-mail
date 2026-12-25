@@ -371,6 +371,10 @@ async fn store_maintenance(
                     2 => {
                         return Ok(TaskResult::permanent("Simulated permanent failure"));
                     }
+                    // Hearth Mail: a task that panics (#310)
+                    3 => {
+                        panic!("Simulated panic");
+                    }
 
                     retry => {
                         return Ok(TaskResult::Failure {

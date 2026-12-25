@@ -72,6 +72,7 @@ pub mod hearth; // Hearth Mail: the channel to Hearth (contacts lookup)
 pub mod hold; // Hearth Mail: legal holds (audit-hold-lock spec, LH)
 pub mod i18n;
 pub mod ipc;
+pub mod mailbox_lock; // Hearth Mail: one mailbox create or rename at a time per account
 pub mod manager;
 pub mod network;
 pub mod privacy; // Hearth Mail: the personal-data catalog, evaluated

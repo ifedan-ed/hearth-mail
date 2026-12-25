@@ -14,14 +14,15 @@ use registry::{
     schema::{
         enums::MtaInboundThrottleKey,
         structs::{
-            Expression, ExpressionMatch, MtaExtensions, MtaInboundThrottle, MtaStageRcpt, Rate,
+            Expression, ExpressionMatch, MailingList, MtaExtensions, MtaInboundThrottle,
+            MtaStageRcpt, Rate,
         },
     },
     types::{list::List, map::Map},
 };
 use smtp::core::State;
 use smtp_proto::{RCPT_NOTIFY_DELAY, RCPT_NOTIFY_FAILURE, RCPT_NOTIFY_SUCCESS};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[tokio::test]
 async fn rcpt() {
@@ -56,9 +57,40 @@ async fn rcpt() {
             "Cornelius Strauss",
             &[],
         ),
+        // Hearth Mail (#531): the default domain's postmaster
+        (
+            "postmaster@example.org",
+            "p4ssw0rd + extra safety",
+            "Postmaster",
+            &[],
+        ),
     ] {
         admin
             .create_user_account(name, secret, description, aliases, vec![])
+            .await;
+    }
+
+    // Hearth Mail (#529): a list with no members, a list whose only member is
+    // itself, and a list of one existing user
+    let domain_id = admin.find_or_create_domain("foobar.org").await;
+    for (name, recipients) in [
+        ("empty-list", vec![]),
+        ("self-list", vec!["self-list@foobar.org".to_string()]),
+        ("jane-list", vec!["jane@foobar.org".to_string()]),
+        (
+            "big-list",
+            (0..2000)
+                .map(|i| format!("member{i}@example.com"))
+                .collect::<Vec<_>>(),
+        ),
+    ] {
+        admin
+            .registry_create_object(MailingList {
+                domain_id,
+                name: name.into(),
+                recipients: Map::new(recipients),
+                ..Default::default()
+            })
             .await;
     }
 
@@ -257,4 +289,78 @@ async fn rcpt() {
     session
         .rcpt_to("nobody@xn--stra6-oqa.de", "550 5.1.2")
         .await;
+
+    // Hearth Mail (#529): a mailing list that expands to no one is refused at RCPT,
+    // instead of a 250 followed by "RCPT is required first" at DATA
+    let mut session = test.new_mta_session();
+    session.data.remote_ip_str = "10.0.0.2".into();
+    session.eval_session_params().await;
+    session.ehlo("mx1.foobar.org").await;
+    session.mail_from("lists@example.net", "250").await;
+    session.rcpt_to("empty-list@foobar.org", "550 5.1.2").await;
+    session.rcpt_to("self-list@foobar.org", "550 5.1.2").await;
+    assert!(session.data.rcpt_to.is_empty());
+    assert_eq!(session.data.rcpt_errors, 2);
+
+    // A list whose members are all in the envelope already is a duplicate,
+    // which is still accepted
+    session.rcpt_to("jane@foobar.org", "250").await;
+    session.rcpt_to("jane-list@foobar.org", "250").await;
+    assert_eq!(session.data.rcpt_to.len(), 1);
+    assert_eq!(session.data.rcpt_to[0].address_lcase, "jane@foobar.org");
+
+    // Hearth Mail: naming a list the transaction already expanded is answered as
+    // before, without looking up its members again
+    let mut session = test.new_mta_session();
+    session.data.remote_ip_str = "10.0.0.2".into();
+    session.eval_session_params().await;
+    session.ehlo("mx1.foobar.org").await;
+    session.mail_from("lists@example.net", "250").await;
+    let started = Instant::now();
+    session.rcpt_to("big-list@foobar.org", "250").await;
+    let first = started.elapsed();
+    let started = Instant::now();
+    for _ in 0..3 {
+        session.rcpt_to("Big-List@foobar.org", "250").await;
+    }
+    let repeats = started.elapsed();
+    assert_eq!(session.data.rcpt_to.len(), 2000);
+    assert!(
+        repeats < first / 2,
+        "expanding the list took {first:?}, naming it three more times {repeats:?}"
+    );
+    // A new transaction expands it again
+    session.rset().await;
+    session.mail_from("lists@example.net", "250").await;
+    session.rcpt_to("big-list@foobar.org", "250").await;
+    assert_eq!(session.data.rcpt_to.len(), 2000);
+
+    // Hearth Mail (#532): an empty recipient is refused where relaying is allowed
+    // (10.0.0.2 here, a signed-in sender in practice), and nothing is queued
+    let mut session = test.new_mta_session();
+    session.data.remote_ip_str = "10.0.0.2".into();
+    session.eval_session_params().await;
+    session.ehlo("mx1.foobar.org").await;
+    session.mail_from("john@example.net", "250").await;
+    session.rcpt_to("<>", "501 5.1.3").await;
+    session.rcpt_to("< >", "501 5.1.3").await;
+    assert!(session.data.rcpt_to.is_empty());
+    session.cmd("DATA", "503 5.5.1").await;
+
+    // Hearth Mail (#531): a bare postmaster, in any case, is the default domain's
+    // postmaster, also where relaying isn't allowed (RFC 5321, Section 4.5.1)
+    let postmaster = format!("postmaster@{}", test.server.core.email.default_domain_name);
+    let mut session = test.new_mta_session();
+    session.data.remote_ip_str = "10.0.0.1".into();
+    session.eval_session_params().await;
+    session.ehlo("mx1.foobar.org").await;
+    session.mail_from("bounces@example.net", "250").await;
+    session.rcpt_to("Postmaster", "250").await;
+    session.rcpt_to("POSTMASTER", "250").await;
+    assert_eq!(session.data.rcpt_to.len(), 1);
+    assert_eq!(session.data.rcpt_to[0].address_lcase, postmaster);
+    assert_eq!(session.data.rcpt_to[0].domain, "example.org");
+    // ... and `<>` is still refused
+    session.rcpt_to("<>", "501 5.1.3").await;
+    assert_eq!(session.data.rcpt_to.len(), 1);
 }

@@ -28,7 +28,10 @@ use registry::{
     },
     types::{map::Map, socketaddr::SocketAddr},
 };
-use smtp::outbound::mta_sts::lookup::{MtaStsLookup, STS_TEST_POLICY};
+use smtp::{
+    outbound::mta_sts::lookup::{MtaStsLookup, STS_TEST_POLICY},
+    queue::Status,
+};
 use std::{
     str::FromStr,
     sync::Arc,
@@ -201,14 +204,15 @@ async fn mta_sts_verify() {
         .expect_message_then_deliver()
         .await
         .try_deliver(local.server.clone());
-    local
-        .expect_message()
-        .await
-        .read_lines(&local)
-        .await
-        .assert_contains("<bill@foobar.org> (MTA-STS failed to authenticate")
-        .assert_contains("not authorized by policy");
-    local.read_event().await.assert_done();
+    // Hearth Mail: kept and tried again: the domain may have a new policy
+    // (RFC 8461, Section 5)
+    let refused = local.consume_message().await;
+    let status = &refused.message.recipients[0].status;
+    assert!(
+        matches!(status, Status::TemporaryFailure(_))
+            && format!("{status:?}").contains("not authorized by policy"),
+        "{status:?}"
+    );
 
     // Expect TLS failure report
     let report = local.read_report().await.unwrap_tls();
