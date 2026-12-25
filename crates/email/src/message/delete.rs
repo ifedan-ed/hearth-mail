@@ -341,7 +341,8 @@ impl EmailDeletion for Server {
         for (document_id, send_at) in destroy_ids {
             batch
                 .with_document(document_id)
-                .clear(EmailSubmissionField::Metadata)
+                // Hearth Mail: the record itself, as a deletion by its owner takes it
+                .clear(EmailSubmissionField::Archive)
                 .clear(ValueClass::IndexProperty(IndexPropertyClass::Integer {
                     property: EmailSubmissionField::Metadata.into(),
                     value: send_at,
