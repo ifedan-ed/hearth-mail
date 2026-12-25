@@ -70,13 +70,7 @@ impl Server {
 
         match object {
             ObjectType::Certificate => {
-                let mut certificates = AHashMap::new();
-                parse_certificates(&mut bootstrap, &mut certificates, &mut Default::default())
-                    .await;
-                self.inner
-                    .data
-                    .tls_certificates
-                    .store(Arc::new(certificates));
+                self.reload_certificates(&mut bootstrap).await;
             }
             ObjectType::MemoryLookupKey
             | ObjectType::MemoryLookupKeyValue
@@ -142,7 +136,18 @@ impl Server {
 
                         // Update core
                         self.inner.shared_core.store(core.into());
+
+                        // Hearth Mail: #659: the default certificate is picked while
+                        // the certificates are parsed, so changing it in the
+                        // system settings did nothing until a certificate
+                        // reload or a restart. Rebuild them with the settings:
+                        // writes that arrive together share one reload, named
+                        // after the first, so this can't wait for a
+                        // SystemSettings reload in particular.
+                        self.reload_certificates(&mut bootstrap).await;
                         if defaults_changed {
+                            // A tenant's ceiling holds a copy of the default roles
+                            self.inner.cache.tenants.clear();
                             self.invalidate_local_caches(&[CacheInvalidation::AllAccessTokens])
                                 .await;
                         }
@@ -189,6 +194,30 @@ impl Server {
 
         Ok(bootstrap.into())
     }
+}
+
+impl Server {
+    /// Hearth Mail: reads the stored certificates again. When the store can't
+    /// be read there are none to be seen, and the ones in use stay: every
+    /// mail program would otherwise be shown the self-signed certificate
+    /// until the next reload. A certificate that is broken in itself holds
+    /// nothing back.
+    async fn reload_certificates(&self, bootstrap: &mut Bootstrap) {
+        let mut certificates = AHashMap::new();
+        parse_certificates(bootstrap, &mut certificates, &mut Default::default()).await;
+        if !has_store_errors(&bootstrap.errors) {
+            self.inner
+                .data
+                .tls_certificates
+                .store(Arc::new(certificates));
+        }
+    }
+}
+
+fn has_store_errors(errors: &[Error]) -> bool {
+    errors
+        .iter()
+        .any(|error| matches!(error, Error::Internal { .. }))
 }
 
 impl ReloadResult {
@@ -550,4 +579,25 @@ pub fn describe_reload_errors(errors: &[Error]) -> String {
         description.push_str(&format!(" ({more} more in the server log.)"));
     }
     description
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_broken_certificate_is_no_store_error() {
+        let object_id = ObjectType::Certificate.singleton();
+        assert!(!has_store_errors(&[Error::Build {
+            object_id,
+            message: "expired".into()
+        }]));
+        assert!(has_store_errors(&[
+            Error::NotFound { object_id },
+            Error::Internal {
+                object_id: None,
+                error: trc::StoreEvent::UnexpectedError.into_err()
+            }
+        ]));
+    }
 }
