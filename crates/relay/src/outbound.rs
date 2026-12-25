@@ -121,6 +121,8 @@ impl Outbox {
             attempting: HashSet::new(),
         };
         let mut messages = Vec::new();
+        // Their messages are kept, for a start that can read them
+        let mut unreadable = HashSet::new();
         for entry in fs::read_dir(dir)? {
             let entry = entry?;
             let name = entry.file_name().to_string_lossy().into_owned();
@@ -135,6 +137,7 @@ impl Outbox {
                     Some(meta) => meta,
                     None => {
                         eprintln!("hearth-mail-relay: unreadable outbound entry {id}, skipped");
+                        unreadable.insert(id.to_string());
                         continue;
                     }
                 };
@@ -157,7 +160,9 @@ impl Outbox {
         }
         for (name, path) in messages {
             let id = name.split('.').next().unwrap_or("");
-            if name.ends_with(".tmp") || !outbox.entries.contains_key(id) {
+            if name.ends_with(".tmp")
+                || !(outbox.entries.contains_key(id) || unreadable.contains(id))
+            {
                 let _ = fs::remove_file(path);
             }
         }
@@ -333,6 +338,17 @@ impl Outbox {
         self.attempting.remove(id);
     }
 
+    /// Keeps what one domain's session left its recipients with while the
+    /// attempt goes on to the next domain: a relay that stops meanwhile
+    /// doesn't send to these again.
+    pub fn progress(&mut self, id: &str, statuses: &[(String, DeliveryStatus)]) -> io::Result<()> {
+        let Some(mut meta) = self.entries.get(id).map(|e| e.meta.clone()) else {
+            return Ok(());
+        };
+        set_statuses(&mut meta, statuses.iter().cloned());
+        self.save(meta)
+    }
+
     /// Records an attempt: each recipient's new status, then the next try
     /// from `outbound_retry`, the last interval repeating. False if the
     /// message is gone.
@@ -348,13 +364,7 @@ impl Outbox {
             return Ok(false);
         };
         let mut meta = e.meta.clone();
-        for (rcpt, status) in statuses {
-            if let Some(current) = meta.delivery_status.get_mut(&rcpt)
-                && current.delivered == Delivered::Queued
-            {
-                *current = status;
-            }
-        }
+        set_statuses(&mut meta, statuses);
         meta.attempts += 1;
         let step = (meta.attempts as usize - 1).min(retry.len().saturating_sub(1));
         meta.next_attempt_at = now + u64::from(retry.get(step).copied().unwrap_or(3600));
@@ -413,16 +423,31 @@ impl Outbox {
             .count()
     }
 
-    /// Writes changed properties, the commit point for a status.
+    /// Writes changed properties, the commit point for a status. What came
+    /// of an attempt is kept in memory even when it can't be written: on a
+    /// full disk a delivered message would otherwise be due again at once,
+    /// and sent every few seconds.
     fn save(&mut self, meta: Meta) -> io::Result<()> {
-        let json = serde_json::to_vec(&meta).map_err(io::Error::other)?;
-        write_atomic(&self.meta_path(&meta.id), &json)?;
+        let written = serde_json::to_vec(&meta)
+            .map_err(io::Error::other)
+            .and_then(|json| write_atomic(&self.meta_path(&meta.id), &json));
         let modseq = self.log.bump();
         if let Some(e) = self.entries.get_mut(&meta.id) {
             e.meta = meta;
             e.modseq = modseq;
         }
-        Ok(())
+        written
+    }
+}
+
+/// Sets the status of recipients still queued.
+fn set_statuses(meta: &mut Meta, statuses: impl IntoIterator<Item = (String, DeliveryStatus)>) {
+    for (rcpt, status) in statuses {
+        if let Some(current) = meta.delivery_status.get_mut(&rcpt)
+            && current.delivered == Delivered::Queued
+        {
+            *current = status;
+        }
     }
 }
 
@@ -651,6 +676,74 @@ mod tests {
         assert_eq!(outbox.destroy(&id), Destroyed::NotFound);
         assert_eq!(outbox.changes(&s1, 10).unwrap().destroyed, vec![id]);
         assert_eq!(fs::read_dir(&out).unwrap().count(), 0);
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    /// A disk that fills after a delivery: what came of it still counts, so
+    /// the message isn't due, and sent, again.
+    #[test]
+    fn a_status_that_cannot_be_written_still_counts() {
+        let d = dir("unwritable");
+        let out = d.join("out");
+        let mut outbox = Outbox::open(&out).unwrap();
+        let blob = upload(&d.join("blobs"), b"x");
+        let id = outbox
+            .create(
+                &blob,
+                "b1",
+                envelope("a@example.com", &["b@example.org", "c@example.net"]),
+                &settings(),
+                false,
+                100,
+            )
+            .unwrap();
+        assert_eq!(outbox.take_due(100, 1).len(), 1);
+        let status = |delivered| DeliveryStatus {
+            smtp_reply: "250 OK".into(),
+            delivered,
+            ..DeliveryStatus::queued()
+        };
+
+        // One domain is done; a stop now doesn't send to it again.
+        outbox
+            .progress(&id, &[("b@example.org".into(), status(Delivered::Yes))])
+            .unwrap();
+        let reopened = Outbox::open(&out).unwrap();
+        let queued: Vec<&str> = reopened.entries[&id]
+            .meta
+            .queued()
+            .map(|r| r.email.as_str())
+            .collect();
+        assert_eq!(queued, ["c@example.net"]);
+
+        // The directory gone stands in for the full disk.
+        fs::remove_dir_all(&out).unwrap();
+        assert!(
+            outbox
+                .record(
+                    &id,
+                    vec![("c@example.net".into(), status(Delivered::Yes))],
+                    &[60],
+                    200,
+                )
+                .is_err()
+        );
+        assert!(outbox.take_due(10_000, 1).is_empty(), "sent, so not due");
+        let _ = fs::remove_dir_all(d);
+    }
+
+    /// Properties that can't be read (a disk error, a newer format) leave
+    /// the message where it is.
+    #[test]
+    fn an_unreadable_entry_keeps_its_message() {
+        let d = dir("unreadable");
+        fs::create_dir_all(&d).unwrap();
+        let id = new_id();
+        fs::write(d.join(format!("{id}.eml")), b"x").unwrap();
+        fs::write(d.join(format!("{id}.json")), b"{").unwrap();
+        let outbox = Outbox::open(&d).unwrap();
+        assert_eq!(outbox.count(), 0);
+        assert!(outbox.eml_path(&id).exists());
         fs::remove_dir_all(d).unwrap();
     }
 
