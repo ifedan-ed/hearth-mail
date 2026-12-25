@@ -279,6 +279,7 @@ pub async fn imap_tests() {
     copy_move::test(&mut imap, &mut imap_check).await;
     thread::test(&mut imap, &mut imap_check, &test).await;
     idle::test(&mut imap, &mut imap_check, false).await;
+    mailbox::test_concurrent_create(&test).await;
     idle::test_pending_changes(&mut imap, &mut imap_check).await;
     idle::test_pending_expunge_numbers(&mut imap, &mut imap_check).await;
     idle::test_concurrent_expunge(&test).await;

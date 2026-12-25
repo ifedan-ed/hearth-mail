@@ -91,6 +91,46 @@ Every changed file carries the AGPL 5(a) notice in its header.
   which the server sets from its own verdict, the line at which it files mail
   into Junk. Before, spam was answered, and replies went to forged senders.
   The `sieve_spam_gets_no_vacation_reply` test in `crates/common` covers it.
+- `src/runtime/context.rs`: `Context::main_message_id()` returns the id of
+  the inbound message as the script left it (0, or its edited copy), so the
+  server can tell a redirect (a `SendMessage` of that message) from a
+  vacation reply or a notification, which send messages of their own. A
+  redirected copy keeps the spam verdict of the recipient who redirected it.
+  The delivery test in the system suite covers it.
+- `src/runtime/actions/action_vacation.rs`, `src/lib.rs`,
+  `src/runtime/context.rs`: one vacation reply per message (RFC 5230, 4.7).
+  `Context::vacation_sent` is set when a reply is queued, and a later
+  `vacation` in the same run (another branch, an include) sends nothing.
+  Upstream answered once for every `vacation` the script reached, up to
+  `max_out_messages`. The `sieve_one_vacation_reply_per_message` test in
+  `crates/common` covers it.
+- `src/runtime/actions/action_notify.rs`: a notify `mailto:` URI can't set
+  the header fields RFC 5436 (2.7) says to ignore, `From`,
+  `Auto-Submitted`, `Received`, `Date` and `Message-ID`, or the ones the
+  runtime writes about the message itself, `X-Sieve`, `Content-Type` and
+  `Content-Transfer-Encoding` (`URI_HEADERS_IGNORED`, compared by name, so a
+  parameter without a value is caught too). The notification always has
+  one `Auto-Submitted: auto-notified` and its own `Date` and `Message-ID`.
+  Upstream skipped only `From`, copied the rest (`?auto-submitted=no` gave
+  a second `Auto-Submitted`), and let a URI's `Date` or `Message-ID`
+  replace the generated one. The `sieve_notify_mailto_ignores_unsafe_uri_headers`
+  test in `crates/common` covers it.
+- `src/runtime/expression.rs`: a string or array that `+` builds holds at
+  most `max_variable_size` bytes (counted as `Variable::len` counts them),
+  cut at a character or before the item that doesn't fit
+  (`Variable::op_add_limited`). Upstream built every sum in full, and only
+  `let` truncated the end result, so one expression of thousands of terms
+  copied gigabytes in one instruction, which the cpu limit doesn't see. The
+  `concat_limit_tests` in `expression.rs` cover it (run like
+  `scan_limit_tests`).
+- `src/runtime/actions/action_mime.rs`: the message `enclose` builds
+  carries the Received headers of the message it encloses at its top level
+  (CR and LF taken out, each cut to `max_header_size`). Upstream started it
+  with none, so the server's hop limit, which counts the Received headers
+  of each message it delivers, never stopped a script that encloses and
+  redirects to an account that sends the mail back. The
+  `enclose_hop_tests` in `action_mime.rs` cover it (run like
+  `scan_limit_tests`).
 - `Cargo.toml`: the example target is dropped, with the top-level
   `examples/` and `tests/`, which the server never builds. (`src/` keeps its
   own `tests` modules: the crate declares them.)

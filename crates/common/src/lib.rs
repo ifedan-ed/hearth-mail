@@ -72,8 +72,10 @@ pub mod hearth; // Hearth Mail: the channel to Hearth (contacts lookup)
 pub mod hold; // Hearth Mail: legal holds (audit-hold-lock spec, LH)
 pub mod i18n;
 pub mod ipc;
+pub mod mailbox_lock; // Hearth Mail: one mailbox create or rename at a time per account
 pub mod manager;
 pub mod network;
+pub mod outgoing; // Hearth Mail: deliveries and a server that stops
 pub mod privacy; // Hearth Mail: the personal-data catalog, evaluated
 pub mod reachability; // Hearth Mail: whether the outside world reaches each node's ports
 pub mod scripts;
@@ -208,6 +210,9 @@ pub struct Data {
     // Hearth Mail: the relays outbound mail goes through, and this node's links
     // to them (relay spec, RL-20, RL-24)
     pub relay_senders: hearth_mail_features::relay::outbound::Senders,
+
+    // Hearth Mail: the messages being handed over, which a stop waits for
+    pub outgoing: outgoing::Outgoing,
 }
 
 #[derive(Clone)]

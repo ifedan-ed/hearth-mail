@@ -13,7 +13,12 @@ use crate::{
     system::antispam::{HAM, SPAM, TEST},
     utils::{imap::AssertResult, server::TestServer, smtp::SmtpConnection},
 };
-use common::{Server, manager::SPAM_TRAINER_KEY};
+use common::{
+    Server,
+    config::mailstore::spamfilter::SpamClassifier as SpamClassifierModel,
+    ipc::RegistryChange,
+    manager::{SPAM_CLASSIFIER_KEY, SPAM_TRAINER_KEY},
+};
 use imap_proto::ResponseType;
 use registry::schema::{
     enums::TaskSpamFilterMaintenanceType,
@@ -21,6 +26,7 @@ use registry::schema::{
     structs::{Task, TaskSpamFilterMaintenance, TaskStatus},
 };
 use spam_filter::modules::classifier::SpamTrainer;
+use std::sync::Arc;
 use store::{
     Deserialize,
     write::{AlignedBytes, Archive},
@@ -99,6 +105,24 @@ pub async fn test(test: &TestServer) {
     );
     assert_eq!(account.spam_training_samples().await.len(), 20);
     assert!(test.server.inner.data.spam_classifier.load().is_active());
+
+    // Hearth Mail: #545: a node that didn't train hears of the new model through
+    // the SpamClassifier reload the training node broadcasts. Simulate a
+    // node still on the model it loaded at boot (none), and run that reload.
+    test.server
+        .inner
+        .data
+        .spam_classifier
+        .store(Arc::new(SpamClassifierModel::default()));
+    assert!(!test.server.inner.data.spam_classifier.load().is_active());
+    test.server
+        .reload_registry(RegistryChange::Reload(ObjectType::SpamClassifier))
+        .await
+        .unwrap();
+    assert!(
+        test.server.inner.data.spam_classifier.load().is_active(),
+        "the SpamClassifier reload didn't load the stored model"
+    );
 
     // Send 3 test emails
     for message in TEST {
@@ -225,6 +249,45 @@ pub async fn test(test: &TestServer) {
     assert_eq!(model.reservoir.spam.total_seen, 12);
     assert_eq!(samples_for(support_id, true).await, 0);
     assert_eq!(samples_for(jane_id, false).await, 0);
+
+    // Hearth Mail: #595: a Reset stops the node that ran it scoring with the
+    // deleted model
+    let trained = test.server.inner.data.spam_classifier.load_full();
+    assert!(trained.is_active());
+    admin
+        .registry_create_object(Task::SpamFilterMaintenance(TaskSpamFilterMaintenance {
+            maintenance_type: TaskSpamFilterMaintenanceType::Reset,
+            status: TaskStatus::now(),
+        }))
+        .await;
+    test.wait_for_tasks().await;
+    for key in [SPAM_CLASSIFIER_KEY, SPAM_TRAINER_KEY] {
+        assert!(
+            test.server
+                .blob_store()
+                .get_blob(key, 0..usize::MAX)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+    assert!(
+        !test.server.inner.data.spam_classifier.load().is_active(),
+        "the Reset left this node scoring with the deleted model"
+    );
+
+    // Hearth Mail: #595: so does every other node, through the SpamClassifier
+    // reload the Reset broadcasts. Simulate a node still on the old model,
+    // and run that reload.
+    test.server.inner.data.spam_classifier.store(trained);
+    test.server
+        .reload_registry(RegistryChange::Reload(ObjectType::SpamClassifier))
+        .await
+        .unwrap();
+    assert!(
+        !test.server.inner.data.spam_classifier.load().is_active(),
+        "the SpamClassifier reload kept a model that's no longer stored"
+    );
 }
 
 pub async fn spam_classifier_model(server: &Server) -> SpamTrainer {
