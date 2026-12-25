@@ -36,6 +36,11 @@ pub const MAX_TOKENS_PER_PART: usize = 25_000;
 pub const MAX_TOKENS_PER_MESSAGE: usize = 100_000;
 pub const MAX_HTML_BYTES_PER_MESSAGE: usize = 1024 * 1024;
 
+// Hearth Mail: the most To, Cc and Bcc addresses kept of one message, in the order
+// of the header. Each takes some hundred bytes and is looked at by several
+// checks, and a header may name millions.
+pub const MAX_HEADER_RECIPIENTS: usize = 1_000;
+
 impl SpamFilterInit for Server {
     fn spam_filter_init<'x>(&self, mut input: SpamFilterInput<'x>) -> SpamFilterContext<'x> {
         let mut subject = "";
@@ -45,12 +50,14 @@ impl SpamFilterInit for Server {
         let mut recipients_cc = Vec::new();
         let mut recipients_bcc = Vec::new();
         let mut found_spam_status = false;
+        let mut recipients_left = MAX_HEADER_RECIPIENTS;
 
         for header in input.message.headers() {
             match &header.name {
                 HeaderName::To | HeaderName::Cc | HeaderName::Bcc => {
                     if let Some(addrs) = header.value().as_address() {
-                        for addr in addrs.iter() {
+                        for addr in addrs.iter().take(recipients_left) {
+                            recipients_left -= 1;
                             let rcpt = Recipient {
                                 email: Email::new(addr.address().unwrap_or_default()),
                                 name: addr.name().and_then(|s| {
@@ -325,6 +332,9 @@ impl SpamFilterInit for Server {
                 recipients_cc,
                 recipients_bcc,
                 text_parts,
+                text_ids: input.message.text_body.iter().copied().collect(),
+                html_ids: input.message.html_body.iter().copied().collect(),
+                attachment_ids: input.message.attachments.iter().copied().collect(),
                 ips: Default::default(),
                 emails: Default::default(),
                 urls: Default::default(),

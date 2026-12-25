@@ -56,7 +56,9 @@ pub struct DavFolder {
     /// The collection's sync token; empty before the first listing.
     pub token: String,
     pub primed: bool,
-    /// Items on the device: server id -> (href, ETag).
+    /// Items on the device: server id -> (href, ETag). An empty ETag is an
+    /// item that has its id but is still to be added (an invitation just
+    /// accepted, [`DavFolder::answered`]).
     pub have: BTreeMap<String, (String, String)>,
     /// Items still to add, by href.
     pub pending: Vec<String>,
@@ -89,10 +91,29 @@ impl DavFolder {
 
     /// Queues the cloud's copy of item `id` for the device: its own change
     /// was refused, so what it shows is no longer what the cloud has.
-    fn queue_resend(&mut self, id: &str) {
+    pub(crate) fn queue_resend(&mut self, id: &str) {
         if !self.resend.iter().any(|queued| queued == id) {
             self.resend.push(id.to_string());
         }
+    }
+
+    /// An invitation was answered and is in the cloud at `href`: gives it an
+    /// id, or finds the one it has, and queues it, so the device's next Sync
+    /// of the calendar brings the event ([MS-ASCMD] 4.17: that Sync adds it,
+    /// under the id the answer named).
+    pub(crate) fn answered(&mut self, href: &str) -> String {
+        let id = match self.id_of(href) {
+            Some(id) => id.clone(),
+            None => {
+                let id = self.new_id();
+                self.have
+                    .insert(id.clone(), (href.to_string(), String::new()));
+                id
+            }
+        };
+        self.pending.retain(|pending| pending != href);
+        self.queue_resend(&id);
+        id
     }
 
     /// The items to send as changed in this window of at most `room`: the
@@ -176,9 +197,15 @@ impl Ctx<'_> {
         )
     }
 
-    /// The cloud's folders, added to `folders`. A cloud that can't be
-    /// reached leaves them out of this answer (and logs why); mail goes on.
-    pub async fn dav_folders(&self, folders: &mut BTreeMap<String, FolderEntry>) -> Result<()> {
+    /// The cloud's folders, added to `folders`. When the cloud can't be
+    /// reached (logged), the ones the device has (`known`) stay as they
+    /// are: left out, the device would delete its calendars and contacts
+    /// and fetch them all again. Mail goes on either way.
+    pub async fn dav_folders(
+        &self,
+        known: &BTreeMap<String, FolderEntry>,
+        folders: &mut BTreeMap<String, FolderEntry>,
+    ) -> Result<()> {
         let Some(client) = self.dav_client().await? else {
             return Ok(());
         };
@@ -188,7 +215,10 @@ impl Ctx<'_> {
                     folders.insert(id, entry);
                 }
             }
-            Err(err) => self.dav_failed("Listing the cloud's folders failed", &err),
+            Err(err) => {
+                self.dav_failed("Listing the cloud's folders failed", &err);
+                folders.extend(cloud_folders(known));
+            }
         }
         Ok(())
     }
@@ -233,6 +263,25 @@ impl Ctx<'_> {
             .unwrap_or_default();
         Ok((addresses, name, preference))
     }
+}
+
+fn log_failure(session_id: u64, what: &str, err: &DavError) {
+    trc::event!(
+        Http(trc::HttpEvent::Error),
+        SpanId = session_id,
+        Details = what.to_string(),
+        Reason = err.to_string(),
+    );
+}
+
+/// The cloud's folders among the ones a device has.
+fn cloud_folders(
+    known: &BTreeMap<String, FolderEntry>,
+) -> impl Iterator<Item = (String, FolderEntry)> + '_ {
+    known
+        .iter()
+        .filter(|(_, entry)| entry.href.is_some())
+        .map(|(id, entry)| (id.clone(), entry.clone()))
 }
 
 /// The writable collections as folders, in the cloud's order. Nothing is
@@ -347,6 +396,42 @@ fn from_text(class: Class, text: &str, ctx: &Context<'_>) -> items::Result<Eleme
     }
 }
 
+/// The name in the cloud of an item the device adds: the same each time the
+/// device sends this `Add` (it lost the answer, or the Sync failed after
+/// the item was written), so the item is not made twice. The whole `Add` is
+/// part of it, the item's fields with the device's id for it: keys and such
+/// ids start again when a folder is synced anew, and then mean another item.
+fn added_name(account_id: u32, device: &str, folder: &str, key: &str, add: &Element) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    for part in [
+        account_id.to_string().as_bytes(),
+        device.as_bytes(),
+        folder.as_bytes(),
+        key.as_bytes(),
+        &activesync_proto::wbxml::encode(add),
+    ] {
+        hash.update((part.len() as u64).to_be_bytes());
+        hash.update(part);
+    }
+    hash.finalize()[..16]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// Whether the cloud's refusal is final: sending the same again gets the
+/// same answer. Anything else (the cloud is away, busy or restarting) is
+/// tried again by the device.
+fn is_final(err: &DavError) -> bool {
+    match err {
+        DavError::Status(408 | 423 | 425 | 429) => false,
+        DavError::Status(status) => (400..500).contains(status),
+        DavError::PreconditionFailed | DavError::NotFound | DavError::UidConflict { .. } => true,
+        _ => false,
+    }
+}
+
 /// Sync status codes used here ([MS-ASCMD] 2.2.3.177.17).
 mod status {
     pub const OK: &str = "1";
@@ -372,6 +457,7 @@ pub async fn sync_folder(
     class: Class,
     href: &str,
     folder: &mut DavFolder,
+    (folder_id, key): (&str, &str),
     commands: Option<&Element>,
     get_changes: bool,
     window: usize,
@@ -393,6 +479,15 @@ pub async fn sync_folder(
     };
     if let Some(commands) = commands {
         for command in commands.children() {
+            let name = (command.tag == sync::ADD).then(|| {
+                added_name(
+                    ctx.account_id(),
+                    &ctx.line.device_id,
+                    folder_id,
+                    key,
+                    command,
+                )
+            });
             if let Some(response) = apply(
                 ctx.session.session_id,
                 client,
@@ -400,6 +495,7 @@ pub async fn sync_folder(
                 &collection,
                 folder,
                 command,
+                name,
                 &conv,
             )
             .await?
@@ -466,6 +562,14 @@ pub async fn sync_folder(
             };
             let etag = resource.etag.clone().unwrap_or_default();
             let (tag, id) = match folder.id_of(&href).cloned() {
+                Some(id)
+                    if folder
+                        .have
+                        .get(&id)
+                        .is_some_and(|(_, etag)| etag.is_empty()) =>
+                {
+                    (sync::ADD, id)
+                }
                 Some(id) => (sync::CHANGE, id),
                 None => (sync::ADD, folder.new_id()),
             };
@@ -541,16 +645,26 @@ pub(crate) async fn changes(
     Ok(result)
 }
 
-fn log_failure(session_id: u64, what: &str, err: &DavError) {
-    trc::event!(
-        Http(trc::HttpEvent::Error),
-        SpanId = session_id,
-        Details = what.to_string(),
-        Reason = err.to_string(),
-    );
+/// What a `Change` means by a field it leaves out: 16.1's calendar keeps it;
+/// calendars in 14.1 and contacts in both follow the `Supported` list of the
+/// folder's first Sync ([MS-ASCMD] 2.2.3.179); without one it is cleared.
+fn omitted<'x>(
+    class: Class,
+    is_16: bool,
+    has_supported: bool,
+    supported: &'x [Tag],
+) -> Omitted<'x> {
+    match class {
+        Class::Calendar if is_16 => Omitted::Kept,
+        Class::Calendar | Class::Contacts if !supported.is_empty() => Omitted::Supported(supported),
+        Class::Calendar | Class::Contacts if has_supported => Omitted::Kept,
+        _ => Omitted::Cleared,
+    }
 }
 
-/// Applies one device command; returns its response element, if any.
+/// Applies one device command; returns its response element, if any. `name`
+/// is the new item's name in the cloud ([`added_name`]).
+#[allow(clippy::too_many_arguments)]
 async fn apply(
     session_id: u64,
     client: &DavClient,
@@ -558,6 +672,7 @@ async fn apply(
     collection: &Url,
     folder: &mut DavFolder,
     command: &Element,
+    name: Option<String>,
     conv: &Context<'_>,
 ) -> Result<Option<Element>> {
     let server_id = command
@@ -592,9 +707,8 @@ async fn apply(
             } else {
                 "ics"
             };
-            let name = format!("{:032x}.{extension}", rand::random::<u128>());
             let href = collection
-                .join(&name)
+                .join(&format!("{}.{extension}", name.unwrap_or_default()))
                 .map_err(|err| Error::Internal(err.to_string()))?;
             match client
                 .put(&href, collection_kind(class), text, Condition::Create)
@@ -605,10 +719,29 @@ async fn apply(
                     folder.have.insert(id.clone(), (href.to_string(), etag));
                     Ok(Some(reply(status::OK, Some(id))))
                 }
-                Err(err) => {
+                // There already: this is the device's second try, and the
+                // first one made the item.
+                Err(err)
+                    if matches!(&err, DavError::PreconditionFailed)
+                        || matches!(&err, DavError::UidConflict { existing: Some(at) } if *at == href) =>
+                {
+                    let etag = client
+                        .get(&href)
+                        .await
+                        .map_err(|err| Error::Internal(err.to_string()))?
+                        .etag
+                        .unwrap_or_default();
+                    let id = folder.new_id();
+                    folder.have.insert(id.clone(), (href.to_string(), etag));
+                    Ok(Some(reply(status::OK, Some(id))))
+                }
+                Err(err) if is_final(&err) => {
                     log_failure(session_id, "Adding a cloud item failed", &err);
                     Ok(Some(reply(status::CONVERSION, None)))
                 }
+                // Told "failed", the device would drop what the person
+                // wrote; this way it sends it again.
+                Err(err) => Err(Error::Internal(err.to_string())),
             }
         }
         sync::CHANGE => {
@@ -634,14 +767,12 @@ async fn apply(
                 folder.queue_resend(&server_id);
                 return Ok(Some(failed(sync::CHANGE, &server_id, status::CONFLICT)));
             }
-            let omitted = match (class, conv.version.is_16(), supported.is_empty()) {
-                (Class::Calendar, true, _) => Omitted::Kept,
-                (Class::Calendar | Class::Contacts, false, false) => Omitted::Supported(&supported),
-                (Class::Calendar | Class::Contacts, false, true) if folder.supported.is_some() => {
-                    Omitted::Kept
-                }
-                _ => Omitted::Cleared,
-            };
+            let omitted = omitted(
+                class,
+                conv.version.is_16(),
+                folder.supported.is_some(),
+                &supported,
+            );
             let text = match (class, command.child_str(base::INSTANCE_ID)) {
                 // One occurrence of a series (16.1), never the whole of it
                 (Class::Calendar, Some(instance)) => {
@@ -667,6 +798,13 @@ async fn apply(
                 Err(DavError::PreconditionFailed) => {
                     folder.queue_resend(&server_id);
                     Ok(Some(failed(sync::CHANGE, &server_id, status::CONFLICT)))
+                }
+                // Refused for good: answered once, or the device would send
+                // it for ever and nothing else of this folder would sync.
+                Err(err) if is_final(&err) => {
+                    log_failure(session_id, "Changing a cloud item failed", &err);
+                    folder.queue_resend(&server_id);
+                    Ok(Some(failed(sync::CHANGE, &server_id, status::CONVERSION)))
                 }
                 Err(err) => Err(Error::Internal(err.to_string())),
             }
@@ -705,7 +843,8 @@ async fn apply(
                     folder.have.insert(server_id, (href, new_etag));
                     Ok(None)
                 }
-                Err(DavError::PreconditionFailed) => {
+                Err(err) if is_final(&err) => {
+                    log_failure(session_id, "Deleting one occurrence failed", &err);
                     folder.queue_resend(&server_id);
                     Ok(Some(failed(sync::DELETE, &server_id, status::CONFLICT)))
                 }
@@ -722,6 +861,12 @@ async fn apply(
                 Ok(()) | Err(DavError::NotFound) => Ok(None),
                 // Changed in the cloud meanwhile: it comes back down.
                 Err(DavError::PreconditionFailed) => {
+                    folder.pending.push(href);
+                    Ok(None)
+                }
+                // Not allowed: the cloud keeps it, so it comes back down.
+                Err(err) if is_final(&err) => {
+                    log_failure(session_id, "Deleting a cloud item failed", &err);
                     folder.pending.push(href);
                     Ok(None)
                 }
@@ -990,6 +1135,7 @@ mod tests {
             body: Default::default(),
         };
         let command = activesync_proto::wbxml::from_xml(xml).expect("parses");
+        let name = added_name(7, "phone", "c1", "4", &command);
         let collection = Url::parse(&server.url(DIR)).expect("a URL");
         apply(
             0,
@@ -998,6 +1144,7 @@ mod tests {
             &collection,
             folder,
             &command,
+            Some(name),
             &conv,
         )
         .await
@@ -1045,6 +1192,126 @@ mod tests {
             assert!(requests[1].body.contains("SUMMARY:Rounds\r\n"));
             assert_eq!(folder.have["1"].1, "\"e2\"");
         }
+    }
+
+    const ADD: &str = r#"<Add xmlns="AirSync:" xmlns:c="Calendar:"><ClientId>n1</ClientId>
+        <ApplicationData><c:Subject>Lunch</c:Subject><c:StartTime>20261201T120000Z</c:StartTime>
+        <c:EndTime>20261201T130000Z</c:EndTime></ApplicationData></Add>"#;
+
+    #[tokio::test]
+    async fn an_item_added_again_after_a_lost_answer_is_made_once() {
+        use crate::dav_stand_in::{Answer, StandIn};
+        let made = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let cloud = made.clone();
+        let server = StandIn::start(move |request| {
+            let mut made = cloud.lock().unwrap();
+            match request.method.as_str() {
+                "PUT" if made.contains(&request.path) => Answer::new(412, ""),
+                "PUT" => {
+                    made.push(request.path.clone());
+                    Answer::new(201, "").header("ETag", "\"n\"")
+                }
+                "GET" => Answer::new(200, "").header("ETag", "\"n\""),
+                _ => Answer::new(500, ""),
+            }
+        })
+        .await;
+        // Both tries start from the state of the key the device sent.
+        for _ in 0..2 {
+            let mut folder = DavFolder::default();
+            let answer = command(&server, &mut folder, ADD)
+                .await
+                .expect("applied")
+                .expect("an answer");
+            assert_eq!(answer.child_str(sync::STATUS), Some(status::OK));
+            assert_eq!(answer.child_str(sync::SERVER_ID), Some("1"));
+            assert_eq!(folder.have["1"].1, "\"n\"");
+        }
+        assert_eq!(made.lock().unwrap().len(), 1, "the event was made twice");
+    }
+
+    #[tokio::test]
+    async fn a_cloud_that_is_away_is_tried_again_and_a_refusal_is_answered() {
+        use crate::dav_stand_in::{Answer, StandIn};
+        let change = r#"<Change xmlns="AirSync:" xmlns:c="Calendar:"><ServerId>1</ServerId>
+            <ApplicationData><c:Subject>New</c:Subject></ApplicationData></Change>"#;
+        let delete = r#"<Delete xmlns="AirSync:"><ServerId>1</ServerId></Delete>"#;
+        for (code, tried_again) in [(503, true), (429, true), (403, false), (422, false)] {
+            let server = StandIn::start(move |request| match request.method.as_str() {
+                "GET" => Answer::new(200, WEEKLY).header("ETag", "\"e1\""),
+                _ => Answer::new(code, ""),
+            })
+            .await;
+            for xml in [ADD, change, delete] {
+                let mut folder = weekly_folder(&server);
+                let answer = command(&server, &mut folder, xml).await;
+                // An error fails the whole request: the device sends it again.
+                assert_eq!(answer.is_err(), tried_again, "{code}: {answer:?}");
+                if !tried_again && xml != ADD {
+                    assert!(folder.has_queued(), "{code}: the cloud's copy comes back");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_answered_invitation_is_added_under_its_id() {
+        let mut folder = folder_with(&["1"]);
+        folder.next_id = 1;
+        folder.pending.push("http://c/new.ics".into());
+        let id = folder.answered("http://c/new.ics");
+        assert_eq!(id, "2");
+        assert!(folder.pending.is_empty());
+        assert_eq!(folder.have[&id].1, "", "sent as an Add");
+        assert_eq!(folder.take_changed(Vec::new(), 5).len(), 1);
+        // One the calendar has already keeps its id and is sent as changed.
+        assert_eq!(folder.answered("http://c/1.ics"), "1");
+        assert_eq!(folder.have["1"].1, "\"e\"");
+        assert!(folder.has_queued());
+    }
+
+    #[test]
+    fn fields_a_phone_does_not_know_stay() {
+        let known = [Tag::new(1, 9)];
+        for is_16 in [false, true] {
+            assert!(matches!(
+                omitted(Class::Contacts, is_16, true, &known),
+                Omitted::Supported(_)
+            ));
+            assert!(matches!(
+                omitted(Class::Contacts, is_16, true, &[]),
+                Omitted::Kept
+            ));
+            assert!(matches!(
+                omitted(Class::Contacts, is_16, false, &[]),
+                Omitted::Cleared
+            ));
+        }
+        assert!(matches!(
+            omitted(Class::Calendar, true, false, &[]),
+            Omitted::Kept
+        ));
+        assert!(matches!(
+            omitted(Class::Tasks, true, false, &[]),
+            Omitted::Cleared
+        ));
+    }
+
+    #[test]
+    fn the_devices_cloud_folders_stay_while_the_cloud_is_away() {
+        let entry = |href: Option<&str>| FolderEntry {
+            parent: ROOT.into(),
+            name: "x".into(),
+            kind: kind::CALENDAR,
+            href: href.map(str::to_string),
+        };
+        let known: BTreeMap<String, FolderEntry> = [
+            ("c1".to_string(), entry(Some("http://c/"))),
+            ("ma".to_string(), entry(None)),
+        ]
+        .into();
+        let kept: Vec<String> = cloud_folders(&known).map(|(id, _)| id).collect();
+        assert_eq!(kept, ["c1"]);
     }
 
     #[test]

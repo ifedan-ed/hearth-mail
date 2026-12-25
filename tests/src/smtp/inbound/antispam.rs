@@ -749,6 +749,46 @@ async fn antispam() {
         let elapsed = started.elapsed();
         assert!(spam_ctx.result.tags.contains("RCPT_IN_SUBJECT"));
         assert!(elapsed < Duration::from_secs(2), "{elapsed:?}");
+
+        // Hearth Mail: every address and link of the Subject and the text used to be
+        // compared with every To address, and every To address was kept
+        let to = (0..100_000u32)
+            .map(|i| format!("u{i}@d{i}.org"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let text = (0..10_000u32)
+            .map(|i| format!("x{i}@example.net https://example.net/{i} "))
+            .collect::<String>();
+        let message = format!(
+            concat!(
+                "From: a@example.net\r\nTo: first@example.org, {to}\r\n",
+                "Message-ID: <{id}@example.net>\r\nSubject: {text}\r\n\r\n",
+                "to first@example.org, https://example.org/ {text}\r\n"
+            ),
+            to = to,
+            id = "a.".repeat(500_000),
+            text = text,
+        );
+        let parsed_message = MessageParser::new().parse(&message).unwrap();
+        let spam_input = session.build_spam_input(&parsed_message, &[], None, None, None, None);
+        let mut spam_ctx = test.server.spam_filter_init(spam_input);
+        assert_eq!(
+            spam_ctx.output.recipients_to.len(),
+            spam_filter::analysis::init::MAX_HEADER_RECIPIENTS
+        );
+        let started = Instant::now();
+        test.server.spam_filter_analyze_subject(&mut spam_ctx).await;
+        test.server
+            .spam_filter_analyze_message_id(&mut spam_ctx)
+            .await;
+        test.server
+            .spam_filter_analyze_recipient(&mut spam_ctx)
+            .await;
+        let elapsed = started.elapsed();
+        assert!(spam_ctx.result.tags.contains("URL_IN_SUBJECT"));
+        assert!(!spam_ctx.result.tags.contains("RCPT_DOMAIN_IN_SUBJECT"));
+        assert!(!spam_ctx.result.tags.contains("FORGED_RECIPIENTS"));
+        assert!(elapsed < Duration::from_secs(2), "{elapsed:?}");
     }
 
     // Hearth Mail: every text and HTML part used to be tokenized in full, one
@@ -856,6 +896,51 @@ async fn antispam() {
         assert_eq!(spam_ctx.output.urls.len(), DOMAINS);
         assert!(looked_up > 0, "no link domain was looked up");
         assert!(looked_up <= 50, "{looked_up} link domains looked up");
+
+        // Hearth Mail: whether a part is text or an attachment used to be found by
+        // reading the message's list of them, once or more for each part
+        println!("===== mime (many parts) =====");
+        let message = format!(
+            concat!(
+                "From: a@example.org\r\nTo: b@example.org\r\nSubject: parts\r\n",
+                "Content-Type: multipart/mixed; boundary=b\r\n\r\n{}--b--\r\n"
+            ),
+            "--b\r\nContent-Type: image/x-none\r\n\r\nx\r\n".repeat(60_000)
+        );
+        let parsed_message = MessageParser::new().parse(&message).unwrap();
+        assert!(parsed_message.attachments.len() >= 59_000);
+        let spam_input = session.build_spam_input(&parsed_message, &[], None, None, None, None);
+        let mut spam_ctx = test.server.spam_filter_init(spam_input);
+        let started = Instant::now();
+        test.server.spam_filter_analyze_mime(&mut spam_ctx).await;
+        let elapsed = started.elapsed();
+        assert!(spam_ctx.result.tags.contains("HAS_ATTACHMENT"));
+        assert!(elapsed < Duration::from_secs(5), "{elapsed:?}");
+
+        // Hearth Mail: the domains of the addresses in the text were all looked up,
+        // by the domain checks and again by the classifier
+        println!("===== domain (many addresses) =====");
+        let text = (0..DOMAINS)
+            .map(|i| format!("x@post{i}.com "))
+            .collect::<String>();
+        let message =
+            format!("From: a@sender.net\r\nTo: b@example.org\r\nSubject: addresses\r\n\r\n{text}");
+        let parsed_message = MessageParser::new().parse(&message).unwrap();
+        let spam_input = session.build_spam_input(&parsed_message, &[], None, None, None, None);
+        let mut spam_ctx = test.server.spam_filter_init(spam_input);
+        test.server.spam_filter_analyze_domain(&mut spam_ctx).await;
+        test.server.spam_build_tokens(&spam_ctx).await;
+        let negative = &test.server.inner.cache.domain_names_negative;
+        let looked_up = (0..DOMAINS)
+            .filter(|i| negative.get(format!("post{i}.com").as_str()).is_some())
+            .count();
+        assert!(looked_up > 0, "no address domain was looked up");
+        // 50 of the addresses, 50 of the domains, 50 for the classifier
+        assert!(looked_up <= 150, "{looked_up} address domains looked up");
+        assert!(
+            negative.get("sender.net").is_some(),
+            "the sender's domain wasn't looked up"
+        );
     }
 }
 

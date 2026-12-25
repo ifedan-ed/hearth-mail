@@ -9,9 +9,18 @@
 //! to another message.
 
 use crate::utils::{account::Account, server::TestServer, smtp::SmtpConnection};
-use email::mailbox::INBOX_ID;
+use email::{
+    cache::{MessageCacheFetch, email::MessageCacheAccess},
+    mailbox::INBOX_ID,
+    message::metadata::MessageMetadata,
+};
 use serde_json::{Value, json};
-use types::id::Id;
+use std::str::FromStr;
+use store::{
+    Serialize, ValueKey,
+    write::{AlignedBytes, Archive, Archiver, BatchBuilder},
+};
+use types::{collection::Collection, field::EmailField, id::Id};
 
 const INNER: &str = concat!(
     "From: carol@remote.org\r\n",
@@ -113,8 +122,87 @@ pub async fn test(test: &TestServer) {
     );
     assert_eq!(download(account, &inner).await.trim_end(), INNER);
 
+    repair(test, account, &id).await;
+
     test.destroy_all_mailboxes(account).await;
     test.assert_is_empty().await;
+}
+
+/// The one-time repair of messages imported before the stored bytes were
+/// compared: the delivered message is given the record such an import made.
+async fn repair(test: &TestServer, account: &Account, id: &str) {
+    use services::hearth_mail_import_repair::{Outcome, repair};
+
+    let server = &test.server;
+    let sound = read(account, id).await;
+    assert_eq!(repair(server).await.unwrap(), Outcome::default());
+
+    let account_id = account.id().document_id();
+    let document_id = Id::from_str(id).unwrap().document_id();
+    let metadata = server
+        .store()
+        .get_value::<Archive<AlignedBytes>>(ValueKey::property(
+            account_id,
+            Collection::Email,
+            document_id,
+            EmailField::Metadata,
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    let mut metadata = metadata.deserialize::<MessageMetadata>().unwrap();
+    assert_ne!(metadata.blob_body_offset, metadata.root_part().offset_body);
+    metadata.blob_body_offset = metadata.root_part().offset_body;
+    let mut batch = BatchBuilder::new();
+    batch
+        .with_account_id(account_id)
+        .with_collection(Collection::Email)
+        .with_document(document_id)
+        .set(
+            EmailField::Metadata,
+            Archiver::new(metadata).serialize().unwrap(),
+        );
+    server.store().write(batch.build_all()).await.unwrap();
+    let damaged = read(account, id).await;
+    assert!(!text(&damaged).starts_with("This is the text"), "{damaged}");
+    let uids = || async {
+        server
+            .get_cached_messages(account_id)
+            .await
+            .unwrap()
+            .email_by_id(&document_id)
+            .unwrap()
+            .mailboxes
+            .iter()
+            .map(|m| (m.mailbox_id, m.uid))
+            .collect::<Vec<_>>()
+    };
+    let old_uids = uids().await;
+
+    assert_eq!(
+        repair(server).await.unwrap(),
+        Outcome {
+            damaged: 1,
+            repaired: 1,
+            unclear: 0
+        }
+    );
+    let repaired = read(account, id).await;
+    assert_eq!(text(&repaired), text(&sound));
+    assert_eq!(
+        download(account, &repaired["attachments"][0]).await,
+        "The notes of the meeting, whole."
+    );
+    // A new UID, so an IMAP program fetches it again
+    let new_uids = uids().await;
+    assert_eq!(new_uids.len(), old_uids.len());
+    assert!(
+        new_uids
+            .iter()
+            .zip(&old_uids)
+            .all(|(new, old)| new.0 == old.0 && new.1 > old.1)
+    );
+    assert_eq!(repair(server).await.unwrap(), Outcome::default());
 }
 
 /// Imports the blob of a message or a part into the Inbox; the new id.

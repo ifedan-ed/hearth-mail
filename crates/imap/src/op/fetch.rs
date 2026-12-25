@@ -57,7 +57,9 @@ use utils::chained_bytes::{ChainedBytes, SliceRange};
 impl<T: SessionStream> Session<T> {
     pub async fn handle_fetch(&mut self, requests: Vec<Request<Command>>) -> trc::Result<()> {
         // Validate access
-        self.assert_has_permission(Permission::ImapFetch)?;
+        if let Err(err) = self.assert_has_permission(Permission::ImapFetch) {
+            return self.refuse_each(&requests, err).await;
+        }
 
         let (data, mailbox) = self.state.select_data();
         let is_qresync = self.is_qresync;
@@ -114,6 +116,15 @@ impl<T: SessionStream> Session<T> {
             for op in ops {
                 match op {
                     Ok((is_uid, enabled_condstore, arguments)) => {
+                        // Hearth Mail: new messages are announced before their data
+                        if let Err(err) = data
+                            .announce_new_messages(&mailbox)
+                            .await
+                            .imap_ctx(&arguments.tag, trc::location!())
+                        {
+                            data.write_error(err).await?;
+                            continue;
+                        }
                         match data
                             .fetch(
                                 arguments,
@@ -494,8 +505,13 @@ impl<T: SessionStream> SessionData<T> {
                 let mut items = Vec::with_capacity(arguments.attributes.len());
                 let set_seen_flag =
                     set_seen_flags && !message_cache.has_keyword(data, &Keyword::Seen);
+                // Hearth Mail: the answer for one message is built whole before it
+                // is written, so it holds at most four copies of the message
+                let answer_limit = (data.size as usize).saturating_mul(4) + 64 * 1024;
+                let mut answer_size = 0usize;
 
                 for attribute in &arguments.attributes {
+                    let items_before = items.len();
                     match attribute {
                         Attribute::Envelope => {
                             items.push(DataItem::Envelope {
@@ -628,6 +644,21 @@ impl<T: SessionStream> SessionData<T> {
                                 ..Default::default()
                             }));
                         }
+                    }
+
+                    answer_size += items[items_before..]
+                        .iter()
+                        .map(DataItem::contents_len)
+                        .sum::<usize>();
+                    if answer_size > answer_limit {
+                        return Err(trc::ImapEvent::Error
+                            .into_err()
+                            .details(format!(
+                                "The answer for message {} would hold more than four copies of it.",
+                                if is_uid { uid } else { seqnum }
+                            ))
+                            .code(ResponseCode::Limit)
+                            .id(arguments.tag.clone()));
                     }
                 }
 
@@ -1297,11 +1328,18 @@ impl AsImapDataItem for ArchivedMessageMetadata {
     }
 }
 
+// Hearth Mail: start and length are u32 values from the client; adding them in u32
+// wrapped near 4 GiB and returned nothing instead of the rest of the message.
+#[inline(always)]
+fn partial_end(start: u32, len: u32, bytes_len: usize) -> usize {
+    std::cmp::min((start as usize).saturating_add(len as usize), bytes_len)
+}
+
 #[inline(always)]
 fn get_partial_bytes(bytes: &[u8], partial: Option<(u32, u32)>) -> &[u8] {
     if let Some((start, end)) = partial {
         bytes
-            .get(start as usize..std::cmp::min((start + end) as usize, bytes.len()))
+            .get(start as usize..partial_end(start, end, bytes.len()))
             .unwrap_or_default()
     } else {
         bytes
@@ -1311,7 +1349,7 @@ fn get_partial_bytes(bytes: &[u8], partial: Option<(u32, u32)>) -> &[u8] {
 #[inline(always)]
 fn get_cow_partial_bytes(bytes: Cow<'_, [u8]>, partial: Option<(u32, u32)>) -> Cow<'_, [u8]> {
     if let Some((start, end)) = partial {
-        let range = start as usize..std::cmp::min((start + end) as usize, bytes.len());
+        let range = start as usize..partial_end(start, end, bytes.len());
         match bytes {
             Cow::Borrowed(bytes) => Cow::Borrowed(bytes.get(range).unwrap_or_default()),
             Cow::Owned(bytes) => Cow::Owned(bytes.get(range).unwrap_or_default().to_vec()),
@@ -1368,6 +1406,26 @@ impl AsImapAddress for ArchivedMetadataHeaderValue {
 #[cfg(test)]
 mod tests {
     use super::AsImapDataItem;
+    use super::{get_cow_partial_bytes, get_partial_bytes};
+    use std::borrow::Cow;
+
+    // Hearth Mail: <10.4294967295> asks for everything from octet 10 on
+    #[test]
+    fn partial_range_near_4_gib() {
+        let bytes = b"0123456789abcdef";
+        assert_eq!(get_partial_bytes(bytes, Some((10, u32::MAX))), b"abcdef");
+        assert_eq!(get_partial_bytes(bytes, Some((2, 3))), b"234");
+        assert_eq!(get_partial_bytes(bytes, Some((20, u32::MAX))), b"");
+        assert_eq!(get_partial_bytes(bytes, None), bytes);
+        assert_eq!(
+            get_cow_partial_bytes(Cow::Borrowed(bytes), Some((10, u32::MAX))).as_ref(),
+            b"abcdef"
+        );
+        assert_eq!(
+            get_cow_partial_bytes(Cow::Owned(bytes.to_vec()), Some((u32::MAX, u32::MAX))).as_ref(),
+            b""
+        );
+    }
     use email::message::metadata::{
         ArchivedMessageMetadata, DecodedParts, DecodedRawMessage, MessageMetadata,
         MessageMetadataContents, MessageMetadataPart, MetadataPartType,

@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
  *
  * Modified by Coffey Labs in 2026 for INBUXA.
+ *
+ * Modified for Hearth Mail.
  */
 
 use crate::{
@@ -127,7 +129,8 @@ impl<T: SessionStream> Session<T> {
                         CausedBy = trc::location!()
                     );
 
-                    self.write_bytes(&b"* BYE Server shutting down.\r\n"[..]).await.ok();
+                    // Hearth Mail: a POP3 reply, not the IMAP untagged BYE
+                    self.write_bytes(&b"-ERR Server shutting down.\r\n"[..]).await.ok();
                     break;
                 }
             };
