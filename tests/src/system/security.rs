@@ -747,14 +747,12 @@ pub async fn ip_ban_purge_test() {
     let server = test.server.clone();
     let ended = std::net::IpAddr::from(Ipv4Addr::new(192, 0, 2, 1));
     let lasting = std::net::IpAddr::from(Ipv4Addr::new(192, 0, 2, 2));
-    server
-        .block_ip_for(ended, BlockReason::AuthFailure, Some(1))
-        .await
-        .unwrap();
-    server
-        .block_ip_for(lasting, BlockReason::AuthFailure, Some(3600))
-        .await
-        .unwrap();
+    for (ip, seconds) in [(ended, 1), (lasting, 3600)] {
+        server.inner.data.blocked_ips.write().insert(
+            registry::types::ipmask::IpAddrOrMask::from_ip(ip),
+            store::write::now() + seconds,
+        );
+    }
     assert!(server.is_ip_blocked(ended) && server.is_ip_blocked(lasting));
     tokio::time::sleep(Duration::from_secs(2)).await;
 

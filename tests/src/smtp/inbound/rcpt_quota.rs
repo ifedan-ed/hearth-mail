@@ -12,10 +12,7 @@
 //! the check costs per recipient. The tenant's quota and LMTP over a real
 //! connection are in the system suites (`tenant`, `quota`).
 
-use crate::{
-    smtp::session::{TestSession, VerifyResponse},
-    utils::server::TestServerBuilder,
-};
+use crate::{smtp::session::TestSession, utils::server::TestServerBuilder};
 use common::auth::AccountInfo;
 use registry::{
     schema::{
