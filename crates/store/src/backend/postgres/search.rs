@@ -24,6 +24,7 @@ use nlp::{language::Language, tokenizers::space::SpaceTokenizer};
 use std::fmt::Write;
 use tokio_postgres::{
     IsolationLevel,
+    error::SqlState,
     types::{FromSql, ToSql, Type, WrongType},
 };
 
@@ -34,7 +35,32 @@ impl PostgresStore {
             .unwrap_or(PG_UNSTEMMED_LANG)
     }
 
+    /// Hearth Mail: PostgreSQL refuses a text whose words take over 1 MB, and
+    /// that depends on the words: 300 KB of file paths or UUIDs can be too
+    /// much where a long letter isn't. One such message failed the whole
+    /// batch, again at every try, and was never found by a search. Now the
+    /// documents are indexed one by one and that one's text is shortened
+    /// until it fits.
     pub async fn index(&self, documents: Vec<IndexDocument>) -> trc::Result<()> {
+        match self.index_documents(&documents).await {
+            Err(err) if is_text_too_long(&err) => {}
+            result => return result,
+        }
+
+        for mut document in documents {
+            loop {
+                let result = self.index_documents(std::slice::from_ref(&document)).await;
+                if !result.as_ref().is_err_and(is_text_too_long) || !shorten_texts(&mut document) {
+                    result?;
+                    break;
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    async fn index_documents(&self, documents: &[IndexDocument]) -> trc::Result<()> {
         let mut conn = self.conn_pool.get().await.map_err(into_pool_error)?;
         let limit = self.timeouts.query;
         let result = tokio::time::timeout(limit, async {
@@ -49,7 +75,7 @@ impl PostgresStore {
                 let index = document.index;
                 let primary_keys = index.primary_keys();
                 let all_fields = index.all_fields();
-                let fields = document.fields;
+                let fields = &document.fields;
                 // Hearth Mail: keyword text (addresses, contact fields, ...) is split into
                 // words before it reaches the text parser, see keyword_terms();
                 // language text gets the words inside its URLs, host names and
@@ -461,6 +487,29 @@ impl PostgresStore {
 
         values
     }
+}
+
+/// Whether PostgreSQL refused a text for the size of its words
+/// (`program_limit_exceeded`: "string is too long for tsvector").
+fn is_text_too_long(err: &trc::Error) -> bool {
+    err.value_as_str(trc::Key::Code) == Some(SqlState::PROGRAM_LIMIT_EXCEEDED.code())
+}
+
+/// A text this short always fits.
+const SHORT_TEXT_LEN: usize = 65_536;
+
+/// Halves a document's long texts. Returns false when there is none.
+fn shorten_texts(document: &mut IndexDocument) -> bool {
+    let mut shortened = false;
+    for value in document.fields.values_mut() {
+        if let SearchValue::Text { value, .. } = value
+            && value.len() > SHORT_TEXT_LEN
+        {
+            value.truncate(value.floor_char_boundary(value.len().min(650_000) / 2));
+            shortened = true;
+        }
+    }
+    shortened
 }
 
 /// The words of a text looked for inside a header's value (JMAP's `header`
