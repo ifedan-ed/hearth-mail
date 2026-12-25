@@ -97,11 +97,7 @@ pub async fn get(data: &Store, account_id: u32) -> trc::Result<Option<Forward>> 
 pub async fn all(data: &Store) -> trc::Result<Vec<(u32, Forward)>> {
     let mut out = Vec::new();
     data.iterate(
-        IterateParams::new(
-            ValueKey::from(class(0)),
-            ValueKey::from(class(u32::MAX)),
-        )
-        .ascending(),
+        IterateParams::new(ValueKey::from(class(0)), ValueKey::from(class(u32::MAX))).ascending(),
         |key, value| {
             out.push((
                 key.deserialize_be_u32(key.len() - 4)?,
