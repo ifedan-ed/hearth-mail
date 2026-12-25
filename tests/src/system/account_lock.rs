@@ -163,6 +163,15 @@ pub async fn test(test: &mut TestServer) {
         "AL-8: {response}"
     );
 
+    // A mail program of the owner's that is connected for sending
+    let mut sending = test.new_mta_session();
+    sending.stream.tls = true;
+    sending.eval_session_params().await;
+    sending.ehlo("owner.example.com").await;
+    sending
+        .auth_plain("owner@example.com", OWNER_SECRET, "235 2.7.0")
+        .await;
+
     // Lock, with a read-only delegate (AL-1)
     let response = admin
         .lock_set(json!({"create": {"l": {"accountId": owner_id,
@@ -173,6 +182,17 @@ pub async fn test(test: &mut TestServer) {
         response["created"]["l"]["id"],
         owner_id.as_str(),
         "AL-1: {response}"
+    );
+
+    // AL-2: a connection for sending that was open ends at its next message
+    let result = sending.ingest(b"MAIL FROM:<owner@example.com>\r\n").await;
+    let answer = sending.response();
+    assert!(
+        result.is_err()
+            && answer
+                .last()
+                .is_some_and(|line| line.starts_with("530 5.7.0")),
+        "AL-2: sending while locked: {answer:?}"
     );
 
     // AL-2: the right password fails as a wrong one does
