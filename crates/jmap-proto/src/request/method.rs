@@ -74,6 +74,8 @@ pub enum MethodObject {
     // Hearth Mail: the deliverability check
     DeliverabilityReport,
     DeliverabilitySettings,
+    // Hearth Mail: an account's forwarding
+    MailForward,
     ReportExport,
     ScheduledReport,
     ScheduledReportSettings,
@@ -127,6 +129,7 @@ impl MethodObject {
             | MethodObject::HeldMessage
             | MethodObject::DeliverabilityReport
             | MethodObject::DeliverabilitySettings
+            | MethodObject::MailForward
             | MethodObject::ReportExport
             | MethodObject::ScheduledReport
             | MethodObject::ScheduledReportSettings
@@ -306,6 +309,8 @@ impl MethodName {
             (MethodFunction::Set, MethodObject::DeliverabilitySettings) => {
                 "hearth-mail:DeliverabilitySettings/set"
             }
+            (MethodFunction::Get, MethodObject::MailForward) => "hearth-mail:MailForward/get",
+            (MethodFunction::Set, MethodObject::MailForward) => "hearth-mail:MailForward/set",
             (MethodFunction::Get, MethodObject::ReportExport) => "hearth-mail:ReportExport/get",
             (MethodFunction::Set, MethodObject::ReportExport) => "hearth-mail:ReportExport/set",
             (MethodFunction::Get, MethodObject::ScheduledReport) => {
@@ -468,6 +473,8 @@ impl MethodName {
             "hearth-mail:DeliverabilityReport/set" => (MethodObject::DeliverabilityReport, MethodFunction::Set),
             "hearth-mail:DeliverabilitySettings/get" => (MethodObject::DeliverabilitySettings, MethodFunction::Get),
             "hearth-mail:DeliverabilitySettings/set" => (MethodObject::DeliverabilitySettings, MethodFunction::Set),
+            "hearth-mail:MailForward/get" => (MethodObject::MailForward, MethodFunction::Get),
+            "hearth-mail:MailForward/set" => (MethodObject::MailForward, MethodFunction::Set),
             "hearth-mail:ReportExport/get" => (MethodObject::ReportExport, MethodFunction::Get),
             "hearth-mail:ReportExport/set" => (MethodObject::ReportExport, MethodFunction::Set),
             "hearth-mail:ScheduledReport/get" => (MethodObject::ScheduledReport, MethodFunction::Get),
@@ -557,6 +564,7 @@ impl Display for MethodObject {
             MethodObject::SecurityAcceptance => "hearth-mail:SecurityAcceptance",
             MethodObject::DeliverabilityReport => "hearth-mail:DeliverabilityReport",
             MethodObject::DeliverabilitySettings => "hearth-mail:DeliverabilitySettings",
+            MethodObject::MailForward => "hearth-mail:MailForward",
             MethodObject::ReportExport => "hearth-mail:ReportExport",
             MethodObject::ScheduledReport => "hearth-mail:ScheduledReport",
             MethodObject::ScheduledReportSettings => "hearth-mail:ScheduledReportSettings",

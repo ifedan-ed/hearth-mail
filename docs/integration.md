@@ -198,6 +198,35 @@ try again later`, JMAP's `EmailSubmission/set` a SetError of type
 and 25 hours after it was sent. Refusals are logged as
 `smtp.daily-send-limit`.
 
+### Forwarding a mailbox
+
+`hearth-mail:MailForward` (capability `urn:hearth-mail:jmap`), with
+Hearth's key: its id is the account's. `/get` with `ids: null` lists every
+account that forwards: `id`, `to` (one address, lower case) and `keepCopy`.
+`/set` with `{"update": {"<account id>": {"to": "...", "keepCopy": true}}}`
+sets it, `{"destroy": ["<account id>"]}` ends it; there is no create. It
+takes `sysAccountGet` and `sysAccountUpdate`. Refused (`invalidProperties`,
+with the reason): no single address, or one of the account's own. Spam is
+not forwarded and stays in Junk. A server from before 2026-12-26 answers
+`unknownMethod`.
+
+### What else Administration reads and writes
+
+- What waits: `x:QueuedMessage`; `nextRetry` set to now tries a message
+  again, destroy cancels it.
+- What happened to a message: `x:Trace` (`/query` with `text`, an address
+  or a domain, `kind: "any"` and the timestamp comparisons). A trace holds
+  the subject; Hearth never shows it.
+- Who is shut out: `x:BlockedIp` and `x:AllowedIp`.
+- What others see of the server: `hearth-mail:DeliverabilityReport`.
+- For everyone's spam: `x:SpamSettings` (`enable`, `scoreSpam`), and two
+  lookup lists of Hearth's own (`x:MemoryLookupKey`, namespaces
+  `hearth-blocked-senders` and `hearth-allowed-senders`) read by two rules
+  it makes (`HEARTH_BLOCKED_SENDER`, `HEARTH_ALLOWED_SENDER`).
+- Deleted mail: `x:DataRetention` `archiveDeletedItemsFor`, and
+  `x:ArchivedItem` with the account's id.
+- The catch-all: `x:Domain` `catchAllAddress`.
+
 ## 4b. Calendars, contacts and tasks on phones
 
 ActiveSync's DAV bridge (docs/activesync.md) pointed at Hearth, as step 5

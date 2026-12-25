@@ -99,6 +99,7 @@ pub enum GetResponseMethod {
     DeliverabilitySettings(
         GetResponse<crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>,
     ),
+    MailForward(GetResponse<crate::object::hearth_mail_mail_forward::MailForward>),
     ReportExport(GetResponse<crate::object::hearth_mail_report_export::ReportExport>),
     ScheduledReport(GetResponse<crate::object::hearth_mail_scheduled_report::ScheduledReport>),
     ScheduledReportSettings(
@@ -156,6 +157,7 @@ pub enum SetResponseMethod {
             SetResponse<crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>,
         >,
     ),
+    MailForward(Box<SetResponse<crate::object::hearth_mail_mail_forward::MailForward>>),
     ReportExport(Box<SetResponse<crate::object::hearth_mail_report_export::ReportExport>>),
     ScheduledReport(Box<SetResponse<crate::object::hearth_mail_scheduled_report::ScheduledReport>>),
     ScheduledReportSettings(
@@ -779,6 +781,22 @@ impl<'x> From<SetResponse<crate::object::hearth_mail_deliverability_report::Deli
         value: SetResponse<crate::object::hearth_mail_deliverability_report::DeliverabilityReport>,
     ) -> Self {
         ResponseMethod::Set(SetResponseMethod::DeliverabilityReport(Box::new(value)))
+    }
+}
+
+impl<'x> From<GetResponse<crate::object::hearth_mail_mail_forward::MailForward>>
+    for ResponseMethod<'x>
+{
+    fn from(value: GetResponse<crate::object::hearth_mail_mail_forward::MailForward>) -> Self {
+        ResponseMethod::Get(GetResponseMethod::MailForward(value))
+    }
+}
+
+impl<'x> From<SetResponse<crate::object::hearth_mail_mail_forward::MailForward>>
+    for ResponseMethod<'x>
+{
+    fn from(value: SetResponse<crate::object::hearth_mail_mail_forward::MailForward>) -> Self {
+        ResponseMethod::Set(SetResponseMethod::MailForward(Box::new(value)))
     }
 }
 

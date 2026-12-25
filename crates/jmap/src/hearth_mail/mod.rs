@@ -27,6 +27,7 @@ pub mod journal;
 pub mod journal_entry;
 pub mod legal_hold;
 pub mod log_settings;
+pub mod mail_forward; // Hearth Mail: an account's forwarding
 pub mod mail_rule;
 pub mod masked_email;
 pub mod masked_secrets; // Hearth Mail: "****" is never saved as a secret

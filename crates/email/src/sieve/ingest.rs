@@ -894,7 +894,7 @@ impl SieveScriptIngest for Server {
     }
 }
 
-fn write_received_header(buf: &mut Vec<u8>, hostname: &str, id: u64) {
+pub(crate) fn write_received_header(buf: &mut Vec<u8>, hostname: &str, id: u64) {
     buf.extend_from_slice(b"Received: from localhost (localhost [127.0.0.1])\r\n\tby ");
     buf.extend_from_slice(hostname.as_bytes());
     buf.extend_from_slice(concat!(" (", types::brand!(), " SMTP) with LMTP id ").as_bytes());
