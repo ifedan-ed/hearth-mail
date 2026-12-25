@@ -31,6 +31,7 @@ use common::Server;
 use common::config::smtp::queue::RoutingStrategy;
 use common::config::{server::ServerProtocol, smtp::report::AggregateFrequency};
 use common::ipc::{PolicyType, QueueEvent, QueueEventStatus, TlsEvent};
+use common::outgoing::Handover;
 use compact_str::ToCompactString;
 use mail_auth::RecordSet;
 use mail_auth::{
@@ -128,8 +129,11 @@ impl QueuedMessage {
 
                         // Attempt delivery
                         let start_time = Instant::now();
+                        // Hearth Mail: held until the queue has the result and
+                        // the lock is released (common::outgoing)
+                        let handover = Handover::new(server.inner.clone());
                         let queue_event =
-                            Box::pin(self.deliver_task(server.clone(), message)).await;
+                            Box::pin(self.deliver_task(server.clone(), message, &handover)).await;
 
                         trc::event!(
                             Delivery(DeliveryEvent::AttemptEnd),
@@ -214,7 +218,12 @@ impl QueuedMessage {
     }
 
     #[allow(clippy::type_complexity)]
-    async fn deliver_task(self, server: Server, mut message: MessageWrapper) -> QueueEventStatus {
+    async fn deliver_task(
+        self,
+        server: Server,
+        mut message: MessageWrapper,
+        handover: &Handover,
+    ) -> QueueEventStatus {
         // Hearth Mail: tests only: a delivery that panics, for the queue's
         // containment of one (tests/src/smtp/queue/panic.rs)
         #[cfg(feature = "test_mode")]
@@ -378,6 +387,12 @@ impl QueuedMessage {
         let no_ip = IpAddr::V4(Ipv4Addr::new(0, 0, 0, 0));
         let mut delivery_results: Vec<DeliveryResult> = Vec::new();
         'next_route: for ((domain, route, rcpt_headers), rcpt_idxs) in routes {
+            // Hearth Mail: a server that is stopping notes what is delivered and
+            // leaves the rest, still due, for its next start
+            if server.inner.data.outgoing.is_stopping() {
+                break;
+            }
+
             trc::event!(
                 Delivery(DeliveryEvent::DomainDeliveryStart),
                 SpanId = message.span_id,
@@ -418,6 +433,9 @@ impl QueuedMessage {
             let (mut remote_hosts, mx_config, is_smtp) = match route {
                 RoutingStrategy::Local => {
                     // Deliver message locally
+                    if !handover.begin() {
+                        break 'next_route;
+                    }
                     message
                         .deliver_local(&rcpt_idxs, &mut delivery_results, &server)
                         .await;
@@ -425,6 +443,9 @@ impl QueuedMessage {
                 }
                 // Hearth Mail: handed to an Hearth Mail Relay (relay spec, RL-24)
                 RoutingStrategy::HearthMailRelay(named) => {
+                    if !handover.begin() {
+                        break 'next_route;
+                    }
                     message
                         .hand_to_relay(
                             named,
@@ -1236,24 +1257,29 @@ impl QueuedMessage {
 
                     // Connect
                     let time = Instant::now();
-                    let mut smtp_client = match if let Some(ip_host) = ip_host {
-                        envelope.local_ip = ip_host.ip;
-                        SmtpClient::connect_using(
-                            ip_host.ip,
-                            SocketAddr::new(remote_ip, remote_host.port()),
-                            conn_strategy.timeout_connect,
-                            span_id,
-                        )
-                        .await
-                    } else {
-                        envelope.local_ip = no_ip;
-                        SmtpClient::connect(
-                            SocketAddr::new(remote_ip, remote_host.port()),
-                            conn_strategy.timeout_connect,
-                            span_id,
-                        )
-                        .await
-                    } {
+                    envelope.local_ip = ip_host.map_or(no_ip, |ip_host| ip_host.ip);
+                    let connecting = async {
+                        if let Some(ip_host) = ip_host {
+                            SmtpClient::connect_using(
+                                ip_host.ip,
+                                SocketAddr::new(remote_ip, remote_host.port()),
+                                conn_strategy.timeout_connect,
+                                span_id,
+                            )
+                            .await
+                        } else {
+                            SmtpClient::connect(
+                                SocketAddr::new(remote_ip, remote_host.port()),
+                                conn_strategy.timeout_connect,
+                                span_id,
+                            )
+                            .await
+                        }
+                    };
+                    let Some(connected) = handover.unless_stopping(connecting).await else {
+                        break 'next_route;
+                    };
+                    let mut smtp_client = match connected {
                         Ok(smtp_client) => {
                             trc::event!(
                                 Delivery(DeliveryEvent::Connect),
@@ -1300,6 +1326,7 @@ impl QueuedMessage {
                         local_hostname,
                         conn_strategy,
                         capabilities: None,
+                        handover,
                     };
 
                     // Prepare TLS connector
