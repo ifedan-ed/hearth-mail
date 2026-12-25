@@ -746,8 +746,7 @@ impl QueuedMessage {
             let mut temporary_status = None;
             'next_host: for remote_host in &remote_hosts {
                 if matches!(last_status, Status::TemporaryFailure(_)) {
-                    temporary_status =
-                        Some(std::mem::replace(&mut last_status, Status::Scheduled));
+                    temporary_status = Some(std::mem::replace(&mut last_status, Status::Scheduled));
                 }
 
                 // Validate MTA-STS

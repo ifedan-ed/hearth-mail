@@ -327,8 +327,7 @@ mod tests {
     fn a_failed_ipv4_lookup_is_not_a_missing_host() {
         let missing = || Error::Dns(DnsError::RecordNotFound(ResponseCode::NoError));
         let failed = || Error::Dns(DnsError::Resolver("timed out".into()));
-        let is_missing =
-            |err: Error| matches!(err, Error::Dns(DnsError::RecordNotFound(_)));
+        let is_missing = |err: Error| matches!(err, Error::Dns(DnsError::RecordNotFound(_)));
 
         assert!(!is_missing(no_address_error(Some(failed()), missing())));
         assert!(!is_missing(no_address_error(Some(missing()), failed())));
