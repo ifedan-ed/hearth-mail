@@ -45,7 +45,13 @@ async fn places(client: &Client, id: &str) -> Vec<String> {
         .email_get(id, [Property::MailboxIds].into())
         .await
         .expect("the message")
-        .map(|email| email.mailbox_ids().iter().map(|id| id.to_string()).collect())
+        .map(|email| {
+            email
+                .mailbox_ids()
+                .iter()
+                .map(|id| id.to_string())
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -54,7 +60,10 @@ fn text(element: &Element, name: &str) -> Option<String> {
     if element.tag.name() == name {
         return element.as_str().map(str::to_string);
     }
-    element.children().iter().find_map(|child| text(child, name))
+    element
+        .children()
+        .iter()
+        .find_map(|child| text(child, name))
 }
 
 pub async fn nothing_lost_or_doubled(test: &TestServer, account: &Account) {
@@ -87,12 +96,7 @@ pub async fn nothing_lost_or_doubled(test: &TestServer, account: &Account) {
     for (subject, first) in [("In the Inbox", &inbox), ("In the bin", &trash)] {
         filed.push(
             client
-                .email_import(
-                    message(subject),
-                    [first, &kept],
-                    None::<Vec<&str>>,
-                    None,
-                )
+                .email_import(message(subject), [first, &kept], None::<Vec<&str>>, None)
                 .await
                 .expect("import")
                 .take_id(),
@@ -172,7 +176,11 @@ pub async fn nothing_lost_or_doubled(test: &TestServer, account: &Account) {
         ask("SendMail", once)
     );
     assert!(first.is_none() && second.is_none() && third.is_none());
-    assert_eq!(count().await, before + 1, "one message went out more than once");
+    assert_eq!(
+        count().await,
+        before + 1,
+        "one message went out more than once"
+    );
 
     // Out of office: HTML first, plain text later, then only turned off.
     let set = |rest: &str| {

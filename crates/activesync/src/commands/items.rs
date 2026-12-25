@@ -235,13 +235,11 @@ async fn empty_folder(ctx: &Ctx<'_>, request: &Element) -> Result<Element> {
     let mut kept = 0;
     loop {
         let answers = ctx
-            .jmap(vec![
-                Call::new(
-                    "Email/query",
-                    "q",
-                    json!({ "filter": { "inMailbox": mailbox }, "position": kept, "limit": 500 }),
-                ),
-            ])
+            .jmap(vec![Call::new(
+                "Email/query",
+                "q",
+                json!({ "filter": { "inMailbox": mailbox }, "position": kept, "limit": 500 }),
+            )])
             .await?;
         let ids: Vec<String> = answers.get("q")?["ids"]
             .as_array()

@@ -126,8 +126,12 @@ async fn oof(ctx: &Ctx<'_>, request: &Element) -> Result<Element> {
         (true, true) => "2",
     };
     let (html_body, text_body) = (
-        vacation["htmlBody"].as_str().filter(|text| !text.is_empty()),
-        vacation["textBody"].as_str().filter(|text| !text.is_empty()),
+        vacation["htmlBody"]
+            .as_str()
+            .filter(|text| !text.is_empty()),
+        vacation["textBody"]
+            .as_str()
+            .filter(|text| !text.is_empty()),
     );
     let text = if html {
         html_body.or(text_body).map(str::to_string)
