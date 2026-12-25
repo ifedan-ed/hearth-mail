@@ -167,7 +167,9 @@ async fn lmtp_delivery() {
         .registry_create_object(MtaConnectionStrategy {
             name: "impatient".into(),
             connect_timeout: 1_000u64.into(),
-            data_timeout: 50u64.into(),
+            // Hearth Mail: it is kept to now, and on PostgreSQL an answer to the
+            // message takes longer than the 50 ms this was
+            data_timeout: 5_000u64.into(),
             ..Default::default()
         })
         .await;
@@ -253,7 +255,11 @@ async fn lmtp_delivery() {
         }
     }
     local.assert_queue_is_empty().await;
-    assert_eq!(dsn.len(), 4);
+    let mut said = Vec::new();
+    for message in &dsn {
+        said.push(message.read_message(&local).await);
+    }
+    assert_eq!(dsn.len(), 4, "{}", said.join("\n=====\n"));
 
     let mut dsn = dsn.into_iter();
 
