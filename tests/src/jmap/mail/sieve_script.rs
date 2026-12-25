@@ -569,6 +569,27 @@ pub async fn test(test: &TestServer) {
         "Redirected message was stored."
     );
 
+    // Hearth Mail: a bounce is sent on without a sender, so one that fails in
+    // turn ends there and doesn't come back to be sent on again
+    lmtp.ingest(
+        "",
+        &["jdoe@example.com"],
+        concat!(
+            "From: MAILER-DAEMON@remote.org\r\n",
+            "To: jdoe@example.com\r\n",
+            "Subject: Failed to deliver message\r\n",
+            "Auto-Submitted: auto-generated\r\n",
+            "\r\n",
+            "Your message could not be delivered."
+        ),
+    )
+    .await;
+    assert_message_delivery(
+        &mut smtp_rx,
+        MockMessage::new("<>", ["<jane@remote.org>"], "@Attached you'll find"),
+    )
+    .await;
+
     // Run notify + editheader + notify + fcc tests
     client
         .sieve_script_create("test_notify_fcc", get_script("test_notify_fcc"), true)
