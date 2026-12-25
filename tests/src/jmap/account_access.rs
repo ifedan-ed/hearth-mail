@@ -411,7 +411,18 @@ async fn push_after_leaving(
         None => failures.push("the ActiveSync Ping did not answer after leaving".to_string()),
     }
 
-    // The connection signed in before idles now without the group: changes
+    // Hearth Mail: the connection signed in before ends at its next command
+    signed_in.send("NOOP").await;
+    let (lines, closed) = signed_in.read_for(QUIET).await;
+    if !closed || !lines.iter().any(|line| line.starts_with("* BYE")) {
+        failures.push(format!("the IMAP connection did not end: {lines:?}"));
+    }
+    let mut signed_in = ImapConnection::connect(b"C1 ").await;
+    signed_in
+        .authenticate(listener.name(), listener.secret())
+        .await;
+
+    // One signed in now idles without the group: changes
     // in the group first, then one in the listener's own account. The own
     // change must be reported (so the IDLE is live and has had its chance to
     // report the group's), and nothing of the group's before it.

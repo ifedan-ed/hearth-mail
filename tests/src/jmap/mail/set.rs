@@ -433,7 +433,7 @@ async fn update_preserves_uids(
     let response = account
         .jmap_method_calls(json!([[
             "Email/set",
-            {"update": {
+            {"accountId": account.id_string(), "update": {
                 moved: {"mailboxIds": {&test_mailbox_id: true}},
                 read: {"keywords/$seen": true}
             }},

@@ -120,7 +120,7 @@ pub async fn query(client: &Client, can_stem: bool) {
     for (filter, sort, expected_results) in [
         (
             Filter::and(vec![
-                (email::query::Filter::after(1850)),
+                (email::query::Filter::after(1851)),
                 (email::query::Filter::from("george")),
             ]),
             vec![
@@ -198,7 +198,7 @@ pub async fn query(client: &Client, can_stem: bool) {
         ),
         (
             Filter::and(vec![
-                (email::query::Filter::after(1970)),
+                (email::query::Filter::after(1971)),
                 (email::query::Filter::before(1972)),
                 (email::query::Filter::text("colour")),
             ]),
@@ -242,7 +242,7 @@ pub async fn query(client: &Client, can_stem: bool) {
         (
             Filter::and(vec![
                 (email::query::Filter::none_in_thread_have_keyword("N")),
-                (email::query::Filter::after(1995)),
+                (email::query::Filter::after(1996)),
             ]),
             vec![
                 email::query::Comparator::from(),
@@ -300,7 +300,7 @@ pub async fn query(client: &Client, can_stem: bool) {
         ),
         (
             Filter::and(vec![
-                (email::query::Filter::after(1875)),
+                (email::query::Filter::after(1876)),
                 (email::query::Filter::before(1878)),
             ]),
             vec![
@@ -316,7 +316,7 @@ pub async fn query(client: &Client, can_stem: bool) {
         ),
         (
             Filter::and(vec![
-                (email::query::Filter::after(1875)),
+                (email::query::Filter::after(1876)),
                 (email::query::Filter::before(1878)),
             ]),
             vec![
@@ -332,7 +332,7 @@ pub async fn query(client: &Client, can_stem: bool) {
         ),
         (
             Filter::and(vec![
-                (email::query::Filter::after(1786)),
+                (email::query::Filter::after(1787)),
                 (email::query::Filter::before(1840)),
                 (email::query::Filter::has_keyword("T")),
             ]),
@@ -352,7 +352,7 @@ pub async fn query(client: &Client, can_stem: bool) {
         ),
         (
             Filter::and(vec![
-                (email::query::Filter::after(1786)),
+                (email::query::Filter::after(1787)),
                 (email::query::Filter::before(1840)),
                 (email::query::Filter::has_keyword("T")),
             ]),
