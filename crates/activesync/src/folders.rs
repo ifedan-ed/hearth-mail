@@ -96,8 +96,12 @@ pub fn mailbox_of(folder_id: &str) -> Option<&str> {
 }
 
 /// The account's folders as they are now, by id: its mailboxes, and the
-/// cloud's collections when the DAV bridge reaches them.
-pub async fn current(ctx: &Ctx<'_>) -> Result<BTreeMap<String, FolderEntry>> {
+/// cloud's collections (those of `known`, the device's list, while the
+/// cloud can't be reached).
+pub async fn current(
+    ctx: &Ctx<'_>,
+    known: &BTreeMap<String, FolderEntry>,
+) -> Result<BTreeMap<String, FolderEntry>> {
     let mut answers = ctx
         .jmap(vec![Call::new(
             "Mailbox/get",
@@ -131,7 +135,7 @@ pub async fn current(ctx: &Ctx<'_>) -> Result<BTreeMap<String, FolderEntry>> {
             },
         );
     }
-    ctx.dav_folders(&mut folders).await?;
+    ctx.dav_folders(known, &mut folders).await?;
     Ok(folders)
 }
 
@@ -158,7 +162,14 @@ pub async fn folder_sync(ctx: &Ctx<'_>, request: Element) -> Result<Reply> {
     let Some(known) = known else {
         return Ok(answer(fh::FOLDER_SYNC, status::BAD_SYNC_KEY, None));
     };
-    let now = current(ctx).await?;
+    // At key 0 the device starts afresh; what it had before still says
+    // which cloud folders there are if the cloud is away just now.
+    let last = if key == "0" {
+        &device.hierarchy.folders
+    } else {
+        &known
+    };
+    let now = current(ctx, last).await?;
     let changes = diff(&known, &now);
     let sent_key: u32 = key.parse().unwrap_or(0);
     let new_key = if changes.is_empty() && sent_key != 0 {
@@ -266,17 +277,31 @@ fn checked_device(device: &Device, key: Option<&str>) -> Option<u32> {
     (key == device.hierarchy.key && key != 0).then_some(key)
 }
 
-/// Saves the account's list as the device's after one of its own changes,
-/// under the next key, and returns that key.
-async fn bump(ctx: &Ctx<'_>, mut device: Device, from: u32) -> Result<u32> {
-    let now = current(ctx).await?;
+/// The device's own change of folder `id` in its list, under the next key.
+fn own_change(hierarchy: &mut Hierarchy, from: u32, id: &str, entry: Option<FolderEntry>) -> u32 {
     let next = from.wrapping_add(1).max(1);
-    let old = std::mem::take(&mut device.hierarchy.folders);
-    device.hierarchy = Hierarchy {
-        key: next,
-        folders: now,
-        previous: Some((from, old)),
+    let old = hierarchy.folders.clone();
+    match entry {
+        Some(entry) => hierarchy.folders.insert(id.to_string(), entry),
+        None => hierarchy.folders.remove(id),
     };
+    hierarchy.previous = Some((from, old));
+    hierarchy.key = next;
+    next
+}
+
+/// Saves the device's own change of folder `id` (now `entry`, or gone) in
+/// its list, under the next key, and returns that key. Only that folder:
+/// what else changed in the account since the last FolderSync is still to
+/// be told by the next one.
+async fn bump(
+    ctx: &Ctx<'_>,
+    mut device: Device,
+    from: u32,
+    id: &str,
+    entry: Option<FolderEntry>,
+) -> Result<u32> {
+    let next = own_change(&mut device.hierarchy, from, id, entry);
     ctx.save_device(&device).await?;
     Ok(next)
 }
@@ -345,12 +370,19 @@ pub async fn folder_create(ctx: &Ctx<'_>, request: Element) -> Result<Reply> {
     else {
         return Ok(answer(fh::FOLDER_CREATE, folder_status::SERVER_ERROR, None));
     };
-    let next = bump(ctx, device, key).await?;
+    let id = mail_folder_id(&id);
+    let entry = FolderEntry {
+        parent: parent.to_string(),
+        name: name.to_string(),
+        kind: kind::USER_MAIL,
+        href: None,
+    };
+    let next = bump(ctx, device, key, &id, Some(entry)).await?;
     Ok(Reply::Wbxml(
         Element::new(fh::FOLDER_CREATE)
             .with(Element::text(fh::STATUS, folder_status::OK))
             .with(Element::text(fh::SYNC_KEY, next.to_string()))
-            .with(Element::text(fh::SERVER_ID, mail_folder_id(&id))),
+            .with(Element::text(fh::SERVER_ID, id)),
     ))
 }
 
@@ -400,7 +432,13 @@ pub async fn folder_update(ctx: &Ctx<'_>, request: Element) -> Result<Reply> {
     if answers.get("u")?["updated"].get(mailbox).is_none() {
         return Ok(answer(fh::FOLDER_UPDATE, folder_status::SERVER_ERROR, None));
     }
-    let next = bump(ctx, device, key).await?;
+    let entry = FolderEntry {
+        parent: parent.to_string(),
+        name: name.to_string(),
+        kind: kind::USER_MAIL,
+        href: None,
+    };
+    let next = bump(ctx, device, key, id, Some(entry)).await?;
     Ok(answer(fh::FOLDER_UPDATE, folder_status::OK, Some(next)))
 }
 
@@ -438,7 +476,7 @@ pub async fn folder_delete(ctx: &Ctx<'_>, request: Element) -> Result<Reply> {
         return Ok(answer(fh::FOLDER_DELETE, folder_status::SERVER_ERROR, None));
     }
     ctx.drop_collection(id).await?;
-    let next = bump(ctx, device, key).await?;
+    let next = bump(ctx, device, key, id, None).await?;
     Ok(answer(fh::FOLDER_DELETE, folder_status::OK, Some(next)))
 }
 
@@ -494,6 +532,25 @@ mod tests {
             ]
         );
         assert!(diff(&now, &now).is_empty());
+    }
+
+    #[test]
+    fn a_folder_made_on_the_phone_hides_no_other_new_folder() {
+        let mut device = Hierarchy {
+            key: 3,
+            folders: [("ma".to_string(), entry(ROOT, "Inbox", kind::INBOX))].into(),
+            previous: None,
+        };
+        let mine = entry(ROOT, "Mine", kind::USER_MAIL);
+        assert_eq!(own_change(&mut device, 3, "mb", Some(mine.clone())), 4);
+        // Made in the webmail since the last FolderSync.
+        let mut now = device.folders.clone();
+        now.insert("mc".into(), entry(ROOT, "Webmail's", kind::USER_MAIL));
+        let changes = diff(&device_list_at(&device, 4).expect("the new key"), &now);
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].child_str(fh::SERVER_ID), Some("mc"));
+        assert_eq!(own_change(&mut device, 4, "mb", None), 5);
+        assert!(!device.folders.contains_key("mb"));
     }
 
     #[test]
