@@ -241,6 +241,13 @@ pub async fn test(
             );
     }
 
+    // Hearth Mail: with the Trash folder under another name, a new folder that
+    // has its default name is the one deleted, not the Trash folder
+    imap.send("CREATE \"Deleted Items\"").await;
+    imap.assert_read(Type::Tagged, ResponseType::Ok).await;
+    imap.send("DELETE \"Deleted Items\"").await;
+    imap.assert_read(Type::Tagged, ResponseType::Ok).await;
+
     // Delete folders
     imap.send("DELETE \"INBOX/Tofu\"").await;
     imap.assert_read(Type::Tagged, ResponseType::Ok).await;
@@ -273,6 +280,9 @@ pub async fn test(
     }
 
     // Subscribe
+    imap.send("SUBSCRIBE \"INBOX\"").await;
+    imap.assert_read(Type::Tagged, ResponseType::Ok).await;
+    // Hearth Mail: again is no error
     imap.send("SUBSCRIBE \"INBOX\"").await;
     imap.assert_read(Type::Tagged, ResponseType::Ok).await;
     imap.send("SUBSCRIBE \"Vehicles/Electric/4 doors/Red\"")

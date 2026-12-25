@@ -135,15 +135,16 @@ impl<T: SessionStream> Session<T> {
                     }
                 }
 
-                let account_name = data
+                // Hearth Mail: an account deleted since has nothing any more,
+                // and doesn't keep the others from being listed
+                if let Some(account) = data
                     .server
-                    .account(item.account_id.into())
+                    .try_account(item.account_id.into())
                     .await
                     .imap_ctx(&arguments.tag, trc::location!())?
-                    .name()
-                    .to_string();
-
-                permissions.push((account_name, rights));
+                {
+                    permissions.push((account.name().to_string(), rights));
+                }
             }
 
             trc::event!(
@@ -456,6 +457,7 @@ impl<T: SessionStream> Session<T> {
                 return Err(trc::ImapEvent::Error
                     .into_err()
                     .details("Maximum shares per item exceeded")
+                    .id(arguments.tag.to_string())
                     .caused_by(trc::location!()));
             }
 

@@ -566,9 +566,17 @@ impl<T: SessionStream> SessionData<T> {
                             }
                         }
                         Attribute::Rfc822Text => {
-                            items.push(DataItem::Rfc822Text {
-                                contents: raw_message.get_full_range(),
-                            });
+                            // Hearth Mail: the body alone, as BODY[TEXT] (RFC 3501
+                            // 6.4.5); with the headers a program showed them
+                            // as the start of the text
+                            let part = metadata.root_part();
+                            let contents = raw_message.get_slice_range(
+                                u32::from(part.offset_body) as usize
+                                    ..u32::from(part.offset_end) as usize,
+                            );
+                            if contents != SliceRange::None {
+                                items.push(DataItem::Rfc822Text { contents });
+                            }
                         }
                         Attribute::Body => {
                             items.push(DataItem::Body {
