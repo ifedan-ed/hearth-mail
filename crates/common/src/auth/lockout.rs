@@ -50,7 +50,7 @@
 //! one key read before a password is checked, a few writes after a wrong
 //! one, one after a right one.
 
-use crate::{KV_RATE_LIMIT_AUTH, KV_SIGN_IN, Server, network::ip_to_bytes};
+use crate::{KV_RATE_LIMIT_AUTH, KV_SIGN_IN, Server, network::ip_rate_key};
 use registry::schema::enums::BlockReason;
 use std::{net::IpAddr, sync::OnceLock, time::Duration};
 use store::{dispatch::lookup::KeyValue, write::now};
@@ -128,7 +128,7 @@ impl SignInGuard {
         let mut key = vec![kind];
         if self.known {
             key.push(b'k');
-            key.extend_from_slice(&ip_to_bytes(&self.ip));
+            key.extend_from_slice(&ip_rate_key(&self.ip));
         } else {
             key.push(b's');
         }
@@ -139,7 +139,7 @@ impl SignInGuard {
 
     fn known_key(login: &str, ip: &IpAddr) -> Vec<u8> {
         let mut key = vec![b'd'];
-        key.extend_from_slice(&ip_to_bytes(ip));
+        key.extend_from_slice(&ip_rate_key(ip));
         key.push(0);
         key.extend_from_slice(login.as_bytes());
         key
@@ -248,7 +248,7 @@ impl Server {
         }
         let period = rate.period.as_secs().max(1);
         let store = self.in_memory_store();
-        let address = ip_to_bytes(&ip);
+        let address = ip_rate_key(&ip);
         let mut pair = address.clone();
         pair.push(0);
         pair.extend_from_slice(login.as_bytes());
