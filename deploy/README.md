@@ -78,6 +78,9 @@ Environment settings added by Hearth Mail:
 - `HEARTH_MAIL_SIGNIN_MAX_WAIT_MINUTES` (1 to 1440, 60 when unset): the
   longest the recovery administrator's login waits after wrong passwords
   (Limits, below). Any other value stops the start.
+- `HEARTH_MAIL_OUTBOUND_ADDRESSES`: the public addresses mail leaves from,
+  separated by commas, only when they aren't the ones that receive it (a
+  cluster, a second address). The SPF records the server suggests name them.
 - `HEARTH_MAIL_ACTIVESYNC` (`on` or `off`; on when unset): whether ActiveSync is
   served. Off, its address is not found and Autodiscover does not offer
   it.
