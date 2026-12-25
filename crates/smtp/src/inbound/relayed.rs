@@ -102,6 +102,13 @@ pub async fn ingest_relayed(
     };
 
     let mut lines = Lines::default();
+    // The queue takes the message (or it never comes, when RCPT TO refuses),
+    // so the headers a held one's DSN quotes are kept from here
+    let headers = if held {
+        input.message[..header_end(&input.message)].to_vec()
+    } else {
+        Vec::new()
+    };
     let outcome = Box::pin(session.play(
         input.helo,
         input.mail_from,
@@ -128,7 +135,7 @@ pub async fn ingest_relayed(
             RelayedOutcome::Refused { .. } => Vec::new(),
         };
         if !refused.is_empty() {
-            session.bounce_held(&refused, &lines).await;
+            session.bounce_held(&refused, &lines, &headers).await;
         }
     }
     outcome
@@ -246,7 +253,12 @@ impl Session<NullIo> {
     /// RL-18: a DSN for recipients refused after the relay had said 250,
     /// only when the sender passed SPF or DMARC here, so a forged sender
     /// gets none and the relay is no backscatter source.
-    async fn bounce_held(&mut self, refused: &[(String, String)], lines: &Lines) {
+    async fn bounce_held(
+        &mut self,
+        refused: &[(String, String)],
+        lines: &Lines,
+        headers: &[u8],
+    ) {
         let Some(mail_from) = self.data.mail_from.as_ref() else {
             return;
         };
@@ -270,7 +282,7 @@ impl Session<NullIo> {
             MessageSource::Unauthenticated { dmarc_pass },
             refused,
             lines,
-            &self.data.message,
+            headers,
         )
         .await;
     }

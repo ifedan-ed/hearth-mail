@@ -35,6 +35,7 @@ pub mod mail;
 pub mod milter;
 pub mod rcpt;
 pub mod rcpt_quota; // Hearth Mail: a full mailbox is refused at RCPT
+pub mod relayed; // Hearth Mail: a bounce for held mail quotes its headers
 pub mod rewrite;
 pub mod scripts;
 pub mod sender_header; // Hearth Mail: nobody writes From as somebody else here
