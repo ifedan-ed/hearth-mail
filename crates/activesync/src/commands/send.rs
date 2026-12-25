@@ -17,7 +17,10 @@
 //!
 //! A device that lost the answer sends the same message again, under the
 //! same `ClientId`: one accepted already is answered as sent and not sent
-//! a second time.
+//! a second time. A second try that comes while the first is still being
+//! sent waits for it, and a device that hangs up in the middle doesn't stop
+//! the message half-way ([`crate::handle`] runs these commands on a task of
+//! their own).
 //!
 //! The `Bcc` header is taken out of the message that is stored and sent;
 //! its addresses stay in the envelope.
@@ -32,6 +35,10 @@ use jmap::blob::{download::BlobDownload, upload::BlobUpload};
 use mail_builder::{MessageBuilder, headers::address::Address as BuilderAddress};
 use mail_parser::{Address, Message, MessageParser, MimeHeaders};
 use serde_json::{Value, json};
+use std::{
+    collections::HashMap,
+    sync::{Arc, LazyLock, Mutex},
+};
 use types::{blob::BlobId, id::Id};
 
 /// Status codes of the three commands ([MS-ASCMD] 2.2.2).
@@ -42,6 +49,54 @@ mod status {
     pub const SUBMISSION_FAILED: &str = "120";
     pub const REPLY_FAILED: &str = "121";
     pub const NOT_FOUND: &str = "150";
+}
+
+/// The messages being sent now, by account, device and `ClientId`.
+static SENDING: LazyLock<Mutex<HashMap<SendKey, Arc<tokio::sync::Mutex<()>>>>> =
+    LazyLock::new(Default::default);
+
+type SendKey = (u32, String, String);
+
+/// The turn of one message: a second try of the same one waits until it is
+/// dropped, and then finds the message's id kept.
+struct Turn {
+    key: SendKey,
+    held: Option<tokio::sync::OwnedMutexGuard<()>>,
+}
+
+impl Turn {
+    async fn take(key: SendKey) -> Turn {
+        let lock = SENDING
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entry(key.clone())
+            .or_default()
+            .clone();
+        Turn {
+            key,
+            held: Some(lock.lock_owned().await),
+        }
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        let mut sending = SENDING.lock().unwrap_or_else(|e| e.into_inner());
+        self.held = None;
+        // Nobody else waits for it: only the map still has it.
+        if sending
+            .get(&self.key)
+            .is_some_and(|lock| Arc::strong_count(lock) == 1)
+        {
+            sending.remove(&self.key);
+        }
+    }
+}
+
+/// Takes the turn of a message that has an id.
+async fn turn(ctx: &Ctx<'_>, outgoing: &Outgoing) -> Option<Turn> {
+    let client_id = outgoing.client_id.clone()?;
+    Some(Turn::take((ctx.account_id(), ctx.line.device_id.clone(), client_id)).await)
 }
 
 /// Which smart command.
@@ -105,6 +160,7 @@ fn read_request(ctx: &Ctx<'_>, body: Body, root: activesync_proto::wbxml::Tag) -
 
 pub async fn send_mail(ctx: &Ctx<'_>, body: Body) -> Result<Reply> {
     let outgoing = read_request(ctx, body, cm::SEND_MAIL)?;
+    let _turn = turn(ctx, &outgoing).await;
     if sent_before(ctx, &outgoing).await? {
         return Ok(result(cm::SEND_MAIL, None));
     }
@@ -119,6 +175,7 @@ pub async fn smart(ctx: &Ctx<'_>, body: Body, kind: Smart) -> Result<Reply> {
         Smart::Forward => cm::SMART_FORWARD,
     };
     let outgoing = read_request(ctx, body, root)?;
+    let _turn = turn(ctx, &outgoing).await;
     if sent_before(ctx, &outgoing).await? {
         return Ok(result(root, None));
     }
@@ -538,6 +595,23 @@ fn first_id(query: &Value) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_second_try_waits_for_the_first() {
+        let key = |id: &str| (7, "device".to_string(), id.to_string());
+        let first = Turn::take(key("m1")).await;
+        // Another message isn't held up.
+        drop(Turn::take(key("m2")).await);
+        let second = tokio::spawn(Turn::take(key("m1")));
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert!(!second.is_finished(), "the same message was sent beside it");
+        drop(first);
+        drop(second.await.expect("its turn"));
+        assert!(
+            SENDING.lock().unwrap().keys().all(|key| key.0 != 7),
+            "a finished message was left in the list"
+        );
+    }
 
     #[test]
     fn bcc_is_taken_out_with_its_folded_lines() {

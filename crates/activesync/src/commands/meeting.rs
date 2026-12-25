@@ -147,8 +147,8 @@ async fn respond_one(ctx: &Ctx<'_>, item: &Element) -> Result<(&'static str, Opt
     )
     .await?;
 
-    // Tell the device's calendar folder it already has the event, under the
-    // id the answer names. The folder is the one the copy is in: the
+    // The id the answer names is the event's in the device's calendar folder,
+    // whose next Sync brings it. The folder is the one the copy is in: the
     // default calendar, unless the cloud keeps it in another.
     let href = stored.href.to_string();
     let holder = device
@@ -168,18 +168,7 @@ async fn respond_one(ctx: &Ctx<'_>, item: &Element) -> Result<(&'static str, Opt
         && let Some(holder) = holder
         && let Some(mut state) = ctx.collection::<DavFolder>(&holder).await?
     {
-        let id = match state.data.have.iter().find(|(_, (h, _))| *h == href) {
-            Some((id, _)) => id.clone(),
-            None => {
-                state.data.next_id += 1;
-                state.data.next_id.to_string()
-            }
-        };
-        state
-            .data
-            .have
-            .insert(id.clone(), (href.clone(), stored.etag));
-        state.data.pending.retain(|pending| *pending != href);
+        let id = state.data.answered(&href);
         ctx.save_collection(&holder, &state).await?;
         calendar_id = Some(id);
     }
@@ -210,7 +199,6 @@ fn answer_name(uid: &str) -> String {
 #[derive(Debug)]
 struct Stored {
     href: Url,
-    etag: String,
 }
 
 /// Writes the account's copy of the event with its answer and says where
@@ -249,7 +237,7 @@ async fn store_answer(
         .put(&href, CollectionKind::Calendar, text, Condition::Create)
         .await
     {
-        Ok(etag) => return Ok(Stored { href, etag }),
+        Ok(_) => return Ok(Stored { href }),
         Err(err) => err,
     };
     let copy = match &refusal {
@@ -294,7 +282,7 @@ async fn answer_copy(
         .etag
         .as_deref()
         .ok_or_else(|| Error::Internal("the cloud's copy of the event has no ETag".into()))?;
-    let etag = client
+    client
         .put(
             &copy.href,
             CollectionKind::Calendar,
@@ -303,10 +291,7 @@ async fn answer_copy(
         )
         .await
         .map_err(|err| Error::Internal(err.to_string()))?;
-    Ok(Stored {
-        href: copy.href,
-        etag,
-    })
+    Ok(Stored { href: copy.href })
 }
 
 /// The `text/calendar` part of an invitation mail.
@@ -363,12 +348,12 @@ async fn move_to_trash(ctx: &Ctx<'_>, folder_id: &str, email_id: &str) -> Result
     let mut patch = serde_json::Map::new();
     patch.insert(format!("mailboxIds/{mailbox}"), serde_json::Value::Null);
     patch.insert(format!("mailboxIds/{trash}"), serde_json::Value::Bool(true));
-    ctx.jmap(vec![Call::new(
-        "Email/set",
-        "t",
-        json!({ "update": { email_id: patch } }),
-    )])
-    .await?;
+    let mut update = serde_json::Map::new();
+    update.insert(email_id.to_string(), serde_json::Value::Object(patch));
+    if !ctx.update_emails(update).await?.is_empty() {
+        // Still in its folder, on the device as here.
+        return Ok(());
+    }
     // The device moved it itself: keep its Inbox state in step.
     if let Some(mut state) = ctx.collection::<super::sync::MailFolder>(folder_id).await? {
         state.data.mail.have.remove(email_id);
@@ -467,7 +452,6 @@ mod tests {
         .await;
         let stored = accept(&server).await.expect("stored");
         assert_eq!(stored.href.path(), OWN);
-        assert_eq!(stored.etag, "\"new\"");
         assert_eq!(sent(&server), [format!("GET {OWN}"), format!("PUT {OWN}")]);
         let put = &server.requests()[1];
         assert_eq!(put.header("if-none-match"), Some("*"));
@@ -499,7 +483,6 @@ mod tests {
         .await;
         let stored = accept(&server).await.expect("the copy is answered");
         assert_eq!(stored.href.path(), FILED);
-        assert_eq!(stored.etag, "\"filed-2\"");
         assert_eq!(
             sent(&server),
             [
