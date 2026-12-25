@@ -85,13 +85,15 @@ impl FormHandler for Server {
             .get_or_default(&form.from_email)
             .trim()
             .to_lowercase();
-        let from_subject = form_data.get_or_default(&form.from_subject).trim();
-        let from_name = form_data.get_or_default(&form.from_name).trim();
+        let from_subject = one_line(form_data.get_or_default(&form.from_subject));
+        let from_name = one_line(form_data.get_or_default(&form.from_name));
 
         // Validate email
         let mut failure = None;
         let mut has_success = false;
-        if form.validate_domain && from_email != form.from_email.default {
+        if !is_header_safe(&from_email) {
+            failure = Some(Cow::Borrowed("Please enter a valid email address."));
+        } else if form.validate_domain && from_email != form.from_email.default {
             if let Some(domain) = from_email.rsplit_once('@').and_then(|(local, domain)| {
                 if !local.is_empty()
                     && domain.contains('.')
@@ -147,7 +149,7 @@ impl FormHandler for Server {
 
             // Build message
             let message = MessageBuilder::new()
-                .from((from_name, from_email.as_str()))
+                .from((from_name.as_str(), from_email.as_str()))
                 .header(
                     "To",
                     HeaderType::Address(Address::List(
@@ -168,7 +170,7 @@ impl FormHandler for Server {
                     make_boundary("."),
                     self.core.network.server_name
                 ))
-                .subject(from_subject)
+                .subject(from_subject.as_str())
                 .text_body(body)
                 .write_to_vec()
                 .unwrap_or_default();
@@ -241,6 +243,21 @@ impl FormHandler for Server {
     }
 }
 
+/// Hearth Mail: a visitor's text as one header line: a line break in it would
+/// start a header of the visitor's own.
+fn one_line(text: &str) -> String {
+    text.replace(|ch: char| ch.is_control(), " ")
+        .trim()
+        .to_string()
+}
+
+/// Hearth Mail: whether an address can stand between angle brackets in a header.
+fn is_header_safe(address: &str) -> bool {
+    !address
+        .chars()
+        .any(|ch| ch.is_control() || matches!(ch, '<' | '>'))
+}
+
 impl FormData {
     pub fn get_or_default<'x>(&'x self, field: &'x FieldOrDefault) -> &'x str {
         if let Some(field_name) = &field.field {
@@ -309,5 +326,21 @@ impl FormData {
 
     pub fn fields(&self) -> impl Iterator<Item = (&String, &String)> {
         self.fields.iter()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_header_safe, one_line};
+
+    #[test]
+    fn a_visitor_adds_no_headers() {
+        assert_eq!(
+            one_line(" Hello\r\nFrom: boss@example.org\n"),
+            "Hello  From: boss@example.org"
+        );
+        assert!(is_header_safe("ann.o'neil+shop@example.org"));
+        assert!(!is_header_safe("a>\r\nfrom: <boss@example.org"));
+        assert!(!is_header_safe("a\nx@example.org"));
     }
 }

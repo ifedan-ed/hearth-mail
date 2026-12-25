@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified for Hearth Mail.
  */
 
 use crate::core::{Command, ResponseCode, Session, StatusResponse};
@@ -54,7 +56,11 @@ impl<T: SessionStream> Session<T> {
             .await
             .caused_by(trc::location!())?;
 
-        if self
+        // Hearth Mail: the limit is on new scripts; at the limit, a script that
+        // is there can still be changed
+        let existing_id = self.validate_name(account_id, &name).await?;
+        if existing_id.is_none()
+            && self
             .server
             .document_ids(account_id, Collection::SieveScript, SieveField::Name)
             .await
@@ -101,8 +107,7 @@ impl<T: SessionStream> Session<T> {
             }
         }
 
-        // Validate name
-        if let Some(document_id) = self.validate_name(account_id, &name).await? {
+        if let Some(document_id) = existing_id {
             // Obtain script values
             let script_ = self
                 .server

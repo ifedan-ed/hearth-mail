@@ -89,11 +89,14 @@ impl Request<Command> {
                             match token {
                                 Token::ParenthesisClose => break,
                                 token => {
-                                    mailbox_name.push(
+                                    // Hearth Mail: names in a list are
+                                    // encoded as a single one is
+                                    mailbox_name.push(utf7_maybe_decode(
                                         token
                                             .unwrap_string()
                                             .map_err(|v| bad(self.tag.to_compact_string(), v))?,
-                                    );
+                                        is_utf8,
+                                    ));
                                 }
                             }
                         }
@@ -393,6 +396,27 @@ mod tests {
                     .unwrap(),
                 arguments
             );
+        }
+    }
+    // Hearth Mail: names in a parenthesised list are decoded as one is
+    #[test]
+    fn listed_names_are_decoded() {
+        for (is_utf8, name) in [(false, "日本語"), (true, "&ZeVnLIqe-")] {
+            let arguments = Receiver::new()
+                .parse(
+                    &mut "A1 LIST \"\" (INBOX \"&ZeVnLIqe-\")\r\n"
+                        .as_bytes()
+                        .iter(),
+                )
+                .unwrap()
+                .parse_list(is_utf8)
+                .unwrap();
+            match arguments {
+                list::Arguments::Extended { mailbox_name, .. } => {
+                    assert_eq!(mailbox_name, ["INBOX", name]);
+                }
+                other => panic!("{other:?}"),
+            }
         }
     }
 }

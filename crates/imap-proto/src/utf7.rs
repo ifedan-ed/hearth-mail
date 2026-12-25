@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2020 Stalwart Labs LLC <hello@stalw.art>
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+ *
+ * Modified for Hearth Mail.
  */
 
 // Ported from https://github.com/jstedfast/MailKit/blob/master/MailKit/Net/Imap/ImapEncoding.cs
@@ -62,7 +64,8 @@ pub fn utf7_decode(text: &str) -> Option<String> {
                 }
             }
         } else {
-            bytes.push(ch as u16);
+            // Hearth Mail: an emoji sent as it is takes two units
+            bytes.extend_from_slice(ch.encode_utf16(&mut [0; 2]));
         }
     }
 
@@ -156,6 +159,7 @@ mod tests {
                 ),
             ),
             ("Test-ąęć-Test", "Test-ąęć-Test"),
+            ("Reisen 😄 &ZeVnLIqe-", "Reisen 😄 日本語"),
             (r#"&A8g- "&A9QD1APUA9gD3APcA-+""#, "ψ \"ϔϔϔϘϜϜ+\""),
         ] {
             assert_eq!(
