@@ -29,6 +29,7 @@ pub mod search_languages; // Hearth Mail: search finds words in documents of any
 #[cfg(any(feature = "postgres", feature = "mysql"))]
 pub mod sql_timeout;
 pub mod task_locks; // Hearth Mail: task locks across nodes
+pub mod task_panics; // Hearth Mail: tasks that panic back off
 
 use crate::utils::server::TestServerBuilder;
 use std::io::Read;
