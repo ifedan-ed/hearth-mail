@@ -148,7 +148,11 @@ impl UTCDateTime {
 impl DateTime {
     pub fn from_timestamp(timestamp: i64) -> Self {
         // Ported from http://howardhinnant.github.io/date_algorithms.html#civil_from_days
-        let (z, seconds) = ((timestamp / 86400) + 719468, timestamp % 86400);
+        // Hearth Mail: rounded down, so a time before 1970 is on its own day
+        let (z, seconds) = (
+            timestamp.div_euclid(86400) + 719468,
+            timestamp.rem_euclid(86400),
+        );
         let era: i64 = (if z >= 0 { z } else { z - 146096 }) / 146097;
         let doe: u64 = (z - era * 146097) as u64; // [0, 146096]
         let yoe: u64 = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365; // [0, 399]
@@ -317,6 +321,18 @@ mod tests {
                 UTCDateTime::from_timestamp(timestamp).timestamp(),
                 timestamp
             );
+        }
+    }
+    // Hearth Mail
+    #[test]
+    fn dates_before_1970() {
+        for (timestamp, date) in [
+            (-1, "1969-12-31T23:59:59Z"),
+            (-86400, "1969-12-31T00:00:00Z"),
+            (-86401, "1969-12-30T23:59:59Z"),
+            (0, "1970-01-01T00:00:00Z"),
+        ] {
+            assert_eq!(UTCDateTime::from_timestamp(timestamp).to_string(), date);
         }
     }
 }
