@@ -292,6 +292,9 @@ impl RequestHandler for Server {
                                     SetResponseMethod::DeliverabilitySettings(set_response) => {
                                         set_response.update_created_ids(&mut response);
                                     }
+                                    SetResponseMethod::MailForward(set_response) => {
+                                        set_response.update_created_ids(&mut response);
+                                    }
                                     SetResponseMethod::ReportExport(set_response) => {
                                         set_response.update_created_ids(&mut response);
                                     }
@@ -579,6 +582,12 @@ impl RequestHandler for Server {
                 GetRequestMethod::DeliverabilitySettings(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
                     crate::hearth_mail::deliverability::get_settings(self, access_token, *req)
+                        .await?
+                        .into()
+                }
+                GetRequestMethod::MailForward(mut req) => {
+                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
+                    crate::hearth_mail::mail_forward::get(self, access_token, *req)
                         .await?
                         .into()
                 }
@@ -1278,6 +1287,27 @@ impl RequestHandler for Server {
                         *req,
                         |req| {
                             Box::pin(crate::hearth_mail::deliverability::set_settings(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
+                    )
+                    .await?
+                    .into()
+                }
+                SetRequestMethod::MailForward(mut req) => {
+                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
+                    crate::hearth_mail::audit::recorded(
+                        self,
+                        access_token,
+                        session,
+                        &method_name.obj.to_string(),
+                        None,
+                        None,
+                        *req,
+                        |req| {
+                            Box::pin(crate::hearth_mail::mail_forward::set(
                                 self,
                                 access_token,
                                 req,

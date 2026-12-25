@@ -131,6 +131,7 @@ pub enum GetRequestMethod {
     DeliverabilitySettings(
         Box<GetRequest<crate::object::hearth_mail_deliverability_settings::DeliverabilitySettings>>,
     ),
+    MailForward(Box<GetRequest<crate::object::hearth_mail_mail_forward::MailForward>>),
     ReportExport(Box<GetRequest<crate::object::hearth_mail_report_export::ReportExport>>),
     ScheduledReport(Box<GetRequest<crate::object::hearth_mail_scheduled_report::ScheduledReport>>),
     ScheduledReportSettings(
@@ -195,6 +196,7 @@ pub enum SetRequestMethod<'x> {
             >,
         >,
     ),
+    MailForward(Box<SetRequest<'x, crate::object::hearth_mail_mail_forward::MailForward>>),
     ReportExport(Box<SetRequest<'x, crate::object::hearth_mail_report_export::ReportExport>>),
     ScheduledReport(
         Box<SetRequest<'x, crate::object::hearth_mail_scheduled_report::ScheduledReport>>,

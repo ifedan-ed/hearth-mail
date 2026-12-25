@@ -12,7 +12,7 @@ use email::{message::metadata::MessageMetadata, sieve::SieveScript};
 use registry::{
     schema::{
         prelude::{ObjectType, Property},
-        structs::{ArchivedItem, SpamTrainingSample, TaskDestroyAccount},
+        structs::{Account, ArchivedItem, SpamTrainingSample, TaskDestroyAccount},
     },
     types::EnumImpl,
 };
@@ -53,6 +53,24 @@ impl DestroyAccountTask for Server {
 
 async fn destroy_account(server: &Server, task: &TaskDestroyAccount) -> trc::Result<TaskResult> {
     let account_id = task.account_id.document_id();
+
+    // Hearth Mail: an account's record goes before its destruction is
+    // scheduled, so one that is there now is alive: it was restored, or put
+    // back when its deletion failed, and the answer that would have called
+    // this off was lost. Its mail stays, and so does it.
+    if server
+        .registry()
+        .object::<Account>(task.account_id)
+        .await?
+        .is_some()
+    {
+        trc::event!(
+            TaskManager(trc::TaskManagerEvent::TaskIgnored),
+            Id = task.account_id.document_id(),
+            Details = "The account exists: its mail is not destroyed",
+        );
+        return Ok(TaskResult::Ignored);
+    }
 
     // Hearth Mail: LH-8, LH-10: a kept account waits for its time, and a held one
     // for its release; "destroy now" clears the kept record first
@@ -117,6 +135,8 @@ async fn destroy_account(server: &Server, task: &TaskDestroyAccount) -> trc::Res
         account_id,
     )
     .await?;
+
+    hearth_mail_features::forward::clear(&server.core.storage.data, account_id).await?;
 
     // Remove archived items
     let mut batch = BatchBuilder::new();

@@ -311,6 +311,7 @@ impl IntoValue for AcmeProvider {
         let mut map = jmap_tools::Map::with_capacity(12);
         map.insert_unchecked(Property::ChallengeType, self.challenge_type.into_value());
         map.insert_unchecked(Property::Contact, self.contact.into_value());
+        map.insert_unchecked(Property::Directory, self.directory.into_value());
         map.insert_unchecked(Property::AccountKey, secret_value(self.account_key));
         map.insert_unchecked(Property::AccountUri, self.account_uri.into_value());
         map.insert_unchecked(Property::RenewBefore, self.renew_before.into_value());

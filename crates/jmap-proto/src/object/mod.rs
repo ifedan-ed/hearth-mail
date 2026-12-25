@@ -33,6 +33,7 @@ pub mod hearth_mail_journal; // Hearth Mail: journaling
 pub mod hearth_mail_journal_entry; // Hearth Mail: journaling, search and export
 pub mod hearth_mail_legal_hold; // Hearth Mail: legal hold
 pub mod hearth_mail_log_settings; // Hearth Mail: personal-data catalog, D1
+pub mod hearth_mail_mail_forward;
 pub mod hearth_mail_mail_rule; // Hearth Mail: DLP and mail flow rules
 pub mod hearth_mail_protocol_policy; // Hearth Mail: legacy protocols off
 pub mod hearth_mail_relay; // Hearth Mail: Hearth Mail Relay

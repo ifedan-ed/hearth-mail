@@ -69,6 +69,7 @@ impl Response<'_> {
                 GetRequestMethod::DeliverabilitySettings(request) => {
                     request.resolve_references(self)?
                 }
+                GetRequestMethod::MailForward(request) => request.resolve_references(self)?,
                 GetRequestMethod::ReportExport(request) => request.resolve_references(self)?,
                 GetRequestMethod::ScheduledReport(request) => request.resolve_references(self)?,
                 GetRequestMethod::ScheduledReportSettings(request) => {
@@ -161,6 +162,9 @@ impl Response<'_> {
                     request.resolve_references(self, 1, false)?
                 }
                 SetRequestMethod::DeliverabilitySettings(request) => {
+                    request.resolve_references(self, 1, false)?
+                }
+                SetRequestMethod::MailForward(request) => {
                     request.resolve_references(self, 1, false)?
                 }
                 SetRequestMethod::ReportExport(request) => {
