@@ -292,6 +292,9 @@ impl RequestHandler for Server {
                                     SetResponseMethod::DeliverabilitySettings(set_response) => {
                                         set_response.update_created_ids(&mut response);
                                     }
+                                    SetResponseMethod::MailForward(set_response) => {
+                                        set_response.update_created_ids(&mut response);
+                                    }
                                     SetResponseMethod::ReportExport(set_response) => {
                                         set_response.update_created_ids(&mut response);
                                     }
@@ -579,6 +582,12 @@ impl RequestHandler for Server {
                 GetRequestMethod::DeliverabilitySettings(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
                     crate::hearth_mail::deliverability::get_settings(self, access_token, *req)
+                        .await?
+                        .into()
+                }
+                GetRequestMethod::MailForward(mut req) => {
+                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
+                    crate::hearth_mail::mail_forward::get(self, access_token, *req)
                         .await?
                         .into()
                 }
@@ -1287,6 +1296,27 @@ impl RequestHandler for Server {
                     .await?
                     .into()
                 }
+                SetRequestMethod::MailForward(mut req) => {
+                    resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
+                    crate::hearth_mail::audit::recorded(
+                        self,
+                        access_token,
+                        session,
+                        &method_name.obj.to_string(),
+                        None,
+                        None,
+                        *req,
+                        |req| {
+                            Box::pin(crate::hearth_mail::mail_forward::set(
+                                self,
+                                access_token,
+                                req,
+                            ))
+                        },
+                    )
+                    .await?
+                    .into()
+                }
                 SetRequestMethod::Journal(mut req) => {
                     resolve_account_id(&mut req.account_id, method_name.obj, access_token)?;
                     let reason = req.arguments.reason.clone();
@@ -1541,21 +1571,16 @@ async fn assert_registry_account(
     access_token: &AccessToken,
     account_id: Id,
 ) -> trc::Result<()> {
-    if matches!(
-        obj,
-        MethodObject::Registry(
-            registry::schema::prelude::ObjectType::MaskedEmail
-                | registry::schema::prelude::ObjectType::ArchivedItem
-        )
-    ) {
-        crate::hearth_mail::masked_email::assert_can_manage(
-            server,
-            access_token,
-            account_id.document_id(),
-        )
-        .await
-    } else {
-        access_token.assert_is_member(account_id).map(|_| ())
+    use registry::schema::prelude::ObjectType;
+    let account = account_id.document_id();
+    match obj {
+        MethodObject::Registry(ObjectType::MaskedEmail) => {
+            crate::hearth_mail::access::assert_can_manage(server, access_token, account).await
+        }
+        MethodObject::Registry(ObjectType::ArchivedItem) => {
+            crate::hearth_mail::access::assert_can_restore(server, access_token, account).await
+        }
+        _ => access_token.assert_is_member(account_id).map(|_| ()),
     }
 }
 

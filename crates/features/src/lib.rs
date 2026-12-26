@@ -23,6 +23,7 @@ pub mod audit;
 pub mod blob_move; // Hearth Mail: changing the blob store (not a rebuild)
 pub mod branding;
 pub mod deliverability; // Hearth Mail: the deliverability check (not a rebuild)
+pub mod forward; // Hearth Mail: an account's forwarding, set by an administrator (not a rebuild)
 pub mod hold;
 pub mod journal;
 pub mod lock;

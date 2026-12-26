@@ -9,7 +9,7 @@
 
 use crate::{
     api::query::QueryResponseBuilder,
-    hearth_mail::access::assert_can_manage,
+    hearth_mail::access::assert_can_restore,
     registry::{
         mapping::{RegistryGetResponse, RegistryQueryResponse, RegistrySetResponse},
         query::RegistryQueryFilters,
@@ -102,7 +102,7 @@ async fn to_value(server: &Server, id: Id, item: ArchivedItem) -> trc::Result<Jm
 /// (UD-13).
 pub(crate) async fn get(mut get: RegistryGetResponse<'_>) -> trc::Result<RegistryGetResponse<'_>> {
     let account_id = get.account_id;
-    assert_can_manage(get.server, get.access_token, account_id).await?;
+    assert_can_restore(get.server, get.access_token, account_id).await?;
     let data = &get.server.core.storage.data;
     let registry = get.server.registry();
 
@@ -133,7 +133,7 @@ pub(crate) async fn get(mut get: RegistryGetResponse<'_>) -> trc::Result<Registr
 /// the summary fields (a fork addition). Newest first.
 pub(crate) async fn query(mut req: RegistryQueryResponse<'_>) -> trc::Result<QueryResponseBuilder> {
     let account_id = req.request.account_id.document_id();
-    assert_can_manage(req.server, req.access_token, account_id).await?;
+    assert_can_restore(req.server, req.access_token, account_id).await?;
 
     let mut typ = None;
     let mut after = None;
@@ -251,7 +251,7 @@ async fn request_restore(
 /// removes for good (UD-12). Items are never created over the API.
 pub(crate) async fn set(mut set: RegistrySetResponse<'_>) -> trc::Result<RegistrySetResponse<'_>> {
     let account_id = set.account_id;
-    assert_can_manage(set.server, set.access_token, account_id).await?;
+    assert_can_restore(set.server, set.access_token, account_id).await?;
     let data = &set.server.core.storage.data;
     let registry = set.server.registry();
 
@@ -346,7 +346,7 @@ pub async fn changes(
     };
 
     let account_id = request.account_id.document_id();
-    assert_can_manage(server, access_token, account_id).await?;
+    assert_can_restore(server, access_token, account_id).await?;
     let since = match &request.since_state {
         JmapState::Initial => 0,
         JmapState::Exact(change_id) => *change_id,

@@ -25,6 +25,7 @@ pub mod hearth_auth; // Hearth Mail: sign-ins with a Hearth app password
 pub mod hearth_password; // Hearth Mail: Hearth reading an account's own password hash
 pub mod journal; // Hearth Mail: journaling
 pub mod legal_hold; // Hearth Mail: legal hold
+pub mod mail_forward; // Hearth Mail: an account's forwarding, set by an administrator
 pub mod mail_rules; // Hearth Mail: DLP and mail flow rules
 pub mod masked_email;
 pub mod masked_secrets; // Hearth Mail: "****" is never saved as a secret

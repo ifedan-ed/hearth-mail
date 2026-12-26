@@ -136,6 +136,8 @@ impl JmapAuthorization for AccessToken {
                 // page that shows the findings, so they read the same way
                 GetRequestMethod::DeliverabilityReport(_)
                 | GetRequestMethod::DeliverabilitySettings(_) => Permission::SysDeliverabilityGet,
+                // Hearth Mail: an account's forwarding is part of the account
+                GetRequestMethod::MailForward(_) => Permission::SysAccountGet,
                 // Hearth Mail: scheduled-reports spec; a tenant administrator sees
                 // their own tenant's reports (RP-22)
                 GetRequestMethod::ScheduledReport(_)
@@ -399,6 +401,13 @@ impl JmapAuthorization for AccessToken {
                         Permission::SysDeliverabilityUpdate,
                         Permission::SysDeliverabilityUpdate,
                     ),
+                    SetRequestMethod::MailForward(s) => validate_set(
+                        s,
+                        self,
+                        Permission::SysAccountUpdate,
+                        Permission::SysAccountUpdate,
+                        Permission::SysAccountUpdate,
+                    ),
                     // Hearth Mail: scheduled reports; Send now is an update (RP-18)
                     SetRequestMethod::ScheduledReport(s) => validate_set(
                         s,
@@ -542,6 +551,7 @@ impl JmapAuthorization for AccessToken {
                 | MethodObject::SecurityAcceptance
                 | MethodObject::DeliverabilityReport
                 | MethodObject::DeliverabilitySettings
+                | MethodObject::MailForward
                 | MethodObject::ReportExport
                 | MethodObject::ScheduledReport
                 | MethodObject::ScheduledReportSettings
