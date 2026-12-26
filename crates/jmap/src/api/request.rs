@@ -1571,21 +1571,16 @@ async fn assert_registry_account(
     access_token: &AccessToken,
     account_id: Id,
 ) -> trc::Result<()> {
-    if matches!(
-        obj,
-        MethodObject::Registry(
-            registry::schema::prelude::ObjectType::MaskedEmail
-                | registry::schema::prelude::ObjectType::ArchivedItem
-        )
-    ) {
-        crate::hearth_mail::masked_email::assert_can_manage(
-            server,
-            access_token,
-            account_id.document_id(),
-        )
-        .await
-    } else {
-        access_token.assert_is_member(account_id).map(|_| ())
+    use registry::schema::prelude::ObjectType;
+    let account = account_id.document_id();
+    match obj {
+        MethodObject::Registry(ObjectType::MaskedEmail) => {
+            crate::hearth_mail::access::assert_can_manage(server, access_token, account).await
+        }
+        MethodObject::Registry(ObjectType::ArchivedItem) => {
+            crate::hearth_mail::access::assert_can_restore(server, access_token, account).await
+        }
+        _ => access_token.assert_is_member(account_id).map(|_| ()),
     }
 }
 
