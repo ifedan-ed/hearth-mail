@@ -22,7 +22,12 @@ services:
       retries: 20
     security_opt: [no-new-privileges:true]
     mem_limit: 1g
-    networks: [default]
+    # Also on the private channel, where Hearth's backup reads it as a role
+    # that may only read (README, "Backing up"). Published nowhere.
+    networks:
+      default: {}
+      hearth:
+        aliases: [mail-postgres]
 
   # The mail server's DNS resolver: recursive from the root, DNSSEC-validating,
   # with a self-updating root key. The server is pointed at it with `dns:`
