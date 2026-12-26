@@ -855,7 +855,8 @@ async fn test_trace_documents(store: SearchStore) {
     use registry::schema::{
         enums::SearchTracingField,
         structs::{
-            Trace, TraceEvent, TraceKeyValue, TraceValue, TraceValueString, TraceValueUnsignedInt,
+            Trace, TraceEvent, TraceKeyValue, TraceValue, TraceValueList, TraceValueString,
+            TraceValueUnsignedInt,
         },
     };
     use services::task_manager::index::trace_search_document;
@@ -913,6 +914,17 @@ async fn test_trace_documents(store: SearchStore) {
             vec![
                 kv_u(Key::QueueId, 9_000_000_003),
                 kv_s(Key::Hostname, "relay.example.net"),
+                // Its recipients, in one list
+                TraceKeyValue {
+                    key: Key::To,
+                    value: TraceValue::List(TraceValueList {
+                        value: vec![
+                            kv_s(Key::To, "first@example.com").value,
+                            kv_s(Key::To, "waiting@example.com").value,
+                        ]
+                        .into(),
+                    }),
+                },
             ],
         )]
         .into(),
@@ -948,6 +960,16 @@ async fn test_trace_documents(store: SearchStore) {
                 .collect::<AHashSet<_>>()
         }
     };
+    assert_eq!(
+        query(vec![SearchFilter::has_text(
+            TracingSearchField::Keywords,
+            "waiting@example.com",
+            Language::None,
+        )])
+        .await,
+        AHashSet::from_iter([101u64]),
+        "a delivery is found by each of its recipients"
+    );
     // By queue id, the way x:Trace/query asks: the queue id column, or any
     // queue id in the keywords
     let by_queue_id = |queue_id: u64| {
