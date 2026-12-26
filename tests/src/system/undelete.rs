@@ -693,6 +693,19 @@ pub async fn test(test: &mut TestServer) {
     let left = task_left_after(&test.server, std::time::Duration::from_secs(5)).await;
     assert!(left.is_none(), "#569: restore still queued: {left:?}");
 
+    // UD-7: an administrator's API key, which opens nobody's mail, lists what
+    // can come back to an account; another person does not
+    let kept = user.archived().await.len();
+    let using = ["urn:ietf:params:jmap:core", "urn:hearth-mail:jmap"];
+    let list = json!([["x:ArchivedItem/get", {"accountId": user.id_string(), "ids": null}, "0"]]);
+    let seen = admin.jmap_request(&using, list.clone()).await;
+    assert_eq!(seen.list().len(), kept, "UD-7: the key");
+    let refused = other.jmap_request(&using, list).await;
+    assert!(
+        refused.pointer("/methodResponses/0/1/list").is_none(),
+        "UD-7: {refused:?}"
+    );
+
     // Clean up
     admin.set_retention(None).await;
     for item in user.archived().await {
