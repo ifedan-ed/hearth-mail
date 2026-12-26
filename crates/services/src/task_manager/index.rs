@@ -575,14 +575,23 @@ pub fn trace_search_document(
     let mut seen = store::ahash::AHashSet::new();
     let mut queue_id_indexed = false;
     for event in trace.events.iter() {
-        for kv in event.key_values.iter() {
-            let text = match &kv.value {
+        // A delivery names its recipients in one list: each is a word to
+        // find it by, or a message still on its way is not found by them
+        let values = event.key_values.iter().flat_map(|kv| {
+            let values = match &kv.value {
+                TraceValue::List(list) => list.value.iter().collect::<Vec<_>>(),
+                value => vec![value],
+            };
+            values.into_iter().map(move |value| (kv.key, value))
+        });
+        for (key, value) in values {
+            let text = match value {
                 TraceValue::String(v) => v.value.clone(),
                 TraceValue::UnsignedInt(v) => v.value.to_string(),
                 TraceValue::IpAddr(v) => v.value.to_string(),
                 _ => continue,
             };
-            match kv.key {
+            match key {
                 Key::QueueId => {
                     let Ok(queue_id) = text.parse::<u64>() else {
                         continue;
