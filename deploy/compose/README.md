@@ -145,11 +145,13 @@ whether a sender is in the recipient's contacts.
 
 ## Backing up
 
-PostgreSQL holds every message, folder, account and setting. `backup.sh`
+PostgreSQL holds every message, folder, account and setting. Hearth
+backs it up from Administration > Backups, reading it over the private
+channel as a role that may only read. Without Hearth's backup, `backup.sh`
 saves a dump of it, taken while the server goes on working, and this
 folder's settings to a [restic](https://restic.net) repository:
 encrypted, and after the first night only what changed. Hearth's manual
-has the steps, the nightly timer and the restore, for the two together
+has the steps for both and the restore, for the two servers together
 ([Backing up the mail](https://docs.hearthsuite.cloud/admin/mail-server.html#backing-up-the-mail)).
 
 `hearth-mail --export` is not used for it: it reads the store one part
