@@ -270,7 +270,11 @@ pub async fn mail_forward_tests() {
         "a deleted account's forwarding is left"
     );
     // Read from the store, not from what was in memory
-    test.server.invalidate_all_local_caches();
+    test.server
+        .inner
+        .cache
+        .messages
+        .remove(&bob_id.document_id());
     assert_eq!(
         test.server
             .get_cached_messages(bob_id.document_id())
